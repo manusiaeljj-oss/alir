@@ -1,0 +1,8 @@
+# Build outputs
+alir-bootstrap
+bootstrap-program
+bootstrap-generated.c
+selfhost/stage0
+selfhost/alir-compiler
+selfhost/compiler.c
+*.o

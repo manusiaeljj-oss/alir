@@ -1,0 +1,21 @@
+# Numeric-only subset accepted by bootstrap.c.
+fungsi kali_dua = kali(2)
+10 -> tambah(5) -> kali_dua -> cetak
+-7 -> kali(2) -> kurang(1) -> cetak
+20 -> bagi(4) -> cetak
+baca_byte -> tambah(1) -> cetak
+baca_byte -> sama_dengan(65) -> cetak
+baca_byte -> sama_dengan(65) -> pilih(10,20) -> cetak
+ulang(2) 7 -> tambah(1) -> cetak
+"Alir -> berjalan" -> cetak
+"Alir -> berjalan" -> panjang -> cetak
+"Alir" -> byte(0) -> cetak
+"Alir" -> gabung(" aman") -> cetak
+"RUST DAN ALIR" -> huruf_kecil -> cetak
+"Alir -> aman" -> potong(8,4) -> cetak
+"Alir -> aman" -> diawali("Alir") -> cetak
+"Alir -> aman" -> mengandung("->") -> cetak
+"kata: \"aman\"" -> cetak
+[10,20,30] -> panjang -> cetak
+[10,20,30] -> byte(1) -> cetak
+[10,20,30] -> jumlah -> cetak

@@ -1,0 +1,1390 @@
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct {
+    char *data;
+    size_t len;
+    size_t cap;
+} Buf;
+
+static void die(const char *format, ...) {
+    va_list arguments;
+    va_start(arguments, format);
+    fputs("stage0: ", stderr);
+    vfprintf(stderr, format, arguments);
+    fputc('\n', stderr);
+    va_end(arguments);
+    exit(1);
+}
+
+static void buf_init(Buf *buffer) {
+    buffer->data = NULL;
+    buffer->len = 0;
+    buffer->cap = 0;
+}
+
+static void buf_reserve(Buf *buffer, size_t extra) {
+    if (buffer->len + extra + 1 > buffer->cap) {
+        size_t capacity = buffer->cap == 0 ? 256 : buffer->cap;
+        while (capacity < buffer->len + extra + 1) {
+            capacity *= 2;
+        }
+        char *grown = realloc(buffer->data, capacity);
+        if (grown == NULL) {
+            die("out of memory");
+        }
+        buffer->data = grown;
+        buffer->cap = capacity;
+    }
+}
+
+static void buf_append(Buf *buffer, const char *text) {
+    if (text == NULL) {
+        return;
+    }
+    size_t length = strlen(text);
+    buf_reserve(buffer, length);
+    memcpy(buffer->data + buffer->len, text, length);
+    buffer->len += length;
+    buffer->data[buffer->len] = '\0';
+}
+
+static void buf_char(Buf *buffer, char character) {
+    buf_reserve(buffer, 1);
+    buffer->data[buffer->len] = character;
+    buffer->len += 1;
+    buffer->data[buffer->len] = '\0';
+}
+
+static void buf_printf(Buf *buffer, const char *format, ...) {
+    va_list arguments;
+    va_list copy;
+    va_start(arguments, format);
+    va_copy(copy, arguments);
+    int length = vsnprintf(NULL, 0, format, arguments);
+    va_end(arguments);
+    if (length < 0) {
+        die("formatting failed");
+    }
+    buf_reserve(buffer, (size_t)length);
+    vsnprintf(buffer->data + buffer->len, (size_t)length + 1, format, copy);
+    va_end(copy);
+    buffer->len += (size_t)length;
+}
+
+typedef enum {
+    T_EOF, T_INT, T_STR, T_IDENT,
+    T_PLUS, T_MINUS, T_STAR, T_SLASH, T_PERCENT,
+    T_LT, T_GT, T_LE, T_GE, T_EQ, T_NE,
+    T_AND, T_OR, T_BANG,
+    T_LPAREN, T_RPAREN, T_LBRACE, T_RBRACE, T_LBRACKET, T_RBRACKET,
+    T_COMMA, T_SEMI, T_COLON, T_ASSIGN, T_ARROW,
+    T_KW_FUNGSI, T_KW_STATE, T_KW_INT, T_KW_JIKA, T_KW_SELAIN,
+    T_KW_SELAMA, T_KW_KEMBALI
+} TokenKind;
+
+typedef struct {
+    TokenKind kind;
+    int64_t ival;
+    char *text;
+    int line;
+} Token;
+
+typedef struct {
+    Token *items;
+    int count;
+    int cap;
+} TokenList;
+
+static void token_push(TokenList *list, Token token) {
+    if (list->count == list->cap) {
+        int capacity = list->cap == 0 ? 128 : list->cap * 2;
+        Token *grown = realloc(list->items, (size_t)capacity * sizeof(Token));
+        if (grown == NULL) {
+            die("out of memory");
+        }
+        list->items = grown;
+        list->cap = capacity;
+    }
+    list->items[list->count] = token;
+    list->count += 1;
+}
+
+typedef struct {
+    const char *source;
+    size_t position;
+    size_t length;
+    int line;
+} Lexer;
+
+static int is_letter(char character) {
+    return (character >= 'a' && character <= 'z') ||
+           (character >= 'A' && character <= 'Z') || character == '_';
+}
+
+static int is_digit(char character) {
+    return character >= '0' && character <= '9';
+}
+
+static char *lex_identifier(Lexer *lexer) {
+    size_t start = lexer->position;
+    while (lexer->position < lexer->length) {
+        char character = lexer->source[lexer->position];
+        if (is_letter(character) || is_digit(character)) {
+            lexer->position += 1;
+        } else {
+            break;
+        }
+    }
+    size_t length = lexer->position - start;
+    char *name = malloc(length + 1);
+    if (name == NULL) {
+        die("out of memory");
+    }
+    memcpy(name, lexer->source + start, length);
+    name[length] = '\0';
+    return name;
+}
+
+static int64_t lex_number(Lexer *lexer) {
+    uint64_t value = 0;
+    while (lexer->position < lexer->length &&
+           is_digit(lexer->source[lexer->position])) {
+        unsigned digit = (unsigned)(lexer->source[lexer->position] - '0');
+        if (value > (UINT64_MAX - digit) / 10) {
+            die("line %d: integer literal is too large", lexer->line);
+        }
+        value = value * 10 + digit;
+        lexer->position += 1;
+    }
+    if (value > (uint64_t)INT64_MAX) {
+        die("line %d: integer literal is out of range", lexer->line);
+    }
+    return (int64_t)value;
+}
+
+static char *lex_string(Lexer *lexer) {
+    Buf decoded;
+    buf_init(&decoded);
+    lexer->position += 1;
+    while (lexer->position < lexer->length) {
+        char character = lexer->source[lexer->position];
+        lexer->position += 1;
+        if (character == '"') {
+            if (decoded.data == NULL) {
+                buf_append(&decoded, "");
+            }
+            return decoded.data;
+        }
+        if (character == '\n') {
+            die("line %d: newline inside string literal", lexer->line);
+        }
+        if (character == '\\') {
+            if (lexer->position >= lexer->length) {
+                die("line %d: unterminated string literal", lexer->line);
+            }
+            char escape = lexer->source[lexer->position];
+            lexer->position += 1;
+            if (escape == 'n') {
+                character = '\n';
+            } else if (escape == 'r') {
+                character = '\r';
+            } else if (escape == 't') {
+                character = '\t';
+            } else if (escape == '\\') {
+                character = '\\';
+            } else if (escape == '"') {
+                character = '"';
+            } else {
+                die("line %d: unsupported string escape", lexer->line);
+            }
+        }
+        unsigned char byte = (unsigned char)character;
+        if ((byte < 0x20 && byte != '\n' && byte != '\r' && byte != '\t') ||
+            byte > 0x7e) {
+            die("line %d: string must use printable ASCII", lexer->line);
+        }
+        buf_char(&decoded, character);
+    }
+    die("line %d: unterminated string literal", lexer->line);
+    return NULL;
+}
+
+static Token *lex_all(const char *source, int *token_count) {
+    Lexer lexer;
+    lexer.source = source;
+    lexer.position = 0;
+    lexer.length = strlen(source);
+    lexer.line = 1;
+    TokenList list;
+    list.items = NULL;
+    list.count = 0;
+    list.cap = 0;
+
+    while (lexer.position < lexer.length) {
+        char character = lexer.source[lexer.position];
+        if (character == ' ' || character == '\t' || character == '\r') {
+            lexer.position += 1;
+            continue;
+        }
+        if (character == '\n') {
+            lexer.line += 1;
+            lexer.position += 1;
+            continue;
+        }
+        if (character == '#') {
+            while (lexer.position < lexer.length &&
+                   lexer.source[lexer.position] != '\n') {
+                lexer.position += 1;
+            }
+            continue;
+        }
+        Token token;
+        token.kind = T_EOF;
+        token.ival = 0;
+        token.text = NULL;
+        token.line = lexer.line;
+
+        if (is_digit(character)) {
+            token.kind = T_INT;
+            token.ival = lex_number(&lexer);
+        } else if (is_letter(character)) {
+            char *name = lex_identifier(&lexer);
+            if (strcmp(name, "fungsi") == 0) token.kind = T_KW_FUNGSI;
+            else if (strcmp(name, "state") == 0) token.kind = T_KW_STATE;
+            else if (strcmp(name, "int") == 0) token.kind = T_KW_INT;
+            else if (strcmp(name, "jika") == 0) token.kind = T_KW_JIKA;
+            else if (strcmp(name, "selain") == 0) token.kind = T_KW_SELAIN;
+            else if (strcmp(name, "selama") == 0) token.kind = T_KW_SELAMA;
+            else if (strcmp(name, "kembali") == 0) token.kind = T_KW_KEMBALI;
+            else {
+                token.kind = T_IDENT;
+                token.text = name;
+            }
+            if (token.kind != T_IDENT) {
+                free(name);
+            }
+        } else if (character == '"') {
+            token.kind = T_STR;
+            token.text = lex_string(&lexer);
+        } else {
+            lexer.position += 1;
+            switch (character) {
+            case '+': token.kind = T_PLUS; break;
+            case '-':
+                if (lexer.position < lexer.length &&
+                    lexer.source[lexer.position] == '>') {
+                    lexer.position += 1;
+                    token.kind = T_ARROW;
+                } else {
+                    token.kind = T_MINUS;
+                }
+                break;
+            case '*': token.kind = T_STAR; break;
+            case '/': token.kind = T_SLASH; break;
+            case '%': token.kind = T_PERCENT; break;
+            case '(': token.kind = T_LPAREN; break;
+            case ')': token.kind = T_RPAREN; break;
+            case '{': token.kind = T_LBRACE; break;
+            case '}': token.kind = T_RBRACE; break;
+            case '[': token.kind = T_LBRACKET; break;
+            case ']': token.kind = T_RBRACKET; break;
+            case ',': token.kind = T_COMMA; break;
+            case ';': token.kind = T_SEMI; break;
+            case ':': token.kind = T_COLON; break;
+            case '=':
+                if (lexer.position < lexer.length &&
+                    lexer.source[lexer.position] == '=') {
+                    lexer.position += 1;
+                    token.kind = T_EQ;
+                } else {
+                    token.kind = T_ASSIGN;
+                }
+                break;
+            case '!':
+                if (lexer.position < lexer.length &&
+                    lexer.source[lexer.position] == '=') {
+                    lexer.position += 1;
+                    token.kind = T_NE;
+                } else {
+                    token.kind = T_BANG;
+                }
+                break;
+            case '<':
+                if (lexer.position < lexer.length &&
+                    lexer.source[lexer.position] == '=') {
+                    lexer.position += 1;
+                    token.kind = T_LE;
+                } else {
+                    token.kind = T_LT;
+                }
+                break;
+            case '>':
+                if (lexer.position < lexer.length &&
+                    lexer.source[lexer.position] == '=') {
+                    lexer.position += 1;
+                    token.kind = T_GE;
+                } else {
+                    token.kind = T_GT;
+                }
+                break;
+            case '&':
+                if (lexer.position < lexer.length &&
+                    lexer.source[lexer.position] == '&') {
+                    lexer.position += 1;
+                    token.kind = T_AND;
+                } else {
+                    die("line %d: expected &&", token.line);
+                }
+                break;
+            case '|':
+                if (lexer.position < lexer.length &&
+                    lexer.source[lexer.position] == '|') {
+                    lexer.position += 1;
+                    token.kind = T_OR;
+                } else {
+                    die("line %d: expected ||", token.line);
+                }
+                break;
+            default:
+                die("line %d: unexpected character '%c'", token.line, character);
+            }
+        }
+        token_push(&list, token);
+    }
+
+    Token eof;
+    eof.kind = T_EOF;
+    eof.ival = 0;
+    eof.text = NULL;
+    eof.line = lexer.line;
+    token_push(&list, eof);
+    *token_count = list.count;
+    return list.items;
+}
+
+typedef struct Expr Expr;
+typedef struct Stmt Stmt;
+
+typedef enum { E_INT, E_STR, E_VAR, E_INDEX, E_BIN, E_UN, E_CALL } ExprKind;
+
+struct Expr {
+    ExprKind kind;
+    int64_t ival;
+    char *text;
+    int op;
+    Expr *a;
+    Expr *b;
+    Expr **args;
+    int argc;
+};
+
+typedef enum {
+    S_STATE, S_ASSIGN, S_INDEX_ASSIGN, S_IF, S_WHILE, S_RETURN, S_EXPR
+} StmtKind;
+
+struct Stmt {
+    StmtKind kind;
+    char *name;
+    int is_array;
+    int64_t array_size;
+    Expr *expr;
+    Expr *index;
+    Stmt **body;
+    int body_count;
+    Stmt **else_body;
+    int else_count;
+    int is_global;
+};
+
+typedef struct {
+    Stmt **items;
+    int count;
+    int cap;
+} StmtList;
+
+typedef struct {
+    Expr **items;
+    int count;
+    int cap;
+} ExprList;
+
+typedef struct {
+    char *name;
+    char *params[16];
+    int param_count;
+    Stmt **body;
+    int body_count;
+} Func;
+
+typedef struct {
+    Func *items;
+    int count;
+    int cap;
+} FuncList;
+
+typedef struct {
+    Token *tokens;
+    int count;
+    int position;
+    FuncList funcs;
+} Parser;
+
+static void *xcalloc(size_t count, size_t size) {
+    void *memory = calloc(count, size);
+    if (memory == NULL) {
+        die("out of memory");
+    }
+    return memory;
+}
+
+static void stmt_list_push(StmtList *list, Stmt *statement) {
+    if (list->count == list->cap) {
+        int capacity = list->cap == 0 ? 8 : list->cap * 2;
+        Stmt **grown = realloc(list->items, (size_t)capacity * sizeof(Stmt *));
+        if (grown == NULL) {
+            die("out of memory");
+        }
+        list->items = grown;
+        list->cap = capacity;
+    }
+    list->items[list->count] = statement;
+    list->count += 1;
+}
+
+static void expr_list_push(ExprList *list, Expr *expression) {
+    if (list->count == list->cap) {
+        int capacity = list->cap == 0 ? 4 : list->cap * 2;
+        Expr **grown = realloc(list->items, (size_t)capacity * sizeof(Expr *));
+        if (grown == NULL) {
+            die("out of memory");
+        }
+        list->items = grown;
+        list->cap = capacity;
+    }
+    list->items[list->count] = expression;
+    list->count += 1;
+}
+
+static void func_list_push(FuncList *list, Func function) {
+    if (list->count == list->cap) {
+        int capacity = list->cap == 0 ? 8 : list->cap * 2;
+        Func *grown = realloc(list->items, (size_t)capacity * sizeof(Func));
+        if (grown == NULL) {
+            die("out of memory");
+        }
+        list->items = grown;
+        list->cap = capacity;
+    }
+    list->items[list->count] = function;
+    list->count += 1;
+}
+
+static Token *peek(Parser *parser) {
+    return &parser->tokens[parser->position];
+}
+
+static Token *advance(Parser *parser) {
+    Token *token = &parser->tokens[parser->position];
+    if (token->kind != T_EOF) {
+        parser->position += 1;
+    }
+    return token;
+}
+
+static int check(Parser *parser, TokenKind kind) {
+    return peek(parser)->kind == kind;
+}
+
+static int match(Parser *parser, TokenKind kind) {
+    if (check(parser, kind)) {
+        advance(parser);
+        return 1;
+    }
+    return 0;
+}
+
+static Token *expect(Parser *parser, TokenKind kind, const char *what) {
+    if (!check(parser, kind)) {
+        die("line %d: expected %s", peek(parser)->line, what);
+    }
+    return advance(parser);
+}
+
+static Expr *new_expr(ExprKind kind) {
+    Expr *expression = xcalloc(1, sizeof(Expr));
+    expression->kind = kind;
+    return expression;
+}
+
+static Stmt *new_stmt(StmtKind kind) {
+    Stmt *statement = xcalloc(1, sizeof(Stmt));
+    statement->kind = kind;
+    return statement;
+}
+
+static Expr *make_binary(int op, Expr *left, Expr *right) {
+    Expr *expression = new_expr(E_BIN);
+    expression->op = op;
+    expression->a = left;
+    expression->b = right;
+    return expression;
+}
+
+static Expr *parse_expr(Parser *parser);
+
+static Expr *parse_primary(Parser *parser) {
+    Token *token = peek(parser);
+    if (token->kind == T_INT) {
+        advance(parser);
+        Expr *expression = new_expr(E_INT);
+        expression->ival = token->ival;
+        return expression;
+    }
+    if (token->kind == T_STR) {
+        advance(parser);
+        Expr *expression = new_expr(E_STR);
+        expression->text = token->text;
+        return expression;
+    }
+    if (token->kind == T_IDENT) {
+        advance(parser);
+        char *name = token->text;
+        if (match(parser, T_LPAREN)) {
+            ExprList arguments;
+            arguments.items = NULL;
+            arguments.count = 0;
+            arguments.cap = 0;
+            if (!check(parser, T_RPAREN)) {
+                do {
+                    expr_list_push(&arguments, parse_expr(parser));
+                } while (match(parser, T_COMMA));
+            }
+            expect(parser, T_RPAREN, ")");
+            Expr *expression = new_expr(E_CALL);
+            expression->text = name;
+            expression->args = arguments.items;
+            expression->argc = arguments.count;
+            return expression;
+        }
+        Expr *expression = new_expr(E_VAR);
+        expression->text = name;
+        return expression;
+    }
+    if (match(parser, T_LPAREN)) {
+        Expr *expression = parse_expr(parser);
+        expect(parser, T_RPAREN, ")");
+        return expression;
+    }
+    die("line %d: expected an expression", token->line);
+    return NULL;
+}
+
+static Expr *parse_postfix(Parser *parser) {
+    Expr *expression = parse_primary(parser);
+    while (match(parser, T_LBRACKET)) {
+        Expr *index = parse_expr(parser);
+        expect(parser, T_RBRACKET, "]");
+        if (expression->kind != E_VAR) {
+            die("line %d: only a variable can be indexed", peek(parser)->line);
+        }
+        Expr *indexed = new_expr(E_INDEX);
+        indexed->text = expression->text;
+        indexed->a = index;
+        expression = indexed;
+    }
+    return expression;
+}
+
+static Expr *parse_unary(Parser *parser) {
+    if (check(parser, T_MINUS) || check(parser, T_BANG)) {
+        int op = advance(parser)->kind;
+        Expr *expression = new_expr(E_UN);
+        expression->op = op;
+        expression->a = parse_unary(parser);
+        return expression;
+    }
+    return parse_postfix(parser);
+}
+
+static Expr *parse_multiplicative(Parser *parser) {
+    Expr *expression = parse_unary(parser);
+    while (check(parser, T_STAR) || check(parser, T_SLASH) ||
+           check(parser, T_PERCENT)) {
+        int op = advance(parser)->kind;
+        expression = make_binary(op, expression, parse_unary(parser));
+    }
+    return expression;
+}
+
+static Expr *parse_additive(Parser *parser) {
+    Expr *expression = parse_multiplicative(parser);
+    while (check(parser, T_PLUS) || check(parser, T_MINUS)) {
+        int op = advance(parser)->kind;
+        expression = make_binary(op, expression, parse_multiplicative(parser));
+    }
+    return expression;
+}
+
+static Expr *parse_relational(Parser *parser) {
+    Expr *expression = parse_additive(parser);
+    while (check(parser, T_LT) || check(parser, T_GT) ||
+           check(parser, T_LE) || check(parser, T_GE)) {
+        int op = advance(parser)->kind;
+        expression = make_binary(op, expression, parse_additive(parser));
+    }
+    return expression;
+}
+
+static Expr *parse_equality(Parser *parser) {
+    Expr *expression = parse_relational(parser);
+    while (check(parser, T_EQ) || check(parser, T_NE)) {
+        int op = advance(parser)->kind;
+        expression = make_binary(op, expression, parse_relational(parser));
+    }
+    return expression;
+}
+
+static Expr *parse_and(Parser *parser) {
+    Expr *expression = parse_equality(parser);
+    while (check(parser, T_AND)) {
+        int op = advance(parser)->kind;
+        expression = make_binary(op, expression, parse_equality(parser));
+    }
+    return expression;
+}
+
+static Expr *parse_or(Parser *parser) {
+    Expr *expression = parse_and(parser);
+    while (check(parser, T_OR)) {
+        int op = advance(parser)->kind;
+        expression = make_binary(op, expression, parse_and(parser));
+    }
+    return expression;
+}
+
+static Expr *parse_expr(Parser *parser) {
+    return parse_or(parser);
+}
+
+static Stmt *parse_stmt(Parser *parser);
+static void parse_block(Parser *parser, StmtList *out);
+
+static Stmt *parse_if_after_jika(Parser *parser) {
+    expect(parser, T_LPAREN, "(");
+    Expr *condition = parse_expr(parser);
+    expect(parser, T_RPAREN, ")");
+    StmtList body;
+    body.items = NULL;
+    body.count = 0;
+    body.cap = 0;
+    parse_block(parser, &body);
+    Stmt *statement = new_stmt(S_IF);
+    statement->expr = condition;
+    statement->body = body.items;
+    statement->body_count = body.count;
+    if (match(parser, T_KW_SELAIN)) {
+        if (match(parser, T_KW_JIKA)) {
+            Stmt *inner = parse_if_after_jika(parser);
+            statement->else_body = xcalloc(1, sizeof(Stmt *));
+            statement->else_body[0] = inner;
+            statement->else_count = 1;
+        } else {
+            StmtList alternative;
+            alternative.items = NULL;
+            alternative.count = 0;
+            alternative.cap = 0;
+            parse_block(parser, &alternative);
+            statement->else_body = alternative.items;
+            statement->else_count = alternative.count;
+        }
+    }
+    return statement;
+}
+
+static Stmt *parse_stmt(Parser *parser) {
+    if (match(parser, T_KW_STATE)) {
+        Token *name = expect(parser, T_IDENT, "variable name");
+        expect(parser, T_COLON, ":");
+        expect(parser, T_KW_INT, "int");
+        int is_array = 0;
+        int64_t array_size = 0;
+        if (match(parser, T_LBRACKET)) {
+            Token *size = expect(parser, T_INT, "array size");
+            array_size = size->ival;
+            expect(parser, T_RBRACKET, "]");
+            is_array = 1;
+            if (array_size <= 0) {
+                die("line %d: array size must be positive", size->line);
+            }
+        }
+        Expr *initializer = NULL;
+        if (match(parser, T_ASSIGN)) {
+            initializer = parse_expr(parser);
+        }
+        expect(parser, T_SEMI, ";");
+        Stmt *statement = new_stmt(S_STATE);
+        statement->name = name->text;
+        statement->is_array = is_array;
+        statement->array_size = array_size;
+        statement->expr = initializer;
+        return statement;
+    }
+    if (match(parser, T_KW_JIKA)) {
+        return parse_if_after_jika(parser);
+    }
+    if (match(parser, T_KW_SELAMA)) {
+        expect(parser, T_LPAREN, "(");
+        Expr *condition = parse_expr(parser);
+        expect(parser, T_RPAREN, ")");
+        StmtList body;
+        body.items = NULL;
+        body.count = 0;
+        body.cap = 0;
+        parse_block(parser, &body);
+        Stmt *statement = new_stmt(S_WHILE);
+        statement->expr = condition;
+        statement->body = body.items;
+        statement->body_count = body.count;
+        return statement;
+    }
+    if (match(parser, T_KW_KEMBALI)) {
+        Expr *value = parse_expr(parser);
+        expect(parser, T_SEMI, ";");
+        Stmt *statement = new_stmt(S_RETURN);
+        statement->expr = value;
+        return statement;
+    }
+
+    Expr *expression = parse_expr(parser);
+    if (match(parser, T_ASSIGN)) {
+        Expr *value = parse_expr(parser);
+        expect(parser, T_SEMI, ";");
+        if (expression->kind == E_VAR) {
+            Stmt *statement = new_stmt(S_ASSIGN);
+            statement->name = expression->text;
+            statement->expr = value;
+            return statement;
+        }
+        if (expression->kind == E_INDEX) {
+            Stmt *statement = new_stmt(S_INDEX_ASSIGN);
+            statement->name = expression->text;
+            statement->index = expression->a;
+            statement->expr = value;
+            return statement;
+        }
+        die("line %d: invalid assignment target", peek(parser)->line);
+    }
+    expect(parser, T_SEMI, ";");
+    Stmt *statement = new_stmt(S_EXPR);
+    statement->expr = expression;
+    return statement;
+}
+
+static void parse_block(Parser *parser, StmtList *out) {
+    expect(parser, T_LBRACE, "{");
+    while (!check(parser, T_RBRACE) && !check(parser, T_EOF)) {
+        stmt_list_push(out, parse_stmt(parser));
+    }
+    expect(parser, T_RBRACE, "}");
+}
+
+static int is_reserved(const char *name) {
+    static const char *names[] = {
+        "cetak", "cetak_teks", "tulis_teks", "tulis_galat", "tulis_byte",
+        "tulis_arr", "panjang", "byte_teks", "baca_file", "arg", "argc",
+        "keluar"
+    };
+    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        if (strcmp(name, names[i]) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void parse_function(Parser *parser) {
+    Token *name = expect(parser, T_IDENT, "function name");
+    if (is_reserved(name->text)) {
+        die("line %d: function name '%s' is reserved", name->line, name->text);
+    }
+    expect(parser, T_LPAREN, "(");
+    Func function;
+    function.name = name->text;
+    function.param_count = 0;
+    function.body = NULL;
+    function.body_count = 0;
+    if (!check(parser, T_RPAREN)) {
+        do {
+            Token *parameter = expect(parser, T_IDENT, "parameter name");
+            if (match(parser, T_COLON)) {
+                expect(parser, T_KW_INT, "int");
+            }
+            if (function.param_count == 16) {
+                die("line %d: too many parameters", parameter->line);
+            }
+            function.params[function.param_count] = parameter->text;
+            function.param_count += 1;
+        } while (match(parser, T_COMMA));
+    }
+    expect(parser, T_RPAREN, ")");
+    if (match(parser, T_ARROW)) {
+        expect(parser, T_KW_INT, "int");
+    }
+    StmtList body;
+    body.items = NULL;
+    body.count = 0;
+    body.cap = 0;
+    parse_block(parser, &body);
+    function.body = body.items;
+    function.body_count = body.count;
+    func_list_push(&parser->funcs, function);
+}
+
+static void parse_program(Parser *parser, StmtList *main_body) {
+    while (!check(parser, T_EOF)) {
+        if (match(parser, T_KW_FUNGSI)) {
+            parse_function(parser);
+        } else {
+            stmt_list_push(main_body, parse_stmt(parser));
+        }
+    }
+}
+
+typedef struct {
+    int uses_arg;
+    int uses_baca_file;
+    int uses_tulis_arr;
+} Codegen;
+
+static const char *op_text(int op) {
+    switch (op) {
+    case T_PLUS: return "+";
+    case T_MINUS: return "-";
+    case T_STAR: return "*";
+    case T_SLASH: return "/";
+    case T_PERCENT: return "%";
+    case T_LT: return "<";
+    case T_GT: return ">";
+    case T_LE: return "<=";
+    case T_GE: return ">=";
+    case T_EQ: return "==";
+    case T_NE: return "!=";
+    case T_AND: return "&&";
+    case T_OR: return "||";
+    case T_BANG: return "!";
+    default: return "?";
+    }
+}
+
+static void emit_c_string(Buf *buffer, const char *text) {
+    buf_char(buffer, '"');
+    for (const unsigned char *cursor = (const unsigned char *)text;
+         *cursor != '\0'; cursor++) {
+        switch (*cursor) {
+        case '"': buf_append(buffer, "\\\""); break;
+        case '\\': buf_append(buffer, "\\\\"); break;
+        case '\n': buf_append(buffer, "\\n"); break;
+        case '\r': buf_append(buffer, "\\r"); break;
+        case '\t': buf_append(buffer, "\\t"); break;
+        default:
+            if (*cursor < 0x20 || *cursor > 0x7e) {
+                buf_printf(buffer, "\\%03o", (unsigned)*cursor);
+            } else {
+                buf_char(buffer, (char)*cursor);
+            }
+        }
+    }
+    buf_char(buffer, '"');
+}
+
+static void need_args(Expr *call, int expected, const char *name) {
+    if (call->argc != expected) {
+        die("builtin %s expects %d argument(s)", name, expected);
+    }
+}
+
+static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen);
+
+static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
+    const char *name = call->text;
+    if (strcmp(name, "cetak") == 0) {
+        need_args(call, 1, name);
+        buf_append(buffer, "printf(\"%lld\\n\", (long long)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
+    if (strcmp(name, "cetak_teks") == 0) {
+        need_args(call, 1, name);
+        buf_append(buffer, "printf(\"%s\\n\", (const char *)(intptr_t)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
+    if (strcmp(name, "tulis_teks") == 0) {
+        need_args(call, 1, name);
+        buf_append(buffer, "fputs((const char *)(intptr_t)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "), stdout)");
+        return;
+    }
+    if (strcmp(name, "tulis_galat") == 0) {
+        need_args(call, 1, name);
+        buf_append(buffer, "fputs((const char *)(intptr_t)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "), stderr)");
+        return;
+    }
+    if (strcmp(name, "tulis_byte") == 0) {
+        need_args(call, 1, name);
+        buf_append(buffer, "fputc((int)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "), stdout)");
+        return;
+    }
+    if (strcmp(name, "panjang") == 0) {
+        need_args(call, 1, name);
+        buf_append(buffer, "(int64_t)strlen((const char *)(intptr_t)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
+    if (strcmp(name, "byte_teks") == 0) {
+        need_args(call, 2, name);
+        buf_append(buffer, "(int64_t)(unsigned char)((const char *)(intptr_t)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "))[(int64_t)(");
+        emit_expr(buffer, call->args[1], codegen);
+        buf_append(buffer, ")]");
+        return;
+    }
+    if (strcmp(name, "keluar") == 0) {
+        need_args(call, 1, name);
+        buf_append(buffer, "exit((int)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
+    if (strcmp(name, "argc") == 0) {
+        need_args(call, 0, name);
+        codegen->uses_arg = 1;
+        buf_append(buffer, "alir_argc");
+        return;
+    }
+    if (strcmp(name, "arg") == 0) {
+        need_args(call, 1, name);
+        codegen->uses_arg = 1;
+        buf_append(buffer, "alir_arg((int64_t)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
+    if (strcmp(name, "baca_file") == 0) {
+        need_args(call, 3, name);
+        codegen->uses_baca_file = 1;
+        buf_append(buffer, "alir_baca_file(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, ", ");
+        emit_expr(buffer, call->args[1], codegen);
+        buf_append(buffer, ", ");
+        emit_expr(buffer, call->args[2], codegen);
+        buf_append(buffer, ")");
+        return;
+    }
+    if (strcmp(name, "tulis_arr") == 0) {
+        need_args(call, 3, name);
+        codegen->uses_tulis_arr = 1;
+        buf_append(buffer, "alir_tulis_arr(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, ", ");
+        emit_expr(buffer, call->args[1], codegen);
+        buf_append(buffer, ", ");
+        emit_expr(buffer, call->args[2], codegen);
+        buf_append(buffer, ")");
+        return;
+    }
+    buf_append(buffer, name);
+    buf_char(buffer, '(');
+    for (int i = 0; i < call->argc; i++) {
+        if (i > 0) {
+            buf_append(buffer, ", ");
+        }
+        emit_expr(buffer, call->args[i], codegen);
+    }
+    buf_char(buffer, ')');
+}
+
+static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
+    switch (expression->kind) {
+    case E_INT:
+        if (expression->ival == INT64_MIN) {
+            buf_append(buffer, "(-9223372036854775807LL - 1LL)");
+        } else {
+            buf_printf(buffer, "%lldLL", (long long)expression->ival);
+        }
+        break;
+    case E_STR:
+        buf_append(buffer, "((int64_t)(intptr_t)");
+        emit_c_string(buffer, expression->text);
+        buf_append(buffer, ")");
+        break;
+    case E_VAR:
+        buf_append(buffer, expression->text);
+        break;
+    case E_INDEX:
+        buf_append(buffer, expression->text);
+        buf_char(buffer, '[');
+        emit_expr(buffer, expression->a, codegen);
+        buf_char(buffer, ']');
+        break;
+    case E_BIN:
+        buf_char(buffer, '(');
+        emit_expr(buffer, expression->a, codegen);
+        buf_printf(buffer, " %s ", op_text(expression->op));
+        emit_expr(buffer, expression->b, codegen);
+        buf_char(buffer, ')');
+        break;
+    case E_UN:
+        buf_char(buffer, '(');
+        buf_append(buffer, op_text(expression->op));
+        emit_expr(buffer, expression->a, codegen);
+        buf_char(buffer, ')');
+        break;
+    case E_CALL:
+        emit_call(buffer, expression, codegen);
+        break;
+    }
+}
+
+static void emit_indent(Buf *buffer, int level) {
+    for (int i = 0; i < level; i++) {
+        buf_append(buffer, "    ");
+    }
+}
+
+static void emit_body(Buf *buffer, Stmt **body, int count, Codegen *codegen,
+                      int level);
+
+static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
+                      int level) {
+    switch (statement->kind) {
+    case S_STATE:
+        if (statement->is_global) {
+            if (statement->expr != NULL) {
+                emit_indent(buffer, level);
+                buf_append(buffer, statement->name);
+                buf_append(buffer, " = ");
+                emit_expr(buffer, statement->expr, codegen);
+                buf_append(buffer, ";\n");
+            }
+        } else {
+            emit_indent(buffer, level);
+            buf_append(buffer, "int64_t ");
+            buf_append(buffer, statement->name);
+            if (statement->is_array) {
+                buf_printf(buffer, "[%lld]", (long long)statement->array_size);
+            }
+            buf_append(buffer, ";\n");
+            if (statement->expr != NULL) {
+                emit_indent(buffer, level);
+                buf_append(buffer, statement->name);
+                buf_append(buffer, " = ");
+                emit_expr(buffer, statement->expr, codegen);
+                buf_append(buffer, ";\n");
+            }
+        }
+        break;
+    case S_ASSIGN:
+        emit_indent(buffer, level);
+        buf_append(buffer, statement->name);
+        buf_append(buffer, " = ");
+        emit_expr(buffer, statement->expr, codegen);
+        buf_append(buffer, ";\n");
+        break;
+    case S_INDEX_ASSIGN:
+        emit_indent(buffer, level);
+        buf_append(buffer, statement->name);
+        buf_char(buffer, '[');
+        emit_expr(buffer, statement->index, codegen);
+        buf_append(buffer, "] = ");
+        emit_expr(buffer, statement->expr, codegen);
+        buf_append(buffer, ";\n");
+        break;
+    case S_IF:
+        emit_indent(buffer, level);
+        buf_append(buffer, "if (");
+        emit_expr(buffer, statement->expr, codegen);
+        buf_append(buffer, ") {\n");
+        emit_body(buffer, statement->body, statement->body_count, codegen,
+                  level + 1);
+        emit_indent(buffer, level);
+        buf_char(buffer, '}');
+        if (statement->else_count > 0) {
+            buf_append(buffer, " else {\n");
+            emit_body(buffer, statement->else_body, statement->else_count,
+                      codegen, level + 1);
+            emit_indent(buffer, level);
+            buf_char(buffer, '}');
+        }
+        buf_append(buffer, "\n");
+        break;
+    case S_WHILE:
+        emit_indent(buffer, level);
+        buf_append(buffer, "while (");
+        emit_expr(buffer, statement->expr, codegen);
+        buf_append(buffer, ") {\n");
+        emit_body(buffer, statement->body, statement->body_count, codegen,
+                  level + 1);
+        emit_indent(buffer, level);
+        buf_append(buffer, "}\n");
+        break;
+    case S_RETURN:
+        emit_indent(buffer, level);
+        buf_append(buffer, "return ");
+        emit_expr(buffer, statement->expr, codegen);
+        buf_append(buffer, ";\n");
+        break;
+    case S_EXPR:
+        emit_indent(buffer, level);
+        if (statement->expr->kind == E_CALL) {
+            emit_expr(buffer, statement->expr, codegen);
+            buf_append(buffer, ";\n");
+        } else {
+            buf_append(buffer, "(void)(");
+            emit_expr(buffer, statement->expr, codegen);
+            buf_append(buffer, ");\n");
+        }
+        break;
+    }
+}
+
+static void emit_body(Buf *buffer, Stmt **body, int count, Codegen *codegen,
+                      int level) {
+    for (int i = 0; i < count; i++) {
+        emit_stmt(buffer, body[i], codegen, level);
+    }
+}
+
+static const char *ARG_HELPER =
+    "static int64_t alir_arg(int64_t index) {\n"
+    "    if (index < 0 || index >= (int64_t)alir_argc) {\n"
+    "        return (int64_t)(intptr_t)\"\";\n"
+    "    }\n"
+    "    return (int64_t)(intptr_t)alir_argv[index];\n"
+    "}\n\n";
+
+static const char *BACA_HELPER =
+    "static int64_t alir_baca_file(int64_t path, int64_t *buffer, "
+    "int64_t capacity) {\n"
+    "    FILE *file = fopen((const char *)(intptr_t)path, \"rb\");\n"
+    "    int64_t count = 0;\n"
+    "    int value;\n"
+    "    if (file == NULL) {\n"
+    "        return -1;\n"
+    "    }\n"
+    "    while ((value = fgetc(file)) != EOF) {\n"
+    "        if (count >= capacity) {\n"
+    "            fclose(file);\n"
+    "            return -1;\n"
+    "        }\n"
+    "        buffer[count] = (int64_t)(unsigned char)value;\n"
+    "        count++;\n"
+    "    }\n"
+    "    fclose(file);\n"
+    "    return count;\n"
+    "}\n\n";
+
+static const char *TULIS_ARR_HELPER =
+    "static void alir_tulis_arr(const int64_t *buffer, int64_t start, "
+    "int64_t length) {\n"
+    "    int64_t i;\n"
+    "    for (i = 0; i < length; i++) {\n"
+    "        fputc((int)(unsigned char)buffer[start + i], stdout);\n"
+    "    }\n"
+    "}\n\n";
+
+static char *read_file(const char *path) {
+    FILE *file = fopen(path, "rb");
+    if (file == NULL) {
+        perror(path);
+        exit(1);
+    }
+    if (fseek(file, 0, SEEK_END) != 0) {
+        die("cannot seek %s", path);
+    }
+    long size = ftell(file);
+    if (size < 0) {
+        die("cannot size %s", path);
+    }
+    if (fseek(file, 0, SEEK_SET) != 0) {
+        die("cannot rewind %s", path);
+    }
+    char *data = malloc((size_t)size + 1);
+    if (data == NULL) {
+        die("out of memory");
+    }
+    size_t read = fread(data, 1, (size_t)size, file);
+    if (read != (size_t)size) {
+        die("short read on %s", path);
+    }
+    data[size] = '\0';
+    fclose(file);
+    return data;
+}
+
+int main(int argc, char **argv) {
+    if (argc != 3) {
+        fprintf(stderr, "Usage: %s <input.alir> <output.c>\n", argv[0]);
+        return 2;
+    }
+    char *source = read_file(argv[1]);
+    int token_count = 0;
+    Token *tokens = lex_all(source, &token_count);
+
+    Parser parser;
+    parser.tokens = tokens;
+    parser.count = token_count;
+    parser.position = 0;
+    parser.funcs.items = NULL;
+    parser.funcs.count = 0;
+    parser.funcs.cap = 0;
+
+    StmtList main_body;
+    main_body.items = NULL;
+    main_body.count = 0;
+    main_body.cap = 0;
+    parse_program(&parser, &main_body);
+    if (!check(&parser, T_EOF)) {
+        die("line %d: unexpected token after program", peek(&parser)->line);
+    }
+
+    for (int i = 0; i < main_body.count; i++) {
+        if (main_body.items[i]->kind == S_STATE) {
+            main_body.items[i]->is_global = 1;
+        }
+    }
+
+    Codegen codegen;
+    codegen.uses_arg = 0;
+    codegen.uses_baca_file = 0;
+    codegen.uses_tulis_arr = 0;
+
+    Buf globals;
+    buf_init(&globals);
+    for (int i = 0; i < main_body.count; i++) {
+        Stmt *statement = main_body.items[i];
+        if (statement->kind == S_STATE && statement->is_global) {
+            if (statement->is_array) {
+                buf_printf(&globals, "int64_t %s[%lld];\n", statement->name,
+                           (long long)statement->array_size);
+            } else {
+                buf_printf(&globals, "int64_t %s;\n", statement->name);
+            }
+        }
+    }
+
+    Buf prototypes;
+    buf_init(&prototypes);
+    for (int i = 0; i < parser.funcs.count; i++) {
+        Func *function = &parser.funcs.items[i];
+        buf_printf(&prototypes, "int64_t %s(", function->name);
+        if (function->param_count == 0) {
+            buf_append(&prototypes, "void");
+        } else {
+            for (int j = 0; j < function->param_count; j++) {
+                if (j > 0) {
+                    buf_append(&prototypes, ", ");
+                }
+                buf_printf(&prototypes, "int64_t %s", function->params[j]);
+            }
+        }
+        buf_append(&prototypes, ");\n");
+    }
+    if (prototypes.len > 0) {
+        buf_append(&prototypes, "\n");
+    }
+
+    Buf definitions;
+    buf_init(&definitions);
+    for (int i = 0; i < parser.funcs.count; i++) {
+        Func *function = &parser.funcs.items[i];
+        buf_printf(&definitions, "int64_t %s(", function->name);
+        if (function->param_count == 0) {
+            buf_append(&definitions, "void");
+        } else {
+            for (int j = 0; j < function->param_count; j++) {
+                if (j > 0) {
+                    buf_append(&definitions, ", ");
+                }
+                buf_printf(&definitions, "int64_t %s", function->params[j]);
+            }
+        }
+        buf_append(&definitions, ") {\n");
+        for (int j = 0; j < function->param_count; j++) {
+            buf_printf(&definitions, "    (void)%s;\n", function->params[j]);
+        }
+        emit_body(&definitions, function->body, function->body_count, &codegen,
+                  1);
+        buf_append(&definitions, "    return 0;\n}\n\n");
+    }
+
+    Buf main_buffer;
+    buf_init(&main_buffer);
+    emit_body(&main_buffer, main_body.items, main_body.count, &codegen, 1);
+
+    Buf output;
+    buf_init(&output);
+    buf_append(&output,
+               "#include <inttypes.h>\n"
+               "#include <stdint.h>\n"
+               "#include <stdio.h>\n"
+               "#include <stdlib.h>\n"
+               "#include <string.h>\n\n");
+    if (codegen.uses_arg) {
+        buf_append(&output, "static int alir_argc;\nstatic char **alir_argv;\n\n");
+        buf_append(&output, ARG_HELPER);
+    }
+    if (codegen.uses_baca_file) {
+        buf_append(&output, BACA_HELPER);
+    }
+    if (codegen.uses_tulis_arr) {
+        buf_append(&output, TULIS_ARR_HELPER);
+    }
+    if (globals.len > 0) {
+        buf_append(&output, globals.data);
+        buf_append(&output, "\n");
+    }
+    if (prototypes.len > 0) {
+        buf_append(&output, prototypes.data);
+    }
+    if (definitions.len > 0) {
+        buf_append(&output, definitions.data);
+    }
+    buf_append(&output, "int main(int argc, char **argv) {\n");
+    buf_append(&output, "    (void)argc;\n    (void)argv;\n");
+    if (codegen.uses_arg) {
+        buf_append(&output, "    alir_argc = argc;\n    alir_argv = argv;\n");
+    }
+    if (main_buffer.len > 0) {
+        buf_append(&output, main_buffer.data);
+    }
+    buf_append(&output, "    return 0;\n}\n");
+
+    FILE *file = fopen(argv[2], "wb");
+    if (file == NULL) {
+        perror(argv[2]);
+        return 1;
+    }
+    if (fwrite(output.data, 1, output.len, file) != output.len) {
+        die("failed writing %s", argv[2]);
+    }
+    if (fclose(file) != 0) {
+        die("failed closing %s", argv[2]);
+    }
+    free(source);
+    return 0;
+}

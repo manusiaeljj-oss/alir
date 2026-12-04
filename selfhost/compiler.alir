@@ -1,0 +1,252 @@
+state src: int[262144];
+state out: int[1048576];
+state out_len: int;
+state pos: int;
+state src_len: int;
+state failed: int;
+state start: int;
+state stage_count: int;
+state ops: int[512];
+state args: int[512];
+state status: int;
+state i: int;
+
+fungsi emit_char(c: int) -> int {
+    out[out_len] = c;
+    out_len = out_len + 1;
+    kembali 0;
+}
+
+fungsi emit_text(s: int) -> int {
+    state n: int;
+    state c: int;
+    n = 0;
+    selama (1) {
+        c = byte_teks(s, n);
+        jika (c == 0) {
+            kembali 0;
+        }
+        emit_char(c);
+        n = n + 1;
+    }
+    kembali 0;
+}
+
+fungsi emit_int(value: int) -> int {
+    state digits: int[32];
+    state count: int;
+    state negative: int;
+    negative = 0;
+    jika (value < 0) {
+        negative = 1;
+        value = 0 - value;
+    }
+    count = 0;
+    jika (value == 0) {
+        emit_char(48);
+    }
+    selama (value > 0) {
+        digits[count] = 48 + (value % 10);
+        count = count + 1;
+        value = value / 10;
+    }
+    jika (negative == 1) {
+        emit_char(45);
+    }
+    selama (count > 0) {
+        count = count - 1;
+        emit_char(digits[count]);
+    }
+    kembali 0;
+}
+
+fungsi emit_op(op: int) -> int {
+    jika (op == 0) {
+        emit_char(43);
+    } selain jika (op == 1) {
+        emit_char(45);
+    } selain jika (op == 2) {
+        emit_char(42);
+    } selain {
+        emit_char(47);
+    }
+    kembali 0;
+}
+
+fungsi skip_ws() -> int {
+    state c: int;
+    selama (pos < src_len) {
+        c = src[pos];
+        jika (c == 32 || c == 9 || c == 10 || c == 13) {
+            pos = pos + 1;
+        } selain {
+            kembali 0;
+        }
+    }
+    kembali 0;
+}
+
+fungsi match_word(word: int) -> int {
+    state n: int;
+    state c: int;
+    n = 0;
+    selama (1) {
+        c = byte_teks(word, n);
+        jika (c == 0) {
+            pos = pos + n;
+            kembali 1;
+        }
+        jika (pos + n >= src_len) {
+            kembali 0;
+        }
+        jika (src[pos + n] != c) {
+            kembali 0;
+        }
+        n = n + 1;
+    }
+    kembali 0;
+}
+
+fungsi match_arrow() -> int {
+    jika (pos + 1 >= src_len) {
+        kembali 0;
+    }
+    jika (src[pos] != 45) {
+        kembali 0;
+    }
+    jika (src[pos + 1] != 62) {
+        kembali 0;
+    }
+    pos = pos + 2;
+    kembali 1;
+}
+
+fungsi read_int() -> int {
+    state sign: int;
+    state value: int;
+    state c: int;
+    state digits: int;
+    sign = 1;
+    value = 0;
+    digits = 0;
+    failed = 0;
+    jika (pos < src_len) {
+        jika (src[pos] == 45) {
+            sign = 0 - 1;
+            pos = pos + 1;
+        }
+    }
+    selama (pos < src_len) {
+        c = src[pos];
+        jika (c < 48) {
+            jika (digits == 0) {
+                failed = 1;
+            }
+            kembali sign * value;
+        }
+        jika (c > 57) {
+            jika (digits == 0) {
+                failed = 1;
+            }
+            kembali sign * value;
+        }
+        value = value * 10 + (c - 48);
+        digits = digits + 1;
+        pos = pos + 1;
+    }
+    jika (digits == 0) {
+        failed = 1;
+    }
+    kembali sign * value;
+}
+
+fungsi read_op() -> int {
+    jika (match_word("tambah")) {
+        kembali 0;
+    }
+    jika (match_word("kurang")) {
+        kembali 1;
+    }
+    jika (match_word("kali")) {
+        kembali 2;
+    }
+    jika (match_word("bagi")) {
+        kembali 3;
+    }
+    kembali 0 - 1;
+}
+
+fungsi parse_stages() -> int {
+    state op: int;
+    state argument: int;
+    stage_count = 0;
+    skip_ws();
+    start = read_int();
+    jika (failed == 1) {
+        kembali 1;
+    }
+    selama (1) {
+        skip_ws();
+        jika (match_arrow() == 0) {
+            kembali 2;
+        }
+        skip_ws();
+        jika (match_word("cetak")) {
+            skip_ws();
+            jika (pos != src_len) {
+                kembali 3;
+            }
+            kembali 0;
+        }
+        op = read_op();
+        jika (op < 0) {
+            kembali 4;
+        }
+        skip_ws();
+        argument = read_int();
+        jika (failed == 1) {
+            kembali 5;
+        }
+        jika (stage_count >= 512) {
+            kembali 6;
+        }
+        ops[stage_count] = op;
+        args[stage_count] = argument;
+        stage_count = stage_count + 1;
+    }
+    kembali 0;
+}
+
+src_len = baca_file(arg(1), src, 262144);
+jika (src_len < 0) {
+    tulis_galat("compiler: cannot read input file\n");
+    keluar(1);
+}
+pos = 0;
+out_len = 0;
+status = parse_stages();
+jika (status != 0) {
+    tulis_galat("compiler: invalid pipeline input\n");
+    keluar(1);
+}
+emit_text("#include <stdio.h>\n");
+emit_text("int main(void) {\n");
+emit_text("    printf(\"%lld\\n\", (long long)(");
+i = 0;
+selama (i < stage_count) {
+    emit_char(40);
+    i = i + 1;
+}
+emit_int(start);
+i = 0;
+selama (i < stage_count) {
+    emit_char(32);
+    emit_op(ops[i]);
+    emit_char(32);
+    emit_int(args[i]);
+    emit_char(41);
+    i = i + 1;
+}
+emit_text("));\n    return 0;\n}\n");
+tulis_arr(out, 0, out_len);
+keluar(0);

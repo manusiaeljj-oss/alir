@@ -1,0 +1,25 @@
+CC = gcc
+CFLAGS = -std=c11 -O2 -Wall -Wextra -Werror
+PROGRAM_CFLAGS = -std=c11 -O3 -Wall -Wextra -Werror
+
+.PHONY: all demo test clean
+
+all: alir-bootstrap
+
+alir-bootstrap: bootstrap.c
+	$(CC) $(CFLAGS) bootstrap.c -o alir-bootstrap
+
+bootstrap-generated.c: alir-bootstrap bootstrap.flow
+	./alir-bootstrap bootstrap.flow bootstrap-generated.c
+
+bootstrap-program: bootstrap-generated.c
+	$(CC) $(PROGRAM_CFLAGS) bootstrap-generated.c -o bootstrap-program
+
+demo: bootstrap-program
+	printf 'AAB' | ./bootstrap-program
+
+test:
+	node --test transpiler.test.js
+
+clean:
+	rm -f alir-bootstrap bootstrap-generated.c bootstrap-program
