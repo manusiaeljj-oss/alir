@@ -1,0 +1,7 @@
+state i: int = 0;
+state sum: int = 0;
+selama (i < 5) {
+    sum = sum + i;
+    i = i + 1;
+}
+cetak(sum);

@@ -4,9 +4,11 @@ Dokumen ini merencanakan bagaimana Alir berhenti bergantung pada JavaScript dan 
 Target akhirnya: sebuah compiler Alir yang ditulis dalam Alir, yang bisa mengompilasi
 source Alir (termasuk source dirinya sendiri) tanpa host JS/C.
 
-Status singkat: **belum self-hosting**. Yang sudah ada adalah baseline pipeline
-Alir v0.1 + compiler bootstrap C (`../bootstrap.c`) yang mencakup fitur demo.
-Folder `selfhost/` ini memulai jalur berikutnya.
+Status singkat: **compiler sudah self-hosting (M3)**, tetapi C masih menjadi
+target dan `stage0.c` masih bootstrap. `compiler.alir` (ditulis dalam Alir v0.2)
+mengompilasi seluruh subset v0.2, mengompilasi dirinya sendiri, dan mencapai
+fixpoint: keluaran stage-1 == stage-2. Baseline pipeline Alir v0.1 + compiler
+bootstrap C (`../bootstrap.c`) tetap ada di root repo.
 
 ---
 
@@ -69,10 +71,10 @@ eksplisit yang tetap statis dan aman**. Itulah Alir v0.2 di bawah.
 Prinsip yang dipertahankan dari v0.1:
 
 1. **Tanpa heap.** Semua state dan array berukuran tetap, dialokasikan statis.
-2. **Tanpa bounds check runtime untuk data statis.** Ukuran array adalah konstanta;
-   compiler menolak indeks yang tidak terbukti aman bila indeksnya konstanta.
-   Untuk indeks runtime (perlu oleh compiler), akses dibatasi loop dengan kondisi
-   yang bisa diperiksa; lihat §5.
+2. **Bounds check runtime untuk setiap akses array.** Ukuran array adalah konstanta;
+   compiler menyisipkan pemeriksaan `0 <= indeks < ukuran` sebelum akses, sehingga
+   indeks runtime yang salah menghentikan program dengan galat, bukan menulis di
+   luar batas; lihat §5.
 3. **Data-flow tetap ada.** Pipeline v0.1 tetap valid; v0.2 hanya menambah bentuk
    imperatif yang diperlukan. Pipeline adalah gula untuk assignment/ekspresi.
 
@@ -185,10 +187,10 @@ buf[0] = 65;
 state x: int = buf[0] + 1;
 ```
 
-Indeks konstanta diperiksa saat kompilasi. Indeks runtime diperbolehkan hanya
-di dalam loop berbatas yang bisa dibuktikan; untuk v0.2, compiler stage-0
-meneruskan ke C dan mengandalkan batas loop yang ditulis programmer. Ini titik
-yang harus diperketat sebelum klaim "100% memory safe" (lihat §5).
+Setiap indeks array — konstanta maupun runtime — diperiksa saat program berjalan
+oleh helper `alir_idx`; indeks di luar `0..N-1` menghentikan program dengan pesan
+galat. Ini menutup akses di luar batas tanpa memerlukan analisis rentang statis
+(lihat §5).
 
 ### 4.9 Ringkasan builtin
 
@@ -215,11 +217,11 @@ Nama-nama ini dicadangkan; fungsi pengguna tidak boleh memakainya.
 - Tidak ada heap di kode hasil generate. Array global = `.bss`/`.data`; array
   lokal = stack.
 - Ukuran array wajib konstanta. Compiler menolak ukuran <= 0.
-- Indeks konstanta divalidasi saat kompilasi.
-- Indeks runtime: stage-0 belum membuktikan batas; ini **utang keamanan** yang
-  harus ditutup dengan analisis rentang (seperti v0.1) sebelum bahasa disebut
-  memory-safe. Rencana: anotasi `state buf: int[N]` + loop `selama i < N` dan
-  pemeriksaan bahwa semua akses `buf[i]` berada di dalam loop berbatas.
+- Setiap akses array memakai helper `alir_idx(indeks, ukuran)` yang memeriksa
+  `0 <= indeks < ukuran` saat runtime dan menghentikan program bila dilanggar.
+- `byte_teks` memeriksa indeks terhadap `strlen`; `tulis_arr` memeriksa
+  `start`/`length` terhadap kapasitas array; `baca_file` menolak `capacity`
+  yang melebihi ukuran array (mengembalikan -1).
 - String literal dibatasi ASCII printable + `\n \r \t`.
 - Tidak ada evaluasi `system()`/`exec` di runtime hasil generate.
 
@@ -271,10 +273,10 @@ target yang wajar untuk sementara.
 | Milestone | Kriteria |
 |---|---|
 | M0 (selesai) | baseline v0.1 hijau, 12/12 tes |
-| M1 (sekarang) | DESIGN.md + `compiler.alir` subset integer berjalan via stage0 |
-| M2 | `compiler.alir` mengompilasi seluruh v0.2 (state, if, while, fungsi) |
-| M3 | `compiler.alir` mengompilasi dirinya sendiri; output stage-1 == stage-2 |
-| M4 | analisis rentang indeks runtime; tidak ada akses di luar batas |
+| M1 (selesai) | DESIGN.md + `compiler.alir` subset integer berjalan via stage0 |
+| M2 (selesai) | `compiler.alir` mengompilasi seluruh v0.2 (state, if, while, fungsi) |
+| M3 (selesai) | `compiler.alir` mengompilasi dirinya sendiri; output stage-1 == stage-2 (SHA1 identik) |
+| M4 (selesai) | pemeriksaan batas runtime untuk semua akses array, byte_teks, tulis_arr, baca_file; aritmetika diperiksa (overflow, bagi/modulo nol, INT64_MIN); tidak ada akses di luar batas atau UB aritmetika |
 | M5 | `make` self-host tanpa JS dan tanpa stage0.c |
 
 ---
@@ -283,17 +285,31 @@ target yang wajar untuk sementara.
 
 - `DESIGN.md` — dokumen ini.
 - `stage0.c` — bootstrap C untuk Alir v0.2 (parser + codegen ke C).
-- `compiler.alir` — **compiler yang ditulis dalam Alir v0.2**. Mengompilasi
-  subset Alir v0.1: pipeline integer dengan `tambah/kurang/kali/bagi` menjadi C.
-- `examples/program.flow` + `examples/program.expected` — input/keluaran uji.
+- `compiler.alir` — **compiler yang ditulis dalam Alir v0.2**. Mem-parse penuh
+  subset v0.2 (`state`, array, ekspresi, `jika/selain jika/selain`, `selama`,
+  `fungsi` berparameter + `kembali`, builtin) dan meng-emit C. Identifier user
+  di-prefix `u_` agar tidak bentrok dengan helper runtime atau kata kunci C.
+  Jalur pipeline v0.1 (`tambah/kurang/kali/bagi`) dipertahankan untuk
+  kompatibilitas.
+- `examples/program.flow` + `examples/program.expected` — input/keluaran uji v0.1.
 - `examples/bad.flow` — input invalid untuk uji penolakan.
-- `build.sh`, `test.sh` — perintah build/uji.
+- `examples/v02/*.flow` + `*.expected` — korpus uji v0.2 (8 program): state,
+  if/else-if/else, while, fungsi/recursion, array, teks, logika, byte.
+- `build.sh`, `test.sh` — build dan uji pipeline v0.1.
+- `test-v02.sh` — uji korpus v0.2: kompilasi dengan `alir-compiler` dan `stage0`,
+  build keduanya dengan `-Werror`, bandingkan stdout dan `.expected`.
+- `test-m4.sh` — uji batas runtime (array, `byte_teks`, `tulis_arr`,
+  `baca_file`) pada kedua compiler; memeriksa exit status, stdout, stderr.
+- `test-arith.sh` — uji aritmetika diperiksa: overflow tambah/kurang/kali,
+  bagi/modulo nol, `INT64_MIN / -1`, `INT64_MIN % -1`, negasi `INT64_MIN`, dan
+  kasus valid.
 
 Alur:
 
 ```
 stage0.c --gcc--> stage0
-compiler.alir --stage0--> compiler.c --gcc--> alir-compiler
+compiler.alir --stage0--> compiler.c --gcc--> alir-compiler        (stage 1)
+compiler.alir --alir-compiler--> compiler2.c --gcc--> alir-compiler2 (stage 2)
 contoh.flow --alir-compiler--> hasil.c --gcc--> program
 ```
 
@@ -301,24 +317,24 @@ contoh.flow --alir-compiler--> hasil.c --gcc--> program
 
 ## 9. Yang masih terblokir
 
-1. **compiler.alir belum mengompilasi Alir v0.2.** Ia baru menangani pipeline
-   integer v0.1. Untuk self-host, ia harus mem-parse seluruh v0.2.
-2. **Belum ada analisis rentang indeks runtime.** Stage-0 meneruskan akses array
-   ke C. Klaim memory-safe belum boleh dibuat.
-3. **Belum ada backend selain C.** "Bebas dari C" baru tercapai di Stage 3;
-   sekarang C masih target dan stage-0.
-4. **`compiler.alir` masih constant-folding** subset integer (menghasilkan
-   ekspresi C tetap), belum melakukan parsing token umum.
+1. **Pemeriksaan batas runtime sudah ada; analisis rentang statis belum.**
+   Setiap akses array diperiksa saat runtime (M4), tetapi compiler belum
+   membuktikan batas saat kompilasi; indeks konstanta yang salah baru ditolak
+   saat program berjalan.
+2. **Belum ada backend selain C.** "Bebas dari C" baru tercapai di Stage 3;
+   sekarang C masih target dan `stage0.c` masih bootstrap.
+3. **Pesan galat masih generik** (`compiler: syntax error`) tanpa nomor
+   baris/token; stage0 lebih informatif untuk aritas builtin.
+4. **Deteksi mode input heuristik.** Program v0.2 yang diawali digit bisa
+   disalahartikan sebagai pipeline v0.1.
 
 ---
 
 ## 10. Langkah berikutnya (urut)
 
-1. Perluas `compiler.alir` agar mem-parse `state`, `jika/selain`, `selama`,
-   `fungsi` berparameter, dan `kembali` (grammar di §4).
-2. Tambah emitter C untuk konstruksi v0.2 di `compiler.alir`.
-3. Uji: `compiler.alir` mengompilasi program v0.2 contoh; bandingkan dengan
-   hasil `stage0`.
-4. Jadikan `compiler.alir` mengompilasi dirinya sendiri (stage-2).
-5. Tambah analisis rentang indeks dan tolak akses yang tidak terbukti.
-6. Ganti `stage0.c` dengan binary hasil self-host di `build.sh`.
+1. Tambah analisis rentang statis untuk menolak indeks konstanta yang salah saat kompilasi (pemeriksaan runtime sudah ada).
+2. Perbaiki pesan galat: sertakan nomor baris/token dan aritas builtin.
+3. Hilangkan heuristik pipeline: pakai penanda mode eksplisit atau coba parse
+   v0.2 lebih dulu lalu fallback ke pipeline.
+4. Tambah backend selain C (Stage 3) bila target "tanpa C" dikejar.
+5. Ganti `stage0.c` dengan binary hasil self-host di `build.sh` (M5).

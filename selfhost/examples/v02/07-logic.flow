@@ -1,0 +1,11 @@
+state x: int = 5;
+jika (x > 0 && x < 10) {
+    cetak(1);
+} selain {
+    cetak(0);
+}
+jika (!(x == 5) || x >= 3) {
+    cetak(2);
+} selain {
+    cetak(3);
+}

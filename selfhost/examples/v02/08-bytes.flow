@@ -1,0 +1,7 @@
+state buf: int[3];
+buf[0] = 72;
+buf[1] = 105;
+buf[2] = 10;
+tulis_arr(buf, 0, 3);
+tulis_byte(65);
+tulis_byte(10);

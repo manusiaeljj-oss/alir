@@ -1,0 +1,7 @@
+fungsi tambah(a: int, b: int) -> int {
+    kembali a + b;
+}
+fungsi kali(a: int, b: int) -> int {
+    kembali a * b;
+}
+cetak(kali(tambah(2, 3), 4));

@@ -672,6 +672,7 @@ static Expr *parse_expr(Parser *parser) {
 
 static Stmt *parse_stmt(Parser *parser);
 static void parse_block(Parser *parser, StmtList *out);
+static int is_internal_name(const char *name);
 
 static Stmt *parse_if_after_jika(Parser *parser) {
     expect(parser, T_LPAREN, "(");
@@ -708,6 +709,9 @@ static Stmt *parse_if_after_jika(Parser *parser) {
 static Stmt *parse_stmt(Parser *parser) {
     if (match(parser, T_KW_STATE)) {
         Token *name = expect(parser, T_IDENT, "variable name");
+        if (is_internal_name(name->text)) {
+            die("line %d: name '%s' is reserved", name->line, name->text);
+        }
         expect(parser, T_COLON, ":");
         expect(parser, T_KW_INT, "int");
         int is_array = 0;
@@ -806,9 +810,31 @@ static int is_reserved(const char *name) {
     return 0;
 }
 
+static int is_internal_name(const char *name) {
+    static const char *reserved[] = {
+        "auto", "break", "case", "char", "const", "continue", "default",
+        "do", "double", "else", "enum", "extern", "float", "for", "goto",
+        "if", "inline", "int", "long", "register", "restrict", "return",
+        "short", "signed", "sizeof", "static", "struct", "switch", "typedef",
+        "union", "unsigned", "void", "volatile", "while", "_Bool",
+        "_Complex", "_Imaginary", "main", "printf", "fprintf", "fopen",
+        "fclose", "fgetc", "fputc", "fputs", "strlen", "exit", "malloc",
+        "free", "NULL"
+    };
+    if (strncmp(name, "alir_", 5) == 0) {
+        return 1;
+    }
+    for (size_t i = 0; i < sizeof(reserved) / sizeof(reserved[0]); i++) {
+        if (strcmp(name, reserved[i]) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static void parse_function(Parser *parser) {
     Token *name = expect(parser, T_IDENT, "function name");
-    if (is_reserved(name->text)) {
+    if (is_reserved(name->text) || is_internal_name(name->text)) {
         die("line %d: function name '%s' is reserved", name->line, name->text);
     }
     expect(parser, T_LPAREN, "(");
@@ -820,6 +846,10 @@ static void parse_function(Parser *parser) {
     if (!check(parser, T_RPAREN)) {
         do {
             Token *parameter = expect(parser, T_IDENT, "parameter name");
+            if (is_internal_name(parameter->text)) {
+                die("line %d: parameter name '%s' is reserved", parameter->line,
+                    parameter->text);
+            }
             if (match(parser, T_COLON)) {
                 expect(parser, T_KW_INT, "int");
             }
@@ -878,6 +908,16 @@ static const char *op_text(int op) {
     case T_BANG: return "!";
     default: return "?";
     }
+}
+
+static int muldiv_code(int op) {
+    if (op == T_SLASH) {
+        return 1;
+    }
+    if (op == T_PERCENT) {
+        return 2;
+    }
+    return 0;
 }
 
 static void emit_c_string(Buf *buffer, const char *text) {
@@ -955,11 +995,11 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
     }
     if (strcmp(name, "byte_teks") == 0) {
         need_args(call, 2, name);
-        buf_append(buffer, "(int64_t)(unsigned char)((const char *)(intptr_t)(");
+        buf_append(buffer, "alir_byte_teks((const char *)(intptr_t)(");
         emit_expr(buffer, call->args[0], codegen);
-        buf_append(buffer, "))[(int64_t)(");
+        buf_append(buffer, "), (int64_t)(");
         emit_expr(buffer, call->args[1], codegen);
-        buf_append(buffer, ")]");
+        buf_append(buffer, "))");
         return;
     }
     if (strcmp(name, "keluar") == 0) {
@@ -985,6 +1025,9 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
     }
     if (strcmp(name, "baca_file") == 0) {
         need_args(call, 3, name);
+        if (call->args[1]->kind != E_VAR) {
+            die("baca_file: second argument must be an array name");
+        }
         codegen->uses_baca_file = 1;
         buf_append(buffer, "alir_baca_file(");
         emit_expr(buffer, call->args[0], codegen);
@@ -992,11 +1035,18 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
         emit_expr(buffer, call->args[1], codegen);
         buf_append(buffer, ", ");
         emit_expr(buffer, call->args[2], codegen);
-        buf_append(buffer, ")");
+        buf_append(buffer, ", (int64_t)(sizeof(");
+        buf_append(buffer, call->args[1]->text);
+        buf_append(buffer, ")/sizeof(");
+        buf_append(buffer, call->args[1]->text);
+        buf_append(buffer, "[0])))");
         return;
     }
     if (strcmp(name, "tulis_arr") == 0) {
         need_args(call, 3, name);
+        if (call->args[0]->kind != E_VAR) {
+            die("tulis_arr: first argument must be an array name");
+        }
         codegen->uses_tulis_arr = 1;
         buf_append(buffer, "alir_tulis_arr(");
         emit_expr(buffer, call->args[0], codegen);
@@ -1004,7 +1054,11 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
         emit_expr(buffer, call->args[1], codegen);
         buf_append(buffer, ", ");
         emit_expr(buffer, call->args[2], codegen);
-        buf_append(buffer, ")");
+        buf_append(buffer, ", (int64_t)(sizeof(");
+        buf_append(buffer, call->args[0]->text);
+        buf_append(buffer, ")/sizeof(");
+        buf_append(buffer, call->args[0]->text);
+        buf_append(buffer, "[0])))");
         return;
     }
     buf_append(buffer, name);
@@ -1037,22 +1091,50 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
         break;
     case E_INDEX:
         buf_append(buffer, expression->text);
-        buf_char(buffer, '[');
+        buf_append(buffer, "[alir_idx((int64_t)(");
         emit_expr(buffer, expression->a, codegen);
-        buf_char(buffer, ']');
+        buf_append(buffer, "), (int64_t)(sizeof(");
+        buf_append(buffer, expression->text);
+        buf_append(buffer, ")/sizeof(");
+        buf_append(buffer, expression->text);
+        buf_append(buffer, "[0])))]");
         break;
     case E_BIN:
-        buf_char(buffer, '(');
-        emit_expr(buffer, expression->a, codegen);
-        buf_printf(buffer, " %s ", op_text(expression->op));
-        emit_expr(buffer, expression->b, codegen);
-        buf_char(buffer, ')');
+        if (expression->op == T_PLUS || expression->op == T_MINUS) {
+            buf_append(buffer, "alir_addsub(");
+            emit_expr(buffer, expression->a, codegen);
+            buf_printf(buffer, ", (int64_t)%d, ",
+                       expression->op == T_PLUS ? 0 : 1);
+            emit_expr(buffer, expression->b, codegen);
+            buf_char(buffer, ')');
+        } else if (expression->op == T_STAR ||
+                   expression->op == T_SLASH ||
+                   expression->op == T_PERCENT) {
+            buf_append(buffer, "alir_muldivmod(");
+            emit_expr(buffer, expression->a, codegen);
+            buf_printf(buffer, ", (int64_t)%d, ",
+                       muldiv_code(expression->op));
+            emit_expr(buffer, expression->b, codegen);
+            buf_char(buffer, ')');
+        } else {
+            buf_char(buffer, '(');
+            emit_expr(buffer, expression->a, codegen);
+            buf_printf(buffer, " %s ", op_text(expression->op));
+            emit_expr(buffer, expression->b, codegen);
+            buf_char(buffer, ')');
+        }
         break;
     case E_UN:
-        buf_char(buffer, '(');
-        buf_append(buffer, op_text(expression->op));
-        emit_expr(buffer, expression->a, codegen);
-        buf_char(buffer, ')');
+        if (expression->op == T_MINUS) {
+            buf_append(buffer, "alir_neg(");
+            emit_expr(buffer, expression->a, codegen);
+            buf_char(buffer, ')');
+        } else {
+            buf_char(buffer, '(');
+            buf_append(buffer, op_text(expression->op));
+            emit_expr(buffer, expression->a, codegen);
+            buf_char(buffer, ')');
+        }
         break;
     case E_CALL:
         emit_call(buffer, expression, codegen);
@@ -1108,9 +1190,13 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
     case S_INDEX_ASSIGN:
         emit_indent(buffer, level);
         buf_append(buffer, statement->name);
-        buf_char(buffer, '[');
+        buf_append(buffer, "[alir_idx((int64_t)(");
         emit_expr(buffer, statement->index, codegen);
-        buf_append(buffer, "] = ");
+        buf_append(buffer, "), (int64_t)(sizeof(");
+        buf_append(buffer, statement->name);
+        buf_append(buffer, ")/sizeof(");
+        buf_append(buffer, statement->name);
+        buf_append(buffer, "[0])))] = ");
         emit_expr(buffer, statement->expr, codegen);
         buf_append(buffer, ";\n");
         break;
@@ -1179,10 +1265,14 @@ static const char *ARG_HELPER =
 
 static const char *BACA_HELPER =
     "static int64_t alir_baca_file(int64_t path, int64_t *buffer, "
-    "int64_t capacity) {\n"
-    "    FILE *file = fopen((const char *)(intptr_t)path, \"rb\");\n"
+    "int64_t capacity, int64_t array_size) {\n"
+    "    FILE *file;\n"
     "    int64_t count = 0;\n"
     "    int value;\n"
+    "    if (buffer == NULL || capacity < 0 || capacity > array_size) {\n"
+    "        return -1;\n"
+    "    }\n"
+    "    file = fopen((const char *)(intptr_t)path, \"rb\");\n"
     "    if (file == NULL) {\n"
     "        return -1;\n"
     "    }\n"
@@ -1200,11 +1290,90 @@ static const char *BACA_HELPER =
 
 static const char *TULIS_ARR_HELPER =
     "static void alir_tulis_arr(const int64_t *buffer, int64_t start, "
-    "int64_t length) {\n"
+    "int64_t length, int64_t capacity) {\n"
     "    int64_t i;\n"
+    "    if (buffer == NULL || start < 0 || length < 0 ||\n"
+    "        start > capacity || length > capacity - start) {\n"
+    "        fprintf(stderr, \"alir: tulis_arr out of range\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
     "    for (i = 0; i < length; i++) {\n"
     "        fputc((int)(unsigned char)buffer[start + i], stdout);\n"
     "    }\n"
+    "}\n\n";
+
+static const char *IDX_HELPER =
+    "static inline int64_t alir_idx(int64_t index, int64_t size) {\n"
+    "    if (index < 0 || index >= size) {\n"
+    "        fprintf(stderr, \"alir: index out of range\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    return index;\n"
+    "}\n\n";
+
+static const char *BYTE_TEKS_HELPER =
+    "static inline int64_t alir_byte_teks(const char *text, int64_t index) {\n"
+    "    size_t length;\n"
+    "    if (text == NULL) {\n"
+    "        fprintf(stderr, \"alir: byte_teks on null text\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    length = strlen(text);\n"
+    "    if (index < 0 || (uint64_t)index > (uint64_t)length) {\n"
+    "        fprintf(stderr, \"alir: byte_teks out of range\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    return (int64_t)(unsigned char)text[index];\n"
+    "}\n\n";
+
+static const char *ARITH_HELPER =
+    "static inline int64_t alir_addsub(int64_t a, int64_t op, int64_t b) {\n"
+    "    int64_t result;\n"
+    "    if (op == 0) {\n"
+    "        if (__builtin_add_overflow(a, b, &result)) {\n"
+    "            fprintf(stderr, \"alir: integer overflow\\n\");\n"
+    "            exit(1);\n"
+    "        }\n"
+    "        return result;\n"
+    "    }\n"
+    "    if (__builtin_sub_overflow(a, b, &result)) {\n"
+    "        fprintf(stderr, \"alir: integer overflow\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    return result;\n"
+    "}\n\n"
+    "static inline int64_t alir_muldivmod(int64_t a, int64_t op, int64_t b) {\n"
+    "    int64_t result;\n"
+    "    if (op == 0) {\n"
+    "        if (__builtin_mul_overflow(a, b, &result)) {\n"
+    "            fprintf(stderr, \"alir: integer overflow\\n\");\n"
+    "            exit(1);\n"
+    "        }\n"
+    "        return result;\n"
+    "    }\n"
+    "    if (b == 0) {\n"
+    "        if (op == 1) {\n"
+    "            fprintf(stderr, \"alir: division by zero\\n\");\n"
+    "        } else {\n"
+    "            fprintf(stderr, \"alir: modulo by zero\\n\");\n"
+    "        }\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    if (a == INT64_MIN && b == -1) {\n"
+    "        fprintf(stderr, \"alir: integer overflow\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    if (op == 1) {\n"
+    "        return a / b;\n"
+    "    }\n"
+    "    return a % b;\n"
+    "}\n\n"
+    "static inline int64_t alir_neg(int64_t value) {\n"
+    "    if (value == INT64_MIN) {\n"
+    "        fprintf(stderr, \"alir: integer overflow\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    return -value;\n"
     "}\n\n";
 
 static char *read_file(const char *path) {
@@ -1344,6 +1513,9 @@ int main(int argc, char **argv) {
                "#include <stdio.h>\n"
                "#include <stdlib.h>\n"
                "#include <string.h>\n\n");
+    buf_append(&output, IDX_HELPER);
+    buf_append(&output, BYTE_TEKS_HELPER);
+    buf_append(&output, ARITH_HELPER);
     if (codegen.uses_arg) {
         buf_append(&output, "static int alir_argc;\nstatic char **alir_argv;\n\n");
         buf_append(&output, ARG_HELPER);

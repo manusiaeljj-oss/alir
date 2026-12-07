@@ -1,0 +1,7 @@
+state a: int[5];
+state i: int = 0;
+selama (i < 5) {
+    a[i] = i * i;
+    i = i + 1;
+}
+cetak(a[0] + a[1] + a[2] + a[3] + a[4]);

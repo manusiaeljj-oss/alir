@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cc="${CC:-gcc}"
+
+"$here/build.sh" >/dev/null
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+failures=0
+count=0
+
+check_case() {
+    name="$1"
+    expected_exit="$2"
+    expected_out="$3"
+    expected_err="$4"
+    src="$tmp/$name.flow"
+    cat > "$src"
+    for compiler in alir-compiler stage0; do
+        count=$((count + 1))
+        if [ "$compiler" = stage0 ]; then
+            "$here/stage0" "$src" "$tmp/$name.$compiler.c" \
+                2>"$tmp/$name.$compiler.cerr" || {
+                echo "FAIL $name/$compiler: compile"
+                failures=$((failures + 1))
+                continue
+            }
+        else
+            "$here/alir-compiler" "$src" >"$tmp/$name.$compiler.c" \
+                2>"$tmp/$name.$compiler.cerr" || {
+                echo "FAIL $name/$compiler: compile"
+                failures=$((failures + 1))
+                continue
+            }
+        fi
+        if ! "$cc" -std=c11 -O2 -Wall -Wextra -Werror \
+            "$tmp/$name.$compiler.c" -o "$tmp/$name.$compiler" \
+            2>"$tmp/$name.$compiler.gcc"; then
+            echo "FAIL $name/$compiler: gcc rejected output"
+            cat "$tmp/$name.$compiler.gcc"
+            failures=$((failures + 1))
+            continue
+        fi
+        set +e
+        "$tmp/$name.$compiler" >"$tmp/$name.$compiler.out" \
+            2>"$tmp/$name.$compiler.err"
+        actual_exit=$?
+        set -e
+        actual_out="$(cat "$tmp/$name.$compiler.out")"
+        actual_err="$(cat "$tmp/$name.$compiler.err")"
+        if [ "$actual_exit" != "$expected_exit" ] ||
+           [ "$actual_out" != "$expected_out" ] ||
+           [ "$actual_err" != "$expected_err" ]; then
+            echo "FAIL $name/$compiler: exit=$actual_exit out=[$actual_out] err=[$actual_err]"
+            echo "     expected exit=$expected_exit out=[$expected_out] err=[$expected_err]"
+            failures=$((failures + 1))
+        else
+            echo "PASS $name/$compiler"
+        fi
+    done
+}
+
+check_case oob-runtime 1 "" "alir: index out of range" <<'EOF'
+state buf: int[4];
+state i: int = 4;
+buf[i] = 7;
+cetak(buf[i]);
+EOF
+
+check_case oob-constant 1 "" "alir: index out of range" <<'EOF'
+state buf: int[4];
+buf[4] = 7;
+EOF
+
+check_case oob-negative 1 "" "alir: index out of range" <<'EOF'
+state buf: int[4];
+state i: int = 0 - 1;
+cetak(buf[i]);
+EOF
+
+check_case byte-teks-oob 1 "" "alir: byte_teks out of range" <<'EOF'
+cetak(byte_teks("A", 5));
+EOF
+
+check_case tulis-arr-oob 1 "" "alir: tulis_arr out of range" <<'EOF'
+state buf: int[4];
+tulis_arr(buf, 2, 4);
+EOF
+
+check_case baca-file-capacity 0 "-1" "" <<'EOF'
+state buf: int[4];
+state n: int = baca_file("x", buf, 100);
+cetak(n);
+EOF
+
+check_case valid-in-bounds 0 $'0\n3\n6\n9\n66' "" <<'EOF'
+state buf: int[4];
+state i: int = 0;
+selama (i < 4) {
+    buf[i] = i * 3;
+    i = i + 1;
+}
+state j: int = 0;
+selama (j < 4) {
+    cetak(buf[j]);
+    j = j + 1;
+}
+cetak(byte_teks("ABC", 1));
+EOF
+
+if [ "$failures" -ne 0 ]; then
+    echo "$failures of $count M4 runs failed"
+    exit 1
+fi
+echo "all $count M4 runs passed"

@@ -1,0 +1,8 @@
+state n: int = 7;
+jika (n % 2 == 0) {
+    cetak_teks("genap");
+} selain jika (n < 0) {
+    cetak_teks("negatif");
+} selain {
+    cetak_teks("ganjil");
+}

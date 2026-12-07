@@ -1,15 +1,63 @@
-state src: int[262144];
-state out: int[1048576];
-state out_len: int;
-state pos: int;
+# Alir v0.2 compiler: parse the v0.2 subset and emit C.
+# Written in Alir v0.2; built by stage0.c.
+
+state src: int[1048576];
+state txt: int[2097152];
+state tkind: int[262144];
+state tval: int[262144];
+state toff: int[262144];
+state tlen: int[262144];
+state tcount: int;
+state tpos: int;
 state src_len: int;
-state failed: int;
+state text_len: int;
+state spos: int;
+
+state pre: int[1048576];
+state pre_len: int;
+state mb: int[1048576];
+state mb_len: int;
+
+state out: int[2097152];
+state out_len: int;
+
+state target: int;
+state uses_arg: int;
+state uses_baca: int;
+state uses_tulis: int;
+
+state last_name: int;
+state last_expr_name: int;
+state param_count: int;
+state params: int[64];
+state scan_depth: int;
+state more: int;
+
+state cap: int[2097152];
+state cap_top: int;
+state cap_depth: int;
+state cap_base: int[256];
+state cap_len: int[256];
+state cap_last_base: int;
+state cap_last_len: int;
+state op_base: int[32768];
+state op_len: int[32768];
+state op_code: int[32768];
+
+# v0.1 pipeline compatibility
+state pos: int;
 state start: int;
 state stage_count: int;
 state ops: int[512];
 state args: int[512];
+state failed: int;
 state status: int;
 state i: int;
+
+# Token kinds:
+# 0 EOF 1 INT 2 STR 3 IDENT 4 + 5 - 6 * 7 / 8 % 9 < 10 > 11 <= 12 >=
+# 13 == 14 != 15 && 16 || 17 ! 18 ( 19 ) 20 { 21 } 22 [ 23 ] 24 , 25 ;
+# 26 : 27 = 28 -> 29 fungsi 30 state 31 int 32 jika 33 selain 34 selama 35 kembali
 
 fungsi emit_char(c: int) -> int {
     out[out_len] = c;
@@ -217,36 +265,1209 @@ fungsi parse_stages() -> int {
     kembali 0;
 }
 
-src_len = baca_file(arg(1), src, 262144);
+fungsi compile_pipeline() -> int {
+    pos = 0;
+    out_len = 0;
+    status = parse_stages();
+    jika (status != 0) {
+        tulis_galat("compiler: invalid pipeline input\n");
+        keluar(1);
+    }
+    emit_text("#include <stdio.h>\n");
+    emit_text("int main(void) {\n");
+    emit_text("    printf(\"%lld\\n\", (long long)(");
+    i = 0;
+    selama (i < stage_count) {
+        emit_char(40);
+        i = i + 1;
+    }
+    emit_int(start);
+    i = 0;
+    selama (i < stage_count) {
+        emit_char(32);
+        emit_op(ops[i]);
+        emit_char(32);
+        emit_int(args[i]);
+        emit_char(41);
+        i = i + 1;
+    }
+    emit_text("));\n    return 0;\n}\n");
+    kembali 0;
+}
+
+fungsi is_pipeline() -> int {
+    state k: int;
+    k = 0;
+    selama (k < src_len && (src[k] == 32 || src[k] == 9 || src[k] == 10 || src[k] == 13)) {
+        k = k + 1;
+    }
+    jika (k >= src_len) {
+        kembali 0;
+    }
+    jika (is_digit(src[k])) {
+        kembali 1;
+    }
+    jika (src[k] == 45 && k + 1 < src_len && is_digit(src[k + 1])) {
+        kembali 1;
+    }
+    kembali 0;
+}
+
+fungsi fail(message: int) -> int {
+    tulis_galat(message);
+    keluar(1);
+    kembali 0;
+}
+
+fungsi is_letter(c: int) -> int {
+    jika (c >= 97 && c <= 122) {
+        kembali 1;
+    }
+    jika (c >= 65 && c <= 90) {
+        kembali 1;
+    }
+    jika (c == 95) {
+        kembali 1;
+    }
+    kembali 0;
+}
+
+fungsi is_digit(c: int) -> int {
+    jika (c >= 48 && c <= 57) {
+        kembali 1;
+    }
+    kembali 0;
+}
+
+fungsi push_tok(kind: int, value: int, off: int, length: int) -> int {
+    tkind[tcount] = kind;
+    tval[tcount] = value;
+    toff[tcount] = off;
+    tlen[tcount] = length;
+    tcount = tcount + 1;
+    kembali 0;
+}
+
+fungsi text_eq(off: int, length: int, literal: int) -> int {
+    state k: int;
+    state c: int;
+    k = 0;
+    selama (1) {
+        c = byte_teks(literal, k);
+        jika (c == 0) {
+            jika (k == length) {
+                kembali 1;
+            } selain {
+                kembali 0;
+            }
+        }
+        jika (k >= length) {
+            kembali 0;
+        }
+        jika (txt[off + k] != c) {
+            kembali 0;
+        }
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi kw_kind(off: int, length: int) -> int {
+    jika (text_eq(off, length, "fungsi")) {
+        kembali 29;
+    }
+    jika (text_eq(off, length, "state")) {
+        kembali 30;
+    }
+    jika (text_eq(off, length, "int")) {
+        kembali 31;
+    }
+    jika (text_eq(off, length, "jika")) {
+        kembali 32;
+    }
+    jika (text_eq(off, length, "selain")) {
+        kembali 33;
+    }
+    jika (text_eq(off, length, "selama")) {
+        kembali 34;
+    }
+    jika (text_eq(off, length, "kembali")) {
+        kembali 35;
+    }
+    kembali 3;
+}
+
+fungsi lex_string() -> int {
+    state c: int;
+    state off: int;
+    spos = spos + 1;
+    off = text_len;
+    selama (1) {
+        jika (spos >= src_len) {
+            fail("compiler: unterminated string\n");
+        }
+        c = src[spos];
+        spos = spos + 1;
+        jika (c == 34) {
+            push_tok(2, 0, off, text_len - off);
+            kembali 0;
+        }
+        jika (c == 10 || c == 13) {
+            fail("compiler: newline inside string\n");
+        }
+        jika (c == 92) {
+            jika (spos >= src_len) {
+                fail("compiler: unterminated string\n");
+            }
+            c = src[spos];
+            spos = spos + 1;
+            jika (c == 110) {
+                c = 10;
+            } selain jika (c == 114) {
+                c = 13;
+            } selain jika (c == 116) {
+                c = 9;
+            } selain jika (c == 92) {
+                c = 92;
+            } selain jika (c == 34) {
+                c = 34;
+            } selain {
+                fail("compiler: bad string escape\n");
+            }
+        }
+        txt[text_len] = c;
+        text_len = text_len + 1;
+    }
+    kembali 0;
+}
+
+fungsi lex_all() -> int {
+    state c: int;
+    state off: int;
+    state val: int;
+    tcount = 0;
+    tpos = 0;
+    text_len = 0;
+    spos = 0;
+    selama (spos < src_len) {
+        c = src[spos];
+        jika (c == 32 || c == 9 || c == 13 || c == 10) {
+            spos = spos + 1;
+        } selain jika (c == 35) {
+            selama (spos < src_len && src[spos] != 10) {
+                spos = spos + 1;
+            }
+        } selain jika (is_digit(c)) {
+            val = 0;
+            selama (spos < src_len && is_digit(src[spos])) {
+                val = val * 10 + (src[spos] - 48);
+                spos = spos + 1;
+            }
+            push_tok(1, val, 0, 0);
+        } selain jika (is_letter(c)) {
+            off = text_len;
+            selama (spos < src_len && (is_letter(src[spos]) || is_digit(src[spos]))) {
+                txt[text_len] = src[spos];
+                text_len = text_len + 1;
+                spos = spos + 1;
+            }
+            push_tok(kw_kind(off, text_len - off), 0, off, text_len - off);
+        } selain jika (c == 34) {
+            lex_string();
+        } selain {
+            spos = spos + 1;
+            jika (c == 43) {
+                push_tok(4, 0, 0, 0);
+            } selain jika (c == 45) {
+                jika (spos < src_len && src[spos] == 62) {
+                    spos = spos + 1;
+                    push_tok(28, 0, 0, 0);
+                } selain {
+                    push_tok(5, 0, 0, 0);
+                }
+            } selain jika (c == 42) {
+                push_tok(6, 0, 0, 0);
+            } selain jika (c == 47) {
+                push_tok(7, 0, 0, 0);
+            } selain jika (c == 37) {
+                push_tok(8, 0, 0, 0);
+            } selain jika (c == 40) {
+                push_tok(18, 0, 0, 0);
+            } selain jika (c == 41) {
+                push_tok(19, 0, 0, 0);
+            } selain jika (c == 123) {
+                push_tok(20, 0, 0, 0);
+            } selain jika (c == 125) {
+                push_tok(21, 0, 0, 0);
+            } selain jika (c == 91) {
+                push_tok(22, 0, 0, 0);
+            } selain jika (c == 93) {
+                push_tok(23, 0, 0, 0);
+            } selain jika (c == 44) {
+                push_tok(24, 0, 0, 0);
+            } selain jika (c == 59) {
+                push_tok(25, 0, 0, 0);
+            } selain jika (c == 58) {
+                push_tok(26, 0, 0, 0);
+            } selain jika (c == 61) {
+                jika (spos < src_len && src[spos] == 61) {
+                    spos = spos + 1;
+                    push_tok(13, 0, 0, 0);
+                } selain {
+                    push_tok(27, 0, 0, 0);
+                }
+            } selain jika (c == 33) {
+                jika (spos < src_len && src[spos] == 61) {
+                    spos = spos + 1;
+                    push_tok(14, 0, 0, 0);
+                } selain {
+                    push_tok(17, 0, 0, 0);
+                }
+            } selain jika (c == 60) {
+                jika (spos < src_len && src[spos] == 61) {
+                    spos = spos + 1;
+                    push_tok(11, 0, 0, 0);
+                } selain {
+                    push_tok(9, 0, 0, 0);
+                }
+            } selain jika (c == 62) {
+                jika (spos < src_len && src[spos] == 61) {
+                    spos = spos + 1;
+                    push_tok(12, 0, 0, 0);
+                } selain {
+                    push_tok(10, 0, 0, 0);
+                }
+            } selain jika (c == 38) {
+                jika (spos < src_len && src[spos] == 38) {
+                    spos = spos + 1;
+                    push_tok(15, 0, 0, 0);
+                } selain {
+                    fail("compiler: expected &&\n");
+                }
+            } selain jika (c == 124) {
+                jika (spos < src_len && src[spos] == 124) {
+                    spos = spos + 1;
+                    push_tok(16, 0, 0, 0);
+                } selain {
+                    fail("compiler: expected ||\n");
+                }
+            } selain {
+                fail("compiler: unexpected character\n");
+            }
+        }
+    }
+    push_tok(0, 0, 0, 0);
+    kembali 0;
+}
+
+fungsi outc(c: int) -> int {
+    state idx: int;
+    jika (cap_depth > 0) {
+        idx = cap_base[cap_depth - 1] + cap_len[cap_depth - 1];
+        jika (idx >= cap_base[cap_depth - 1] + 8192) {
+            fail("compiler: expression too large\n");
+        }
+        cap[idx] = c;
+        cap_len[cap_depth - 1] = cap_len[cap_depth - 1] + 1;
+    } selain jika (target == 0) {
+        pre[pre_len] = c;
+        pre_len = pre_len + 1;
+    } selain {
+        mb[mb_len] = c;
+        mb_len = mb_len + 1;
+    }
+    kembali 0;
+}
+
+fungsi cap_push() -> int {
+    jika (cap_depth >= 256) {
+        fail("compiler: expression too deeply nested\n");
+    }
+    cap_base[cap_depth] = cap_top;
+    cap_len[cap_depth] = 0;
+    cap_top = cap_top + 8192;
+    jika (cap_top > 2097152) {
+        fail("compiler: expression too large\n");
+    }
+    cap_depth = cap_depth + 1;
+    kembali 0;
+}
+
+fungsi cap_pop() -> int {
+    cap_depth = cap_depth - 1;
+    cap_last_base = cap_base[cap_depth];
+    cap_last_len = cap_len[cap_depth];
+    kembali 0;
+}
+
+fungsi cap_emit(base: int, length: int) -> int {
+    state k: int;
+    k = 0;
+    selama (k < length) {
+        outc(cap[base + k]);
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi oadd(c: int) -> int {
+    out[out_len] = c;
+    out_len = out_len + 1;
+    kembali 0;
+}
+
+fungsi outs(s: int) -> int {
+    state k: int;
+    state c: int;
+    k = 0;
+    selama (1) {
+        c = byte_teks(s, k);
+        jika (c == 0) {
+            kembali 0;
+        }
+        outc(c);
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi oadds(s: int) -> int {
+    state k: int;
+    state c: int;
+    k = 0;
+    selama (1) {
+        c = byte_teks(s, k);
+        jika (c == 0) {
+            kembali 0;
+        }
+        oadd(c);
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi outn(value: int) -> int {
+    state d: int[32];
+    state cnt: int;
+    state neg: int;
+    neg = 0;
+    jika (value < 0) {
+        neg = 1;
+        value = 0 - value;
+    }
+    cnt = 0;
+    jika (value == 0) {
+        d[0] = 48;
+        cnt = 1;
+    }
+    selama (value > 0) {
+        d[cnt] = 48 + (value % 10);
+        cnt = cnt + 1;
+        value = value / 10;
+    }
+    jika (neg == 1) {
+        outc(45);
+    }
+    selama (cnt > 0) {
+        cnt = cnt - 1;
+        outc(d[cnt]);
+    }
+    outs("LL");
+    kembali 0;
+}
+
+fungsi outnum(value: int) -> int {
+    state d: int[32];
+    state cnt: int;
+    cnt = 0;
+    jika (value == 0) {
+        outc(48);
+        kembali 0;
+    }
+    selama (value > 0) {
+        d[cnt] = 48 + (value % 10);
+        cnt = cnt + 1;
+        value = value / 10;
+    }
+    selama (cnt > 0) {
+        cnt = cnt - 1;
+        outc(d[cnt]);
+    }
+    kembali 0;
+}
+
+fungsi outtok(idx: int) -> int {
+    state k: int;
+    outc(117);
+    outc(95);
+    k = 0;
+    selama (k < tlen[idx]) {
+        outc(txt[toff[idx] + k]);
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi emit_string_at(idx: int) -> int {
+    state k: int;
+    state c: int;
+    outs("((int64_t)(intptr_t)\"");
+    k = 0;
+    selama (k < tlen[idx]) {
+        c = txt[toff[idx] + k];
+        jika (c == 34) {
+            outs("\\\"");
+        } selain jika (c == 92) {
+            outs("\\\\");
+        } selain jika (c == 10) {
+            outs("\\n");
+        } selain jika (c == 13) {
+            outs("\\r");
+        } selain jika (c == 9) {
+            outs("\\t");
+        } selain {
+            outc(c);
+        }
+        k = k + 1;
+    }
+    outs("\")");
+    kembali 0;
+}
+
+fungsi is_name(idx: int, literal: int) -> int {
+    state k: int;
+    state c: int;
+    k = 0;
+    selama (1) {
+        c = byte_teks(literal, k);
+        jika (c == 0) {
+            jika (k == tlen[idx]) {
+                kembali 1;
+            } selain {
+                kembali 0;
+            }
+        }
+        jika (k >= tlen[idx]) {
+            kembali 0;
+        }
+        jika (txt[toff[idx] + k] != c) {
+            kembali 0;
+        }
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi advance() -> int {
+    state k: int;
+    k = tkind[tpos];
+    tpos = tpos + 1;
+    kembali k;
+}
+
+fungsi expect(kind: int) -> int {
+    jika (tkind[tpos] != kind) {
+        fail("compiler: syntax error\n");
+    }
+    tpos = tpos + 1;
+    kembali 0;
+}
+
+fungsi emit_call(idx: int) -> int {
+    state arr_name: int;
+    jika (is_name(idx, "cetak")) {
+        outs("printf(\"%lld\\n\", (long long)(");
+        emit_expr();
+        expect(19);
+        outs("))");
+        kembali 0;
+    }
+    jika (is_name(idx, "cetak_teks")) {
+        outs("printf(\"%s\\n\", (const char *)(intptr_t)(");
+        emit_expr();
+        expect(19);
+        outs("))");
+        kembali 0;
+    }
+    jika (is_name(idx, "tulis_teks")) {
+        outs("fputs((const char *)(intptr_t)(");
+        emit_expr();
+        expect(19);
+        outs("), stdout)");
+        kembali 0;
+    }
+    jika (is_name(idx, "tulis_galat")) {
+        outs("fputs((const char *)(intptr_t)(");
+        emit_expr();
+        expect(19);
+        outs("), stderr)");
+        kembali 0;
+    }
+    jika (is_name(idx, "tulis_byte")) {
+        outs("fputc((int)(");
+        emit_expr();
+        expect(19);
+        outs("), stdout)");
+        kembali 0;
+    }
+    jika (is_name(idx, "panjang")) {
+        outs("(int64_t)strlen((const char *)(intptr_t)(");
+        emit_expr();
+        expect(19);
+        outs("))");
+        kembali 0;
+    }
+    jika (is_name(idx, "byte_teks")) {
+        outs("alir_byte_teks((const char *)(intptr_t)(");
+        emit_expr();
+        expect(24);
+        outs("), (int64_t)(");
+        emit_expr();
+        expect(19);
+        outs("))");
+        kembali 0;
+    }
+    jika (is_name(idx, "keluar")) {
+        outs("exit((int)(");
+        emit_expr();
+        expect(19);
+        outs("))");
+        kembali 0;
+    }
+    jika (is_name(idx, "argc")) {
+        uses_arg = 1;
+        outs("alir_argc");
+        expect(19);
+        kembali 0;
+    }
+    jika (is_name(idx, "arg")) {
+        uses_arg = 1;
+        outs("alir_arg((int64_t)(");
+        emit_expr();
+        expect(19);
+        outs("))");
+        kembali 0;
+    }
+    jika (is_name(idx, "baca_file")) {
+        uses_baca = 1;
+        outs("alir_baca_file(");
+        emit_expr();
+        expect(24);
+        outs(", ");
+        emit_expr();
+        arr_name = last_expr_name;
+        jika (arr_name < 0) {
+            fail("compiler: baca_file needs an array name\n");
+        }
+        expect(24);
+        outs(", ");
+        emit_expr();
+        outs(", (int64_t)(sizeof(");
+        outtok(arr_name);
+        outs(")/sizeof(");
+        outtok(arr_name);
+        outs("[0]))");
+        expect(19);
+        outs(")");
+        kembali 0;
+    }
+    jika (is_name(idx, "tulis_arr")) {
+        uses_tulis = 1;
+        outs("alir_tulis_arr(");
+        emit_expr();
+        arr_name = last_expr_name;
+        jika (arr_name < 0) {
+            fail("compiler: tulis_arr needs an array name\n");
+        }
+        expect(24);
+        outs(", ");
+        emit_expr();
+        expect(24);
+        outs(", ");
+        emit_expr();
+        outs(", (int64_t)(sizeof(");
+        outtok(arr_name);
+        outs(")/sizeof(");
+        outtok(arr_name);
+        outs("[0]))");
+        expect(19);
+        outs(")");
+        kembali 0;
+    }
+    outtok(idx);
+    outc(40);
+    jika (tkind[tpos] != 19) {
+        emit_expr();
+        selama (tkind[tpos] == 24) {
+            advance();
+            outs(", ");
+            emit_expr();
+        }
+    }
+    expect(19);
+    outc(41);
+    kembali 0;
+}
+
+fungsi emit_primary() -> int {
+    state k: int;
+    state idx: int;
+    last_expr_name = 0 - 1;
+    k = tkind[tpos];
+    jika (k == 1) {
+        outn(tval[tpos]);
+        advance();
+        kembali 0;
+    }
+    jika (k == 2) {
+        emit_string_at(tpos);
+        advance();
+        kembali 0;
+    }
+    jika (k == 3) {
+        idx = tpos;
+        last_expr_name = idx;
+        advance();
+        jika (tkind[tpos] == 18) {
+            advance();
+            emit_call(idx);
+            last_expr_name = 0 - 1;
+            kembali 0;
+        }
+        outtok(idx);
+        kembali 0;
+    }
+    jika (k == 18) {
+        advance();
+        outc(40);
+        emit_expr();
+        expect(19);
+        outc(41);
+        last_expr_name = 0 - 1;
+        kembali 0;
+    }
+    fail("compiler: expected expression\n");
+    kembali 0;
+}
+
+fungsi emit_postfix() -> int {
+    state name_idx: int;
+    emit_primary();
+    name_idx = last_expr_name;
+    selama (tkind[tpos] == 22) {
+        jika (name_idx < 0) {
+            fail("compiler: only a variable can be indexed\n");
+        }
+        advance();
+        outs("[alir_idx((int64_t)(");
+        emit_expr();
+        expect(23);
+        outs("), (int64_t)(sizeof(");
+        outtok(name_idx);
+        outs(")/sizeof(");
+        outtok(name_idx);
+        outs("[0])))]");
+    }
+    kembali 0;
+}
+
+fungsi emit_unary() -> int {
+    state k: int;
+    k = tkind[tpos];
+    jika (k == 5 || k == 17) {
+        advance();
+        jika (k == 5) {
+            outs("alir_neg(");
+            emit_unary();
+            outc(41);
+        } selain {
+            outc(40);
+            outc(33);
+            emit_unary();
+            outc(41);
+        }
+        kembali 0;
+    }
+    emit_postfix();
+    kembali 0;
+}
+
+fungsi emit_mul() -> int {
+    state count: int;
+    state op: int;
+    state k: int;
+    state level: int;
+    level = cap_depth;
+    count = 0;
+    cap_push();
+    emit_unary();
+    cap_pop();
+    op_base[level * 128] = cap_last_base;
+    op_len[level * 128] = cap_last_len;
+    selama (tkind[tpos] == 6 || tkind[tpos] == 7 || tkind[tpos] == 8) {
+        op = 0;
+        jika (tkind[tpos] == 7) {
+            op = 1;
+        } selain jika (tkind[tpos] == 8) {
+            op = 2;
+        }
+        op_code[level * 128 + count] = op;
+        count = count + 1;
+        jika (count >= 127) {
+            fail("compiler: expression too complex\n");
+        }
+        advance();
+        cap_push();
+        emit_unary();
+        cap_pop();
+        op_base[level * 128 + count] = cap_last_base;
+        op_len[level * 128 + count] = cap_last_len;
+    }
+    jika (count == 0) {
+        cap_emit(op_base[level * 128], op_len[level * 128]);
+        kembali 0;
+    }
+    k = 0;
+    selama (k < count) {
+        outs("alir_muldivmod(");
+        k = k + 1;
+    }
+    cap_emit(op_base[level * 128], op_len[level * 128]);
+    k = 0;
+    selama (k < count) {
+        outs(", (int64_t)");
+        outnum(op_code[level * 128 + k]);
+        outs(", ");
+        cap_emit(op_base[level * 128 + k + 1], op_len[level * 128 + k + 1]);
+        outs(")");
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi emit_add() -> int {
+    state count: int;
+    state op: int;
+    state k: int;
+    state level: int;
+    level = cap_depth;
+    count = 0;
+    cap_push();
+    emit_mul();
+    cap_pop();
+    op_base[level * 128] = cap_last_base;
+    op_len[level * 128] = cap_last_len;
+    selama (tkind[tpos] == 4 || tkind[tpos] == 5) {
+        op = 0;
+        jika (tkind[tpos] == 5) {
+            op = 1;
+        }
+        op_code[level * 128 + count] = op;
+        count = count + 1;
+        jika (count >= 127) {
+            fail("compiler: expression too complex\n");
+        }
+        advance();
+        cap_push();
+        emit_mul();
+        cap_pop();
+        op_base[level * 128 + count] = cap_last_base;
+        op_len[level * 128 + count] = cap_last_len;
+    }
+    jika (count == 0) {
+        cap_emit(op_base[level * 128], op_len[level * 128]);
+        kembali 0;
+    }
+    k = 0;
+    selama (k < count) {
+        outs("alir_addsub(");
+        k = k + 1;
+    }
+    cap_emit(op_base[level * 128], op_len[level * 128]);
+    k = 0;
+    selama (k < count) {
+        outs(", (int64_t)");
+        outnum(op_code[level * 128 + k]);
+        outs(", ");
+        cap_emit(op_base[level * 128 + k + 1], op_len[level * 128 + k + 1]);
+        outs(")");
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi emit_rel() -> int {
+    outc(40);
+    emit_add();
+    selama (tkind[tpos] == 9 || tkind[tpos] == 10 || tkind[tpos] == 11 || tkind[tpos] == 12) {
+        jika (tkind[tpos] == 9) {
+            advance();
+            outs(" < ");
+        } selain jika (tkind[tpos] == 10) {
+            advance();
+            outs(" > ");
+        } selain jika (tkind[tpos] == 11) {
+            advance();
+            outs(" <= ");
+        } selain {
+            advance();
+            outs(" >= ");
+        }
+        emit_add();
+    }
+    outc(41);
+    kembali 0;
+}
+
+fungsi emit_eq() -> int {
+    outc(40);
+    emit_rel();
+    selama (tkind[tpos] == 13 || tkind[tpos] == 14) {
+        jika (tkind[tpos] == 13) {
+            advance();
+            outs(" == ");
+        } selain {
+            advance();
+            outs(" != ");
+        }
+        emit_rel();
+    }
+    outc(41);
+    kembali 0;
+}
+
+fungsi emit_and() -> int {
+    outc(40);
+    emit_eq();
+    selama (tkind[tpos] == 15) {
+        advance();
+        outs(" && ");
+        emit_eq();
+    }
+    outc(41);
+    kembali 0;
+}
+
+fungsi emit_or() -> int {
+    outc(40);
+    emit_and();
+    selama (tkind[tpos] == 16) {
+        advance();
+        outs(" || ");
+        emit_and();
+    }
+    outc(41);
+    kembali 0;
+}
+
+fungsi emit_expr() -> int {
+    emit_or();
+    jika (cap_depth == 0) {
+        cap_top = 0;
+    }
+    kembali 0;
+}
+
+fungsi emit_stmt() -> int {
+    state k: int;
+    k = tkind[tpos];
+    jika (k == 30) {
+        emit_state_decl(0);
+        kembali 0;
+    }
+    jika (k == 32) {
+        emit_if();
+        kembali 0;
+    }
+    jika (k == 34) {
+        emit_while();
+        kembali 0;
+    }
+    jika (k == 35) {
+        advance();
+        outs("return ");
+        emit_expr();
+        expect(25);
+        outs(";\n");
+        kembali 0;
+    }
+    outs("(void)(");
+    emit_expr();
+    jika (tkind[tpos] == 27) {
+        advance();
+        outs(" = ");
+        emit_expr();
+    }
+    expect(25);
+    outs(");\n");
+    kembali 0;
+}
+
+fungsi emit_block_body() -> int {
+    expect(20);
+    selama (tkind[tpos] != 21 && tkind[tpos] != 0) {
+        emit_stmt();
+    }
+    expect(21);
+    kembali 0;
+}
+
+fungsi emit_if() -> int {
+    advance();
+    expect(18);
+    outs("if (");
+    emit_expr();
+    expect(19);
+    outs(") {\n");
+    emit_block_body();
+    outs("}");
+    jika (tkind[tpos] == 33) {
+        advance();
+        jika (tkind[tpos] == 32) {
+            outs(" else ");
+            emit_if();
+        } selain {
+            outs(" else {\n");
+            emit_block_body();
+            outs("}");
+        }
+    }
+    outs("\n");
+    kembali 0;
+}
+
+fungsi emit_while() -> int {
+    advance();
+    expect(18);
+    outs("while (");
+    emit_expr();
+    expect(19);
+    outs(") {\n");
+    emit_block_body();
+    outs("}\n");
+    kembali 0;
+}
+
+fungsi emit_state_decl(top: int) -> int {
+    state name_idx: int;
+    advance();
+    name_idx = tpos;
+    expect(3);
+    expect(26);
+    expect(31);
+    outs("int64_t ");
+    outtok(name_idx);
+    jika (tkind[tpos] == 22) {
+        advance();
+        outs("[");
+        jika (tkind[tpos] == 1) {
+            outn(tval[tpos]);
+            advance();
+        } selain {
+            fail("compiler: expected array size\n");
+        }
+        outs("]");
+        expect(23);
+    }
+    outs(";\n");
+    jika (tkind[tpos] == 27) {
+        jika (top == 1) {
+            last_name = name_idx;
+            kembali 1;
+        }
+        advance();
+        outtok(name_idx);
+        outs(" = ");
+        emit_expr();
+        expect(25);
+        outs(";\n");
+        kembali 0;
+    }
+    expect(25);
+    kembali 0;
+}
+
+fungsi emit_top_state() -> int {
+    state has_init: int;
+    target = 0;
+    has_init = emit_state_decl(1);
+    jika (has_init == 1) {
+        target = 1;
+        advance();
+        outtok(last_name);
+        outs(" = ");
+        emit_expr();
+        expect(25);
+        outs(";\n");
+    }
+    kembali 0;
+}
+
+fungsi parse_signature(mode: int) -> int {
+    state name_idx: int;
+    state p_idx: int;
+    advance();
+    name_idx = tpos;
+    expect(3);
+    outs("int64_t ");
+    outtok(name_idx);
+    outs("(");
+    expect(18);
+    param_count = 0;
+    jika (tkind[tpos] == 19) {
+        outs("void");
+    } selain {
+        more = 1;
+        selama (more == 1) {
+            p_idx = tpos;
+            expect(3);
+            jika (tkind[tpos] == 26) {
+                advance();
+                expect(31);
+            }
+            params[param_count] = p_idx;
+            param_count = param_count + 1;
+            outs("int64_t ");
+            outtok(p_idx);
+            jika (tkind[tpos] == 24) {
+                advance();
+                outs(", ");
+            } selain {
+                more = 0;
+            }
+        }
+    }
+    expect(19);
+    jika (tkind[tpos] == 28) {
+        advance();
+        expect(31);
+    }
+    outs(")");
+    jika (mode == 1) {
+        outs(";\n");
+    } selain {
+        outs(" {\n");
+    }
+    kembali 0;
+}
+
+fungsi emit_function() -> int {
+    state k: int;
+    target = 0;
+    parse_signature(0);
+    k = 0;
+    selama (k < param_count) {
+        outs("    (void)");
+        outtok(params[k]);
+        outs(";\n");
+        k = k + 1;
+    }
+    emit_block_body();
+    outs("    return 0;\n}\n\n");
+    kembali 0;
+}
+
+fungsi scan_prototypes() -> int {
+    target = 0;
+    tpos = 0;
+    scan_depth = 0;
+    selama (tkind[tpos] != 0) {
+        jika (scan_depth == 0 && tkind[tpos] == 29) {
+            parse_signature(1);
+        } selain jika (tkind[tpos] == 20) {
+            scan_depth = scan_depth + 1;
+            tpos = tpos + 1;
+        } selain jika (tkind[tpos] == 21) {
+            scan_depth = scan_depth - 1;
+            tpos = tpos + 1;
+        } selain {
+            tpos = tpos + 1;
+        }
+    }
+    kembali 0;
+}
+
+fungsi emit_program() -> int {
+    tpos = 0;
+    selama (tkind[tpos] != 0) {
+        jika (tkind[tpos] == 29) {
+            emit_function();
+        } selain jika (tkind[tpos] == 30) {
+            emit_top_state();
+        } selain {
+            target = 1;
+            emit_stmt();
+        }
+    }
+    kembali 0;
+}
+
+fungsi copy_pre() -> int {
+    state k: int;
+    k = 0;
+    selama (k < pre_len) {
+        out[out_len] = pre[k];
+        out_len = out_len + 1;
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi copy_mb() -> int {
+    state k: int;
+    k = 0;
+    selama (k < mb_len) {
+        out[out_len] = mb[k];
+        out_len = out_len + 1;
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi assemble() -> int {
+    out_len = 0;
+    oadds("#include <inttypes.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n");
+    oadds("static inline int64_t alir_idx(int64_t index, int64_t size) {\n    if (index < 0 || index >= size) {\n        fprintf(stderr, \"alir: index out of range\\n\");\n        exit(1);\n    }\n    return index;\n}\n\n");
+    oadds("static inline int64_t alir_byte_teks(const char *text, int64_t index) {\n    size_t length;\n    if (text == NULL) {\n        fprintf(stderr, \"alir: byte_teks on null text\\n\");\n        exit(1);\n    }\n    length = strlen(text);\n    if (index < 0 || (uint64_t)index > (uint64_t)length) {\n        fprintf(stderr, \"alir: byte_teks out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)(unsigned char)text[index];\n}\n\n");
+    oadds("static inline int64_t alir_addsub(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_add_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (__builtin_sub_overflow(a, b, &result)) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    return result;\n}\n\n");
+    oadds("static inline int64_t alir_muldivmod(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_mul_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (b == 0) {\n        if (op == 1) {\n            fprintf(stderr, \"alir: division by zero\\n\");\n        } else {\n            fprintf(stderr, \"alir: modulo by zero\\n\");\n        }\n        exit(1);\n    }\n    if (a == INT64_MIN && b == -1) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    if (op == 1) {\n        return a / b;\n    }\n    return a % b;\n}\n\n");
+    oadds("static inline int64_t alir_neg(int64_t value) {\n    if (value == INT64_MIN) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    return -value;\n}\n\n");
+    jika (uses_arg == 1) {
+        oadds("static int alir_argc;\nstatic char **alir_argv;\n\n");
+        oadds("static int64_t alir_arg(int64_t index) {\n    if (index < 0 || index >= (int64_t)alir_argc) {\n        return (int64_t)(intptr_t)\"\";\n    }\n    return (int64_t)(intptr_t)alir_argv[index];\n}\n\n");
+    }
+    jika (uses_baca == 1) {
+        oadds("static int64_t alir_baca_file(int64_t path, int64_t *buffer, int64_t capacity, int64_t array_size) {\n    FILE *file;\n    int64_t count = 0;\n    int value;\n    if (buffer == NULL || capacity < 0 || capacity > array_size) {\n        return -1;\n    }\n    file = fopen((const char *)(intptr_t)path, \"rb\");\n    if (file == NULL) {\n        return -1;\n    }\n    while ((value = fgetc(file)) != EOF) {\n        if (count >= capacity) {\n            fclose(file);\n            return -1;\n        }\n        buffer[count] = (int64_t)(unsigned char)value;\n        count++;\n    }\n    fclose(file);\n    return count;\n}\n\n");
+    }
+    jika (uses_tulis == 1) {
+        oadds("static void alir_tulis_arr(const int64_t *buffer, int64_t start, int64_t length, int64_t capacity) {\n    int64_t i;\n    if (buffer == NULL || start < 0 || length < 0 || start > capacity || length > capacity - start) {\n        fprintf(stderr, \"alir: tulis_arr out of range\\n\");\n        exit(1);\n    }\n    for (i = 0; i < length; i++) {\n        fputc((int)(unsigned char)buffer[start + i], stdout);\n    }\n}\n\n");
+    }
+    copy_pre();
+    oadds("int main(int argc, char **argv) {\n    (void)argc;\n    (void)argv;\n");
+    jika (uses_arg == 1) {
+        oadds("    alir_argc = argc;\n    alir_argv = argv;\n");
+    }
+    copy_mb();
+    oadds("    return 0;\n}\n");
+    kembali 0;
+}
+
+src_len = baca_file(arg(1), src, 1048576);
 jika (src_len < 0) {
     tulis_galat("compiler: cannot read input file\n");
     keluar(1);
 }
-pos = 0;
-out_len = 0;
-status = parse_stages();
-jika (status != 0) {
-    tulis_galat("compiler: invalid pipeline input\n");
-    keluar(1);
+jika (is_pipeline() == 1) {
+    compile_pipeline();
+    tulis_arr(out, 0, out_len);
+    keluar(0);
 }
-emit_text("#include <stdio.h>\n");
-emit_text("int main(void) {\n");
-emit_text("    printf(\"%lld\\n\", (long long)(");
-i = 0;
-selama (i < stage_count) {
-    emit_char(40);
-    i = i + 1;
-}
-emit_int(start);
-i = 0;
-selama (i < stage_count) {
-    emit_char(32);
-    emit_op(ops[i]);
-    emit_char(32);
-    emit_int(args[i]);
-    emit_char(41);
-    i = i + 1;
-}
-emit_text("));\n    return 0;\n}\n");
+uses_arg = 0;
+uses_baca = 0;
+uses_tulis = 0;
+lex_all();
+scan_prototypes();
+emit_program();
+assemble();
 tulis_arr(out, 0, out_len);
 keluar(0);
