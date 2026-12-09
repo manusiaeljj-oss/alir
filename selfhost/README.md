@@ -62,9 +62,9 @@ stages and `cetak`:
 
 `test-v02.sh` compiles every `examples/v02/*.flow` with both `alir-compiler`
 and `stage0`, builds both outputs with `-Werror`, runs them, and checks that
-their stdout matches and equals the `.expected` file. `test-m4.sh` compiles
-out-of-bounds and valid programs with both compilers and checks exit status,
-stdout, and stderr. `test-arith.sh` does the same for integer overflow,
+their stdout matches and equals the `.expected` file. `test-m4.sh` checks
+runtime bounds failures, compile-time rejection of constant out-of-range
+indices, and valid programs with both compilers (exit status, stdout, stderr). `test-arith.sh` does the same for integer overflow,
 division/modulo by zero, `INT64_MIN`, and valid arithmetic.
 `test-standalone.sh` copies only `compiler.alir`, `compiler.c`, and the
 examples into a temp tree, builds with GCC, verifies the compiler reproduces
@@ -80,6 +80,9 @@ checks with no `stage0.c` or JavaScript present.
 - M4: generated code checks every array index at runtime (`alir_idx`), plus
   `byte_teks`, `tulis_arr`, and `baca_file` capacity. Out-of-range access exits
   with a clear error instead of corrupting memory.
+- M4 static bounds: a literal index (including a negated literal) that is
+  outside a known array size is rejected during compilation in both compilers.
+  Dynamic indices keep the runtime check.
 - M4 arithmetic: `+`, `-`, `*`, `/`, `%`, and unary `-` go through checked
   helpers (`alir_addsub`, `alir_muldivmod`, `alir_neg`). Overflow, division or
   modulo by zero, and `INT64_MIN / -1` exit with a clear error instead of
@@ -97,5 +100,7 @@ checks with no `stage0.c` or JavaScript present.
   normal build, not the C compiler.
 - `stage0.c` remains as a development/regeneration path; it is not required by
   `standalone.sh`.
-- Bounds checks are runtime checks; the compiler does not yet reject a constant
-  out-of-range index at compile time.
+- Static bounds checking covers literal indices only; computed constant
+  expressions (e.g. `buf[2 + 3]`) still reach the runtime check.
+- Bounds checks for dynamic indices are runtime checks; the compiler does not
+  yet prove the range of variables.

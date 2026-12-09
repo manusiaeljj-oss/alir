@@ -139,6 +139,37 @@ check_case() {
     fi
 }
 
+check_reject() {
+    name="$1"
+    src="$tmp/$name.flow"
+    cat > "$src"
+    count=$((count + 1))
+    set +e
+    "$tmp/alir" "$src" > "$tmp/$name.c" 2> "$tmp/$name.err"
+    actual=$?
+    set -e
+    if [ "$actual" -eq 0 ]; then
+        echo "FAIL $name: out-of-range constant accepted"
+        failures=$((failures + 1))
+    elif ! grep -q "out of range" "$tmp/$name.err"; then
+        echo "FAIL $name: wrong error"
+        cat "$tmp/$name.err"
+        failures=$((failures + 1))
+    else
+        echo "PASS $name"
+    fi
+}
+
+check_reject oob-constant <<'EOF'
+state buf: int[4];
+buf[4] = 7;
+EOF
+
+check_reject oob-negative-literal <<'EOF'
+state buf: int[4];
+cetak(buf[-1]);
+EOF
+
 check_case oob-runtime 1 "" "alir: index out of range" <<'EOF'
 state buf: int[4];
 state i: int = 4;
@@ -182,6 +213,18 @@ EOF
 check_case min-div-neg1 1 "" "alir: integer overflow" <<'EOF'
 state m: int = 0 - 9223372036854775807 - 1;
 cetak(m / (0 - 1));
+EOF
+
+check_case valid-shadowed-arrays 0 $'1\n2' "" <<'EOF'
+state buf: int[4];
+buf[3] = 1;
+fungsi f() -> int {
+    state buf: int[8];
+    buf[7] = 2;
+    kembali buf[7];
+}
+cetak(buf[3]);
+cetak(f());
 EOF
 
 check_case valid-arith 0 $'42\n3\n1' "" <<'EOF'

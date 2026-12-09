@@ -285,7 +285,7 @@ target yang wajar untuk sementara.
 | M1 (selesai) | DESIGN.md + `compiler.alir` subset integer berjalan via stage0 |
 | M2 (selesai) | `compiler.alir` mengompilasi seluruh v0.2 (state, if, while, fungsi) |
 | M3 (selesai) | `compiler.alir` mengompilasi dirinya sendiri; output stage-1 == stage-2 (SHA1 identik) |
-| M4 (selesai) | pemeriksaan batas runtime untuk semua akses array, byte_teks, tulis_arr, baca_file; aritmetika diperiksa (overflow, bagi/modulo nol, INT64_MIN); tidak ada akses di luar batas atau UB aritmetika |
+| M4 (selesai) | pemeriksaan batas runtime untuk semua akses array, byte_teks, tulis_arr, baca_file; indeks literal di luar batas ditolak saat kompilasi; aritmetika diperiksa (overflow, bagi/modulo nol, INT64_MIN); tidak ada akses di luar batas atau UB aritmetika |
 | M5 (selesai) | build standalone tanpa JS dan tanpa `stage0.c`: `compiler.c` di-commit, `standalone.sh` hanya butuh GCC, dan binary hasilnya mereproduksi `compiler.c` byte-identik |
 
 ---
@@ -334,10 +334,11 @@ contoh.flow --alir-standalone--> hasil.c --gcc--> program
 
 ## 9. Yang masih terblokir
 
-1. **Pemeriksaan batas runtime sudah ada; analisis rentang statis belum.**
-   Setiap akses array diperiksa saat runtime (M4), tetapi compiler belum
-   membuktikan batas saat kompilasi; indeks konstanta yang salah baru ditolak
-   saat program berjalan.
+1. **Analisis rentang statis masih terbatas pada indeks literal.**
+   Setiap akses array diperiksa saat runtime (M4), dan indeks literal
+   (termasuk literal bernilai negatif) di luar batas sudah ditolak saat
+   kompilasi. Ekspresi konstan seperti `buf[2 + 3]` dan rentang variabel belum
+   dibuktikan saat kompilasi; keduanya masih bergantung pada cek runtime.
 2. **Belum ada backend selain C.** "Bebas dari C" baru tercapai di Stage 3;
    sekarang C masih target. `stage0.c` tidak lagi dipakai oleh build normal
    (M5), hanya sebagai jalur regenerasi/bootstrap awal.
@@ -350,7 +351,7 @@ contoh.flow --alir-standalone--> hasil.c --gcc--> program
 
 ## 10. Langkah berikutnya (urut)
 
-1. Tambah analisis rentang statis untuk menolak indeks konstanta yang salah saat kompilasi (pemeriksaan runtime sudah ada).
+1. Perluas analisis statis: lipat ekspresi konstan (`buf[2 + 3]`) dan buktikan rentang variabel sederhana; indeks literal sudah ditolak saat kompilasi.
 2. Perbaiki pesan galat: sertakan nomor baris/token dan aritas builtin.
 3. Hilangkan heuristik pipeline: pakai penanda mode eksplisit atau coba parse
    v0.2 lebih dulu lalu fallback ke pipeline.

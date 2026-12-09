@@ -63,6 +63,35 @@ check_case() {
     done
 }
 
+check_reject() {
+    name="$1"
+    src="$tmp/$name.flow"
+    cat > "$src"
+    for compiler in alir-compiler stage0; do
+        count=$((count + 1))
+        set +e
+        if [ "$compiler" = stage0 ]; then
+            "$here/stage0" "$src" "$tmp/$name.$compiler.c" \
+                2>"$tmp/$name.$compiler.err"
+        else
+            "$here/alir-compiler" "$src" >"$tmp/$name.$compiler.c" \
+                2>"$tmp/$name.$compiler.err"
+        fi
+        actual=$?
+        set -e
+        if [ "$actual" -eq 0 ]; then
+            echo "FAIL $name/$compiler: out-of-range constant accepted"
+            failures=$((failures + 1))
+        elif ! grep -q "out of range" "$tmp/$name.$compiler.err"; then
+            echo "FAIL $name/$compiler: wrong error"
+            cat "$tmp/$name.$compiler.err"
+            failures=$((failures + 1))
+        else
+            echo "PASS $name/$compiler"
+        fi
+    done
+}
+
 check_case oob-runtime 1 "" "alir: index out of range" <<'EOF'
 state buf: int[4];
 state i: int = 4;
@@ -70,9 +99,27 @@ buf[i] = 7;
 cetak(buf[i]);
 EOF
 
-check_case oob-constant 1 "" "alir: index out of range" <<'EOF'
+check_reject oob-constant <<'EOF'
 state buf: int[4];
 buf[4] = 7;
+EOF
+
+check_reject oob-constant-read <<'EOF'
+state buf: int[4];
+cetak(buf[4]);
+EOF
+
+check_reject oob-negative-literal <<'EOF'
+state buf: int[4];
+buf[-1] = 7;
+EOF
+
+check_case valid-literal-bounds 0 $'7\n7' "" <<'EOF'
+state buf: int[4];
+buf[0] = 7;
+buf[3] = 7;
+cetak(buf[0]);
+cetak(buf[3]);
 EOF
 
 check_case oob-negative 1 "" "alir: index out of range" <<'EOF'
@@ -94,6 +141,18 @@ check_case baca-file-capacity 0 "-1" "" <<'EOF'
 state buf: int[4];
 state n: int = baca_file("x", buf, 100);
 cetak(n);
+EOF
+
+check_case valid-shadowed-arrays 0 $'1\n2' "" <<'EOF'
+state buf: int[4];
+buf[3] = 1;
+fungsi f() -> int {
+    state buf: int[8];
+    buf[7] = 2;
+    kembali buf[7];
+}
+cetak(buf[3]);
+cetak(f());
 EOF
 
 check_case valid-in-bounds 0 $'0\n3\n6\n9\n66' "" <<'EOF'

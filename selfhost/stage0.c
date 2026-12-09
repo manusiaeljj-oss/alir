@@ -885,10 +885,94 @@ static void parse_program(Parser *parser, StmtList *main_body) {
 }
 
 typedef struct {
+    const char *name;
+    int64_t size;
+} ArrayDecl;
+
+typedef struct {
     int uses_arg;
     int uses_baca_file;
     int uses_tulis_arr;
+    ArrayDecl arrays[256];
+    int array_count;
 } Codegen;
+
+static void collect_arrays_stmt(Stmt *statement, Codegen *codegen) {
+    if (statement == NULL) {
+        return;
+    }
+    if (statement->kind == S_STATE && statement->is_array &&
+        codegen->array_count < 256) {
+        codegen->arrays[codegen->array_count].name = statement->name;
+        codegen->arrays[codegen->array_count].size = statement->array_size;
+        codegen->array_count += 1;
+    }
+    if (statement->kind == S_IF || statement->kind == S_WHILE) {
+        for (int i = 0; i < statement->body_count; i++) {
+            collect_arrays_stmt(statement->body[i], codegen);
+        }
+        for (int i = 0; i < statement->else_count; i++) {
+            collect_arrays_stmt(statement->else_body[i], codegen);
+        }
+    }
+}
+
+static int array_unique_size(const Codegen *codegen, const char *name,
+                             int64_t *size) {
+    int found = 0;
+    int64_t candidate = 0;
+    for (int i = 0; i < codegen->array_count; i++) {
+        if (strcmp(codegen->arrays[i].name, name) != 0) {
+            continue;
+        }
+        if (!found) {
+            found = 1;
+            candidate = codegen->arrays[i].size;
+        } else if (candidate != codegen->arrays[i].size) {
+            return 0;
+        }
+    }
+    if (!found) {
+        return 0;
+    }
+    *size = candidate;
+    return 1;
+}
+
+static int const_index_value(const Expr *expression, int64_t *value) {
+    if (expression->kind == E_INT) {
+        *value = expression->ival;
+        return 1;
+    }
+    if (expression->kind == E_UN && expression->op == T_MINUS) {
+        int64_t inner;
+        if (!const_index_value(expression->a, &inner)) {
+            return 0;
+        }
+        if (inner == INT64_MIN) {
+            return 0;
+        }
+        *value = -inner;
+        return 1;
+    }
+    return 0;
+}
+
+static void check_static_index(const Codegen *codegen, const char *name,
+                               const Expr *index) {
+    int64_t size;
+    int64_t value;
+    if (!array_unique_size(codegen, name, &size)) {
+        return;
+    }
+    if (!const_index_value(index, &value)) {
+        return;
+    }
+    if (value < 0 || value >= size) {
+        die("constant index %lld is out of range for array '%s' (size %lld)",
+            (long long)value, name, (long long)size);
+    }
+}
 
 static const char *op_text(int op) {
     switch (op) {
@@ -1090,6 +1174,7 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
         buf_append(buffer, expression->text);
         break;
     case E_INDEX:
+        check_static_index(codegen, expression->text, expression->a);
         buf_append(buffer, expression->text);
         buf_append(buffer, "[alir_idx((int64_t)(");
         emit_expr(buffer, expression->a, codegen);
@@ -1188,6 +1273,7 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         buf_append(buffer, ";\n");
         break;
     case S_INDEX_ASSIGN:
+        check_static_index(codegen, statement->name, statement->index);
         emit_indent(buffer, level);
         buf_append(buffer, statement->name);
         buf_append(buffer, "[alir_idx((int64_t)(");
@@ -1441,6 +1527,16 @@ int main(int argc, char **argv) {
     codegen.uses_arg = 0;
     codegen.uses_baca_file = 0;
     codegen.uses_tulis_arr = 0;
+    codegen.array_count = 0;
+    for (int i = 0; i < main_body.count; i++) {
+        collect_arrays_stmt(main_body.items[i], &codegen);
+    }
+    for (int i = 0; i < parser.funcs.count; i++) {
+        Func *function = &parser.funcs.items[i];
+        for (int j = 0; j < function->body_count; j++) {
+            collect_arrays_stmt(function->body[j], &codegen);
+        }
+    }
 
     Buf globals;
     buf_init(&globals);

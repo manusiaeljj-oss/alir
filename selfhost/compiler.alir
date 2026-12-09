@@ -44,6 +44,10 @@ state op_base: int[32768];
 state op_len: int[32768];
 state op_code: int[32768];
 
+state arr_idx: int[256];
+state arr_size: int[256];
+state arr_count: int;
+
 # v0.1 pipeline compatibility
 state pos: int;
 state start: int;
@@ -758,6 +762,65 @@ fungsi is_name(idx: int, literal: int) -> int {
     kembali 0;
 }
 
+fungsi token_text_equal(a: int, b: int) -> int {
+    state k: int;
+    jika (tlen[a] != tlen[b]) {
+        kembali 0;
+    }
+    k = 0;
+    selama (k < tlen[a]) {
+        jika (txt[toff[a] + k] != txt[toff[b] + k]) {
+            kembali 0;
+        }
+        k = k + 1;
+    }
+    kembali 1;
+}
+
+fungsi array_size_of(name_idx: int) -> int {
+    state k: int;
+    state found: int;
+    state size: int;
+    found = 0;
+    size = 0;
+    k = 0;
+    selama (k < arr_count) {
+        jika (token_text_equal(arr_idx[k], name_idx)) {
+            jika (found == 0) {
+                found = 1;
+                size = arr_size[k];
+            } selain jika (arr_size[k] != size) {
+                kembali 0 - 1;
+            }
+        }
+        k = k + 1;
+    }
+    jika (found == 0) {
+        kembali 0 - 1;
+    }
+    kembali size;
+}
+
+fungsi check_static_index(name_idx: int, size: int) -> int {
+    state value: int;
+    jika (size < 0) {
+        kembali 0;
+    }
+    jika (tkind[tpos] == 1 && tkind[tpos + 1] == 23) {
+        value = tval[tpos];
+        jika (value < 0 || value >= size) {
+            fail("compiler: constant array index out of range\n");
+        }
+    }
+    jika (tkind[tpos] == 5 && tkind[tpos + 1] == 1 && tkind[tpos + 2] == 23) {
+        value = tval[tpos + 1];
+        jika (value != 0) {
+            fail("compiler: constant array index out of range\n");
+        }
+    }
+    kembali 0;
+}
+
 fungsi advance() -> int {
     state k: int;
     k = tkind[tpos];
@@ -959,6 +1022,7 @@ fungsi emit_postfix() -> int {
             fail("compiler: only a variable can be indexed\n");
         }
         advance();
+        check_static_index(name_idx, array_size_of(name_idx));
         outs("[alir_idx((int64_t)(");
         emit_expr();
         expect(23);
@@ -1250,6 +1314,7 @@ fungsi emit_while() -> int {
 
 fungsi emit_state_decl(top: int) -> int {
     state name_idx: int;
+    state size_val: int;
     advance();
     name_idx = tpos;
     expect(3);
@@ -1261,8 +1326,14 @@ fungsi emit_state_decl(top: int) -> int {
         advance();
         outs("[");
         jika (tkind[tpos] == 1) {
-            outn(tval[tpos]);
+            size_val = tval[tpos];
+            outn(size_val);
             advance();
+            jika (arr_count < 256) {
+                arr_idx[arr_count] = name_idx;
+                arr_size[arr_count] = size_val;
+                arr_count = arr_count + 1;
+            }
         } selain {
             fail("compiler: expected array size\n");
         }
