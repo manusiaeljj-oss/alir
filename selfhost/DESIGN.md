@@ -240,12 +240,13 @@ compiler.alir (Alir v0.2) --stage0--> compiler.c --gcc--> alir-compiler
 
 ### Stage 1 — compiler Alir ditulis dalam Alir
 
-`compiler.alir` (sudah ada di folder ini) adalah awal stage-1: ia mengompilasi
-subset Alir v0.1 (pipeline integer) menjadi C. Ia **ditulis dalam Alir v0.2**
-dan dijalankan sebagai binary native setelah dibangun oleh stage-0.
+`compiler.alir` (sudah ada di folder ini) adalah stage-1: ia mengompilasi
+seluruh subset Alir v0.2 (state, array, if/else, while, fungsi, builtin)
+menjadi C, dan ditulis dalam Alir v0.2. Ia dijalankan sebagai binary native
+setelah dibangun oleh stage-0.
 
-Target stage-1: compiler ini diperluas sampai bisa mengompilasi **Alir v0.2**
-(termasuk dirinya sendiri).
+Stage-1 sudah diperluas sampai bisa mengompilasi **Alir v0.2** termasuk
+dirinya sendiri.
 
 ### Stage 2 — self-host penuh
 
@@ -260,6 +261,14 @@ gcc compiler2.c -> alir-compiler-2
 ```
 
 Setelah itu JS dan stage0.c tidak lagi diperlukan untuk build normal.
+`compiler.c` hasil self-host disimpan di repo sebagai artefak bootstrap, jadi
+build standalone cukup:
+
+```
+gcc compiler.c -o alir-standalone
+./alir-standalone compiler.alir > compiler2.c
+cmp compiler.c compiler2.c   # harus identik
+```
 
 ### Stage 3 — lepas C sebagai target (opsional)
 
@@ -277,7 +286,7 @@ target yang wajar untuk sementara.
 | M2 (selesai) | `compiler.alir` mengompilasi seluruh v0.2 (state, if, while, fungsi) |
 | M3 (selesai) | `compiler.alir` mengompilasi dirinya sendiri; output stage-1 == stage-2 (SHA1 identik) |
 | M4 (selesai) | pemeriksaan batas runtime untuk semua akses array, byte_teks, tulis_arr, baca_file; aritmetika diperiksa (overflow, bagi/modulo nol, INT64_MIN); tidak ada akses di luar batas atau UB aritmetika |
-| M5 | `make` self-host tanpa JS dan tanpa stage0.c |
+| M5 (selesai) | build standalone tanpa JS dan tanpa `stage0.c`: `compiler.c` di-commit, `standalone.sh` hanya butuh GCC, dan binary hasilnya mereproduksi `compiler.c` byte-identik |
 
 ---
 
@@ -291,6 +300,8 @@ target yang wajar untuk sementara.
   di-prefix `u_` agar tidak bentrok dengan helper runtime atau kata kunci C.
   Jalur pipeline v0.1 (`tambah/kurang/kali/bagi`) dipertahankan untuk
   kompatibilitas.
+- `compiler.c` — artefak bootstrap C yang dihasilkan `compiler.alir` sendiri.
+  Di-commit agar build standalone tidak memerlukan `stage0.c` atau JS.
 - `examples/program.flow` + `examples/program.expected` — input/keluaran uji v0.1.
 - `examples/bad.flow` — input invalid untuk uji penolakan.
 - `examples/v02/*.flow` + `*.expected` — korpus uji v0.2 (8 program): state,
@@ -303,14 +314,20 @@ target yang wajar untuk sementara.
 - `test-arith.sh` — uji aritmetika diperiksa: overflow tambah/kurang/kali,
   bagi/modulo nol, `INT64_MIN / -1`, `INT64_MIN % -1`, negasi `INT64_MIN`, dan
   kasus valid.
+- `standalone.sh` — build standalone dari `compiler.c` dengan GCC saja, lalu
+  memeriksa fixpoint terhadap `compiler.c`.
+- `test-standalone.sh` — menyalin hanya `compiler.alir`, `compiler.c`, dan
+  contoh ke direktori sementara (tanpa `stage0.c`/JS), build, verifikasi
+  fixpoint, lalu jalankan korpus v0.1/v0.2 dan cek M4/aritmetika.
 
 Alur:
 
 ```
 stage0.c --gcc--> stage0
-compiler.alir --stage0--> compiler.c --gcc--> alir-compiler        (stage 1)
-compiler.alir --alir-compiler--> compiler2.c --gcc--> alir-compiler2 (stage 2)
-contoh.flow --alir-compiler--> hasil.c --gcc--> program
+compiler.alir --stage0--> build/compiler.dev.c --gcc--> alir-compiler  (dev)
+compiler.c --gcc--> alir-standalone
+alir-standalone compiler.alir -> compiler2.c   (harus == compiler.c)
+contoh.flow --alir-standalone--> hasil.c --gcc--> program
 ```
 
 ---
@@ -322,7 +339,8 @@ contoh.flow --alir-compiler--> hasil.c --gcc--> program
    membuktikan batas saat kompilasi; indeks konstanta yang salah baru ditolak
    saat program berjalan.
 2. **Belum ada backend selain C.** "Bebas dari C" baru tercapai di Stage 3;
-   sekarang C masih target dan `stage0.c` masih bootstrap.
+   sekarang C masih target. `stage0.c` tidak lagi dipakai oleh build normal
+   (M5), hanya sebagai jalur regenerasi/bootstrap awal.
 3. **Pesan galat masih generik** (`compiler: syntax error`) tanpa nomor
    baris/token; stage0 lebih informatif untuk aritas builtin.
 4. **Deteksi mode input heuristik.** Program v0.2 yang diawali digit bisa
@@ -337,4 +355,3 @@ contoh.flow --alir-compiler--> hasil.c --gcc--> program
 3. Hilangkan heuristik pipeline: pakai penanda mode eksplisit atau coba parse
    v0.2 lebih dulu lalu fallback ke pipeline.
 4. Tambah backend selain C (Stage 3) bila target "tanpa C" dikejar.
-5. Ganti `stage0.c` dengan binary hasil self-host di `build.sh` (M5).

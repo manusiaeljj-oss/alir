@@ -73,15 +73,25 @@ jumlah daftar yang overflow ditolak saat transpile. Pengulangan dibatasi sampai
 10.000 ekspansi. Teks dibatasi ke ASCII printable serta newline, carriage
 return, dan tab.
 
+## Self-hosting Alir v0.2 (M5)
+
+`selfhost/` berisi compiler Alir v0.2 yang ditulis dalam Alir
+(`compiler.alir`) dan artefak C bootstrap yang dihasilkan dirinya sendiri
+(`compiler.c`). Build standalone hanya butuh GCC — tanpa `stage0.c` dan tanpa
+Node.js:
+
+```bash
+make selfhost        # gcc selfhost/compiler.c -> selfhost/build/alir-standalone
+make selfhost-test   # build dari tree tanpa stage0.c/JS + jalankan korpus v0.2
+```
+
+`selfhost/standalone.sh` membuktikan fixpoint: binary standalone mengompilasi
+`compiler.alir` menjadi C yang byte-identik dengan `compiler.c` yang di-commit.
+
 ## Batasan dan keamanan
 
-Ini adalah demo kecil, bukan bahasa umum atau compiler self-hosting. Bootstrap
-C sekarang mencakup fitur demo, sehingga demo dapat ditranspilasi tanpa
-JavaScript; compiler bootstrap tetap ditulis dalam C dan dibangun dengan GCC.
-Compiler yang ditulis dalam Alir sendiri belum ada. Tidak ada
-deklarasi variabel, tipe umum, modul, atau loop runtime umum. Fold byte
-menambahkan loop terbatas dengan buffer statis dan akumulator internal. C yang
-dihasilkan tidak meminta alokasi heap secara langsung, tetapi menggunakan
-`stdio` untuk input dan output; ini bukan bukti bahwa seluruh runtime sistem
-bebas alokasi atau jaminan memory-safety setingkat Rust. Penghematan RAM
-dibanding Rust belum diukur.
+Demo pipeline v0.1 di atas masih memakai `bootstrap.c`/`transpiler.js` dan
+bukan compiler umum. Compiler self-hosting ada di `selfhost/`, tetapi targetnya
+masih C: GCC tetap diperlukan untuk membangun hasil generate. `stage0.c`
+dipertahankan sebagai jalur pengembangan/bootstrap awal, bukan syarat build
+normal. Tidak ada backend selain C.

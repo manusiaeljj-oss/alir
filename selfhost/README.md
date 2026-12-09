@@ -8,6 +8,8 @@ self-hosting Alir compiler.
 - `compiler.alir` — a compiler written in Alir v0.2. It parses the full Alir
   v0.2 subset (state, arrays, expressions, if/else, while, functions, builtins)
   and emits C. It also still accepts the v0.1 integer pipeline language.
+- `compiler.c` — the checked-in bootstrap C produced by `compiler.alir` itself.
+  A standalone build needs only this file plus GCC: no `stage0.c`, no Node.js.
 - `examples/` — v0.1 pipeline examples (valid + invalid).
 - `examples/v02/` — the v0.2 test corpus (8 programs with expected output).
 
@@ -49,11 +51,13 @@ stages and `cetak`:
 ## Build and test
 
 ```
-./build.sh       # stage0 -> compiler.c -> alir-compiler
-./test.sh        # v0.1 pipeline tests
-./test-v02.sh    # v0.2 corpus, compared against stage0
-./test-m4.sh     # runtime bounds/byte_teks/tulis_arr/baca_file checks
-./test-arith.sh  # checked add/sub/mul/div/mod and negation
+./build.sh           # stage0 -> build/compiler.dev.c -> alir-compiler (dev)
+./standalone.sh      # gcc compiler.c -> build/alir-standalone (no stage0/JS)
+./test.sh            # v0.1 pipeline tests
+./test-v02.sh        # v0.2 corpus, compared against stage0
+./test-m4.sh         # runtime bounds/byte_teks/tulis_arr/baca_file checks
+./test-arith.sh      # checked add/sub/mul/div/mod and negation
+./test-standalone.sh # standalone tree: no stage0.c, no JS, full corpus+checks
 ```
 
 `test-v02.sh` compiles every `examples/v02/*.flow` with both `alir-compiler`
@@ -62,6 +66,10 @@ their stdout matches and equals the `.expected` file. `test-m4.sh` compiles
 out-of-bounds and valid programs with both compilers and checks exit status,
 stdout, and stderr. `test-arith.sh` does the same for integer overflow,
 division/modulo by zero, `INT64_MIN`, and valid arithmetic.
+`test-standalone.sh` copies only `compiler.alir`, `compiler.c`, and the
+examples into a temp tree, builds with GCC, verifies the compiler reproduces
+its own bootstrap C byte-for-byte, then runs the v0.1/v0.2/M4/arithmetic
+checks with no `stage0.c` or JavaScript present.
 
 ## Self-hosting status
 
@@ -78,10 +86,16 @@ division/modulo by zero, `INT64_MIN`, and valid arithmetic.
   invoking C undefined behavior.
 - Generated identifiers are prefixed with `u_` so user names cannot collide
   with runtime helpers or C keywords.
+- M5: standalone build. `compiler.c` is checked in, so building the compiler
+  needs only GCC — no `stage0.c` and no Node.js. The standalone binary
+  reproduces `compiler.c` byte-for-byte from `compiler.alir`.
 
 ## Current limits
 
-- C is still the target language and `stage0.c` is still the C bootstrap, so
-  the chain still needs a C compiler (`gcc`).
+- C is still the target language, so building generated programs (and the
+  compiler itself) still needs GCC. M5 removes `stage0.c` and JS from the
+  normal build, not the C compiler.
+- `stage0.c` remains as a development/regeneration path; it is not required by
+  `standalone.sh`.
 - Bounds checks are runtime checks; the compiler does not yet reject a constant
   out-of-range index at compile time.

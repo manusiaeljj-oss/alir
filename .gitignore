@@ -4,5 +4,6 @@ bootstrap-program
 bootstrap-generated.c
 selfhost/stage0
 selfhost/alir-compiler
-selfhost/compiler.c
 *.o
+selfhost/build/
+selfhost/alir-standalone

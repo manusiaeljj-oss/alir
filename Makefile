@@ -2,7 +2,7 @@ CC = gcc
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Werror
 PROGRAM_CFLAGS = -std=c11 -O3 -Wall -Wextra -Werror
 
-.PHONY: all demo test clean
+.PHONY: all demo test clean selfhost selfhost-test
 
 all: alir-bootstrap
 
@@ -23,3 +23,9 @@ test:
 
 clean:
 	rm -f alir-bootstrap bootstrap-generated.c bootstrap-program
+
+selfhost:
+	./selfhost/standalone.sh
+
+selfhost-test:
+	./selfhost/test-standalone.sh
