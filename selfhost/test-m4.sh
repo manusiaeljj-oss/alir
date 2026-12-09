@@ -114,6 +114,36 @@ state buf: int[4];
 buf[-1] = 7;
 EOF
 
+check_reject oob-constant-expr <<'EOF'
+state buf: int[4];
+buf[2 + 3] = 7;
+EOF
+
+check_reject oob-constant-expr-precedence <<'EOF'
+state buf: int[4];
+cetak(buf[1 + 2 * 2]);
+EOF
+
+check_case valid-constant-expr 0 $'7' "" <<'EOF'
+state buf: int[8];
+buf[2 + 3] = 7;
+cetak(buf[5]);
+EOF
+
+count=$((count + 1))
+printf 'state x: int;\nx = ;\n' > "$tmp/line-number.flow"
+if "$here/alir-compiler" "$tmp/line-number.flow" >/dev/null \
+    2>"$tmp/line-number.err"; then
+    echo "FAIL line-number/alir-compiler: invalid program accepted"
+    failures=$((failures + 1))
+elif grep -q "^compiler: line 2: " "$tmp/line-number.err"; then
+    echo "PASS line-number/alir-compiler"
+else
+    echo "FAIL line-number/alir-compiler: missing line number"
+    cat "$tmp/line-number.err"
+    failures=$((failures + 1))
+fi
+
 check_case valid-literal-bounds 0 $'7\n7' "" <<'EOF'
 state buf: int[4];
 buf[0] = 7;

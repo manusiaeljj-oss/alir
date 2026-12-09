@@ -164,6 +164,7 @@ Compiler harus bisa menulis C. v0.2 menyediakan output byte langsung:
 - `cetak(n)` — tulis integer + newline (debug).
 - `cetak_teks(s)` — tulis string + newline.
 - `tulis_galat(s)` — tulis ke stderr.
+- `tulis_galat_int(n)` — tulis integer ke stderr (dipakai untuk nomor baris).
 - `tulis_arr(arr, mulai, panjang)` — tulis byte dari array.
 
 "String builder" dilakukan dengan menulis potongan literal + `tulis_int` yang
@@ -200,6 +201,7 @@ galat. Ini menutup akses di luar batas tanpa memerlukan analisis rentang statis
 | `cetak_teks(s)` | string + newline |
 | `tulis_teks(s)` | string tanpa newline |
 | `tulis_galat(s)` | string ke stderr |
+| `tulis_galat_int(n)` | integer ke stderr |
 | `tulis_byte(n)` | satu byte ke stdout |
 | `tulis_arr(a,m,p)` | byte dari array |
 | `panjang(s)` | panjang string |
@@ -285,7 +287,7 @@ target yang wajar untuk sementara.
 | M1 (selesai) | DESIGN.md + `compiler.alir` subset integer berjalan via stage0 |
 | M2 (selesai) | `compiler.alir` mengompilasi seluruh v0.2 (state, if, while, fungsi) |
 | M3 (selesai) | `compiler.alir` mengompilasi dirinya sendiri; output stage-1 == stage-2 (SHA1 identik) |
-| M4 (selesai) | pemeriksaan batas runtime untuk semua akses array, byte_teks, tulis_arr, baca_file; indeks literal di luar batas ditolak saat kompilasi; aritmetika diperiksa (overflow, bagi/modulo nol, INT64_MIN); tidak ada akses di luar batas atau UB aritmetika |
+| M4 (selesai) | pemeriksaan batas runtime untuk semua akses array, byte_teks, tulis_arr, baca_file; indeks konstanta (literal dan aritmetika datar seperti `2 + 3`) di luar batas ditolak saat kompilasi; aritmetika diperiksa (overflow, bagi/modulo nol, INT64_MIN); tidak ada akses di luar batas atau UB aritmetika |
 | M5 (selesai) | build standalone tanpa JS dan tanpa `stage0.c`: `compiler.c` di-commit, `standalone.sh` hanya butuh GCC, dan binary hasilnya mereproduksi `compiler.c` byte-identik |
 
 ---
@@ -310,7 +312,8 @@ target yang wajar untuk sementara.
 - `test-v02.sh` — uji korpus v0.2: kompilasi dengan `alir-compiler` dan `stage0`,
   build keduanya dengan `-Werror`, bandingkan stdout dan `.expected`.
 - `test-m4.sh` — uji batas runtime (array, `byte_teks`, `tulis_arr`,
-  `baca_file`) pada kedua compiler; memeriksa exit status, stdout, stderr.
+  `baca_file`) dan penolakan indeks konstan saat kompilasi pada kedua compiler;
+  memeriksa exit status, stdout, stderr, serta nomor baris diagnostik.
 - `test-arith.sh` — uji aritmetika diperiksa: overflow tambah/kurang/kali,
   bagi/modulo nol, `INT64_MIN / -1`, `INT64_MIN % -1`, negasi `INT64_MIN`, dan
   kasus valid.
@@ -334,16 +337,18 @@ contoh.flow --alir-standalone--> hasil.c --gcc--> program
 
 ## 9. Yang masih terblokir
 
-1. **Analisis rentang statis masih terbatas pada indeks literal.**
-   Setiap akses array diperiksa saat runtime (M4), dan indeks literal
-   (termasuk literal bernilai negatif) di luar batas sudah ditolak saat
-   kompilasi. Ekspresi konstan seperti `buf[2 + 3]` dan rentang variabel belum
-   dibuktikan saat kompilasi; keduanya masih bergantung pada cek runtime.
+1. **Analisis rentang statis masih terbatas.**
+   Setiap akses array diperiksa saat runtime (M4), dan indeks konstanta
+   (literal, negasi, serta aritmetika datar `+ - * / %`) di luar batas sudah
+   ditolak saat kompilasi. Ekspresi dengan tanda kurung seperti
+   `buf[(2 + 3)]` dan rentang variabel belum dibuktikan saat kompilasi;
+   keduanya masih bergantung pada cek runtime.
 2. **Belum ada backend selain C.** "Bebas dari C" baru tercapai di Stage 3;
    sekarang C masih target. `stage0.c` tidak lagi dipakai oleh build normal
    (M5), hanya sebagai jalur regenerasi/bootstrap awal.
-3. **Pesan galat masih generik** (`compiler: syntax error`) tanpa nomor
-   baris/token; stage0 lebih informatif untuk aritas builtin.
+3. **Pesan galat sudah menyertakan nomor baris** di kedua compiler
+   (`compiler: line N: ...`). Arity builtin masih diperiksa stage0 saja;
+   compiler self-hosted belum memeriksanya.
 4. **Deteksi mode input heuristik.** Program v0.2 yang diawali digit bisa
    disalahartikan sebagai pipeline v0.1.
 
@@ -351,8 +356,9 @@ contoh.flow --alir-standalone--> hasil.c --gcc--> program
 
 ## 10. Langkah berikutnya (urut)
 
-1. Perluas analisis statis: lipat ekspresi konstan (`buf[2 + 3]`) dan buktikan rentang variabel sederhana; indeks literal sudah ditolak saat kompilasi.
-2. Perbaiki pesan galat: sertakan nomor baris/token dan aritas builtin.
+1. Perluas analisis statis: dukung tanda kurung dan buktikan rentang variabel
+   sederhana; indeks konstanta datar sudah ditolak saat kompilasi.
+2. Periksa aritas builtin di compiler self-hosted (stage0 sudah melakukannya).
 3. Hilangkan heuristik pipeline: pakai penanda mode eksplisit atau coba parse
    v0.2 lebih dulu lalu fallback ke pipeline.
 4. Tambah backend selain C (Stage 3) bila target "tanpa C" dikejar.

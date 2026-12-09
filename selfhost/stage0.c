@@ -798,7 +798,8 @@ static void parse_block(Parser *parser, StmtList *out) {
 
 static int is_reserved(const char *name) {
     static const char *names[] = {
-        "cetak", "cetak_teks", "tulis_teks", "tulis_galat", "tulis_byte",
+        "cetak", "cetak_teks", "tulis_teks", "tulis_galat", "tulis_galat_int",
+        "tulis_byte",
         "tulis_arr", "panjang", "byte_teks", "baca_file", "arg", "argc",
         "keluar"
     };
@@ -955,6 +956,48 @@ static int const_index_value(const Expr *expression, int64_t *value) {
         *value = -inner;
         return 1;
     }
+    if (expression->kind == E_BIN) {
+        int64_t left;
+        int64_t right;
+        int64_t result;
+        if (!const_index_value(expression->a, &left) ||
+            !const_index_value(expression->b, &right)) {
+            return 0;
+        }
+        switch (expression->op) {
+        case T_PLUS:
+            if (__builtin_add_overflow(left, right, &result)) {
+                return 0;
+            }
+            break;
+        case T_MINUS:
+            if (__builtin_sub_overflow(left, right, &result)) {
+                return 0;
+            }
+            break;
+        case T_STAR:
+            if (__builtin_mul_overflow(left, right, &result)) {
+                return 0;
+            }
+            break;
+        case T_SLASH:
+            if (right == 0 || (left == INT64_MIN && right == -1)) {
+                return 0;
+            }
+            result = left / right;
+            break;
+        case T_PERCENT:
+            if (right == 0 || (left == INT64_MIN && right == -1)) {
+                return 0;
+            }
+            result = left % right;
+            break;
+        default:
+            return 0;
+        }
+        *value = result;
+        return 1;
+    }
     return 0;
 }
 
@@ -1061,6 +1104,13 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
         buf_append(buffer, "fputs((const char *)(intptr_t)(");
         emit_expr(buffer, call->args[0], codegen);
         buf_append(buffer, "), stderr)");
+        return;
+    }
+    if (strcmp(name, "tulis_galat_int") == 0) {
+        need_args(call, 1, name);
+        buf_append(buffer, "fprintf(stderr, \"%lld\", (long long)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "))");
         return;
     }
     if (strcmp(name, "tulis_byte") == 0) {

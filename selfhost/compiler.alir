@@ -7,6 +7,8 @@ state tkind: int[262144];
 state tval: int[262144];
 state toff: int[262144];
 state tlen: int[262144];
+state tline: int[262144];
+state line: int;
 state tcount: int;
 state tpos: int;
 state src_len: int;
@@ -318,6 +320,9 @@ fungsi is_pipeline() -> int {
 }
 
 fungsi fail(message: int) -> int {
+    tulis_galat("compiler: line ");
+    tulis_galat_int(tline[tpos]);
+    tulis_galat(": ");
     tulis_galat(message);
     keluar(1);
     kembali 0;
@@ -348,6 +353,7 @@ fungsi push_tok(kind: int, value: int, off: int, length: int) -> int {
     tval[tcount] = value;
     toff[tcount] = off;
     tlen[tcount] = length;
+    tline[tcount] = line;
     tcount = tcount + 1;
     kembali 0;
 }
@@ -408,7 +414,7 @@ fungsi lex_string() -> int {
     off = text_len;
     selama (1) {
         jika (spos >= src_len) {
-            fail("compiler: unterminated string\n");
+            fail("unterminated string\n");
         }
         c = src[spos];
         spos = spos + 1;
@@ -417,11 +423,11 @@ fungsi lex_string() -> int {
             kembali 0;
         }
         jika (c == 10 || c == 13) {
-            fail("compiler: newline inside string\n");
+            fail("newline inside string\n");
         }
         jika (c == 92) {
             jika (spos >= src_len) {
-                fail("compiler: unterminated string\n");
+                fail("unterminated string\n");
             }
             c = src[spos];
             spos = spos + 1;
@@ -436,7 +442,7 @@ fungsi lex_string() -> int {
             } selain jika (c == 34) {
                 c = 34;
             } selain {
-                fail("compiler: bad string escape\n");
+                fail("bad string escape\n");
             }
         }
         txt[text_len] = c;
@@ -453,9 +459,13 @@ fungsi lex_all() -> int {
     tpos = 0;
     text_len = 0;
     spos = 0;
+    line = 1;
     selama (spos < src_len) {
         c = src[spos];
         jika (c == 32 || c == 9 || c == 13 || c == 10) {
+            jika (c == 10) {
+                line = line + 1;
+            }
             spos = spos + 1;
         } selain jika (c == 35) {
             selama (spos < src_len && src[spos] != 10) {
@@ -546,17 +556,17 @@ fungsi lex_all() -> int {
                     spos = spos + 1;
                     push_tok(15, 0, 0, 0);
                 } selain {
-                    fail("compiler: expected &&\n");
+                    fail("expected &&\n");
                 }
             } selain jika (c == 124) {
                 jika (spos < src_len && src[spos] == 124) {
                     spos = spos + 1;
                     push_tok(16, 0, 0, 0);
                 } selain {
-                    fail("compiler: expected ||\n");
+                    fail("expected ||\n");
                 }
             } selain {
-                fail("compiler: unexpected character\n");
+                fail("unexpected character\n");
             }
         }
     }
@@ -569,7 +579,7 @@ fungsi outc(c: int) -> int {
     jika (cap_depth > 0) {
         idx = cap_base[cap_depth - 1] + cap_len[cap_depth - 1];
         jika (idx >= cap_base[cap_depth - 1] + 8192) {
-            fail("compiler: expression too large\n");
+            fail("expression too large\n");
         }
         cap[idx] = c;
         cap_len[cap_depth - 1] = cap_len[cap_depth - 1] + 1;
@@ -585,13 +595,13 @@ fungsi outc(c: int) -> int {
 
 fungsi cap_push() -> int {
     jika (cap_depth >= 256) {
-        fail("compiler: expression too deeply nested\n");
+        fail("expression too deeply nested\n");
     }
     cap_base[cap_depth] = cap_top;
     cap_len[cap_depth] = 0;
     cap_top = cap_top + 8192;
     jika (cap_top > 2097152) {
-        fail("compiler: expression too large\n");
+        fail("expression too large\n");
     }
     cap_depth = cap_depth + 1;
     kembali 0;
@@ -801,22 +811,116 @@ fungsi array_size_of(name_idx: int) -> int {
     kembali size;
 }
 
+state cc_ok: int;
+state cc_val: int;
+
+fungsi cc_primary(p: int) -> int {
+    state neg: int;
+    state v: int;
+    neg = 0;
+    jika (tkind[p] == 5) {
+        neg = 1;
+        p = p + 1;
+    }
+    jika (tkind[p] != 1) {
+        cc_ok = 0;
+        kembali p;
+    }
+    v = tval[p];
+    jika (v < 0 - 1000000000 || v > 1000000000) {
+        cc_ok = 0;
+        kembali p + 1;
+    }
+    jika (neg == 1) {
+        v = 0 - v;
+    }
+    cc_val = v;
+    kembali p + 1;
+}
+
 fungsi check_static_index(name_idx: int, size: int) -> int {
     state value: int;
+    state p: int;
+    state op: int;
+    state sign: int;
+    state sum: int;
+    state term: int;
+    state rhs: int;
+    state done: int;
     jika (size < 0) {
         kembali 0;
     }
-    jika (tkind[tpos] == 1 && tkind[tpos + 1] == 23) {
-        value = tval[tpos];
-        jika (value < 0 || value >= size) {
-            fail("compiler: constant array index out of range\n");
+    cc_ok = 1;
+    p = cc_primary(tpos);
+    jika (cc_ok == 0) {
+        kembali 0;
+    }
+    term = cc_val;
+    sum = 0;
+    sign = 1;
+    done = 0;
+    selama (done == 0) {
+        op = tkind[p];
+        jika (op == 6) {
+            p = cc_primary(p + 1);
+            jika (cc_ok == 0) {
+                kembali 0;
+            }
+            rhs = cc_val;
+            term = term * rhs;
+            jika (term < 0 - 1000000000 || term > 1000000000) {
+                kembali 0;
+            }
+        } selain jika (op == 7) {
+            p = cc_primary(p + 1);
+            jika (cc_ok == 0) {
+                kembali 0;
+            }
+            rhs = cc_val;
+            jika (rhs == 0) {
+                kembali 0;
+            }
+            term = term / rhs;
+            jika (term < 0 - 1000000000 || term > 1000000000) {
+                kembali 0;
+            }
+        } selain jika (op == 8) {
+            p = cc_primary(p + 1);
+            jika (cc_ok == 0) {
+                kembali 0;
+            }
+            rhs = cc_val;
+            jika (rhs == 0) {
+                kembali 0;
+            }
+            term = term % rhs;
+        } selain jika (op == 4) {
+            sum = sum + sign * term;
+            p = cc_primary(p + 1);
+            jika (cc_ok == 0) {
+                kembali 0;
+            }
+            term = cc_val;
+            sign = 1;
+        } selain jika (op == 5) {
+            sum = sum + sign * term;
+            p = cc_primary(p + 1);
+            jika (cc_ok == 0) {
+                kembali 0;
+            }
+            term = cc_val;
+            sign = 0 - 1;
+        } selain {
+            done = 1;
         }
     }
-    jika (tkind[tpos] == 5 && tkind[tpos + 1] == 1 && tkind[tpos + 2] == 23) {
-        value = tval[tpos + 1];
-        jika (value != 0) {
-            fail("compiler: constant array index out of range\n");
-        }
+    sum = sum + sign * term;
+    jika (tkind[p] != 23) {
+        kembali 0;
+    }
+    value = sum;
+    jika (value < 0 || value >= size) {
+        fail("constant array index out of range\n");
     }
     kembali 0;
 }
@@ -830,7 +934,7 @@ fungsi advance() -> int {
 
 fungsi expect(kind: int) -> int {
     jika (tkind[tpos] != kind) {
-        fail("compiler: syntax error\n");
+        fail("syntax error\n");
     }
     tpos = tpos + 1;
     kembali 0;
@@ -864,6 +968,13 @@ fungsi emit_call(idx: int) -> int {
         emit_expr();
         expect(19);
         outs("), stderr)");
+        kembali 0;
+    }
+    jika (is_name(idx, "tulis_galat_int")) {
+        outs("fprintf(stderr, \"%lld\", (long long)(");
+        emit_expr();
+        expect(19);
+        outs("))");
         kembali 0;
     }
     jika (is_name(idx, "tulis_byte")) {
@@ -920,7 +1031,7 @@ fungsi emit_call(idx: int) -> int {
         emit_expr();
         arr_name = last_expr_name;
         jika (arr_name < 0) {
-            fail("compiler: baca_file needs an array name\n");
+            fail("baca_file needs an array name\n");
         }
         expect(24);
         outs(", ");
@@ -940,7 +1051,7 @@ fungsi emit_call(idx: int) -> int {
         emit_expr();
         arr_name = last_expr_name;
         jika (arr_name < 0) {
-            fail("compiler: tulis_arr needs an array name\n");
+            fail("tulis_arr needs an array name\n");
         }
         expect(24);
         outs(", ");
@@ -1009,7 +1120,7 @@ fungsi emit_primary() -> int {
         last_expr_name = 0 - 1;
         kembali 0;
     }
-    fail("compiler: expected expression\n");
+    fail("expected expression\n");
     kembali 0;
 }
 
@@ -1019,7 +1130,7 @@ fungsi emit_postfix() -> int {
     name_idx = last_expr_name;
     selama (tkind[tpos] == 22) {
         jika (name_idx < 0) {
-            fail("compiler: only a variable can be indexed\n");
+            fail("only a variable can be indexed\n");
         }
         advance();
         check_static_index(name_idx, array_size_of(name_idx));
@@ -1078,7 +1189,7 @@ fungsi emit_mul() -> int {
         op_code[level * 128 + count] = op;
         count = count + 1;
         jika (count >= 127) {
-            fail("compiler: expression too complex\n");
+            fail("expression too complex\n");
         }
         advance();
         cap_push();
@@ -1129,7 +1240,7 @@ fungsi emit_add() -> int {
         op_code[level * 128 + count] = op;
         count = count + 1;
         jika (count >= 127) {
-            fail("compiler: expression too complex\n");
+            fail("expression too complex\n");
         }
         advance();
         cap_push();
@@ -1335,7 +1446,7 @@ fungsi emit_state_decl(top: int) -> int {
                 arr_count = arr_count + 1;
             }
         } selain {
-            fail("compiler: expected array size\n");
+            fail("expected array size\n");
         }
         outs("]");
         expect(23);

@@ -36,7 +36,7 @@ cetak(kuadrat(7));
 Declarations use `state name: int` or `state name: int[N]`; functions use
 `fungsi name(a: int, b: int) -> int`; control flow uses `jika` / `selain jika`
 / `selain` and `selama`. Builtins: `cetak`, `cetak_teks`, `tulis_teks`,
-`tulis_galat`, `tulis_byte`, `tulis_arr`, `panjang`, `byte_teks`,
+`tulis_galat`, `tulis_galat_int`, `tulis_byte`, `tulis_arr`, `panjang`, `byte_teks`,
 `baca_file(path, arr, kapasitas)`, `arg`, `argc`, `keluar`.
 
 ## v0.1 pipeline (legacy input)
@@ -80,15 +80,18 @@ checks with no `stage0.c` or JavaScript present.
 - M4: generated code checks every array index at runtime (`alir_idx`), plus
   `byte_teks`, `tulis_arr`, and `baca_file` capacity. Out-of-range access exits
   with a clear error instead of corrupting memory.
-- M4 static bounds: a literal index (including a negated literal) that is
-  outside a known array size is rejected during compilation in both compilers.
-  Dynamic indices keep the runtime check.
+- M4 static bounds: a constant index expression (integer literals, unary
+  minus, and flat `+ - * / %` arithmetic such as `buf[2 + 3]`) that is outside
+  a known array size is rejected during compilation in both compilers. Dynamic
+  indices keep the runtime check.
 - M4 arithmetic: `+`, `-`, `*`, `/`, `%`, and unary `-` go through checked
   helpers (`alir_addsub`, `alir_muldivmod`, `alir_neg`). Overflow, division or
   modulo by zero, and `INT64_MIN / -1` exit with a clear error instead of
   invoking C undefined behavior.
 - Generated identifiers are prefixed with `u_` so user names cannot collide
   with runtime helpers or C keywords.
+- Diagnostics from both compilers carry source line numbers
+  (`compiler: line N: ...`); stage0 also checks builtin arity.
 - M5: standalone build. `compiler.c` is checked in, so building the compiler
   needs only GCC — no `stage0.c` and no Node.js. The standalone binary
   reproduces `compiler.c` byte-for-byte from `compiler.alir`.
@@ -100,7 +103,5 @@ checks with no `stage0.c` or JavaScript present.
   normal build, not the C compiler.
 - `stage0.c` remains as a development/regeneration path; it is not required by
   `standalone.sh`.
-- Static bounds checking covers literal indices only; computed constant
-  expressions (e.g. `buf[2 + 3]`) still reach the runtime check.
-- Bounds checks for dynamic indices are runtime checks; the compiler does not
-  yet prove the range of variables.
+- Static bounds checking covers constant arithmetic without parentheses;
+  `buf[(2 + 3)]` and range proofs for variables still reach the runtime check.

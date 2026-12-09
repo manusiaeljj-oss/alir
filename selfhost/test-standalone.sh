@@ -170,6 +170,29 @@ state buf: int[4];
 cetak(buf[-1]);
 EOF
 
+check_reject oob-constant-expr <<'EOF'
+state buf: int[4];
+buf[2 + 3] = 7;
+EOF
+
+check_reject oob-constant-expr-precedence <<'EOF'
+state buf: int[4];
+cetak(buf[1 + 2 * 2]);
+EOF
+
+count=$((count + 1))
+printf 'state x: int;\nx = ;\n' > "$tmp/line-number.flow"
+if "$tmp/alir" "$tmp/line-number.flow" >/dev/null 2>"$tmp/line-number.err"; then
+    echo "FAIL line-number: invalid program accepted"
+    failures=$((failures + 1))
+elif grep -q "^compiler: line 2: " "$tmp/line-number.err"; then
+    echo "PASS line-number"
+else
+    echo "FAIL line-number: missing line number"
+    cat "$tmp/line-number.err"
+    failures=$((failures + 1))
+fi
+
 check_case oob-runtime 1 "" "alir: index out of range" <<'EOF'
 state buf: int[4];
 state i: int = 4;
@@ -213,6 +236,12 @@ EOF
 check_case min-div-neg1 1 "" "alir: integer overflow" <<'EOF'
 state m: int = 0 - 9223372036854775807 - 1;
 cetak(m / (0 - 1));
+EOF
+
+check_case valid-constant-expr 0 $'7' "" <<'EOF'
+state buf: int[8];
+buf[2 + 3] = 7;
+cetak(buf[5]);
 EOF
 
 check_case valid-shadowed-arrays 0 $'1\n2' "" <<'EOF'
