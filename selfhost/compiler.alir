@@ -82,6 +82,11 @@ state st_field_ty: int[2048];
 state st_field_n: int[64];
 state st_pos: int[64];
 state st_count: int;
+state en_name: int[64];
+state en_var_tok: int[2048];
+state en_var_n: int[64];
+state en_pos: int[64];
+state en_count: int;
 state last_lvalue: int;
 
 
@@ -89,7 +94,7 @@ state last_lvalue: int;
 # 0 EOF 1 INT 2 STR 3 IDENT 4 + 5 - 6 * 7 / 8 % 9 < 10 > 11 <= 12 >=
 # 13 == 14 != 15 && 16 || 17 ! 18 ( 19 ) 20 { 21 } 22 [ 23 ] 24 , 25 ;
 # 26 : 27 = 28 -> 29 fungsi 30 state 31 int 32 jika 33 selain 34 selama 35 kembali
-# 36 teks 37 bool 38 benar 39 salah 40 struktur 41 .
+# 36 teks 37 bool 38 benar 39 salah 40 struktur 41 . 42 enum
 
 fungsi emit_char(c: int) -> int {
     out[out_len] = c;
@@ -444,6 +449,9 @@ fungsi kw_kind(off: int, length: int) -> int {
     }
     jika (text_eq(off, length, "struktur")) {
         kembali 40;
+    }
+    jika (text_eq(off, length, "enum")) {
+        kembali 42;
     }
     kembali 3;
 }
@@ -891,8 +899,46 @@ fungsi struct_field_slot(sid: int, field_idx: int) -> int {
     kembali 0 - 1;
 }
 
+fungsi enum_slot(name_idx: int) -> int {
+    state k: int;
+    k = 0;
+    selama (k < en_count) {
+        jika (token_text_equal(en_name[k], name_idx)) {
+            kembali k;
+        }
+        k = k + 1;
+    }
+    kembali 0 - 1;
+}
+
+fungsi enum_variant_slot(eid: int, tok_idx: int) -> int {
+    state k: int;
+    state base: int;
+    base = eid * 32;
+    k = 0;
+    selama (k < en_var_n[eid]) {
+        jika (token_text_equal(en_var_tok[base + k], tok_idx)) {
+            kembali base + k;
+        }
+        k = k + 1;
+    }
+    kembali 0 - 1;
+}
+
+fungsi variant_enum(tok_idx: int) -> int {
+    state e: int;
+    e = 0;
+    selama (e < en_count) {
+        jika (enum_variant_slot(e, tok_idx) >= 0) {
+            kembali e;
+        }
+        e = e + 1;
+    }
+    kembali 0 - 1;
+}
+
 fungsi emit_c_type(ty: int) -> int {
-    jika (ty >= 100) {
+    jika (ty >= 100 && ty < 200) {
         outs("alir_st_");
         outraw(st_name[ty - 100]);
     } selain {
@@ -917,16 +963,24 @@ fungsi parse_type() -> int {
     }
     jika (tkind[tpos] == 3) {
         sid = struct_slot(tpos);
-        jika (sid < 0) {
-            fail("unknown type\n");
+        jika (sid >= 0) {
+            jika (st_pos[sid] >= tpos) {
+                fail("struct used before its declaration\n");
+            }
+            advance();
+            kembali 100 + sid;
         }
-        jika (st_pos[sid] >= tpos) {
-            fail("struct used before its declaration\n");
+        sid = enum_slot(tpos);
+        jika (sid >= 0) {
+            jika (en_pos[sid] >= tpos) {
+                fail("enum used before its declaration\n");
+            }
+            advance();
+            kembali 200 + sid;
         }
-        advance();
-        kembali 100 + sid;
+        fail("unknown type\n");
     }
-    fail("expected type int, teks, bool, or struktur\n");
+    fail("expected type int, teks, bool, struktur, or enum\n");
     kembali 1;
 }
 
@@ -1391,6 +1445,8 @@ fungsi emit_primary() -> int {
     state k: int;
     state idx: int;
     state ty: int;
+    state eid: int;
+    state vslot: int;
     last_expr_name = 0 - 1;
     last_lvalue = 0;
     k = tkind[tpos];
@@ -1429,7 +1485,15 @@ fungsi emit_primary() -> int {
         }
         ty = lookup_sym(idx);
         jika (ty == 0) {
-            fail("unknown variable\n");
+            eid = variant_enum(idx);
+            jika (eid < 0) {
+                fail("unknown variable\n");
+            }
+            vslot = enum_variant_slot(eid, idx);
+            outn(vslot - eid * 32);
+            last_type = 200 + eid;
+            last_lvalue = 0;
+            kembali 0;
         }
         last_type = ty;
         last_lvalue = 1;
@@ -1684,8 +1748,8 @@ fungsi emit_eq() -> int {
     selama (tkind[tpos] == 13 || tkind[tpos] == 14) {
         jika (had == 0) {
             cur = last_type;
-            jika (cur != 1 && cur != 4) {
-                fail("equality expects int or bool\n");
+            jika (cur != 1 && cur != 4 && cur < 200) {
+                fail("equality expects int, bool, or enum\n");
             }
         }
         had = 1;
@@ -1895,7 +1959,7 @@ fungsi emit_state_decl(top: int) -> int {
             outs("[");
             outn(size_val);
             outs("]");
-        } selain jika (ty >= 100) {
+        } selain jika (ty >= 100 && ty < 200) {
             outs(" = {0}");
         }
         outs(";\n");
@@ -1905,7 +1969,7 @@ fungsi emit_state_decl(top: int) -> int {
             last_name = name_idx;
             kembali 1;
         }
-        jika (ty >= 100) {
+        jika (ty >= 100 && ty < 200) {
             fail("struct initializer is not supported\n");
         }
         advance();
@@ -1929,7 +1993,7 @@ fungsi emit_top_state() -> int {
     has_init = emit_state_decl(1);
     jika (has_init == 1) {
         ty = lookup_sym(last_name);
-        jika (ty >= 100) {
+        jika (ty >= 100 && ty < 200) {
             fail("struct initializer is not supported\n");
         }
         target = 1;
@@ -1972,7 +2036,7 @@ fungsi parse_signature(mode: int) -> int {
                 advance();
                 ty = parse_type();
             }
-            jika (ty >= 100) {
+            jika (ty >= 100 && ty < 200) {
                 fail("struct parameters are not supported yet\n");
             }
             sig_pt[param_count] = ty;
@@ -1993,7 +2057,7 @@ fungsi parse_signature(mode: int) -> int {
     jika (tkind[tpos] == 28) {
         advance();
         sig_ret = parse_type();
-        jika (sig_ret >= 100) {
+        jika (sig_ret >= 100 && sig_ret < 200) {
             fail("struct return values are not supported yet\n");
         }
     }
@@ -2026,6 +2090,76 @@ fungsi emit_function() -> int {
     cur_ret = 1;
     kembali 0;
 }
+fungsi scan_enums() -> int {
+    state depth: int;
+    state name_idx: int;
+    state var_idx: int;
+    state more: int;
+    target = 0;
+    tpos = 0;
+    depth = 0;
+    selama (tkind[tpos] != 0) {
+        jika (depth == 0 && tkind[tpos] == 42) {
+            advance();
+            name_idx = tpos;
+            expect(3);
+            jika (enum_slot(name_idx) >= 0) {
+                fail("type already declared\n");
+            }
+            jika (en_count >= 64) {
+                fail("too many enum types\n");
+            }
+            expect(20);
+            en_name[en_count] = name_idx;
+            en_pos[en_count] = name_idx;
+            en_var_n[en_count] = 0;
+            more = 1;
+            selama (more == 1 && tkind[tpos] != 21 && tkind[tpos] != 0) {
+                var_idx = tpos;
+                expect(3);
+                jika (enum_variant_slot(en_count, var_idx) >= 0) {
+                    fail("variant already declared\n");
+                }
+                jika (variant_enum(var_idx) >= 0) {
+                    fail("variant already declared\n");
+                }
+                jika (en_var_n[en_count] >= 32) {
+                    fail("too many variants in enum\n");
+                }
+                en_var_tok[en_count * 32 + en_var_n[en_count]] = var_idx;
+                en_var_n[en_count] = en_var_n[en_count] + 1;
+                jika (tkind[tpos] == 24) {
+                    advance();
+                    jika (tkind[tpos] == 21) {
+                        more = 0;
+                    }
+                } selain {
+                    more = 0;
+                }
+            }
+            jika (en_var_n[en_count] == 0) {
+                fail("enum must have at least one variant\n");
+            }
+            expect(21);
+            jika (tkind[tpos] == 25) {
+                advance();
+            }
+            en_count = en_count + 1;
+        } selain jika (tkind[tpos] == 20) {
+            depth = depth + 1;
+            tpos = tpos + 1;
+        } selain jika (tkind[tpos] == 21) {
+            jika (depth > 0) {
+                depth = depth - 1;
+            }
+            tpos = tpos + 1;
+        } selain {
+            tpos = tpos + 1;
+        }
+    }
+    kembali 0;
+}
+
 fungsi scan_structs() -> int {
     state depth: int;
     state name_idx: int;
@@ -2041,8 +2175,8 @@ fungsi scan_structs() -> int {
             advance();
             name_idx = tpos;
             expect(3);
-            jika (struct_slot(name_idx) >= 0) {
-                fail("struct already declared\n");
+            jika (struct_slot(name_idx) >= 0 || enum_slot(name_idx) >= 0) {
+                fail("type already declared\n");
             }
             jika (st_count >= 64) {
                 fail("too many struct types\n");
@@ -2067,7 +2201,7 @@ fungsi scan_structs() -> int {
                 expect(26);
                 ty = parse_type();
                 jika (ty >= 100) {
-                    fail("nested struct fields are not supported\n");
+                    fail("struct fields must be int, teks, or bool\n");
                 }
                 base = st_count * 32 + st_field_n[st_count];
                 st_field_tok[base] = field_idx;
@@ -2223,6 +2357,8 @@ fungsi emit_program() -> int {
             emit_top_state();
         } selain jika (tkind[tpos] == 40) {
             skip_struct();
+        } selain jika (tkind[tpos] == 42) {
+            skip_struct();
         } selain {
             target = 1;
             emit_stmt();
@@ -2300,6 +2436,7 @@ scope_depth = 0;
 fn_count = 0;
 cur_ret = 1;
 lex_all();
+scan_enums();
 scan_structs();
 scan_prototypes();
 prescan_globals();

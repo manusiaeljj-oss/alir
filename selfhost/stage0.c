@@ -84,7 +84,7 @@ typedef enum {
     T_COMMA, T_SEMI, T_COLON, T_ASSIGN, T_ARROW,
     T_KW_FUNGSI, T_KW_STATE, T_KW_INT, T_KW_JIKA, T_KW_SELAIN,
     T_KW_SELAMA, T_KW_KEMBALI, T_KW_TEKS, T_KW_BOOL, T_KW_BENAR, T_KW_SALAH,
-    T_KW_STRUKTUR, T_DOT
+    T_KW_STRUKTUR, T_KW_ENUM, T_DOT
 } TokenKind;
 
 typedef struct {
@@ -266,6 +266,7 @@ static Token *lex_all(const char *source, int *token_count) {
             else if (strcmp(name, "benar") == 0) token.kind = T_KW_BENAR;
             else if (strcmp(name, "salah") == 0) token.kind = T_KW_SALAH;
             else if (strcmp(name, "struktur") == 0) token.kind = T_KW_STRUKTUR;
+            else if (strcmp(name, "enum") == 0) token.kind = T_KW_ENUM;
             else {
                 token.kind = T_IDENT;
                 token.text = name;
@@ -377,13 +378,18 @@ typedef struct Expr Expr;
 typedef struct Stmt Stmt;
 
 typedef enum {
-    E_INT, E_STR, E_BOOL, E_VAR, E_INDEX, E_FIELD, E_BIN, E_UN, E_CALL
+    E_INT, E_STR, E_BOOL, E_VAR, E_ENUM, E_INDEX, E_FIELD, E_BIN, E_UN, E_CALL
 } ExprKind;
-enum { TY_INT = 1, TY_TEKS = 2, TY_ARRAY = 3, TY_BOOL = 4, TY_STRUCT = 100 };
+enum {
+    TY_INT = 1, TY_TEKS = 2, TY_ARRAY = 3, TY_BOOL = 4,
+    TY_STRUCT = 100, TY_ENUM = 200
+};
 typedef int Type;
 
 #define MAX_STRUCTS 64
 #define MAX_FIELDS 32
+#define MAX_ENUMS 64
+#define MAX_VARIANTS 32
 
 typedef struct {
     char *name;
@@ -392,8 +398,20 @@ typedef struct {
     Type field_types[MAX_FIELDS];
 } StructDef;
 
+typedef struct {
+    char *name;
+    int variant_count;
+    char *variant_names[MAX_VARIANTS];
+} EnumDef;
+
 static StructDef struct_table[MAX_STRUCTS];
 static int struct_table_count = 0;
+static EnumDef enum_table[MAX_ENUMS];
+static int enum_table_count = 0;
+
+static int is_struct_type(Type type) {
+    return type >= TY_STRUCT && type < TY_ENUM;
+}
 
 struct Expr {
     ExprKind kind;
@@ -788,6 +806,36 @@ static int struct_field_index(StructDef *definition, const char *name) {
     return -1;
 }
 
+static EnumDef *enum_lookup(const char *name) {
+    for (int i = 0; i < enum_table_count; i++) {
+        if (strcmp(enum_table[i].name, name) == 0) {
+            return &enum_table[i];
+        }
+    }
+    return NULL;
+}
+
+static int enum_variant_index(EnumDef *definition, const char *name) {
+    for (int i = 0; i < definition->variant_count; i++) {
+        if (strcmp(definition->variant_names[i], name) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static int variant_lookup(const char *name, Type *type, int64_t *value) {
+    for (int i = 0; i < enum_table_count; i++) {
+        int index = enum_variant_index(&enum_table[i], name);
+        if (index >= 0) {
+            *type = TY_ENUM + i;
+            *value = index;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static Type parse_type(Parser *parser, const char *context) {
     if (match(parser, T_KW_INT)) {
         return TY_INT;
@@ -799,13 +847,18 @@ static Type parse_type(Parser *parser, const char *context) {
         return TY_BOOL;
     }
     if (check(parser, T_IDENT)) {
-        StructDef *definition = struct_lookup(peek(parser)->text);
-        if (definition == NULL) {
-            die("line %d: unknown type '%s' for %s", peek(parser)->line,
-                peek(parser)->text, context);
+        StructDef *structure = struct_lookup(peek(parser)->text);
+        if (structure != NULL) {
+            advance(parser);
+            return TY_STRUCT + (int)(structure - struct_table);
         }
-        advance(parser);
-        return TY_STRUCT + (int)(definition - struct_table);
+        EnumDef *enumeration = enum_lookup(peek(parser)->text);
+        if (enumeration != NULL) {
+            advance(parser);
+            return TY_ENUM + (int)(enumeration - enum_table);
+        }
+        die("line %d: unknown type '%s' for %s", peek(parser)->line,
+            peek(parser)->text, context);
     }
     die("line %d: expected a type for %s", peek(parser)->line, context);
     return TY_INT;
@@ -813,8 +866,8 @@ static Type parse_type(Parser *parser, const char *context) {
 
 static void parse_struct_decl(Parser *parser) {
     Token *name = expect(parser, T_IDENT, "struct name");
-    if (struct_lookup(name->text) != NULL) {
-        die("line %d: struct '%s' already declared", name->line, name->text);
+    if (struct_lookup(name->text) != NULL || enum_lookup(name->text) != NULL) {
+        die("line %d: type '%s' already declared", name->line, name->text);
     }
     if (struct_table_count >= MAX_STRUCTS) {
         die("line %d: too many struct types", name->line);
@@ -832,7 +885,8 @@ static void parse_struct_decl(Parser *parser) {
         expect(parser, T_COLON, ":");
         Type field_type = parse_type(parser, "struct field");
         if (field_type >= TY_STRUCT) {
-            die("line %d: nested struct fields are not supported", field->line);
+            die("line %d: struct fields must be int, teks, or bool",
+                field->line);
         }
         if (definition->field_count >= MAX_FIELDS) {
             die("line %d: too many fields in struct", field->line);
@@ -848,6 +902,51 @@ static void parse_struct_decl(Parser *parser) {
     expect(parser, T_RBRACE, "}");
     match(parser, T_SEMI);
     struct_table_count += 1;
+}
+
+static void parse_enum_decl(Parser *parser) {
+    Token *name = expect(parser, T_IDENT, "enum name");
+    if (struct_lookup(name->text) != NULL || enum_lookup(name->text) != NULL) {
+        die("line %d: type '%s' already declared", name->line, name->text);
+    }
+    if (enum_table_count >= MAX_ENUMS) {
+        die("line %d: too many enum types", name->line);
+    }
+    EnumDef *definition = &enum_table[enum_table_count];
+    definition->name = name->text;
+    definition->variant_count = 0;
+    expect(parser, T_LBRACE, "{");
+    while (!check(parser, T_RBRACE) && !check(parser, T_EOF)) {
+        Token *variant = expect(parser, T_IDENT, "enum variant");
+        Type existing_type;
+        int64_t existing_value;
+        if (enum_variant_index(definition, variant->text) >= 0) {
+            die("line %d: variant '%s' already declared", variant->line,
+                variant->text);
+        }
+        if (variant_lookup(variant->text, &existing_type, &existing_value)) {
+            die("line %d: variant '%s' already declared", variant->line,
+                variant->text);
+        }
+        if (definition->variant_count >= MAX_VARIANTS) {
+            die("line %d: too many variants in enum", variant->line);
+        }
+        definition->variant_names[definition->variant_count] = variant->text;
+        definition->variant_count += 1;
+        if (match(parser, T_COMMA)) {
+            if (check(parser, T_RBRACE)) {
+                break;
+            }
+        } else {
+            break;
+        }
+    }
+    if (definition->variant_count == 0) {
+        die("line %d: enum must have at least one variant", name->line);
+    }
+    expect(parser, T_RBRACE, "}");
+    match(parser, T_SEMI);
+    enum_table_count += 1;
 }
 
 static Stmt *parse_stmt(Parser *parser) {
@@ -1015,7 +1114,7 @@ static void parse_function(Parser *parser) {
             if (match(parser, T_COLON)) {
                 parameter_type = parse_type(parser, "parameter");
             }
-            if (parameter_type >= TY_STRUCT) {
+            if (is_struct_type(parameter_type)) {
                 die("line %d: struct parameters are not supported yet",
                     parameter->line);
             }
@@ -1030,7 +1129,7 @@ static void parse_function(Parser *parser) {
     expect(parser, T_RPAREN, ")");
     if (match(parser, T_ARROW)) {
         function.ret_type = parse_type(parser, "return type");
-        if (function.ret_type >= TY_STRUCT) {
+        if (is_struct_type(function.ret_type)) {
             die("line %d: struct return values are not supported yet",
                 name->line);
         }
@@ -1051,6 +1150,8 @@ static void parse_program(Parser *parser, StmtList *main_body) {
             parse_function(parser);
         } else if (match(parser, T_KW_STRUKTUR)) {
             parse_struct_decl(parser);
+        } else if (match(parser, T_KW_ENUM)) {
+            parse_enum_decl(parser);
         } else {
             stmt_list_push(main_body, parse_stmt(parser));
         }
@@ -1080,8 +1181,11 @@ static const char *type_name(Type type) {
     if (type == TY_BOOL) {
         return "bool";
     }
-    if (type >= TY_STRUCT) {
+    if (is_struct_type(type)) {
         return "struct";
+    }
+    if (type >= TY_ENUM) {
+        return "enum";
     }
     return "int";
 }
@@ -1274,6 +1378,14 @@ static Type check_expr(Checker *checker, Expr *expression) {
     if (expression->kind == E_VAR) {
         binding = checker_lookup(checker, expression->text);
         if (binding == NULL) {
+            Type variant_type;
+            int64_t variant_value;
+            if (variant_lookup(expression->text, &variant_type,
+                               &variant_value)) {
+                expression->kind = E_ENUM;
+                expression->ival = variant_value;
+                return variant_type;
+            }
             die("unknown variable '%s'", expression->text);
         }
         if (binding->is_array) {
@@ -1326,8 +1438,9 @@ static Type check_expr(Checker *checker, Expr *expression) {
     if (expression->op == T_EQ || expression->op == T_NE) {
         Type left = check_expr(checker, expression->a);
         Type right = check_expr(checker, expression->b);
-        if ((left != TY_INT && left != TY_BOOL) || left != right) {
-            die("equality needs matching int or bool operands");
+        if ((left != TY_INT && left != TY_BOOL && left < TY_ENUM) ||
+            left != right) {
+            die("equality needs matching int, bool, or enum operands");
         }
         return TY_BOOL;
     }
@@ -1357,7 +1470,7 @@ static void check_stmt(Checker *checker, Stmt *statement) {
             if (statement->is_array) {
                 die("array '%s' cannot have an initializer", statement->name);
             }
-            if (statement->var_type >= TY_STRUCT) {
+            if (is_struct_type(statement->var_type)) {
                 die("struct '%s' cannot have an initializer", statement->name);
             }
             checker_expect(check_expr(checker, statement->expr),
@@ -1827,6 +1940,7 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
         buf_append(buffer, ")");
         break;
     case E_BOOL:
+    case E_ENUM:
         buf_printf(buffer, "%lldLL", (long long)expression->ival);
         break;
     case E_VAR:
@@ -1920,7 +2034,7 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
             buf_append(buffer, statement->name);
             if (statement->is_array) {
                 buf_printf(buffer, "[%lld]", (long long)statement->array_size);
-            } else if (statement->var_type >= TY_STRUCT) {
+            } else if (is_struct_type(statement->var_type)) {
                 buf_append(buffer, " = {0}");
             }
             buf_append(buffer, ";\n");

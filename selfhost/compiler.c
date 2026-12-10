@@ -166,6 +166,9 @@ int64_t u_token_text_equal(int64_t u_a, int64_t u_b);
 int64_t u_array_size_of(int64_t u_name_idx);
 int64_t u_struct_slot(int64_t u_name_idx);
 int64_t u_struct_field_slot(int64_t u_sid, int64_t u_field_idx);
+int64_t u_enum_slot(int64_t u_name_idx);
+int64_t u_enum_variant_slot(int64_t u_eid, int64_t u_tok_idx);
+int64_t u_variant_enum(int64_t u_tok_idx);
 int64_t u_emit_c_type(int64_t u_ty);
 int64_t u_parse_type(void);
 int64_t u_lookup_sym(int64_t u_idx);
@@ -202,6 +205,7 @@ int64_t u_emit_state_decl(int64_t u_top);
 int64_t u_emit_top_state(void);
 int64_t u_parse_signature(int64_t u_mode);
 int64_t u_emit_function(void);
+int64_t u_scan_enums(void);
 int64_t u_scan_structs(void);
 int64_t u_scan_prototypes(void);
 int64_t u_prescan_globals(void);
@@ -281,6 +285,11 @@ int64_t u_st_field_ty[2048LL];
 int64_t u_st_field_n[64LL];
 int64_t u_st_pos[64LL];
 int64_t u_st_count;
+int64_t u_en_name[64LL];
+int64_t u_en_var_tok[2048LL];
+int64_t u_en_var_n[64LL];
+int64_t u_en_pos[64LL];
+int64_t u_en_count;
 int64_t u_last_lvalue;
 int64_t u_cc_ok;
 int64_t u_cc_val;
@@ -673,6 +682,9 @@ return ((((39LL))));
 }
 if (((((u_text_eq(((((u_off)))), ((((u_length)))), ((((((int64_t)(intptr_t)"struktur"))))))))))) {
 return ((((40LL))));
+}
+if (((((u_text_eq(((((u_off)))), ((((u_length)))), ((((((int64_t)(intptr_t)"enum"))))))))))) {
+return ((((42LL))));
 }
 return ((((3LL))));
     return 0;
@@ -1192,9 +1204,54 @@ return ((((alir_addsub(0LL, (int64_t)1, 1LL)))));
     return 0;
 }
 
+int64_t u_enum_slot(int64_t u_name_idx) {
+    (void)u_name_idx;
+int64_t u_k;
+(void)(((((u_k)))) = ((((0LL)))));
+while (((((u_k < u_en_count))))) {
+if (((((u_token_text_equal(((((u_en_name[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_en_name)/sizeof(u_en_name[0])))])))), ((((u_name_idx)))))))))) {
+return ((((u_k))));
+}
+(void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
+}
+return ((((alir_addsub(0LL, (int64_t)1, 1LL)))));
+    return 0;
+}
+
+int64_t u_enum_variant_slot(int64_t u_eid, int64_t u_tok_idx) {
+    (void)u_eid;
+    (void)u_tok_idx;
+int64_t u_k;
+int64_t u_base;
+(void)(((((u_base)))) = ((((alir_muldivmod(u_eid, (int64_t)0, 32LL))))));
+(void)(((((u_k)))) = ((((0LL)))));
+while (((((u_k < u_en_var_n[alir_idx((int64_t)(((((u_eid))))), (int64_t)(sizeof(u_en_var_n)/sizeof(u_en_var_n[0])))]))))) {
+if (((((u_token_text_equal(((((u_en_var_tok[alir_idx((int64_t)(((((alir_addsub(u_base, (int64_t)0, u_k)))))), (int64_t)(sizeof(u_en_var_tok)/sizeof(u_en_var_tok[0])))])))), ((((u_tok_idx)))))))))) {
+return ((((alir_addsub(u_base, (int64_t)0, u_k)))));
+}
+(void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
+}
+return ((((alir_addsub(0LL, (int64_t)1, 1LL)))));
+    return 0;
+}
+
+int64_t u_variant_enum(int64_t u_tok_idx) {
+    (void)u_tok_idx;
+int64_t u_e;
+(void)(((((u_e)))) = ((((0LL)))));
+while (((((u_e < u_en_count))))) {
+if (((((u_enum_variant_slot(((((u_e)))), ((((u_tok_idx))))) >= 0LL))))) {
+return ((((u_e))));
+}
+(void)(((((u_e)))) = ((((alir_addsub(u_e, (int64_t)0, 1LL))))));
+}
+return ((((alir_addsub(0LL, (int64_t)1, 1LL)))));
+    return 0;
+}
+
 int64_t u_emit_c_type(int64_t u_ty) {
     (void)u_ty;
-if (((((u_ty >= 100LL))))) {
+if (((((u_ty >= 100LL)) && ((u_ty < 200LL))))) {
 (void)(((((u_outs(((((((int64_t)(intptr_t)"alir_st_")))))))))));
 (void)(((((u_outraw(((((u_st_name[alir_idx((int64_t)(((((alir_addsub(u_ty, (int64_t)1, 100LL)))))), (int64_t)(sizeof(u_st_name)/sizeof(u_st_name[0])))]))))))))));
 } else {
@@ -1220,16 +1277,24 @@ return ((((4LL))));
 }
 if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (3LL))))) {
 (void)(((((u_sid)))) = ((((u_struct_slot(((((u_tpos))))))))));
-if (((((u_sid < 0LL))))) {
-(void)(((((u_fail(((((((int64_t)(intptr_t)"unknown type\n")))))))))));
-}
+if (((((u_sid >= 0LL))))) {
 if (((((u_st_pos[alir_idx((int64_t)(((((u_sid))))), (int64_t)(sizeof(u_st_pos)/sizeof(u_st_pos[0])))] >= u_tpos))))) {
 (void)(((((u_fail(((((((int64_t)(intptr_t)"struct used before its declaration\n")))))))))));
 }
 (void)(((((u_advance())))));
 return ((((alir_addsub(100LL, (int64_t)0, u_sid)))));
 }
-(void)(((((u_fail(((((((int64_t)(intptr_t)"expected type int, teks, bool, or struktur\n")))))))))));
+(void)(((((u_sid)))) = ((((u_enum_slot(((((u_tpos))))))))));
+if (((((u_sid >= 0LL))))) {
+if (((((u_en_pos[alir_idx((int64_t)(((((u_sid))))), (int64_t)(sizeof(u_en_pos)/sizeof(u_en_pos[0])))] >= u_tpos))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"enum used before its declaration\n")))))))))));
+}
+(void)(((((u_advance())))));
+return ((((alir_addsub(200LL, (int64_t)0, u_sid)))));
+}
+(void)(((((u_fail(((((((int64_t)(intptr_t)"unknown type\n")))))))))));
+}
+(void)(((((u_fail(((((((int64_t)(intptr_t)"expected type int, teks, bool, struktur, or enum\n")))))))))));
 return ((((1LL))));
     return 0;
 }
@@ -1729,6 +1794,8 @@ int64_t u_emit_primary(void) {
 int64_t u_k;
 int64_t u_idx;
 int64_t u_ty;
+int64_t u_eid;
+int64_t u_vslot;
 (void)(((((u_last_expr_name)))) = ((((alir_addsub(0LL, (int64_t)1, 1LL))))));
 (void)(((((u_last_lvalue)))) = ((((0LL)))));
 (void)(((((u_k)))) = ((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))])))));
@@ -1767,7 +1834,15 @@ return ((((0LL))));
 }
 (void)(((((u_ty)))) = ((((u_lookup_sym(((((u_idx))))))))));
 if (((((u_ty) == (0LL))))) {
+(void)(((((u_eid)))) = ((((u_variant_enum(((((u_idx))))))))));
+if (((((u_eid < 0LL))))) {
 (void)(((((u_fail(((((((int64_t)(intptr_t)"unknown variable\n")))))))))));
+}
+(void)(((((u_vslot)))) = ((((u_enum_variant_slot(((((u_eid)))), ((((u_idx))))))))));
+(void)(((((u_outn(((((alir_addsub(u_vslot, (int64_t)1, alir_muldivmod(u_eid, (int64_t)0, 32LL))))))))))));
+(void)(((((u_last_type)))) = ((((alir_addsub(200LL, (int64_t)0, u_eid))))));
+(void)(((((u_last_lvalue)))) = ((((0LL)))));
+return ((((0LL))));
 }
 (void)(((((u_last_type)))) = ((((u_ty)))));
 (void)(((((u_last_lvalue)))) = ((((1LL)))));
@@ -2035,8 +2110,8 @@ int64_t u_cur;
 while (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (13LL))) || (((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (14LL))))) {
 if (((((u_had) == (0LL))))) {
 (void)(((((u_cur)))) = ((((u_last_type)))));
-if (((((u_cur) != (1LL)) && ((u_cur) != (4LL))))) {
-(void)(((((u_fail(((((((int64_t)(intptr_t)"equality expects int or bool\n")))))))))));
+if (((((u_cur) != (1LL)) && ((u_cur) != (4LL)) && ((u_cur < 200LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"equality expects int, bool, or enum\n")))))))))));
 }
 }
 (void)(((((u_had)))) = ((((1LL)))));
@@ -2259,7 +2334,7 @@ if (((((u_ty) == (3LL))))) {
 (void)(((((u_outs(((((((int64_t)(intptr_t)"[")))))))))));
 (void)(((((u_outn(((((u_size_val))))))))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)"]")))))))))));
-} else if (((((u_ty >= 100LL))))) {
+} else if (((((u_ty >= 100LL)) && ((u_ty < 200LL))))) {
 (void)(((((u_outs(((((((int64_t)(intptr_t)" = {0}")))))))))));
 }
 
@@ -2270,7 +2345,7 @@ if (((((u_top) == (1LL))))) {
 (void)(((((u_last_name)))) = ((((u_name_idx)))));
 return ((((1LL))));
 }
-if (((((u_ty >= 100LL))))) {
+if (((((u_ty >= 100LL)) && ((u_ty < 200LL))))) {
 (void)(((((u_fail(((((((int64_t)(intptr_t)"struct initializer is not supported\n")))))))))));
 }
 (void)(((((u_advance())))));
@@ -2296,7 +2371,7 @@ int64_t u_ty;
 (void)(((((u_has_init)))) = ((((u_emit_state_decl(((((1LL))))))))));
 if (((((u_has_init) == (1LL))))) {
 (void)(((((u_ty)))) = ((((u_lookup_sym(((((u_last_name))))))))));
-if (((((u_ty >= 100LL))))) {
+if (((((u_ty >= 100LL)) && ((u_ty < 200LL))))) {
 (void)(((((u_fail(((((((int64_t)(intptr_t)"struct initializer is not supported\n")))))))))));
 }
 (void)(((((u_target)))) = ((((1LL)))));
@@ -2342,7 +2417,7 @@ if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/si
 (void)(((((u_advance())))));
 (void)(((((u_ty)))) = ((((u_parse_type())))));
 }
-if (((((u_ty >= 100LL))))) {
+if (((((u_ty >= 100LL)) && ((u_ty < 200LL))))) {
 (void)(((((u_fail(((((((int64_t)(intptr_t)"struct parameters are not supported yet\n")))))))))));
 }
 (void)(((((u_sig_pt[alir_idx((int64_t)(((((u_param_count))))), (int64_t)(sizeof(u_sig_pt)/sizeof(u_sig_pt[0])))])))) = ((((u_ty)))));
@@ -2363,7 +2438,7 @@ if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/si
 if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (28LL))))) {
 (void)(((((u_advance())))));
 (void)(((((u_sig_ret)))) = ((((u_parse_type())))));
-if (((((u_sig_ret >= 100LL))))) {
+if (((((u_sig_ret >= 100LL)) && ((u_sig_ret < 200LL))))) {
 (void)(((((u_fail(((((((int64_t)(intptr_t)"struct return values are not supported yet\n")))))))))));
 }
 }
@@ -2400,6 +2475,79 @@ return ((((0LL))));
     return 0;
 }
 
+int64_t u_scan_enums(void) {
+int64_t u_depth;
+int64_t u_name_idx;
+int64_t u_var_idx;
+int64_t u_more;
+(void)(((((u_target)))) = ((((0LL)))));
+(void)(((((u_tpos)))) = ((((0LL)))));
+(void)(((((u_depth)))) = ((((0LL)))));
+while (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (0LL))))) {
+if (((((u_depth) == (0LL)) && ((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (42LL))))) {
+(void)(((((u_advance())))));
+(void)(((((u_name_idx)))) = ((((u_tpos)))));
+(void)(((((u_expect(((((3LL))))))))));
+if (((((u_enum_slot(((((u_name_idx))))) >= 0LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"type already declared\n")))))))))));
+}
+if (((((u_en_count >= 64LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"too many enum types\n")))))))))));
+}
+(void)(((((u_expect(((((20LL))))))))));
+(void)(((((u_en_name[alir_idx((int64_t)(((((u_en_count))))), (int64_t)(sizeof(u_en_name)/sizeof(u_en_name[0])))])))) = ((((u_name_idx)))));
+(void)(((((u_en_pos[alir_idx((int64_t)(((((u_en_count))))), (int64_t)(sizeof(u_en_pos)/sizeof(u_en_pos[0])))])))) = ((((u_name_idx)))));
+(void)(((((u_en_var_n[alir_idx((int64_t)(((((u_en_count))))), (int64_t)(sizeof(u_en_var_n)/sizeof(u_en_var_n[0])))])))) = ((((0LL)))));
+(void)(((((u_more)))) = ((((1LL)))));
+while (((((u_more) == (1LL)) && ((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (21LL)) && ((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (0LL))))) {
+(void)(((((u_var_idx)))) = ((((u_tpos)))));
+(void)(((((u_expect(((((3LL))))))))));
+if (((((u_enum_variant_slot(((((u_en_count)))), ((((u_var_idx))))) >= 0LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"variant already declared\n")))))))))));
+}
+if (((((u_variant_enum(((((u_var_idx))))) >= 0LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"variant already declared\n")))))))))));
+}
+if (((((u_en_var_n[alir_idx((int64_t)(((((u_en_count))))), (int64_t)(sizeof(u_en_var_n)/sizeof(u_en_var_n[0])))] >= 32LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"too many variants in enum\n")))))))))));
+}
+(void)(((((u_en_var_tok[alir_idx((int64_t)(((((alir_addsub(alir_muldivmod(u_en_count, (int64_t)0, 32LL), (int64_t)0, u_en_var_n[alir_idx((int64_t)(((((u_en_count))))), (int64_t)(sizeof(u_en_var_n)/sizeof(u_en_var_n[0])))])))))), (int64_t)(sizeof(u_en_var_tok)/sizeof(u_en_var_tok[0])))])))) = ((((u_var_idx)))));
+(void)(((((u_en_var_n[alir_idx((int64_t)(((((u_en_count))))), (int64_t)(sizeof(u_en_var_n)/sizeof(u_en_var_n[0])))])))) = ((((alir_addsub(u_en_var_n[alir_idx((int64_t)(((((u_en_count))))), (int64_t)(sizeof(u_en_var_n)/sizeof(u_en_var_n[0])))], (int64_t)0, 1LL))))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (24LL))))) {
+(void)(((((u_advance())))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (21LL))))) {
+(void)(((((u_more)))) = ((((0LL)))));
+}
+} else {
+(void)(((((u_more)))) = ((((0LL)))));
+}
+}
+if (((((u_en_var_n[alir_idx((int64_t)(((((u_en_count))))), (int64_t)(sizeof(u_en_var_n)/sizeof(u_en_var_n[0])))]) == (0LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"enum must have at least one variant\n")))))))))));
+}
+(void)(((((u_expect(((((21LL))))))))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (25LL))))) {
+(void)(((((u_advance())))));
+}
+(void)(((((u_en_count)))) = ((((alir_addsub(u_en_count, (int64_t)0, 1LL))))));
+} else if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (20LL))))) {
+(void)(((((u_depth)))) = ((((alir_addsub(u_depth, (int64_t)0, 1LL))))));
+(void)(((((u_tpos)))) = ((((alir_addsub(u_tpos, (int64_t)0, 1LL))))));
+} else if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (21LL))))) {
+if (((((u_depth > 0LL))))) {
+(void)(((((u_depth)))) = ((((alir_addsub(u_depth, (int64_t)1, 1LL))))));
+}
+(void)(((((u_tpos)))) = ((((alir_addsub(u_tpos, (int64_t)0, 1LL))))));
+} else {
+(void)(((((u_tpos)))) = ((((alir_addsub(u_tpos, (int64_t)0, 1LL))))));
+}
+
+
+}
+return ((((0LL))));
+    return 0;
+}
+
 int64_t u_scan_structs(void) {
 int64_t u_depth;
 int64_t u_name_idx;
@@ -2415,8 +2563,8 @@ if (((((u_depth) == (0LL)) && ((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int
 (void)(((((u_advance())))));
 (void)(((((u_name_idx)))) = ((((u_tpos)))));
 (void)(((((u_expect(((((3LL))))))))));
-if (((((u_struct_slot(((((u_name_idx))))) >= 0LL))))) {
-(void)(((((u_fail(((((((int64_t)(intptr_t)"struct already declared\n")))))))))));
+if (((((u_struct_slot(((((u_name_idx))))) >= 0LL))) || (((u_enum_slot(((((u_name_idx))))) >= 0LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"type already declared\n")))))))))));
 }
 if (((((u_st_count >= 64LL))))) {
 (void)(((((u_fail(((((((int64_t)(intptr_t)"too many struct types\n")))))))))));
@@ -2441,7 +2589,7 @@ if (((((u_st_field_n[alir_idx((int64_t)(((((u_st_count))))), (int64_t)(sizeof(u_
 (void)(((((u_expect(((((26LL))))))))));
 (void)(((((u_ty)))) = ((((u_parse_type())))));
 if (((((u_ty >= 100LL))))) {
-(void)(((((u_fail(((((((int64_t)(intptr_t)"nested struct fields are not supported\n")))))))))));
+(void)(((((u_fail(((((((int64_t)(intptr_t)"struct fields must be int, teks, or bool\n")))))))))));
 }
 (void)(((((u_base)))) = ((((alir_addsub(alir_muldivmod(u_st_count, (int64_t)0, 32LL), (int64_t)0, u_st_field_n[alir_idx((int64_t)(((((u_st_count))))), (int64_t)(sizeof(u_st_field_n)/sizeof(u_st_field_n[0])))]))))));
 (void)(((((u_st_field_tok[alir_idx((int64_t)(((((u_base))))), (int64_t)(sizeof(u_st_field_tok)/sizeof(u_st_field_tok[0])))])))) = ((((u_field_idx)))));
@@ -2608,10 +2756,13 @@ if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/si
 (void)(((((u_emit_top_state())))));
 } else if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (40LL))))) {
 (void)(((((u_skip_struct())))));
+} else if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (42LL))))) {
+(void)(((((u_skip_struct())))));
 } else {
 (void)(((((u_target)))) = ((((1LL)))));
 (void)(((((u_emit_stmt())))));
 }
+
 
 
 }
@@ -2696,6 +2847,7 @@ if (((((u_is_pipeline()) == (1LL))))) {
 (void)(((((u_fn_count)))) = ((((0LL)))));
 (void)(((((u_cur_ret)))) = ((((1LL)))));
 (void)(((((u_lex_all())))));
+(void)(((((u_scan_enums())))));
 (void)(((((u_scan_structs())))));
 (void)(((((u_scan_prototypes())))));
 (void)(((((u_prescan_globals())))));

@@ -77,7 +77,7 @@ check_reject() {
         if [ "$actual" -eq 0 ]; then
             echo "FAIL $name/$compiler: invalid program accepted"
             failures=$((failures + 1))
-        elif ! grep -Eqi "type|expect|array|unknown|declared|teks|bool|number|parameter|argument|operand|initializer|syntax|struct|field" \
+        elif ! grep -Eqi "type|expect|array|unknown|declared|teks|bool|number|parameter|argument|operand|initializer|syntax|struct|field|enum|variant" \
             "$tmp/$name.$tag.err"; then
             echo "FAIL $name/$compiler: unclear error"
             cat "$tmp/$name.$tag.err"
@@ -601,6 +601,192 @@ struktur Kosong {
 }
 EOF
 
+
+check_accept enum-basic $'1\n2\n3\n4\n5' <<'EOF'
+enum Warna {
+    Merah,
+    Hijau,
+    Biru,
+}
+state w: Warna;
+w = Biru;
+jika (w == Biru) {
+    cetak(1);
+}
+state x: Warna = Merah;
+jika (x == Merah) {
+    cetak(2);
+}
+fungsi lawan(w: Warna) -> Warna {
+    jika (w == Merah) {
+        kembali Biru;
+    }
+    kembali Merah;
+}
+state y: Warna = lawan(Merah);
+jika (y == Biru) {
+    cetak(3);
+}
+fungsi lokal() -> int {
+    state t: Warna;
+    t = Hijau;
+    jika (t != Merah) {
+        kembali 4;
+    }
+    kembali 0;
+}
+cetak(lokal());
+state z: Warna;
+jika (z == Merah) {
+    cetak(5);
+}
+EOF
+
+check_reject enum-unknown-variant <<'EOF'
+enum Warna {
+    Merah,
+    Hijau
+}
+state w: Warna;
+w = Biru;
+EOF
+
+check_reject enum-int-assign <<'EOF'
+enum Warna {
+    Merah
+}
+state w: Warna;
+w = 1;
+EOF
+
+check_reject enum-int-init <<'EOF'
+enum Warna {
+    Merah
+}
+state n: int = Merah;
+EOF
+
+check_reject enum-cetak <<'EOF'
+enum Warna {
+    Merah
+}
+state w: Warna;
+cetak(w);
+EOF
+
+check_reject enum-condition <<'EOF'
+enum Warna {
+    Merah
+}
+state w: Warna;
+jika (w) {
+    cetak(1);
+}
+EOF
+
+check_reject enum-duplicate-variant <<'EOF'
+enum Warna {
+    Merah,
+    Merah
+}
+EOF
+
+check_reject enum-duplicate-variant-cross <<'EOF'
+enum A {
+    X
+}
+enum B {
+    X
+}
+EOF
+
+check_reject enum-duplicate-type <<'EOF'
+enum Warna {
+    Merah
+}
+enum Warna {
+    Hijau
+}
+EOF
+
+check_reject enum-struct-field <<'EOF'
+enum Warna {
+    Merah
+}
+struktur Kotak {
+    w: Warna;
+}
+EOF
+
+check_reject enum-different-equality <<'EOF'
+enum A {
+    X
+}
+enum B {
+    Y
+}
+state a: A;
+state b: B;
+jika (a == b) {
+    cetak(1);
+}
+EOF
+
+check_reject enum-int-equality <<'EOF'
+enum Warna {
+    Merah
+}
+state w: Warna;
+jika (w == 0) {
+    cetak(1);
+}
+EOF
+
+check_reject enum-before-decl <<'EOF'
+state w: Warna;
+enum Warna {
+    Merah
+}
+EOF
+
+check_reject enum-empty <<'EOF'
+enum Kosong {
+}
+EOF
+
+check_reject enum-array <<'EOF'
+enum Warna {
+    Merah
+}
+state ws: Warna[2];
+EOF
+
+check_reject enum-arithmetic <<'EOF'
+enum Warna {
+    Merah
+}
+state w: Warna;
+cetak(w + 1);
+EOF
+
+check_reject enum-arg <<'EOF'
+enum Warna {
+    Merah
+}
+fungsi f(w: Warna) -> int {
+    kembali 1;
+}
+cetak(f(0));
+EOF
+
+check_reject enum-return <<'EOF'
+enum Warna {
+    Merah
+}
+fungsi f() -> Warna {
+    kembali 0;
+}
+EOF
 
 echo "$count checks, $failures failures"
 if [ "$failures" -ne 0 ]; then

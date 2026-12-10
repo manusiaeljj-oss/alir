@@ -139,6 +139,33 @@ struktur Titik {
 - Parameter dan nilai balik struct, literal/initializer struct, dan field
   bertipe struct belum didukung.
 
+### 4.2b Enum
+
+```
+enum Warna {
+    Merah,
+    Hijau,
+    Biru
+}
+```
+
+- `enum` hanya boleh di top-level dan harus dideklarasikan sebelum dipakai.
+- Varian adalah nama polos (`Merah`), dipisah koma, dan bernomor 0, 1, 2, ...
+  Varian harus unik di seluruh enum; enum kosong ditolak.
+- Karena varian pertama bernilai 0, variabel enum tanpa inisialisasi sama
+  dengan varian pertama.
+- Variabel enum boleh global/lokal dan boleh diberi initializer varian:
+  `state w: Warna = Hijau;`.
+- Enum boleh menjadi parameter dan nilai balik fungsi; assignment dan operan
+  fungsi harus bertipe enum yang sama.
+- `==`/`!=` hanya boleh antara dua nilai enum bertipe sama dan menghasilkan
+  `bool`.
+- Enum ditolak di aritmetika, kondisi, indeks array, `cetak` dan builtin
+  integer/teks, array enum, field struct bertipe enum, serta campuran dengan
+  `int`.
+- Tidak ada nilai diskriminan eksplisit, pattern matching, atau payload di
+  v0.2.
+
 ### 4.3 Ekspresi dan operator
 
 ```
@@ -286,6 +313,8 @@ Nama-nama ini dicadangkan; fungsi pengguna tidak boleh memakainya.
   sebagai nilai, indeks non-array, dan indeks non-`int`. Struct diperiksa
   field-nya; field yang tidak ada, assignment field beda tipe, akses field pada
   non-struct, dan operasi struct yang tidak didukung ditolak saat kompilasi.
+  Enum diperiksa tipenya: varian tak dikenal, campuran enum dengan `int` atau
+  enum lain, dan operasi enum yang tidak didukung ditolak saat kompilasi.
 - Kondisi `jika`/`selama` menerima `int` atau `bool`; perbandingan dan operator
   logika menghasilkan `bool`. `int` masih diterima agar korpus lama dan pola
   `while (1)` tetap valid.
@@ -313,7 +342,7 @@ compiler.alir (Alir v0.2) --stage0--> compiler.c --gcc--> alir-compiler
 ### Stage 1 — compiler Alir ditulis dalam Alir
 
 `compiler.alir` (sudah ada di folder ini) adalah stage-1: ia mengompilasi
-seluruh subset Alir v0.2 (state, array, struktur, if/else, while, fungsi, builtin)
+seluruh subset Alir v0.2 (state, array, struktur, enum, if/else, while, fungsi, builtin)
 menjadi C, dan ditulis dalam Alir v0.2. Ia dijalankan sebagai binary native
 setelah dibangun oleh stage-0.
 
@@ -360,6 +389,7 @@ target yang wajar untuk sementara.
 | M4 (selesai) | pemeriksaan batas runtime untuk semua akses array, byte_teks, tulis_arr, baca_file; indeks konstanta (literal dan aritmetika datar seperti `2 + 3`) di luar batas ditolak saat kompilasi; aritmetika diperiksa (overflow, bagi/modulo nol, INT64_MIN); tidak ada akses di luar batas atau UB aritmetika |
 | M5 (selesai) | build standalone tanpa JS dan tanpa `stage0.c`: `compiler.c` di-commit, `standalone.sh` hanya butuh GCC, dan binary hasilnya mereproduksi `compiler.c` byte-identik |
 | M8 (selesai) | `struktur` dengan field `int`/`teks`/`bool`, akses/tulis field, assignment salinan, cek tipe field, larangan bentuk struct yang belum didukung; kedua compiler konsisten dan self-host tetap byte-identik |
+| M9 (selesai) | `enum` C-style dengan varian bernomor nol, variabel global/lokal, parameter/nilai balik enum, equality enum sejenis, penolakan campuran `int`/enum dan operasi tak didukung; kedua compiler konsisten dan self-host tetap byte-identik |
 
 ---
 
@@ -368,7 +398,7 @@ target yang wajar untuk sementara.
 - `DESIGN.md` — dokumen ini.
 - `stage0.c` — bootstrap C untuk Alir v0.2 (parser + codegen ke C).
 - `compiler.alir` — **compiler yang ditulis dalam Alir v0.2**. Mem-parse penuh
-  subset v0.2 (`state`, array, `struktur`, ekspresi, `jika/selain jika/selain`,
+  subset v0.2 (`state`, array, `struktur`, `enum`, ekspresi, `jika/selain jika/selain`,
   `selama`, `fungsi` berparameter + `kembali`, builtin) dan meng-emit C. Identifier user
   di-prefix `u_` agar tidak bentrok dengan helper runtime atau kata kunci C.
   Jalur pipeline v0.1 (`tambah/kurang/kali/bagi`) dipertahankan untuk

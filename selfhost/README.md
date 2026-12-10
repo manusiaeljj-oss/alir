@@ -11,7 +11,7 @@ self-hosting Alir compiler.
 - `compiler.c` — the checked-in bootstrap C produced by `compiler.alir` itself.
   A standalone build needs only this file plus GCC: no `stage0.c`, no Node.js.
 - `examples/` — v0.1 pipeline examples (valid + invalid).
-- `examples/v02/` — the v0.2 test corpus (11 programs with expected output).
+- `examples/v02/` — the v0.2 test corpus (12 programs with expected output).
 
 ## Alir v0.2 (native input)
 
@@ -64,6 +64,26 @@ A struct is a fixed C value type (`int64_t` fields); whole-struct assignment
 copies all fields. Struct parameters, return values, initializers, nested
 structs, and arrays of structs are rejected in v0.2.
 
+Enums are C-style named variants and are declared before use:
+
+```
+enum Warna {
+    Merah,
+    Hijau,
+    Biru
+}
+state w: Warna = Hijau;
+jika (w == Hijau) {
+    cetak(1);
+}
+```
+
+Variants are bare names (`Merah`, not `Warna.Merah`) and are numbered from
+zero, so an uninitialized enum variable equals its first variant. Enum
+parameters and return values are supported; equality requires the same enum
+type. Enums are rejected in arithmetic, conditions, indexing, `cetak`, arrays,
+and struct fields, and cannot be mixed with `int`.
+
 ## v0.1 pipeline (legacy input)
 
 Still supported for compatibility: an integer followed by `tambah/kurang/kali/bagi`
@@ -92,10 +112,10 @@ their stdout matches and equals the `.expected` file. `test-m4.sh` checks
 runtime bounds failures, compile-time rejection of constant out-of-range
 indices, and valid programs with both compilers (exit status, stdout, stderr). `test-arith.sh` does the same for integer overflow,
 division/modulo by zero, `INT64_MIN`, and valid arithmetic.
-`test-types.sh` accepts valid `int`/`teks`/`bool`/struct/array programs and
-rejects mixed types, wrong arity, wrong argument/return types, array-as-value,
-invalid indexing, unknown names, duplicate declarations, and unsupported struct
-forms in both compilers.
+`test-types.sh` accepts valid `int`/`teks`/`bool`/struct/enum/array programs
+and rejects mixed types, wrong arity, wrong argument/return types,
+array-as-value, invalid indexing, unknown names, duplicate declarations, and
+unsupported struct/enum forms in both compilers.
 `test-standalone.sh` copies only `compiler.alir`, `compiler.c`, and the
 examples into a temp tree, builds with GCC, verifies the compiler reproduces
 its own bootstrap C byte-for-byte, then runs the v0.1/v0.2/M4/arithmetic
@@ -137,6 +157,12 @@ checks with no `stage0.c` or JavaScript present.
   and whole-struct assignment copies all fields. Structs must be declared
   before use; nested fields, struct parameters/returns, struct initializers,
   arrays of structs, and structs in conditions/arithmetic are rejected.
+- M9: enums. `enum Nama { Varian1, Varian2 }` declares a value type with
+  zero-based variants; variables are global or local, variants are used as bare
+  names, and enums may be function parameters/returns. Enums must be declared
+  before use; variants are unique across all enums. Equality requires the same
+  enum type; arithmetic, conditions, `cetak`, arrays, struct fields, and
+  mixing with `int` are rejected.
 - M6: static type system. `int` and `teks` are distinct; `teks[N]` is
   rejected; builtin and user-function arity/type are checked; assignment,
   initializer, and `kembali` types must match; same-scope redeclarations are
@@ -162,5 +188,7 @@ checks with no `stage0.c` or JavaScript present.
 - Structs are flat: fields must be `int`, `teks`, or `bool`; there are no
   struct parameters, return values, initializers, nested structs, or arrays of
   structs yet.
-- No enums, generics, modules, or heap strings yet; arrays hold `int` only and
-  are not first-class values.
+- Enums are flat C-style variants: no explicit discriminant values, pattern
+  matching, payloads, or enum fields in structs yet.
+- No generics, modules, or heap strings yet; arrays hold `int` only and are not
+  first-class values.

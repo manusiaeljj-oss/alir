@@ -1,0 +1,37 @@
+enum Warna {
+    Merah,
+    Hijau,
+    Biru
+}
+
+state aktif: Warna = Hijau;
+jika (aktif == Hijau) {
+    cetak(1);
+}
+
+fungsi lawan(w: Warna) -> Warna {
+    jika (w == Merah) {
+        kembali Biru;
+    }
+    kembali Merah;
+}
+
+state hasil: Warna = lawan(Merah);
+jika (hasil == Biru) {
+    cetak(2);
+}
+
+fungsi lokal() -> int {
+    state t: Warna;
+    t = Biru;
+    jika (t != Hijau) {
+        kembali 3;
+    }
+    kembali 0;
+}
+cetak(lokal());
+
+state kosong: Warna;
+jika (kosong == Merah) {
+    cetak(4);
+}
