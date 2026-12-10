@@ -81,7 +81,7 @@ state fn_count: int;
 # 0 EOF 1 INT 2 STR 3 IDENT 4 + 5 - 6 * 7 / 8 % 9 < 10 > 11 <= 12 >=
 # 13 == 14 != 15 && 16 || 17 ! 18 ( 19 ) 20 { 21 } 22 [ 23 ] 24 , 25 ;
 # 26 : 27 = 28 -> 29 fungsi 30 state 31 int 32 jika 33 selain 34 selama 35 kembali
-# 36 teks
+# 36 teks 37 bool 38 benar 39 salah
 
 fungsi emit_char(c: int) -> int {
     out[out_len] = c;
@@ -346,24 +346,24 @@ fungsi fail(message: teks) -> int {
     kembali 0;
 }
 
-fungsi is_letter(c: int) -> int {
+fungsi is_letter(c: int) -> bool {
     jika (c >= 97 && c <= 122) {
-        kembali 1;
+        kembali benar;
     }
     jika (c >= 65 && c <= 90) {
-        kembali 1;
+        kembali benar;
     }
     jika (c == 95) {
-        kembali 1;
+        kembali benar;
     }
-    kembali 0;
+    kembali salah;
 }
 
-fungsi is_digit(c: int) -> int {
+fungsi is_digit(c: int) -> bool {
     jika (c >= 48 && c <= 57) {
-        kembali 1;
+        kembali benar;
     }
-    kembali 0;
+    kembali salah;
 }
 
 fungsi push_tok(kind: int, value: int, off: int, length: int) -> int {
@@ -424,6 +424,15 @@ fungsi kw_kind(off: int, length: int) -> int {
     }
     jika (text_eq(off, length, "teks")) {
         kembali 36;
+    }
+    jika (text_eq(off, length, "bool")) {
+        kembali 37;
+    }
+    jika (text_eq(off, length, "benar")) {
+        kembali 38;
+    }
+    jika (text_eq(off, length, "salah")) {
+        kembali 39;
     }
     kembali 3;
 }
@@ -842,7 +851,11 @@ fungsi parse_type() -> int {
         advance();
         kembali 2;
     }
-    fail("expected type int or teks\n");
+    jika (tkind[tpos] == 37) {
+        advance();
+        kembali 4;
+    }
+    fail("expected type int, teks, or bool\n");
     kembali 1;
 }
 
@@ -944,6 +957,20 @@ fungsi need_teks(what: teks) -> int {
 
 fungsi need_array(what: teks) -> int {
     jika (last_type != 3) {
+        fail(what);
+    }
+    kembali 0;
+}
+
+fungsi need_bool(what: teks) -> int {
+    jika (last_type != 4) {
+        fail(what);
+    }
+    kembali 0;
+}
+
+fungsi need_cond(what: teks) -> int {
+    jika (last_type != 1 && last_type != 4) {
         fail(what);
     }
     kembali 0;
@@ -1294,6 +1321,16 @@ fungsi emit_primary() -> int {
         advance();
         kembali 0;
     }
+    jika (k == 38 || k == 39) {
+        jika (k == 38) {
+            outs("1");
+        } selain {
+            outs("0");
+        }
+        last_type = 4;
+        advance();
+        kembali 0;
+    }
     jika (k == 3) {
         idx = tpos;
         last_expr_name = idx;
@@ -1364,14 +1401,15 @@ fungsi emit_unary() -> int {
             emit_unary();
             need_int("unary operator expects int\n");
             outc(41);
+            last_type = 1;
         } selain {
             outc(40);
             outc(33);
             emit_unary();
-            need_int("unary operator expects int\n");
+            need_bool("logical not expects bool\n");
             outc(41);
+            last_type = 4;
         }
-        last_type = 1;
         kembali 0;
     }
     emit_postfix();
@@ -1488,9 +1526,15 @@ fungsi emit_add() -> int {
 }
 
 fungsi emit_rel() -> int {
+    state had: int;
+    had = 0;
     outc(40);
     emit_add();
     selama (tkind[tpos] == 9 || tkind[tpos] == 10 || tkind[tpos] == 11 || tkind[tpos] == 12) {
+        jika (had == 0) {
+            need_int("comparison expects int\n");
+        }
+        had = 1;
         jika (tkind[tpos] == 9) {
             advance();
             outs(" < ");
@@ -1505,15 +1549,29 @@ fungsi emit_rel() -> int {
             outs(" >= ");
         }
         emit_add();
+        need_int("comparison expects int\n");
     }
     outc(41);
+    jika (had == 1) {
+        last_type = 4;
+    }
     kembali 0;
 }
 
 fungsi emit_eq() -> int {
+    state had: int;
+    state cur: int;
+    had = 0;
     outc(40);
     emit_rel();
     selama (tkind[tpos] == 13 || tkind[tpos] == 14) {
+        jika (had == 0) {
+            cur = last_type;
+            jika (cur != 1 && cur != 4) {
+                fail("equality expects int or bool\n");
+            }
+        }
+        had = 1;
         jika (tkind[tpos] == 13) {
             advance();
             outs(" == ");
@@ -1522,32 +1580,59 @@ fungsi emit_eq() -> int {
             outs(" != ");
         }
         emit_rel();
+        jika (last_type != cur) {
+            fail("equality operands must match\n");
+        }
+        cur = 4;
     }
     outc(41);
+    jika (had == 1) {
+        last_type = 4;
+    }
     kembali 0;
 }
 
 fungsi emit_and() -> int {
+    state had: int;
+    had = 0;
     outc(40);
     emit_eq();
     selama (tkind[tpos] == 15) {
+        jika (had == 0) {
+            need_bool("logical operator expects bool\n");
+        }
+        had = 1;
         advance();
         outs(" && ");
         emit_eq();
+        need_bool("logical operator expects bool\n");
     }
     outc(41);
+    jika (had == 1) {
+        last_type = 4;
+    }
     kembali 0;
 }
 
 fungsi emit_or() -> int {
+    state had: int;
+    had = 0;
     outc(40);
     emit_and();
     selama (tkind[tpos] == 16) {
+        jika (had == 0) {
+            need_bool("logical operator expects bool\n");
+        }
+        had = 1;
         advance();
         outs(" || ");
         emit_and();
+        need_bool("logical operator expects bool\n");
     }
     outc(41);
+    jika (had == 1) {
+        last_type = 4;
+    }
     kembali 0;
 }
 
@@ -1624,7 +1709,7 @@ fungsi emit_if() -> int {
     expect(18);
     outs("if (");
     emit_expr();
-    need_int("if condition must be int\n");
+    need_cond("if condition must be int or bool\n");
     expect(19);
     outs(") {\n");
     emit_block_body();
@@ -1648,7 +1733,7 @@ fungsi emit_while() -> int {
     expect(18);
     outs("while (");
     emit_expr();
-    need_int("while condition must be int\n");
+    need_cond("while condition must be int or bool\n");
     expect(19);
     outs(") {\n");
     emit_block_body();

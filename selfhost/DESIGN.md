@@ -80,9 +80,10 @@ Prinsip yang dipertahankan dari v0.1:
 
 ### 4.1 Tipe dan memori
 
-- Dua tipe nilai: `int` (integer bertanda 64-bit / `int64_t` di C) dan `teks`
-  (string literal ASCII, pointer byte). Keduanya diperiksa statis: `int` dan
-  `teks` tidak bisa saling dioper tanpa builtin konversi.
+- Tiga tipe nilai: `int` (integer bertanda 64-bit / `int64_t` di C), `teks`
+  (string literal ASCII, pointer byte), dan `bool` (`benar`/`salah`, tetap
+  direpresentasikan `int64_t` 0/1 di C). Semuanya diperiksa statis: tidak ada
+  konversi implisit antar tipe.
 - Array: `int[N]`, elemen `int`, ukuran `N` konstanta positif, statis. Array
   hanya boleh `int`; `teks[N]` ditolak. Array bukan nilai first-class — hanya
   boleh dioper ke `tulis_arr`/`baca_file` atau diindeks.
@@ -101,9 +102,11 @@ state digit: int[32];
 
 - `state` di top-level menjadi variabel global statis.
 - `state` di dalam blok/fungsi menjadi variabel lokal (stack), tetap berukuran tetap.
-- Deklarasi: `state x: int;`, `state s: teks;`, `state buf: int[N];`.
+- Deklarasi: `state x: int;`, `state s: teks;`, `state b: bool;`,
+  `state buf: int[N];`.
 - Inisialisasi opsional dan dicek tipenya: `state x: int = 0;`,
-  `state s: teks = "halo";`. Inisialisasi array tidak didukung.
+  `state s: teks = "halo";`, `state b: bool = benar;`. Inisialisasi array
+  tidak didukung.
 - Nama yang sama tidak boleh dideklarasikan dua kali dalam satu scope; shadowing
   di scope anak tetap boleh.
 
@@ -114,8 +117,10 @@ yang tersembunyi. Pipeline v0.1 tidak berubah.
 
 ```
 +  -  *  /  %        aritmetika integer (pembagian memotong ke nol)
-<  >  <=  >=  ==  != perbandingan, hasil 1/0
-&&  ||  !            logika, hasil 1/0 (short-circuit seperti C)
+<  >  <=  >=          perbandingan int, hasil bool
+==  !=                kesamaan int/bool, hasil bool
+&&  ||  !             logika bool, hasil bool (short-circuit seperti C)
+benar  salah          literal bool
 ( )                  pengelompokan
 ```
 
@@ -157,8 +162,8 @@ fungsi tulis_int(x) {
 }
 ```
 
-- Parameter dan nilai balik bertipe `int` atau `teks` (default `int` bila anotasi
-  dihilangkan): `fungsi f(a: teks, n: int) -> teks`.
+- Parameter dan nilai balik bertipe `int`, `teks`, atau `bool` (default `int`
+  bila anotasi dihilangkan): `fungsi f(a: teks, b: bool) -> bool`.
 - Pemanggilan fungsi diperiksa statis: jumlah argumen harus sama dan tipe tiap
   argumen harus cocok dengan parameter; tipe `kembali` harus cocok dengan tipe
   balik fungsi.
@@ -249,7 +254,9 @@ Nama-nama ini dicadangkan; fungsi pengguna tidak boleh memakainya.
 - Type checker menolak campuran `int`/`teks` (mis. `cetak("hi")`,
   `tulis_teks(1)`, `s + 1`), assignment beda tipe, `kembali` beda tipe, array
   sebagai nilai, indeks non-array, dan indeks non-`int`.
-- Kondisi `jika`/`selama` masih harus `int` (belum ada tipe `bool`).
+- Kondisi `jika`/`selama` menerima `int` atau `bool`; perbandingan dan operator
+  logika menghasilkan `bool`. `int` masih diterima agar korpus lama dan pola
+  `while (1)` tetap valid.
 - Tidak ada evaluasi `system()`/`exec` di runtime hasil generate.
 
 ---
@@ -383,8 +390,8 @@ contoh.flow --alir-standalone--> hasil.c --gcc--> program
 
 1. Perluas analisis statis: dukung tanda kurung dan buktikan rentang variabel
    sederhana; indeks konstanta datar sudah ditolak saat kompilasi.
-2. Tambah tipe `bool` untuk kondisi dan nilai perbandingan, lalu longgarkan
-   syarat kondisi `int`.
+2. Rapikan tipe pertukaran teks/`byte_teks` (mis. helper `teks_eq`) dan
+   pertimbangkan `bool` sebagai satu-satunya tipe kondisi.
 3. Hilangkan heuristik pipeline: pakai penanda mode eksplisit atau coba parse
    v0.2 lebih dulu lalu fallback ke pipeline.
 4. Tambah backend selain C (Stage 3) bila target "tanpa C" dikejar.

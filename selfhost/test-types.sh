@@ -77,7 +77,7 @@ check_reject() {
         if [ "$actual" -eq 0 ]; then
             echo "FAIL $name/$compiler: invalid program accepted"
             failures=$((failures + 1))
-        elif ! grep -Eqi "type|expects|array|unknown|declared|teks|number|parameter|argument" \
+        elif ! grep -Eqi "type|expect|array|unknown|declared|teks|bool|number|parameter|argument|operand|initializer" \
             "$tmp/$name.$tag.err"; then
             echo "FAIL $name/$compiler: unclear error"
             cat "$tmp/$name.$tag.err"
@@ -246,6 +246,77 @@ check_reject index-text <<'EOF'
 state b: int[2];
 state s: teks = "hi";
 cetak(b[s]);
+EOF
+
+check_accept bool-logic $'1\n2\n3' <<'EOF'
+state b: bool = benar;
+jika (b) {
+    cetak(1);
+}
+jika (!salah && 1 < 2) {
+    cetak(2);
+}
+jika (salah || 2 == 2) {
+    cetak(3);
+}
+EOF
+
+check_accept bool-param-return "4" <<'EOF'
+fungsi flip(x: bool) -> bool {
+    kembali !x;
+}
+jika (flip(salah)) {
+    cetak(4);
+}
+EOF
+
+check_reject bool-from-int <<'EOF'
+state b: bool = 1;
+EOF
+
+check_reject int-from-bool <<'EOF'
+state x: int = benar;
+EOF
+
+check_reject print-bool <<'EOF'
+cetak(benar);
+EOF
+
+check_reject bool-arithmetic <<'EOF'
+state b: bool = benar;
+cetak(b + 1);
+EOF
+
+check_reject bool-index <<'EOF'
+state a: int[2];
+state b: bool = benar;
+cetak(a[b]);
+EOF
+
+check_reject not-int <<'EOF'
+jika (!1) {
+    cetak(1);
+}
+EOF
+
+check_reject logical-int <<'EOF'
+jika (1 && 2) {
+    cetak(1);
+}
+EOF
+
+check_reject compare-bool <<'EOF'
+jika (1 < benar) {
+    cetak(1);
+}
+EOF
+
+check_reject text-equality <<'EOF'
+state a: teks = "x";
+state b: teks = "x";
+jika (a == b) {
+    cetak(1);
+}
 EOF
 
 echo "$count checks, $failures failures"

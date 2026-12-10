@@ -165,6 +165,8 @@ int64_t u_fn_register(int64_t u_name_idx, int64_t u_ret, int64_t u_np);
 int64_t u_need_int(int64_t u_what);
 int64_t u_need_teks(int64_t u_what);
 int64_t u_need_array(int64_t u_what);
+int64_t u_need_bool(int64_t u_what);
+int64_t u_need_cond(int64_t u_what);
 int64_t u_cc_primary(int64_t u_p);
 int64_t u_check_static_index(int64_t u_name_idx, int64_t u_size);
 int64_t u_advance(void);
@@ -545,24 +547,24 @@ return ((((0LL))));
 int64_t u_is_letter(int64_t u_c) {
     (void)u_c;
 if (((((u_c >= 97LL)) && ((u_c <= 122LL))))) {
-return ((((1LL))));
+return ((((1))));
 }
 if (((((u_c >= 65LL)) && ((u_c <= 90LL))))) {
-return ((((1LL))));
+return ((((1))));
 }
 if (((((u_c) == (95LL))))) {
-return ((((1LL))));
+return ((((1))));
 }
-return ((((0LL))));
+return ((((0))));
     return 0;
 }
 
 int64_t u_is_digit(int64_t u_c) {
     (void)u_c;
 if (((((u_c >= 48LL)) && ((u_c <= 57LL))))) {
-return ((((1LL))));
+return ((((1))));
 }
-return ((((0LL))));
+return ((((0))));
     return 0;
 }
 
@@ -635,6 +637,15 @@ return ((((35LL))));
 }
 if (((((u_text_eq(((((u_off)))), ((((u_length)))), ((((((int64_t)(intptr_t)"teks"))))))))))) {
 return ((((36LL))));
+}
+if (((((u_text_eq(((((u_off)))), ((((u_length)))), ((((((int64_t)(intptr_t)"bool"))))))))))) {
+return ((((37LL))));
+}
+if (((((u_text_eq(((((u_off)))), ((((u_length)))), ((((((int64_t)(intptr_t)"benar"))))))))))) {
+return ((((38LL))));
+}
+if (((((u_text_eq(((((u_off)))), ((((u_length)))), ((((((int64_t)(intptr_t)"salah"))))))))))) {
+return ((((39LL))));
 }
 return ((((3LL))));
     return 0;
@@ -1117,7 +1128,11 @@ if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/si
 (void)(((((u_advance())))));
 return ((((2LL))));
 }
-(void)(((((u_fail(((((((int64_t)(intptr_t)"expected type int or teks\n")))))))))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (37LL))))) {
+(void)(((((u_advance())))));
+return ((((4LL))));
+}
+(void)(((((u_fail(((((((int64_t)(intptr_t)"expected type int, teks, or bool\n")))))))))));
 return ((((1LL))));
     return 0;
 }
@@ -1238,6 +1253,24 @@ return ((((0LL))));
 int64_t u_need_array(int64_t u_what) {
     (void)u_what;
 if (((((u_last_type) != (3LL))))) {
+(void)(((((u_fail(((((u_what))))))))));
+}
+return ((((0LL))));
+    return 0;
+}
+
+int64_t u_need_bool(int64_t u_what) {
+    (void)u_what;
+if (((((u_last_type) != (4LL))))) {
+(void)(((((u_fail(((((u_what))))))))));
+}
+return ((((0LL))));
+    return 0;
+}
+
+int64_t u_need_cond(int64_t u_what) {
+    (void)u_what;
+if (((((u_last_type) != (1LL)) && ((u_last_type) != (4LL))))) {
 (void)(((((u_fail(((((u_what))))))))));
 }
 return ((((0LL))));
@@ -1602,6 +1635,16 @@ if (((((u_k) == (2LL))))) {
 (void)(((((u_advance())))));
 return ((((0LL))));
 }
+if (((((u_k) == (38LL))) || (((u_k) == (39LL))))) {
+if (((((u_k) == (38LL))))) {
+(void)(((((u_outs(((((((int64_t)(intptr_t)"1")))))))))));
+} else {
+(void)(((((u_outs(((((((int64_t)(intptr_t)"0")))))))))));
+}
+(void)(((((u_last_type)))) = ((((4LL)))));
+(void)(((((u_advance())))));
+return ((((0LL))));
+}
 if (((((u_k) == (3LL))))) {
 (void)(((((u_idx)))) = ((((u_tpos)))));
 (void)(((((u_last_expr_name)))) = ((((u_idx)))));
@@ -1676,14 +1719,15 @@ if (((((u_k) == (5LL))))) {
 (void)(((((u_emit_unary())))));
 (void)(((((u_need_int(((((((int64_t)(intptr_t)"unary operator expects int\n")))))))))));
 (void)(((((u_outc(((((41LL))))))))));
+(void)(((((u_last_type)))) = ((((1LL)))));
 } else {
 (void)(((((u_outc(((((40LL))))))))));
 (void)(((((u_outc(((((33LL))))))))));
 (void)(((((u_emit_unary())))));
-(void)(((((u_need_int(((((((int64_t)(intptr_t)"unary operator expects int\n")))))))))));
+(void)(((((u_need_bool(((((((int64_t)(intptr_t)"logical not expects bool\n")))))))))));
 (void)(((((u_outc(((((41LL))))))))));
+(void)(((((u_last_type)))) = ((((4LL)))));
 }
-(void)(((((u_last_type)))) = ((((1LL)))));
 return ((((0LL))));
 }
 (void)(((((u_emit_postfix())))));
@@ -1805,9 +1849,15 @@ return ((((0LL))));
 }
 
 int64_t u_emit_rel(void) {
+int64_t u_had;
+(void)(((((u_had)))) = ((((0LL)))));
 (void)(((((u_outc(((((40LL))))))))));
 (void)(((((u_emit_add())))));
 while (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (9LL))) || (((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (10LL))) || (((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (11LL))) || (((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (12LL))))) {
+if (((((u_had) == (0LL))))) {
+(void)(((((u_need_int(((((((int64_t)(intptr_t)"comparison expects int\n")))))))))));
+}
+(void)(((((u_had)))) = ((((1LL)))));
 if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (9LL))))) {
 (void)(((((u_advance())))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)" < ")))))))))));
@@ -1824,16 +1874,30 @@ if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/si
 
 
 (void)(((((u_emit_add())))));
+(void)(((((u_need_int(((((((int64_t)(intptr_t)"comparison expects int\n")))))))))));
 }
 (void)(((((u_outc(((((41LL))))))))));
+if (((((u_had) == (1LL))))) {
+(void)(((((u_last_type)))) = ((((4LL)))));
+}
 return ((((0LL))));
     return 0;
 }
 
 int64_t u_emit_eq(void) {
+int64_t u_had;
+int64_t u_cur;
+(void)(((((u_had)))) = ((((0LL)))));
 (void)(((((u_outc(((((40LL))))))))));
 (void)(((((u_emit_rel())))));
 while (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (13LL))) || (((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (14LL))))) {
+if (((((u_had) == (0LL))))) {
+(void)(((((u_cur)))) = ((((u_last_type)))));
+if (((((u_cur) != (1LL)) && ((u_cur) != (4LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"equality expects int or bool\n")))))))))));
+}
+}
+(void)(((((u_had)))) = ((((1LL)))));
 if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (13LL))))) {
 (void)(((((u_advance())))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)" == ")))))))))));
@@ -1842,34 +1906,61 @@ if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/si
 (void)(((((u_outs(((((((int64_t)(intptr_t)" != ")))))))))));
 }
 (void)(((((u_emit_rel())))));
+if (((((u_last_type) != (u_cur))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"equality operands must match\n")))))))))));
+}
+(void)(((((u_cur)))) = ((((4LL)))));
 }
 (void)(((((u_outc(((((41LL))))))))));
+if (((((u_had) == (1LL))))) {
+(void)(((((u_last_type)))) = ((((4LL)))));
+}
 return ((((0LL))));
     return 0;
 }
 
 int64_t u_emit_and(void) {
+int64_t u_had;
+(void)(((((u_had)))) = ((((0LL)))));
 (void)(((((u_outc(((((40LL))))))))));
 (void)(((((u_emit_eq())))));
 while (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (15LL))))) {
+if (((((u_had) == (0LL))))) {
+(void)(((((u_need_bool(((((((int64_t)(intptr_t)"logical operator expects bool\n")))))))))));
+}
+(void)(((((u_had)))) = ((((1LL)))));
 (void)(((((u_advance())))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)" && ")))))))))));
 (void)(((((u_emit_eq())))));
+(void)(((((u_need_bool(((((((int64_t)(intptr_t)"logical operator expects bool\n")))))))))));
 }
 (void)(((((u_outc(((((41LL))))))))));
+if (((((u_had) == (1LL))))) {
+(void)(((((u_last_type)))) = ((((4LL)))));
+}
 return ((((0LL))));
     return 0;
 }
 
 int64_t u_emit_or(void) {
+int64_t u_had;
+(void)(((((u_had)))) = ((((0LL)))));
 (void)(((((u_outc(((((40LL))))))))));
 (void)(((((u_emit_and())))));
 while (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (16LL))))) {
+if (((((u_had) == (0LL))))) {
+(void)(((((u_need_bool(((((((int64_t)(intptr_t)"logical operator expects bool\n")))))))))));
+}
+(void)(((((u_had)))) = ((((1LL)))));
 (void)(((((u_advance())))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)" || ")))))))))));
 (void)(((((u_emit_and())))));
+(void)(((((u_need_bool(((((((int64_t)(intptr_t)"logical operator expects bool\n")))))))))));
 }
 (void)(((((u_outc(((((41LL))))))))));
+if (((((u_had) == (1LL))))) {
+(void)(((((u_last_type)))) = ((((4LL)))));
+}
 return ((((0LL))));
     return 0;
 }
@@ -1952,7 +2043,7 @@ int64_t u_emit_if(void) {
 (void)(((((u_expect(((((18LL))))))))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)"if (")))))))))));
 (void)(((((u_emit_expr())))));
-(void)(((((u_need_int(((((((int64_t)(intptr_t)"if condition must be int\n")))))))))));
+(void)(((((u_need_cond(((((((int64_t)(intptr_t)"if condition must be int or bool\n")))))))))));
 (void)(((((u_expect(((((19LL))))))))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)") {\n")))))))))));
 (void)(((((u_emit_block_body())))));
@@ -1978,7 +2069,7 @@ int64_t u_emit_while(void) {
 (void)(((((u_expect(((((18LL))))))))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)"while (")))))))))));
 (void)(((((u_emit_expr())))));
-(void)(((((u_need_int(((((((int64_t)(intptr_t)"while condition must be int\n")))))))))));
+(void)(((((u_need_cond(((((((int64_t)(intptr_t)"while condition must be int or bool\n")))))))))));
 (void)(((((u_expect(((((19LL))))))))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)") {\n")))))))))));
 (void)(((((u_emit_block_body())))));

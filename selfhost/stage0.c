@@ -83,7 +83,7 @@ typedef enum {
     T_LPAREN, T_RPAREN, T_LBRACE, T_RBRACE, T_LBRACKET, T_RBRACKET,
     T_COMMA, T_SEMI, T_COLON, T_ASSIGN, T_ARROW,
     T_KW_FUNGSI, T_KW_STATE, T_KW_INT, T_KW_JIKA, T_KW_SELAIN,
-    T_KW_SELAMA, T_KW_KEMBALI, T_KW_TEKS
+    T_KW_SELAMA, T_KW_KEMBALI, T_KW_TEKS, T_KW_BOOL, T_KW_BENAR, T_KW_SALAH
 } TokenKind;
 
 typedef struct {
@@ -261,6 +261,9 @@ static Token *lex_all(const char *source, int *token_count) {
             else if (strcmp(name, "selama") == 0) token.kind = T_KW_SELAMA;
             else if (strcmp(name, "kembali") == 0) token.kind = T_KW_KEMBALI;
             else if (strcmp(name, "teks") == 0) token.kind = T_KW_TEKS;
+            else if (strcmp(name, "bool") == 0) token.kind = T_KW_BOOL;
+            else if (strcmp(name, "benar") == 0) token.kind = T_KW_BENAR;
+            else if (strcmp(name, "salah") == 0) token.kind = T_KW_SALAH;
             else {
                 token.kind = T_IDENT;
                 token.text = name;
@@ -370,8 +373,8 @@ static Token *lex_all(const char *source, int *token_count) {
 typedef struct Expr Expr;
 typedef struct Stmt Stmt;
 
-typedef enum { E_INT, E_STR, E_VAR, E_INDEX, E_BIN, E_UN, E_CALL } ExprKind;
-typedef enum { TY_INT, TY_TEKS } Type;
+typedef enum { E_INT, E_STR, E_BOOL, E_VAR, E_INDEX, E_BIN, E_UN, E_CALL } ExprKind;
+typedef enum { TY_INT, TY_TEKS, TY_BOOL } Type;
 
 struct Expr {
     ExprKind kind;
@@ -555,6 +558,12 @@ static Expr *parse_primary(Parser *parser) {
         expression->text = token->text;
         return expression;
     }
+    if (token->kind == T_KW_BENAR || token->kind == T_KW_SALAH) {
+        advance(parser);
+        Expr *expression = new_expr(E_BOOL);
+        expression->ival = token->kind == T_KW_BENAR ? 1 : 0;
+        return expression;
+    }
     if (token->kind == T_IDENT) {
         advance(parser);
         char *name = token->text;
@@ -717,6 +726,9 @@ static Type parse_type(Parser *parser, const char *context) {
     }
     if (match(parser, T_KW_TEKS)) {
         return TY_TEKS;
+    }
+    if (match(parser, T_KW_BOOL)) {
+        return TY_BOOL;
     }
     die("line %d: expected a type for %s", peek(parser)->line, context);
     return TY_INT;
@@ -930,7 +942,13 @@ typedef struct {
 } Checker;
 
 static const char *type_name(Type type) {
-    return type == TY_TEKS ? "teks" : "int";
+    if (type == TY_TEKS) {
+        return "teks";
+    }
+    if (type == TY_BOOL) {
+        return "bool";
+    }
+    return "int";
 }
 
 static Binding *checker_lookup(Checker *checker, const char *name) {
@@ -1009,6 +1027,15 @@ static void checker_array_arg(Checker *checker, Expr *argument,
 }
 
 static Type check_expr(Checker *checker, Expr *expression);
+
+static void checker_condition(Checker *checker, Expr *expression,
+                              const char *what) {
+    Type actual = check_expr(checker, expression);
+    if (actual != TY_INT && actual != TY_BOOL) {
+        die("%s: expected int or bool, got %s", what, type_name(actual));
+    }
+}
+
 
 static int check_builtin(Checker *checker, Expr *call, Type *result) {
     const char *name = call->text;
@@ -1099,6 +1126,9 @@ static Type check_expr(Checker *checker, Expr *expression) {
     if (expression->kind == E_STR) {
         return TY_TEKS;
     }
+    if (expression->kind == E_BOOL) {
+        return TY_BOOL;
+    }
     if (expression->kind == E_VAR) {
         binding = checker_lookup(checker, expression->text);
         if (binding == NULL) {
@@ -1121,9 +1151,37 @@ static Type check_expr(Checker *checker, Expr *expression) {
         return check_call(checker, expression);
     }
     if (expression->kind == E_UN) {
+        if (expression->op == T_BANG) {
+            checker_expect(check_expr(checker, expression->a), TY_BOOL,
+                           "logical not");
+            return TY_BOOL;
+        }
         checker_expect(check_expr(checker, expression->a), TY_INT,
                        "unary operator");
         return TY_INT;
+    }
+    if (expression->op == T_LT || expression->op == T_GT ||
+        expression->op == T_LE || expression->op == T_GE) {
+        checker_expect(check_expr(checker, expression->a), TY_INT,
+                       "comparison");
+        checker_expect(check_expr(checker, expression->b), TY_INT,
+                       "comparison");
+        return TY_BOOL;
+    }
+    if (expression->op == T_EQ || expression->op == T_NE) {
+        Type left = check_expr(checker, expression->a);
+        Type right = check_expr(checker, expression->b);
+        if ((left != TY_INT && left != TY_BOOL) || left != right) {
+            die("equality needs matching int or bool operands");
+        }
+        return TY_BOOL;
+    }
+    if (expression->op == T_AND || expression->op == T_OR) {
+        checker_expect(check_expr(checker, expression->a), TY_BOOL,
+                       "logical operator");
+        checker_expect(check_expr(checker, expression->b), TY_BOOL,
+                       "logical operator");
+        return TY_BOOL;
     }
     checker_expect(check_expr(checker, expression->a), TY_INT,
                    "binary operator");
@@ -1169,8 +1227,7 @@ static void check_stmt(Checker *checker, Stmt *statement) {
                        "array element assignment");
         break;
     case S_IF:
-        checker_expect(check_expr(checker, statement->expr), TY_INT,
-                       "if condition");
+        checker_condition(checker, statement->expr, "if condition");
         checker_enter(checker);
         for (int i = 0; i < statement->body_count; i++) {
             check_stmt(checker, statement->body[i]);
@@ -1185,8 +1242,7 @@ static void check_stmt(Checker *checker, Stmt *statement) {
         }
         break;
     case S_WHILE:
-        checker_expect(check_expr(checker, statement->expr), TY_INT,
-                       "while condition");
+        checker_condition(checker, statement->expr, "while condition");
         checker_enter(checker);
         for (int i = 0; i < statement->body_count; i++) {
             check_stmt(checker, statement->body[i]);
@@ -1577,6 +1633,9 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
         buf_append(buffer, "((int64_t)(intptr_t)");
         emit_c_string(buffer, expression->text);
         buf_append(buffer, ")");
+        break;
+    case E_BOOL:
+        buf_printf(buffer, "%lldLL", (long long)expression->ival);
         break;
     case E_VAR:
         buf_append(buffer, expression->text);

@@ -1,0 +1,18 @@
+state b: bool = benar;
+jika (b) {
+    cetak(1);
+} selain {
+    cetak(0);
+}
+jika (!salah && 1 < 2) {
+    cetak(2);
+}
+jika (salah || 2 == 2) {
+    cetak(3);
+}
+fungsi flip(x: bool) -> bool {
+    kembali !x;
+}
+jika (flip(salah)) {
+    cetak(4);
+}

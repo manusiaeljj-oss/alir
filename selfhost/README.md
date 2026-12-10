@@ -33,10 +33,11 @@ fungsi kuadrat(x: int) -> int {
 cetak(kuadrat(7));
 ```
 
-Declarations use `state name: int`, `state name: teks`, or
-`state name: int[N]`; functions use `fungsi name(a: int, s: teks) -> int` (both
-`int` and `teks` parameter/return types are checked); control flow uses `jika`
-/ `selain jika` / `selain` and `selama`. Builtins: `cetak`, `cetak_teks`, `tulis_teks`,
+Declarations use `state name: int`, `state name: teks`, `state name: bool`, or
+`state name: int[N]`; functions use `fungsi name(a: int, b: bool) -> bool`
+(`int`, `teks`, and `bool` parameter/return types are checked); control flow
+uses `jika` / `selain jika` / `selain` and `selama`. Comparisons and `&& || !`
+produce `bool`; `benar`/`salah` are the boolean literals. Builtins: `cetak`, `cetak_teks`, `tulis_teks`,
 `tulis_galat`, `tulis_galat_int`, `tulis_byte`, `tulis_arr`, `panjang`, `byte_teks`,
 `baca_file(path, arr, kapasitas)`, `arg`, `argc`, `keluar`.
 
@@ -97,6 +98,10 @@ checks with no `stage0.c` or JavaScript present.
   with runtime helpers or C keywords.
 - Diagnostics from both compilers carry source line numbers
   (`compiler: line N: ...`); stage0 also checks builtin arity.
+- M7: `bool` type. `benar`/`salah` literals; `< > <= >=` on `int` and
+  `== !=` on matching `int`/`bool` produce `bool`; `&& || !` require `bool`;
+  conditions accept `int` or `bool`; `bool` is rejected in arithmetic,
+  indexing, and integer builtins.
 - M6: static type system. `int` and `teks` are distinct; `teks[N]` is
   rejected; builtin and user-function arity/type are checked; assignment,
   initializer, and `kembali` types must match; same-scope redeclarations are
@@ -115,6 +120,7 @@ checks with no `stage0.c` or JavaScript present.
   `standalone.sh`.
 - Static bounds checking covers constant arithmetic without parentheses;
   `buf[(2 + 3)]` and range proofs for variables still reach the runtime check.
-- No `bool` type yet: `jika`/`selama` conditions must be `int` (1/0).
+- Conditions still accept `int` for compatibility (`while (1)`), so `bool` is
+  not yet the only condition type.
 - No structs, enums, generics, modules, or heap strings yet; arrays hold `int`
   only and are not first-class values.
