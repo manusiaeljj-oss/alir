@@ -4,7 +4,13 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cc="${CC:-gcc}"
 
-"$here/build.sh" >/dev/null
+if [ -f "$here/stage0.c" ] && [ -x "$here/stage0" ]; then
+    "$here/build.sh" >/dev/null
+    compilers="alir-compiler stage0"
+else
+    "$here/standalone.sh" >/dev/null
+    compilers="build/alir-standalone"
+fi
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -20,7 +26,7 @@ run_compiler() {
     if [ "$compiler" = stage0 ]; then
         "$here/stage0" "$src" "$out" 2>"$err"
     else
-        "$here/alir-compiler" "$src" >"$out" 2>"$err"
+        "$here/$compiler" "$src" >"$out" 2>"$err"
     fi
 }
 
@@ -29,23 +35,24 @@ check_accept() {
     expected="$2"
     src="$tmp/$name.flow"
     cat > "$src"
-    for compiler in alir-compiler stage0; do
+    for compiler in $compilers; do
         count=$((count + 1))
-        if ! run_compiler "$compiler" "$src" "$tmp/$name.$compiler.c" \
-            "$tmp/$name.$compiler.cerr"; then
+        tag="$(printf '%s' "$compiler" | tr '/' '-')"
+        if ! run_compiler "$compiler" "$src" "$tmp/$name.$tag.c" \
+            "$tmp/$name.$tag.cerr"; then
             echo "FAIL $name/$compiler: rejected"
-            cat "$tmp/$name.$compiler.cerr"
+            cat "$tmp/$name.$tag.cerr"
             failures=$((failures + 1))
             continue
         fi
         if ! "$cc" -std=c11 -O2 -Wall -Wextra -Werror \
-            "$tmp/$name.$compiler.c" -o "$tmp/$name.$compiler" \
-            >/dev/null 2>"$tmp/$name.$compiler.gcc"; then
+            "$tmp/$name.$tag.c" -o "$tmp/$name.$tag" \
+            >/dev/null 2>"$tmp/$name.$tag.gcc"; then
             echo "FAIL $name/$compiler: gcc rejected output"
             failures=$((failures + 1))
             continue
         fi
-        actual="$("$tmp/$name.$compiler")"
+        actual="$("$tmp/$name.$tag")"
         if [ "$actual" != "$expected" ]; then
             echo "FAIL $name/$compiler: got [$actual] want [$expected]"
             failures=$((failures + 1))
@@ -59,20 +66,21 @@ check_reject() {
     name="$1"
     src="$tmp/$name.flow"
     cat > "$src"
-    for compiler in alir-compiler stage0; do
+    for compiler in $compilers; do
         count=$((count + 1))
+        tag="$(printf '%s' "$compiler" | tr '/' '-')"
         set +e
-        run_compiler "$compiler" "$src" "$tmp/$name.$compiler.c" \
-            "$tmp/$name.$compiler.err"
+        run_compiler "$compiler" "$src" "$tmp/$name.$tag.c" \
+            "$tmp/$name.$tag.err"
         actual=$?
         set -e
         if [ "$actual" -eq 0 ]; then
             echo "FAIL $name/$compiler: invalid program accepted"
             failures=$((failures + 1))
         elif ! grep -Eqi "type|expects|array|unknown|declared|teks|number|parameter|argument" \
-            "$tmp/$name.$compiler.err"; then
+            "$tmp/$name.$tag.err"; then
             echo "FAIL $name/$compiler: unclear error"
-            cat "$tmp/$name.$compiler.err"
+            cat "$tmp/$name.$tag.err"
             failures=$((failures + 1))
         else
             echo "PASS $name/$compiler"
