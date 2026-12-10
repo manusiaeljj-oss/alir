@@ -1771,7 +1771,7 @@ fungsi emit_state_decl(top: int) -> int {
         jika (tkind[tpos] == 1) {
             size_val = tval[tpos];
             advance();
-            jika (arr_count < 256) {
+            jika (top == 0 && arr_count < 256) {
                 arr_idx[arr_count] = name_idx;
                 arr_size[arr_count] = size_val;
                 arr_count = arr_count + 1;
@@ -1781,15 +1781,17 @@ fungsi emit_state_decl(top: int) -> int {
         }
         expect(23);
     }
-    bind_sym(name_idx, ty);
-    outs("int64_t ");
-    outtok(name_idx);
-    jika (ty == 3) {
-        outs("[");
-        outn(size_val);
-        outs("]");
+    jika (top == 0) {
+        bind_sym(name_idx, ty);
+        outs("int64_t ");
+        outtok(name_idx);
+        jika (ty == 3) {
+            outs("[");
+            outn(size_val);
+            outs("]");
+        }
+        outs(";\n");
     }
-    outs(";\n");
     jika (tkind[tpos] == 27) {
         jika (top == 1) {
             last_name = name_idx;
@@ -1924,6 +1926,71 @@ fungsi scan_prototypes() -> int {
     kembali 0;
 }
 
+fungsi prescan_globals() -> int {
+    state depth: int;
+    state name_idx: int;
+    state ty: int;
+    state size_val: int;
+    target = 0;
+    tpos = 0;
+    depth = 0;
+    selama (tkind[tpos] != 0) {
+        jika (depth == 0 && tkind[tpos] == 30) {
+            advance();
+            name_idx = tpos;
+            expect(3);
+            expect(26);
+            ty = parse_type();
+            size_val = 0;
+            jika (tkind[tpos] == 22) {
+                jika (ty != 1) {
+                    fail("arrays must hold int\n");
+                }
+                advance();
+                ty = 3;
+                jika (tkind[tpos] == 1) {
+                    size_val = tval[tpos];
+                    advance();
+                } selain {
+                    fail("expected array size\n");
+                }
+                expect(23);
+            }
+            bind_sym(name_idx, ty);
+            jika (ty == 3 && arr_count < 256) {
+                arr_idx[arr_count] = name_idx;
+                arr_size[arr_count] = size_val;
+                arr_count = arr_count + 1;
+            }
+            outs("int64_t ");
+            outtok(name_idx);
+            jika (ty == 3) {
+                outs("[");
+                outn(size_val);
+                outs("]");
+            }
+            outs(";\n");
+            selama (tkind[tpos] != 0 && tkind[tpos] != 25) {
+                tpos = tpos + 1;
+            }
+            jika (tkind[tpos] == 25) {
+                tpos = tpos + 1;
+            }
+        } selain jika (tkind[tpos] == 20) {
+            depth = depth + 1;
+            tpos = tpos + 1;
+        } selain jika (tkind[tpos] == 21) {
+            jika (depth > 0) {
+                depth = depth - 1;
+            }
+            tpos = tpos + 1;
+        } selain {
+            tpos = tpos + 1;
+        }
+    }
+    kembali 0;
+}
+
 fungsi emit_program() -> int {
     tpos = 0;
     selama (tkind[tpos] != 0) {
@@ -2009,6 +2076,7 @@ fn_count = 0;
 cur_ret = 1;
 lex_all();
 scan_prototypes();
+prescan_globals();
 emit_program();
 assemble();
 tulis_arr(out, 0, out_len);

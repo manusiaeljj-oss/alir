@@ -99,6 +99,10 @@ checks with no `stage0.c` or JavaScript present.
   with runtime helpers or C keywords.
 - Diagnostics from both compilers carry source line numbers
   (`compiler: line N: ...`); stage0 also checks builtin arity.
+- Top-level `state` declarations are pre-scanned and declared before the
+  functions, so a function may refer to a global declared later in the file.
+- Both parsers cap expression nesting at 256 and report
+  `expression too deeply nested` instead of overflowing the stack.
 - M7: `bool` type. `benar`/`salah` literals; `< > <= >=` on `int` and
   `== !=` on matching `int`/`bool` produce `bool`; `&& || !` require `bool`;
   conditions accept `int` or `bool`; `bool` is rejected in arithmetic,

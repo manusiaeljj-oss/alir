@@ -438,6 +438,7 @@ typedef struct {
     Token *tokens;
     int count;
     int position;
+    int expr_depth;
     FuncList funcs;
 } Parser;
 
@@ -681,7 +682,13 @@ static Expr *parse_or(Parser *parser) {
 }
 
 static Expr *parse_expr(Parser *parser) {
-    return parse_or(parser);
+    if (parser->expr_depth >= 256) {
+        die("line %d: expression too deeply nested", peek(parser)->line);
+    }
+    parser->expr_depth++;
+    Expr *expression = parse_or(parser);
+    parser->expr_depth--;
+    return expression;
 }
 
 static Stmt *parse_stmt(Parser *parser);
@@ -1996,6 +2003,7 @@ int main(int argc, char **argv) {
     parser.tokens = tokens;
     parser.count = token_count;
     parser.position = 0;
+    parser.expr_depth = 0;
     parser.funcs.items = NULL;
     parser.funcs.count = 0;
     parser.funcs.cap = 0;

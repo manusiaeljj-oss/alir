@@ -261,6 +261,12 @@ Nama-nama ini dicadangkan; fungsi pengguna tidak boleh memakainya.
 - Kondisi `jika`/`selama` menerima `int` atau `bool`; perbandingan dan operator
   logika menghasilkan `bool`. `int` masih diterima agar korpus lama dan pola
   `while (1)` tetap valid.
+- Kedua compiler membatasi kedalaman ekspresi (256); input bersarang dalam
+  ditolak dengan diagnostic, bukan stack overflow. `stage0` kini setara dengan
+  compiler self-hosted.
+- Global top-level di-scan lebih dulu (nama, tipe, ukuran array) dan
+  dideklarasikan sebelum fungsi, sehingga fungsi boleh merujuk global yang
+  ditulis setelahnya; inisialisasi tetap berjalan pada urutan source.
 - Tidak ada evaluasi `system()`/`exec` di runtime hasil generate.
 
 ---

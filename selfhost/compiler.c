@@ -199,6 +199,7 @@ int64_t u_emit_top_state(void);
 int64_t u_parse_signature(int64_t u_mode);
 int64_t u_emit_function(void);
 int64_t u_scan_prototypes(void);
+int64_t u_prescan_globals(void);
 int64_t u_emit_program(void);
 int64_t u_copy_pre(void);
 int64_t u_copy_mb(void);
@@ -268,6 +269,8 @@ int64_t u_fn_ret[512LL];
 int64_t u_fn_np[512LL];
 int64_t u_fn_pt[8192LL];
 int64_t u_fn_count;
+int64_t u_cc_ok;
+int64_t u_cc_val;
 int64_t u_emit_char(int64_t u_c) {
     (void)u_c;
 (void)(((((u_out[alir_idx((int64_t)(((((u_out_len))))), (int64_t)(sizeof(u_out)/sizeof(u_out[0])))])))) = ((((u_c)))));
@@ -1285,8 +1288,6 @@ return ((((0LL))));
     return 0;
 }
 
-int64_t u_cc_ok;
-int64_t u_cc_val;
 int64_t u_cc_primary(int64_t u_p) {
     (void)u_p;
 int64_t u_neg;
@@ -2118,7 +2119,7 @@ if (((((u_ty) != (1LL))))) {
 if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (1LL))))) {
 (void)(((((u_size_val)))) = ((((u_tval[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tval)/sizeof(u_tval[0])))])))));
 (void)(((((u_advance())))));
-if (((((u_arr_count < 256LL))))) {
+if (((((u_top) == (0LL)) && ((u_arr_count < 256LL))))) {
 (void)(((((u_arr_idx[alir_idx((int64_t)(((((u_arr_count))))), (int64_t)(sizeof(u_arr_idx)/sizeof(u_arr_idx[0])))])))) = ((((u_name_idx)))));
 (void)(((((u_arr_size[alir_idx((int64_t)(((((u_arr_count))))), (int64_t)(sizeof(u_arr_size)/sizeof(u_arr_size[0])))])))) = ((((u_size_val)))));
 (void)(((((u_arr_count)))) = ((((alir_addsub(u_arr_count, (int64_t)0, 1LL))))));
@@ -2128,6 +2129,7 @@ if (((((u_arr_count < 256LL))))) {
 }
 (void)(((((u_expect(((((23LL))))))))));
 }
+if (((((u_top) == (0LL))))) {
 (void)(((((u_bind_sym(((((u_name_idx)))), ((((u_ty))))))))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)"int64_t ")))))))))));
 (void)(((((u_outtok(((((u_name_idx))))))))));
@@ -2137,6 +2139,7 @@ if (((((u_ty) == (3LL))))) {
 (void)(((((u_outs(((((((int64_t)(intptr_t)"]")))))))))));
 }
 (void)(((((u_outs(((((((int64_t)(intptr_t)";\n")))))))))));
+}
 if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (27LL))))) {
 if (((((u_top) == (1LL))))) {
 (void)(((((u_last_name)))) = ((((u_name_idx)))));
@@ -2283,6 +2286,74 @@ return ((((0LL))));
     return 0;
 }
 
+int64_t u_prescan_globals(void) {
+int64_t u_depth;
+int64_t u_name_idx;
+int64_t u_ty;
+int64_t u_size_val;
+(void)(((((u_target)))) = ((((0LL)))));
+(void)(((((u_tpos)))) = ((((0LL)))));
+(void)(((((u_depth)))) = ((((0LL)))));
+while (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (0LL))))) {
+if (((((u_depth) == (0LL)) && ((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (30LL))))) {
+(void)(((((u_advance())))));
+(void)(((((u_name_idx)))) = ((((u_tpos)))));
+(void)(((((u_expect(((((3LL))))))))));
+(void)(((((u_expect(((((26LL))))))))));
+(void)(((((u_ty)))) = ((((u_parse_type())))));
+(void)(((((u_size_val)))) = ((((0LL)))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (22LL))))) {
+if (((((u_ty) != (1LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"arrays must hold int\n")))))))))));
+}
+(void)(((((u_advance())))));
+(void)(((((u_ty)))) = ((((3LL)))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (1LL))))) {
+(void)(((((u_size_val)))) = ((((u_tval[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tval)/sizeof(u_tval[0])))])))));
+(void)(((((u_advance())))));
+} else {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"expected array size\n")))))))))));
+}
+(void)(((((u_expect(((((23LL))))))))));
+}
+(void)(((((u_bind_sym(((((u_name_idx)))), ((((u_ty))))))))));
+if (((((u_ty) == (3LL)) && ((u_arr_count < 256LL))))) {
+(void)(((((u_arr_idx[alir_idx((int64_t)(((((u_arr_count))))), (int64_t)(sizeof(u_arr_idx)/sizeof(u_arr_idx[0])))])))) = ((((u_name_idx)))));
+(void)(((((u_arr_size[alir_idx((int64_t)(((((u_arr_count))))), (int64_t)(sizeof(u_arr_size)/sizeof(u_arr_size[0])))])))) = ((((u_size_val)))));
+(void)(((((u_arr_count)))) = ((((alir_addsub(u_arr_count, (int64_t)0, 1LL))))));
+}
+(void)(((((u_outs(((((((int64_t)(intptr_t)"int64_t ")))))))))));
+(void)(((((u_outtok(((((u_name_idx))))))))));
+if (((((u_ty) == (3LL))))) {
+(void)(((((u_outs(((((((int64_t)(intptr_t)"[")))))))))));
+(void)(((((u_outn(((((u_size_val))))))))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"]")))))))))));
+}
+(void)(((((u_outs(((((((int64_t)(intptr_t)";\n")))))))))));
+while (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (0LL)) && ((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (25LL))))) {
+(void)(((((u_tpos)))) = ((((alir_addsub(u_tpos, (int64_t)0, 1LL))))));
+}
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (25LL))))) {
+(void)(((((u_tpos)))) = ((((alir_addsub(u_tpos, (int64_t)0, 1LL))))));
+}
+} else if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (20LL))))) {
+(void)(((((u_depth)))) = ((((alir_addsub(u_depth, (int64_t)0, 1LL))))));
+(void)(((((u_tpos)))) = ((((alir_addsub(u_tpos, (int64_t)0, 1LL))))));
+} else if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (21LL))))) {
+if (((((u_depth > 0LL))))) {
+(void)(((((u_depth)))) = ((((alir_addsub(u_depth, (int64_t)1, 1LL))))));
+}
+(void)(((((u_tpos)))) = ((((alir_addsub(u_tpos, (int64_t)0, 1LL))))));
+} else {
+(void)(((((u_tpos)))) = ((((alir_addsub(u_tpos, (int64_t)0, 1LL))))));
+}
+
+
+}
+return ((((0LL))));
+    return 0;
+}
+
 int64_t u_emit_program(void) {
 (void)(((((u_tpos)))) = ((((0LL)))));
 while (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (0LL))))) {
@@ -2378,6 +2449,7 @@ if (((((u_is_pipeline()) == (1LL))))) {
 (void)(((((u_cur_ret)))) = ((((1LL)))));
 (void)(((((u_lex_all())))));
 (void)(((((u_scan_prototypes())))));
+(void)(((((u_prescan_globals())))));
 (void)(((((u_emit_program())))));
 (void)(((((u_assemble())))));
 (void)(((((alir_tulis_arr(((((u_out)))), ((((0LL)))), ((((u_out_len)))), (int64_t)(sizeof(u_out)/sizeof(u_out[0]))))))));

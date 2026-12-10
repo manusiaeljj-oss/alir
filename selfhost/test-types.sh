@@ -88,6 +88,33 @@ check_reject() {
     done
 }
 
+deep="$tmp/nested-expression.flow"
+{
+    printf 'cetak('
+    printf '%0.s(' {1..300}
+    printf '1'
+    printf '%0.s)' {1..300}
+    printf ');\n'
+} > "$deep"
+for compiler in $compilers; do
+    count=$((count + 1))
+    tag="$(printf '%s' "$compiler" | tr '/' '-')"
+    set +e
+    run_compiler "$compiler" "$deep" "$tmp/deep.$tag.c" "$tmp/deep.$tag.err"
+    actual=$?
+    set -e
+    if [ "$actual" -eq 0 ]; then
+        echo "FAIL nested-expression/$compiler: accepted"
+        failures=$((failures + 1))
+    elif ! grep -qi "deeply nested" "$tmp/deep.$tag.err"; then
+        echo "FAIL nested-expression/$compiler: unclear error"
+        cat "$tmp/deep.$tag.err"
+        failures=$((failures + 1))
+    else
+        echo "PASS nested-expression/$compiler"
+    fi
+done
+
 check_accept text-literal $'Alir\n4' <<'EOF'
 state s: teks = "Alir";
 cetak_teks(s);
@@ -116,6 +143,23 @@ jika (teks_eq(a, c)) {
 } selain {
     cetak(2);
 }
+EOF
+
+check_accept forward-global "7" <<'EOF'
+fungsi f() -> int {
+    kembali x;
+}
+state x: int = 7;
+cetak(f());
+EOF
+
+check_accept forward-global-array "9" <<'EOF'
+fungsi ambil() -> int {
+    kembali a[0];
+}
+state a: int[3];
+a[0] = 9;
+cetak(ambil());
 EOF
 
 check_reject text-equality-second-int <<'EOF'
