@@ -80,10 +80,14 @@ Prinsip yang dipertahankan dari v0.1:
 
 ### 4.1 Tipe dan memori
 
-- Satu tipe nilai: `int` = integer bertanda 64-bit (`int64_t` di C).
-- Array: `int[N]`, elemen `int`, ukuran `N` konstanta positif, statis.
-- Teks: string literal ASCII, direpresentasikan sebagai pointer byte yang
-  dipakai lewat builtin (`panjang`, `byte_teks`). Tidak ada string dinamis di heap.
+- Dua tipe nilai: `int` (integer bertanda 64-bit / `int64_t` di C) dan `teks`
+  (string literal ASCII, pointer byte). Keduanya diperiksa statis: `int` dan
+  `teks` tidak bisa saling dioper tanpa builtin konversi.
+- Array: `int[N]`, elemen `int`, ukuran `N` konstanta positif, statis. Array
+  hanya boleh `int`; `teks[N]` ditolak. Array bukan nilai first-class — hanya
+  boleh dioper ke `tulis_arr`/`baca_file` atau diindeks.
+- Teks dipakai lewat builtin (`panjang`, `byte_teks`, `tulis_teks`). Tidak ada
+  string dinamis di heap.
 - Tidak ada `malloc/free/realloc` di kode hasil generate.
 
 ### 4.2 State / variabel statis
@@ -97,7 +101,11 @@ state digit: int[32];
 
 - `state` di top-level menjadi variabel global statis.
 - `state` di dalam blok/fungsi menjadi variabel lokal (stack), tetap berukuran tetap.
-- Inisialisasi opsional: `state x: int = 0;`
+- Deklarasi: `state x: int;`, `state s: teks;`, `state buf: int[N];`.
+- Inisialisasi opsional dan dicek tipenya: `state x: int = 0;`,
+  `state s: teks = "halo";`. Inisialisasi array tidak didukung.
+- Nama yang sama tidak boleh dideklarasikan dua kali dalam satu scope; shadowing
+  di scope anak tetap boleh.
 
 Ini satu-satunya penambahan "state" dan sengaja eksplisit: tidak ada state diam
 yang tersembunyi. Pipeline v0.1 tidak berubah.
@@ -149,7 +157,11 @@ fungsi tulis_int(x) {
 }
 ```
 
-- Parameter dan nilai balik bertipe `int`.
+- Parameter dan nilai balik bertipe `int` atau `teks` (default `int` bila anotasi
+  dihilangkan): `fungsi f(a: teks, n: int) -> teks`.
+- Pemanggilan fungsi diperiksa statis: jumlah argumen harus sama dan tipe tiap
+  argumen harus cocok dengan parameter; tipe `kembali` harus cocok dengan tipe
+  balik fungsi.
 - Fungsi boleh memakai `state` global; `state` lokal juga boleh.
 - Tanpa parameter: `fungsi utama() { ... }`.
 - Rekursi didukung secara semantik (C mendukungnya); kedalaman tetap dibatasi
@@ -166,6 +178,15 @@ Compiler harus bisa menulis C. v0.2 menyediakan output byte langsung:
 - `tulis_galat(s)` — tulis ke stderr.
 - `tulis_galat_int(n)` — tulis integer ke stderr (dipakai untuk nomor baris).
 - `tulis_arr(arr, mulai, panjang)` — tulis byte dari array.
+- `panjang(s)` — panjang `teks` (byte).
+- `byte_teks(s, i)` — byte ke-`i` dari `teks`.
+- `baca_file(path, arr, kapasitas)` — `path` bertipe `teks`, `arr` array `int`.
+
+Setiap builtin diperiksa statis oleh kedua compiler: aritas dan tipe argumen.
+`cetak`, `tulis_byte`, `tulis_galat_int`, dan `keluar` menerima `int`;
+`tulis_teks`, `cetak_teks`, `tulis_galat`, `panjang`, dan `byte_teks` menerima
+`teks` pada posisi yang sesuai; `argc()` mengembalikan `int`, `arg(n)`
+mengembalikan `teks`.
 
 "String builder" dilakukan dengan menulis potongan literal + `tulis_int` yang
 didefinisikan di Alir (lihat `compiler.alir`). Ini cukup untuk membangun C.
@@ -225,6 +246,10 @@ Nama-nama ini dicadangkan; fungsi pengguna tidak boleh memakainya.
   `start`/`length` terhadap kapasitas array; `baca_file` menolak `capacity`
   yang melebihi ukuran array (mengembalikan -1).
 - String literal dibatasi ASCII printable + `\n \r \t`.
+- Type checker menolak campuran `int`/`teks` (mis. `cetak("hi")`,
+  `tulis_teks(1)`, `s + 1`), assignment beda tipe, `kembali` beda tipe, array
+  sebagai nilai, indeks non-array, dan indeks non-`int`.
+- Kondisi `jika`/`selama` masih harus `int` (belum ada tipe `bool`).
 - Tidak ada evaluasi `system()`/`exec` di runtime hasil generate.
 
 ---
@@ -347,8 +372,8 @@ contoh.flow --alir-standalone--> hasil.c --gcc--> program
    sekarang C masih target. `stage0.c` tidak lagi dipakai oleh build normal
    (M5), hanya sebagai jalur regenerasi/bootstrap awal.
 3. **Pesan galat sudah menyertakan nomor baris** di kedua compiler
-   (`compiler: line N: ...`). Arity builtin masih diperiksa stage0 saja;
-   compiler self-hosted belum memeriksanya.
+   (`compiler: line N: ...`). Arity dan tipe builtin diperiksa di kedua
+   compiler, begitu juga arity/tipe fungsi pengguna.
 4. **Deteksi mode input heuristik.** Program v0.2 yang diawali digit bisa
    disalahartikan sebagai pipeline v0.1.
 
@@ -358,7 +383,8 @@ contoh.flow --alir-standalone--> hasil.c --gcc--> program
 
 1. Perluas analisis statis: dukung tanda kurung dan buktikan rentang variabel
    sederhana; indeks konstanta datar sudah ditolak saat kompilasi.
-2. Periksa aritas builtin di compiler self-hosted (stage0 sudah melakukannya).
+2. Tambah tipe `bool` untuk kondisi dan nilai perbandingan, lalu longgarkan
+   syarat kondisi `int`.
 3. Hilangkan heuristik pipeline: pakai penanda mode eksplisit atau coba parse
    v0.2 lebih dulu lalu fallback ke pipeline.
 4. Tambah backend selain C (Stage 3) bila target "tanpa C" dikejar.

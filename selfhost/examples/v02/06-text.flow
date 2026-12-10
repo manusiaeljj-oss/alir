@@ -1,4 +1,4 @@
-state s: int = "Alir";
+state s: teks = "Alir";
 cetak_teks(s);
 cetak(panjang(s));
 cetak(byte_teks(s, 0));

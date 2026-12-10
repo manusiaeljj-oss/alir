@@ -33,9 +33,10 @@ fungsi kuadrat(x: int) -> int {
 cetak(kuadrat(7));
 ```
 
-Declarations use `state name: int` or `state name: int[N]`; functions use
-`fungsi name(a: int, b: int) -> int`; control flow uses `jika` / `selain jika`
-/ `selain` and `selama`. Builtins: `cetak`, `cetak_teks`, `tulis_teks`,
+Declarations use `state name: int`, `state name: teks`, or
+`state name: int[N]`; functions use `fungsi name(a: int, s: teks) -> int` (both
+`int` and `teks` parameter/return types are checked); control flow uses `jika`
+/ `selain jika` / `selain` and `selama`. Builtins: `cetak`, `cetak_teks`, `tulis_teks`,
 `tulis_galat`, `tulis_galat_int`, `tulis_byte`, `tulis_arr`, `panjang`, `byte_teks`,
 `baca_file(path, arr, kapasitas)`, `arg`, `argc`, `keluar`.
 
@@ -56,6 +57,7 @@ stages and `cetak`:
 ./test.sh            # v0.1 pipeline tests
 ./test-v02.sh        # v0.2 corpus, compared against stage0
 ./test-m4.sh         # runtime bounds/byte_teks/tulis_arr/baca_file checks
+./test-types.sh      # static int/teks/array type and arity checks
 ./test-arith.sh      # checked add/sub/mul/div/mod and negation
 ./test-standalone.sh # standalone tree: no stage0.c, no JS, full corpus+checks
 ```
@@ -66,6 +68,9 @@ their stdout matches and equals the `.expected` file. `test-m4.sh` checks
 runtime bounds failures, compile-time rejection of constant out-of-range
 indices, and valid programs with both compilers (exit status, stdout, stderr). `test-arith.sh` does the same for integer overflow,
 division/modulo by zero, `INT64_MIN`, and valid arithmetic.
+`test-types.sh` accepts valid `int`/`teks`/array programs and rejects mixed
+types, wrong arity, wrong argument/return types, array-as-value, invalid
+indexing, unknown names, and duplicate declarations in both compilers.
 `test-standalone.sh` copies only `compiler.alir`, `compiler.c`, and the
 examples into a temp tree, builds with GCC, verifies the compiler reproduces
 its own bootstrap C byte-for-byte, then runs the v0.1/v0.2/M4/arithmetic
@@ -92,6 +97,11 @@ checks with no `stage0.c` or JavaScript present.
   with runtime helpers or C keywords.
 - Diagnostics from both compilers carry source line numbers
   (`compiler: line N: ...`); stage0 also checks builtin arity.
+- M6: static type system. `int` and `teks` are distinct; `teks[N]` is
+  rejected; builtin and user-function arity/type are checked; assignment,
+  initializer, and `kembali` types must match; same-scope redeclarations are
+  rejected; unknown variables/functions are rejected. This closes the
+  `tulis_teks(1)` integer-to-pointer hole at compile time.
 - M5: standalone build. `compiler.c` is checked in, so building the compiler
   needs only GCC — no `stage0.c` and no Node.js. The standalone binary
   reproduces `compiler.c` byte-for-byte from `compiler.alir`.
@@ -105,3 +115,6 @@ checks with no `stage0.c` or JavaScript present.
   `standalone.sh`.
 - Static bounds checking covers constant arithmetic without parentheses;
   `buf[(2 + 3)]` and range proofs for variables still reach the runtime check.
+- No `bool` type yet: `jika`/`selama` conditions must be `int` (1/0).
+- No structs, enums, generics, modules, or heap strings yet; arrays hold `int`
+  only and are not first-class values.

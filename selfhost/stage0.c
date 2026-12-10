@@ -83,7 +83,7 @@ typedef enum {
     T_LPAREN, T_RPAREN, T_LBRACE, T_RBRACE, T_LBRACKET, T_RBRACKET,
     T_COMMA, T_SEMI, T_COLON, T_ASSIGN, T_ARROW,
     T_KW_FUNGSI, T_KW_STATE, T_KW_INT, T_KW_JIKA, T_KW_SELAIN,
-    T_KW_SELAMA, T_KW_KEMBALI
+    T_KW_SELAMA, T_KW_KEMBALI, T_KW_TEKS
 } TokenKind;
 
 typedef struct {
@@ -260,6 +260,7 @@ static Token *lex_all(const char *source, int *token_count) {
             else if (strcmp(name, "selain") == 0) token.kind = T_KW_SELAIN;
             else if (strcmp(name, "selama") == 0) token.kind = T_KW_SELAMA;
             else if (strcmp(name, "kembali") == 0) token.kind = T_KW_KEMBALI;
+            else if (strcmp(name, "teks") == 0) token.kind = T_KW_TEKS;
             else {
                 token.kind = T_IDENT;
                 token.text = name;
@@ -370,6 +371,7 @@ typedef struct Expr Expr;
 typedef struct Stmt Stmt;
 
 typedef enum { E_INT, E_STR, E_VAR, E_INDEX, E_BIN, E_UN, E_CALL } ExprKind;
+typedef enum { TY_INT, TY_TEKS } Type;
 
 struct Expr {
     ExprKind kind;
@@ -389,6 +391,7 @@ typedef enum {
 struct Stmt {
     StmtKind kind;
     char *name;
+    Type var_type;
     int is_array;
     int64_t array_size;
     Expr *expr;
@@ -415,6 +418,8 @@ typedef struct {
 typedef struct {
     char *name;
     char *params[16];
+    Type param_types[16];
+    Type ret_type;
     int param_count;
     Stmt **body;
     int body_count;
@@ -706,6 +711,17 @@ static Stmt *parse_if_after_jika(Parser *parser) {
     return statement;
 }
 
+static Type parse_type(Parser *parser, const char *context) {
+    if (match(parser, T_KW_INT)) {
+        return TY_INT;
+    }
+    if (match(parser, T_KW_TEKS)) {
+        return TY_TEKS;
+    }
+    die("line %d: expected a type for %s", peek(parser)->line, context);
+    return TY_INT;
+}
+
 static Stmt *parse_stmt(Parser *parser) {
     if (match(parser, T_KW_STATE)) {
         Token *name = expect(parser, T_IDENT, "variable name");
@@ -713,7 +729,7 @@ static Stmt *parse_stmt(Parser *parser) {
             die("line %d: name '%s' is reserved", name->line, name->text);
         }
         expect(parser, T_COLON, ":");
-        expect(parser, T_KW_INT, "int");
+        Type var_type = parse_type(parser, "state declaration");
         int is_array = 0;
         int64_t array_size = 0;
         if (match(parser, T_LBRACKET)) {
@@ -724,6 +740,9 @@ static Stmt *parse_stmt(Parser *parser) {
             if (array_size <= 0) {
                 die("line %d: array size must be positive", size->line);
             }
+            if (var_type != TY_INT) {
+                die("line %d: arrays must hold int elements", size->line);
+            }
         }
         Expr *initializer = NULL;
         if (match(parser, T_ASSIGN)) {
@@ -732,6 +751,7 @@ static Stmt *parse_stmt(Parser *parser) {
         expect(parser, T_SEMI, ";");
         Stmt *statement = new_stmt(S_STATE);
         statement->name = name->text;
+        statement->var_type = var_type;
         statement->is_array = is_array;
         statement->array_size = array_size;
         statement->expr = initializer;
@@ -838,10 +858,16 @@ static void parse_function(Parser *parser) {
     if (is_reserved(name->text) || is_internal_name(name->text)) {
         die("line %d: function name '%s' is reserved", name->line, name->text);
     }
+    for (int i = 0; i < parser->funcs.count; i++) {
+        if (strcmp(parser->funcs.items[i].name, name->text) == 0) {
+            die("line %d: function '%s' already declared", name->line, name->text);
+        }
+    }
     expect(parser, T_LPAREN, "(");
     Func function;
     function.name = name->text;
     function.param_count = 0;
+    function.ret_type = TY_INT;
     function.body = NULL;
     function.body_count = 0;
     if (!check(parser, T_RPAREN)) {
@@ -851,19 +877,21 @@ static void parse_function(Parser *parser) {
                 die("line %d: parameter name '%s' is reserved", parameter->line,
                     parameter->text);
             }
+            Type parameter_type = TY_INT;
             if (match(parser, T_COLON)) {
-                expect(parser, T_KW_INT, "int");
+                parameter_type = parse_type(parser, "parameter");
             }
             if (function.param_count == 16) {
                 die("line %d: too many parameters", parameter->line);
             }
             function.params[function.param_count] = parameter->text;
+            function.param_types[function.param_count] = parameter_type;
             function.param_count += 1;
         } while (match(parser, T_COMMA));
     }
     expect(parser, T_RPAREN, ")");
     if (match(parser, T_ARROW)) {
-        expect(parser, T_KW_INT, "int");
+        function.ret_type = parse_type(parser, "return type");
     }
     StmtList body;
     body.items = NULL;
@@ -884,6 +912,336 @@ static void parse_program(Parser *parser, StmtList *main_body) {
         }
     }
 }
+
+typedef struct {
+    char *name;
+    Type type;
+    int is_array;
+    int depth;
+} Binding;
+
+typedef struct {
+    Binding vars[2048];
+    int var_count;
+    int depth;
+    Func *funcs;
+    int func_count;
+    Func *current;
+} Checker;
+
+static const char *type_name(Type type) {
+    return type == TY_TEKS ? "teks" : "int";
+}
+
+static Binding *checker_lookup(Checker *checker, const char *name) {
+    for (int i = checker->var_count - 1; i >= 0; i--) {
+        if (strcmp(checker->vars[i].name, name) == 0) {
+            return &checker->vars[i];
+        }
+    }
+    return NULL;
+}
+
+static void checker_bind(Checker *checker, char *name, Type type,
+                         int is_array) {
+    for (int i = checker->var_count - 1; i >= 0; i--) {
+        if (checker->vars[i].depth < checker->depth) {
+            break;
+        }
+        if (strcmp(checker->vars[i].name, name) == 0) {
+            die("'%s' is already declared in this scope", name);
+        }
+    }
+    if (checker->var_count >= 2048) {
+        die("too many variables");
+    }
+    checker->vars[checker->var_count].name = name;
+    checker->vars[checker->var_count].type = type;
+    checker->vars[checker->var_count].is_array = is_array;
+    checker->vars[checker->var_count].depth = checker->depth;
+    checker->var_count += 1;
+}
+
+static void checker_enter(Checker *checker) {
+    checker->depth += 1;
+}
+
+static void checker_leave(Checker *checker) {
+    while (checker->var_count > 0 &&
+           checker->vars[checker->var_count - 1].depth == checker->depth) {
+        checker->var_count -= 1;
+    }
+    checker->depth -= 1;
+}
+
+static Func *checker_function(Checker *checker, const char *name) {
+    for (int i = 0; i < checker->func_count; i++) {
+        if (strcmp(checker->funcs[i].name, name) == 0) {
+            return &checker->funcs[i];
+        }
+    }
+    return NULL;
+}
+
+static void checker_expect(Type actual, Type expected, const char *what) {
+    if (actual != expected) {
+        die("%s: expected %s, got %s", what, type_name(expected),
+            type_name(actual));
+    }
+}
+
+static void checker_arity(Expr *call, int expected, const char *name) {
+    if (call->argc != expected) {
+        die("%s expects %d argument(s), got %d", name, expected, call->argc);
+    }
+}
+
+static void checker_array_arg(Checker *checker, Expr *argument,
+                              const char *builtin) {
+    Binding *binding;
+    if (argument->kind != E_VAR) {
+        die("%s needs an array variable", builtin);
+    }
+    binding = checker_lookup(checker, argument->text);
+    if (binding == NULL || !binding->is_array) {
+        die("%s: '%s' is not an array", builtin, argument->text);
+    }
+}
+
+static Type check_expr(Checker *checker, Expr *expression);
+
+static int check_builtin(Checker *checker, Expr *call, Type *result) {
+    const char *name = call->text;
+    if (strcmp(name, "argc") == 0) {
+        checker_arity(call, 0, name);
+        *result = TY_INT;
+        return 1;
+    }
+    if (strcmp(name, "arg") == 0) {
+        checker_arity(call, 1, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_INT, name);
+        *result = TY_TEKS;
+        return 1;
+    }
+    if (strcmp(name, "cetak") == 0 || strcmp(name, "tulis_byte") == 0 ||
+        strcmp(name, "tulis_galat_int") == 0 ||
+        strcmp(name, "keluar") == 0) {
+        checker_arity(call, 1, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_INT, name);
+        *result = TY_INT;
+        return 1;
+    }
+    if (strcmp(name, "cetak_teks") == 0 || strcmp(name, "tulis_teks") == 0 ||
+        strcmp(name, "tulis_galat") == 0) {
+        checker_arity(call, 1, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_TEKS, name);
+        *result = TY_INT;
+        return 1;
+    }
+    if (strcmp(name, "panjang") == 0) {
+        checker_arity(call, 1, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_TEKS, name);
+        *result = TY_INT;
+        return 1;
+    }
+    if (strcmp(name, "byte_teks") == 0) {
+        checker_arity(call, 2, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_TEKS, name);
+        checker_expect(check_expr(checker, call->args[1]), TY_INT, name);
+        *result = TY_INT;
+        return 1;
+    }
+    if (strcmp(name, "tulis_arr") == 0) {
+        checker_arity(call, 3, name);
+        checker_array_arg(checker, call->args[0], name);
+        checker_expect(check_expr(checker, call->args[1]), TY_INT, name);
+        checker_expect(check_expr(checker, call->args[2]), TY_INT, name);
+        *result = TY_INT;
+        return 1;
+    }
+    if (strcmp(name, "baca_file") == 0) {
+        checker_arity(call, 3, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_TEKS, name);
+        checker_array_arg(checker, call->args[1], name);
+        checker_expect(check_expr(checker, call->args[2]), TY_INT, name);
+        *result = TY_INT;
+        return 1;
+    }
+    return 0;
+}
+
+static Type check_call(Checker *checker, Expr *call) {
+    Func *function;
+    Type result;
+    if (check_builtin(checker, call, &result)) {
+        return result;
+    }
+    function = checker_function(checker, call->text);
+    if (function == NULL) {
+        die("unknown function '%s'", call->text);
+    }
+    if (call->argc != function->param_count) {
+        die("function '%s' expects %d argument(s), got %d", call->text,
+            function->param_count, call->argc);
+    }
+    for (int i = 0; i < call->argc; i++) {
+        checker_expect(check_expr(checker, call->args[i]),
+                       function->param_types[i], call->text);
+    }
+    return function->ret_type;
+}
+
+static Type check_expr(Checker *checker, Expr *expression) {
+    Binding *binding;
+    if (expression->kind == E_INT) {
+        return TY_INT;
+    }
+    if (expression->kind == E_STR) {
+        return TY_TEKS;
+    }
+    if (expression->kind == E_VAR) {
+        binding = checker_lookup(checker, expression->text);
+        if (binding == NULL) {
+            die("unknown variable '%s'", expression->text);
+        }
+        if (binding->is_array) {
+            die("array '%s' cannot be used as a value", expression->text);
+        }
+        return binding->type;
+    }
+    if (expression->kind == E_INDEX) {
+        binding = checker_lookup(checker, expression->text);
+        if (binding == NULL || !binding->is_array) {
+            die("'%s' is not an array", expression->text);
+        }
+        checker_expect(check_expr(checker, expression->a), TY_INT, "index");
+        return TY_INT;
+    }
+    if (expression->kind == E_CALL) {
+        return check_call(checker, expression);
+    }
+    if (expression->kind == E_UN) {
+        checker_expect(check_expr(checker, expression->a), TY_INT,
+                       "unary operator");
+        return TY_INT;
+    }
+    checker_expect(check_expr(checker, expression->a), TY_INT,
+                   "binary operator");
+    checker_expect(check_expr(checker, expression->b), TY_INT,
+                   "binary operator");
+    return TY_INT;
+}
+
+static void check_stmt(Checker *checker, Stmt *statement) {
+    Binding *binding;
+    switch (statement->kind) {
+    case S_STATE:
+        if (!statement->is_global) {
+            checker_bind(checker, statement->name, statement->var_type,
+                         statement->is_array);
+        }
+        if (statement->expr != NULL) {
+            if (statement->is_array) {
+                die("array '%s' cannot have an initializer", statement->name);
+            }
+            checker_expect(check_expr(checker, statement->expr),
+                           statement->var_type, "state initializer");
+        }
+        break;
+    case S_ASSIGN:
+        binding = checker_lookup(checker, statement->name);
+        if (binding == NULL) {
+            die("unknown variable '%s'", statement->name);
+        }
+        if (binding->is_array) {
+            die("cannot assign to array '%s'", statement->name);
+        }
+        checker_expect(check_expr(checker, statement->expr), binding->type,
+                       "assignment");
+        break;
+    case S_INDEX_ASSIGN:
+        binding = checker_lookup(checker, statement->name);
+        if (binding == NULL || !binding->is_array) {
+            die("'%s' is not an array", statement->name);
+        }
+        checker_expect(check_expr(checker, statement->index), TY_INT, "index");
+        checker_expect(check_expr(checker, statement->expr), TY_INT,
+                       "array element assignment");
+        break;
+    case S_IF:
+        checker_expect(check_expr(checker, statement->expr), TY_INT,
+                       "if condition");
+        checker_enter(checker);
+        for (int i = 0; i < statement->body_count; i++) {
+            check_stmt(checker, statement->body[i]);
+        }
+        checker_leave(checker);
+        if (statement->else_count > 0) {
+            checker_enter(checker);
+            for (int i = 0; i < statement->else_count; i++) {
+                check_stmt(checker, statement->else_body[i]);
+            }
+            checker_leave(checker);
+        }
+        break;
+    case S_WHILE:
+        checker_expect(check_expr(checker, statement->expr), TY_INT,
+                       "while condition");
+        checker_enter(checker);
+        for (int i = 0; i < statement->body_count; i++) {
+            check_stmt(checker, statement->body[i]);
+        }
+        checker_leave(checker);
+        break;
+    case S_RETURN:
+        if (checker->current == NULL) {
+            checker_expect(check_expr(checker, statement->expr), TY_INT,
+                           "return");
+        } else {
+            checker_expect(check_expr(checker, statement->expr),
+                           checker->current->ret_type, "return");
+        }
+        break;
+    case S_EXPR:
+        check_expr(checker, statement->expr);
+        break;
+    }
+}
+
+static void check_program(Func *functions, int function_count,
+                          Stmt *const *main_body, int main_count) {
+    Checker checker;
+    checker.var_count = 0;
+    checker.depth = 0;
+    checker.funcs = functions;
+    checker.func_count = function_count;
+    checker.current = NULL;
+    for (int i = 0; i < main_count; i++) {
+        if (main_body[i]->kind == S_STATE) {
+            checker_bind(&checker, main_body[i]->name,
+                         main_body[i]->var_type, main_body[i]->is_array);
+        }
+    }
+    for (int i = 0; i < function_count; i++) {
+        Func *function = &functions[i];
+        checker.current = function;
+        checker.depth = 1;
+        for (int j = 0; j < function->param_count; j++) {
+            checker_bind(&checker, function->params[j],
+                         function->param_types[j], 0);
+        }
+        for (int j = 0; j < function->body_count; j++) {
+            check_stmt(&checker, function->body[j]);
+        }
+        checker_leave(&checker);
+        checker.current = NULL;
+        checker.depth = 0;
+    }
+    for (int i = 0; i < main_count; i++) {
+        check_stmt(&checker, main_body[i]);
+    }
+}
+
 
 typedef struct {
     const char *name;
@@ -1572,6 +1930,10 @@ int main(int argc, char **argv) {
             main_body.items[i]->is_global = 1;
         }
     }
+
+    check_program(parser.funcs.items, parser.funcs.count, main_body.items,
+                  main_body.count);
+
 
     Codegen codegen;
     codegen.uses_arg = 0;

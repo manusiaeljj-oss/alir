@@ -60,10 +60,28 @@ state failed: int;
 state status: int;
 state i: int;
 
+state sym_tok: int[8192];
+state sym_ty: int[8192];
+state sym_depth: int[8192];
+state sym_count: int;
+state scope_depth: int;
+state last_type: int;
+state cur_ret: int;
+state sig_ret: int;
+state sig_np: int;
+state sig_pt: int[16];
+state fn_tok: int[512];
+state fn_ret: int[512];
+state fn_np: int[512];
+state fn_pt: int[8192];
+state fn_count: int;
+
+
 # Token kinds:
 # 0 EOF 1 INT 2 STR 3 IDENT 4 + 5 - 6 * 7 / 8 % 9 < 10 > 11 <= 12 >=
 # 13 == 14 != 15 && 16 || 17 ! 18 ( 19 ) 20 { 21 } 22 [ 23 ] 24 , 25 ;
 # 26 : 27 = 28 -> 29 fungsi 30 state 31 int 32 jika 33 selain 34 selama 35 kembali
+# 36 teks
 
 fungsi emit_char(c: int) -> int {
     out[out_len] = c;
@@ -71,7 +89,7 @@ fungsi emit_char(c: int) -> int {
     kembali 0;
 }
 
-fungsi emit_text(s: int) -> int {
+fungsi emit_text(s: teks) -> int {
     state n: int;
     state c: int;
     n = 0;
@@ -140,7 +158,7 @@ fungsi skip_ws() -> int {
     kembali 0;
 }
 
-fungsi match_word(word: int) -> int {
+fungsi match_word(word: teks) -> int {
     state n: int;
     state c: int;
     n = 0;
@@ -319,7 +337,7 @@ fungsi is_pipeline() -> int {
     kembali 0;
 }
 
-fungsi fail(message: int) -> int {
+fungsi fail(message: teks) -> int {
     tulis_galat("compiler: line ");
     tulis_galat_int(tline[tpos]);
     tulis_galat(": ");
@@ -358,7 +376,7 @@ fungsi push_tok(kind: int, value: int, off: int, length: int) -> int {
     kembali 0;
 }
 
-fungsi text_eq(off: int, length: int, literal: int) -> int {
+fungsi text_eq(off: int, length: int, literal: teks) -> int {
     state k: int;
     state c: int;
     k = 0;
@@ -403,6 +421,9 @@ fungsi kw_kind(off: int, length: int) -> int {
     }
     jika (text_eq(off, length, "kembali")) {
         kembali 35;
+    }
+    jika (text_eq(off, length, "teks")) {
+        kembali 36;
     }
     kembali 3;
 }
@@ -630,7 +651,7 @@ fungsi oadd(c: int) -> int {
     kembali 0;
 }
 
-fungsi outs(s: int) -> int {
+fungsi outs(s: teks) -> int {
     state k: int;
     state c: int;
     k = 0;
@@ -645,7 +666,7 @@ fungsi outs(s: int) -> int {
     kembali 0;
 }
 
-fungsi oadds(s: int) -> int {
+fungsi oadds(s: teks) -> int {
     state k: int;
     state c: int;
     k = 0;
@@ -748,7 +769,7 @@ fungsi emit_string_at(idx: int) -> int {
     kembali 0;
 }
 
-fungsi is_name(idx: int, literal: int) -> int {
+fungsi is_name(idx: int, literal: teks) -> int {
     state k: int;
     state c: int;
     k = 0;
@@ -809,6 +830,123 @@ fungsi array_size_of(name_idx: int) -> int {
         kembali 0 - 1;
     }
     kembali size;
+}
+
+
+fungsi parse_type() -> int {
+    jika (tkind[tpos] == 31) {
+        advance();
+        kembali 1;
+    }
+    jika (tkind[tpos] == 36) {
+        advance();
+        kembali 2;
+    }
+    fail("expected type int or teks\n");
+    kembali 1;
+}
+
+fungsi lookup_sym(idx: int) -> int {
+    state k: int;
+    k = sym_count - 1;
+    selama (k >= 0) {
+        jika (token_text_equal(sym_tok[k], idx)) {
+            kembali sym_ty[k];
+        }
+        k = k - 1;
+    }
+    kembali 0;
+}
+
+fungsi bind_sym(idx: int, ty: int) -> int {
+    state k: int;
+    state done: int;
+    k = sym_count - 1;
+    done = 0;
+    selama (k >= 0 && done == 0) {
+        jika (sym_depth[k] != scope_depth) {
+            done = 1;
+        } selain {
+            jika (token_text_equal(sym_tok[k], idx)) {
+                fail("variable already declared in this scope\n");
+            }
+            k = k - 1;
+        }
+    }
+    jika (sym_count >= 8192) {
+        fail("too many variables\n");
+    }
+    sym_tok[sym_count] = idx;
+    sym_ty[sym_count] = ty;
+    sym_depth[sym_count] = scope_depth;
+    sym_count = sym_count + 1;
+    kembali 0;
+}
+
+fungsi enter_scope() -> int {
+    scope_depth = scope_depth + 1;
+    kembali 0;
+}
+
+fungsi leave_scope() -> int {
+    selama (sym_count > 0 && sym_depth[sym_count - 1] == scope_depth) {
+        sym_count = sym_count - 1;
+    }
+    scope_depth = scope_depth - 1;
+    kembali 0;
+}
+
+fungsi fn_slot(idx: int) -> int {
+    state k: int;
+    k = 0;
+    selama (k < fn_count) {
+        jika (token_text_equal(fn_tok[k], idx)) {
+            kembali k;
+        }
+        k = k + 1;
+    }
+    kembali 0 - 1;
+}
+
+fungsi fn_register(name_idx: int, ret: int, np: int) -> int {
+    state k: int;
+    jika (fn_slot(name_idx) >= 0) {
+        fail("function already declared\n");
+    }
+    jika (fn_count >= 512) {
+        fail("too many functions\n");
+    }
+    fn_tok[fn_count] = name_idx;
+    fn_ret[fn_count] = ret;
+    fn_np[fn_count] = np;
+    k = 0;
+    selama (k < np) {
+        fn_pt[fn_count * 16 + k] = sig_pt[k];
+        k = k + 1;
+    }
+    fn_count = fn_count + 1;
+    kembali 0;
+}
+
+fungsi need_int(what: teks) -> int {
+    jika (last_type != 1) {
+        fail(what);
+    }
+    kembali 0;
+}
+
+fungsi need_teks(what: teks) -> int {
+    jika (last_type != 2) {
+        fail(what);
+    }
+    kembali 0;
+}
+
+fungsi need_array(what: teks) -> int {
+    jika (last_type != 3) {
+        fail(what);
+    }
+    kembali 0;
 }
 
 state cc_ok: int;
@@ -942,93 +1080,119 @@ fungsi expect(kind: int) -> int {
 
 fungsi emit_call(idx: int) -> int {
     state arr_name: int;
+    state slot: int;
+    state argn: int;
     jika (is_name(idx, "cetak")) {
         outs("printf(\"%lld\\n\", (long long)(");
         emit_expr();
+        need_int("cetak expects int\n");
         expect(19);
         outs("))");
+        last_type = 1;
         kembali 0;
     }
     jika (is_name(idx, "cetak_teks")) {
         outs("printf(\"%s\\n\", (const char *)(intptr_t)(");
         emit_expr();
+        need_teks("cetak_teks expects teks\n");
         expect(19);
         outs("))");
+        last_type = 1;
         kembali 0;
     }
     jika (is_name(idx, "tulis_teks")) {
         outs("fputs((const char *)(intptr_t)(");
         emit_expr();
+        need_teks("tulis_teks expects teks\n");
         expect(19);
         outs("), stdout)");
+        last_type = 1;
         kembali 0;
     }
     jika (is_name(idx, "tulis_galat")) {
         outs("fputs((const char *)(intptr_t)(");
         emit_expr();
+        need_teks("tulis_galat expects teks\n");
         expect(19);
         outs("), stderr)");
+        last_type = 1;
         kembali 0;
     }
     jika (is_name(idx, "tulis_galat_int")) {
         outs("fprintf(stderr, \"%lld\", (long long)(");
         emit_expr();
+        need_int("tulis_galat_int expects int\n");
         expect(19);
         outs("))");
+        last_type = 1;
         kembali 0;
     }
     jika (is_name(idx, "tulis_byte")) {
         outs("fputc((int)(");
         emit_expr();
+        need_int("tulis_byte expects int\n");
         expect(19);
         outs("), stdout)");
+        last_type = 1;
         kembali 0;
     }
     jika (is_name(idx, "panjang")) {
         outs("(int64_t)strlen((const char *)(intptr_t)(");
         emit_expr();
+        need_teks("panjang expects teks\n");
         expect(19);
         outs("))");
+        last_type = 1;
         kembali 0;
     }
     jika (is_name(idx, "byte_teks")) {
         outs("alir_byte_teks((const char *)(intptr_t)(");
         emit_expr();
+        need_teks("byte_teks expects teks\n");
         expect(24);
         outs("), (int64_t)(");
         emit_expr();
+        need_int("byte_teks index must be int\n");
         expect(19);
         outs("))");
+        last_type = 1;
         kembali 0;
     }
     jika (is_name(idx, "keluar")) {
         outs("exit((int)(");
         emit_expr();
+        need_int("keluar expects int\n");
         expect(19);
         outs("))");
+        last_type = 1;
         kembali 0;
     }
     jika (is_name(idx, "argc")) {
         uses_arg = 1;
         outs("alir_argc");
         expect(19);
+        last_type = 1;
         kembali 0;
     }
     jika (is_name(idx, "arg")) {
         uses_arg = 1;
         outs("alir_arg((int64_t)(");
         emit_expr();
+        need_int("arg expects int\n");
         expect(19);
         outs("))");
+        last_type = 2;
         kembali 0;
     }
     jika (is_name(idx, "baca_file")) {
         uses_baca = 1;
         outs("alir_baca_file(");
         emit_expr();
+        need_teks("baca_file path must be teks\n");
         expect(24);
         outs(", ");
         emit_expr();
+        need_array("baca_file needs an array variable\n");
         arr_name = last_expr_name;
         jika (arr_name < 0) {
             fail("baca_file needs an array name\n");
@@ -1036,6 +1200,7 @@ fungsi emit_call(idx: int) -> int {
         expect(24);
         outs(", ");
         emit_expr();
+        need_int("baca_file capacity must be int\n");
         outs(", (int64_t)(sizeof(");
         outtok(arr_name);
         outs(")/sizeof(");
@@ -1043,12 +1208,14 @@ fungsi emit_call(idx: int) -> int {
         outs("[0]))");
         expect(19);
         outs(")");
+        last_type = 1;
         kembali 0;
     }
     jika (is_name(idx, "tulis_arr")) {
         uses_tulis = 1;
         outs("alir_tulis_arr(");
         emit_expr();
+        need_array("tulis_arr needs an array variable\n");
         arr_name = last_expr_name;
         jika (arr_name < 0) {
             fail("tulis_arr needs an array name\n");
@@ -1056,9 +1223,11 @@ fungsi emit_call(idx: int) -> int {
         expect(24);
         outs(", ");
         emit_expr();
+        need_int("tulis_arr start must be int\n");
         expect(24);
         outs(", ");
         emit_expr();
+        need_int("tulis_arr length must be int\n");
         outs(", (int64_t)(sizeof(");
         outtok(arr_name);
         outs(")/sizeof(");
@@ -1066,35 +1235,62 @@ fungsi emit_call(idx: int) -> int {
         outs("[0]))");
         expect(19);
         outs(")");
+        last_type = 1;
         kembali 0;
+    }
+    slot = fn_slot(idx);
+    jika (slot < 0) {
+        fail("unknown function\n");
     }
     outtok(idx);
     outc(40);
+    argn = 0;
     jika (tkind[tpos] != 19) {
         emit_expr();
+        jika (argn >= fn_np[slot]) {
+            fail("too many arguments\n");
+        }
+        jika (last_type != fn_pt[slot * 16 + argn]) {
+            fail("argument type mismatch\n");
+        }
+        argn = argn + 1;
         selama (tkind[tpos] == 24) {
             advance();
             outs(", ");
             emit_expr();
+            jika (argn >= fn_np[slot]) {
+                fail("too many arguments\n");
+            }
+            jika (last_type != fn_pt[slot * 16 + argn]) {
+                fail("argument type mismatch\n");
+            }
+            argn = argn + 1;
         }
     }
     expect(19);
     outc(41);
+    jika (argn != fn_np[slot]) {
+        fail("wrong number of arguments\n");
+    }
+    last_type = fn_ret[slot];
     kembali 0;
 }
 
 fungsi emit_primary() -> int {
     state k: int;
     state idx: int;
+    state ty: int;
     last_expr_name = 0 - 1;
     k = tkind[tpos];
     jika (k == 1) {
         outn(tval[tpos]);
+        last_type = 1;
         advance();
         kembali 0;
     }
     jika (k == 2) {
         emit_string_at(tpos);
+        last_type = 2;
         advance();
         kembali 0;
     }
@@ -1108,6 +1304,11 @@ fungsi emit_primary() -> int {
             last_expr_name = 0 - 1;
             kembali 0;
         }
+        ty = lookup_sym(idx);
+        jika (ty == 0) {
+            fail("unknown variable\n");
+        }
+        last_type = ty;
         outtok(idx);
         kembali 0;
     }
@@ -1123,29 +1324,36 @@ fungsi emit_primary() -> int {
     fail("expected expression\n");
     kembali 0;
 }
-
 fungsi emit_postfix() -> int {
     state name_idx: int;
+    state base_ty: int;
     emit_primary();
     name_idx = last_expr_name;
+    base_ty = last_type;
     selama (tkind[tpos] == 22) {
         jika (name_idx < 0) {
             fail("only a variable can be indexed\n");
+        }
+        jika (base_ty != 3) {
+            fail("only an array can be indexed\n");
         }
         advance();
         check_static_index(name_idx, array_size_of(name_idx));
         outs("[alir_idx((int64_t)(");
         emit_expr();
+        need_int("array index must be int\n");
         expect(23);
         outs("), (int64_t)(sizeof(");
         outtok(name_idx);
         outs(")/sizeof(");
         outtok(name_idx);
         outs("[0])))]");
+        base_ty = 1;
+        last_type = 1;
+        last_expr_name = name_idx;
     }
     kembali 0;
 }
-
 fungsi emit_unary() -> int {
     state k: int;
     k = tkind[tpos];
@@ -1154,19 +1362,21 @@ fungsi emit_unary() -> int {
         jika (k == 5) {
             outs("alir_neg(");
             emit_unary();
+            need_int("unary operator expects int\n");
             outc(41);
         } selain {
             outc(40);
             outc(33);
             emit_unary();
+            need_int("unary operator expects int\n");
             outc(41);
         }
+        last_type = 1;
         kembali 0;
     }
     emit_postfix();
     kembali 0;
 }
-
 fungsi emit_mul() -> int {
     state count: int;
     state op: int;
@@ -1180,6 +1390,7 @@ fungsi emit_mul() -> int {
     op_base[level * 128] = cap_last_base;
     op_len[level * 128] = cap_last_len;
     selama (tkind[tpos] == 6 || tkind[tpos] == 7 || tkind[tpos] == 8) {
+        need_int("arithmetic expects int\n");
         op = 0;
         jika (tkind[tpos] == 7) {
             op = 1;
@@ -1194,6 +1405,7 @@ fungsi emit_mul() -> int {
         advance();
         cap_push();
         emit_unary();
+        need_int("arithmetic expects int\n");
         cap_pop();
         op_base[level * 128 + count] = cap_last_base;
         op_len[level * 128 + count] = cap_last_len;
@@ -1217,6 +1429,7 @@ fungsi emit_mul() -> int {
         outs(")");
         k = k + 1;
     }
+    last_type = 1;
     kembali 0;
 }
 
@@ -1233,6 +1446,7 @@ fungsi emit_add() -> int {
     op_base[level * 128] = cap_last_base;
     op_len[level * 128] = cap_last_len;
     selama (tkind[tpos] == 4 || tkind[tpos] == 5) {
+        need_int("arithmetic expects int\n");
         op = 0;
         jika (tkind[tpos] == 5) {
             op = 1;
@@ -1245,6 +1459,7 @@ fungsi emit_add() -> int {
         advance();
         cap_push();
         emit_mul();
+        need_int("arithmetic expects int\n");
         cap_pop();
         op_base[level * 128 + count] = cap_last_base;
         op_len[level * 128 + count] = cap_last_len;
@@ -1268,6 +1483,7 @@ fungsi emit_add() -> int {
         outs(")");
         k = k + 1;
     }
+    last_type = 1;
     kembali 0;
 }
 
@@ -1345,6 +1561,8 @@ fungsi emit_expr() -> int {
 
 fungsi emit_stmt() -> int {
     state k: int;
+    state lhs_name: int;
+    state lhs_type: int;
     k = tkind[tpos];
     jika (k == 30) {
         emit_state_decl(0);
@@ -1362,36 +1580,51 @@ fungsi emit_stmt() -> int {
         advance();
         outs("return ");
         emit_expr();
+        jika (last_type != cur_ret) {
+            fail("return type mismatch\n");
+        }
         expect(25);
         outs(";\n");
         kembali 0;
     }
     outs("(void)(");
     emit_expr();
+    lhs_type = last_type;
+    lhs_name = last_expr_name;
     jika (tkind[tpos] == 27) {
         advance();
+        jika (lhs_name < 0) {
+            fail("invalid assignment target\n");
+        }
+        jika (lhs_type == 3) {
+            fail("cannot assign to an array\n");
+        }
         outs(" = ");
         emit_expr();
+        jika (last_type != lhs_type) {
+            fail("assignment type mismatch\n");
+        }
     }
     expect(25);
     outs(");\n");
     kembali 0;
 }
-
 fungsi emit_block_body() -> int {
     expect(20);
+    enter_scope();
     selama (tkind[tpos] != 21 && tkind[tpos] != 0) {
         emit_stmt();
     }
     expect(21);
+    leave_scope();
     kembali 0;
 }
-
 fungsi emit_if() -> int {
     advance();
     expect(18);
     outs("if (");
     emit_expr();
+    need_int("if condition must be int\n");
     expect(19);
     outs(") {\n");
     emit_block_body();
@@ -1410,35 +1643,35 @@ fungsi emit_if() -> int {
     outs("\n");
     kembali 0;
 }
-
 fungsi emit_while() -> int {
     advance();
     expect(18);
     outs("while (");
     emit_expr();
+    need_int("while condition must be int\n");
     expect(19);
     outs(") {\n");
     emit_block_body();
     outs("}\n");
     kembali 0;
 }
-
 fungsi emit_state_decl(top: int) -> int {
     state name_idx: int;
     state size_val: int;
+    state ty: int;
     advance();
     name_idx = tpos;
     expect(3);
     expect(26);
-    expect(31);
-    outs("int64_t ");
-    outtok(name_idx);
+    ty = parse_type();
     jika (tkind[tpos] == 22) {
+        jika (ty != 1) {
+            fail("arrays must hold int\n");
+        }
         advance();
-        outs("[");
+        ty = 3;
         jika (tkind[tpos] == 1) {
             size_val = tval[tpos];
-            outn(size_val);
             advance();
             jika (arr_count < 256) {
                 arr_idx[arr_count] = name_idx;
@@ -1448,8 +1681,15 @@ fungsi emit_state_decl(top: int) -> int {
         } selain {
             fail("expected array size\n");
         }
-        outs("]");
         expect(23);
+    }
+    bind_sym(name_idx, ty);
+    outs("int64_t ");
+    outtok(name_idx);
+    jika (ty == 3) {
+        outs("[");
+        outn(size_val);
+        outs("]");
     }
     outs(";\n");
     jika (tkind[tpos] == 27) {
@@ -1461,6 +1701,9 @@ fungsi emit_state_decl(top: int) -> int {
         outtok(name_idx);
         outs(" = ");
         emit_expr();
+        jika (last_type != ty) {
+            fail("initializer type mismatch\n");
+        }
         expect(25);
         outs(";\n");
         kembali 0;
@@ -1468,26 +1711,30 @@ fungsi emit_state_decl(top: int) -> int {
     expect(25);
     kembali 0;
 }
-
 fungsi emit_top_state() -> int {
     state has_init: int;
+    state ty: int;
     target = 0;
     has_init = emit_state_decl(1);
     jika (has_init == 1) {
+        ty = lookup_sym(last_name);
         target = 1;
         advance();
         outtok(last_name);
         outs(" = ");
         emit_expr();
+        jika (last_type != ty) {
+            fail("initializer type mismatch\n");
+        }
         expect(25);
         outs(";\n");
     }
     kembali 0;
 }
-
 fungsi parse_signature(mode: int) -> int {
     state name_idx: int;
     state p_idx: int;
+    state ty: int;
     advance();
     name_idx = tpos;
     expect(3);
@@ -1501,12 +1748,17 @@ fungsi parse_signature(mode: int) -> int {
     } selain {
         more = 1;
         selama (more == 1) {
+            jika (param_count >= 16) {
+                fail("too many parameters\n");
+            }
             p_idx = tpos;
             expect(3);
+            ty = 1;
             jika (tkind[tpos] == 26) {
                 advance();
-                expect(31);
+                ty = parse_type();
             }
+            sig_pt[param_count] = ty;
             params[param_count] = p_idx;
             param_count = param_count + 1;
             outs("int64_t ");
@@ -1520,25 +1772,29 @@ fungsi parse_signature(mode: int) -> int {
         }
     }
     expect(19);
+    sig_ret = 1;
     jika (tkind[tpos] == 28) {
         advance();
-        expect(31);
+        sig_ret = parse_type();
     }
     outs(")");
     jika (mode == 1) {
+        fn_register(name_idx, sig_ret, param_count);
         outs(";\n");
     } selain {
         outs(" {\n");
     }
     kembali 0;
 }
-
 fungsi emit_function() -> int {
     state k: int;
     target = 0;
     parse_signature(0);
+    cur_ret = sig_ret;
+    enter_scope();
     k = 0;
     selama (k < param_count) {
+        bind_sym(params[k], sig_pt[k]);
         outs("    (void)");
         outtok(params[k]);
         outs(";\n");
@@ -1546,9 +1802,10 @@ fungsi emit_function() -> int {
     }
     emit_block_body();
     outs("    return 0;\n}\n\n");
+    leave_scope();
+    cur_ret = 1;
     kembali 0;
 }
-
 fungsi scan_prototypes() -> int {
     target = 0;
     tpos = 0;
@@ -1647,6 +1904,10 @@ jika (is_pipeline() == 1) {
 uses_arg = 0;
 uses_baca = 0;
 uses_tulis = 0;
+sym_count = 0;
+scope_depth = 0;
+fn_count = 0;
+cur_ret = 1;
 lex_all();
 scan_prototypes();
 emit_program();

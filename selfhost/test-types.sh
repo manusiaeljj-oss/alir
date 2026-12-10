@@ -1,0 +1,246 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cc="${CC:-gcc}"
+
+"$here/build.sh" >/dev/null
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+failures=0
+count=0
+
+run_compiler() {
+    compiler="$1"
+    src="$2"
+    out="$3"
+    err="$4"
+    if [ "$compiler" = stage0 ]; then
+        "$here/stage0" "$src" "$out" 2>"$err"
+    else
+        "$here/alir-compiler" "$src" >"$out" 2>"$err"
+    fi
+}
+
+check_accept() {
+    name="$1"
+    expected="$2"
+    src="$tmp/$name.flow"
+    cat > "$src"
+    for compiler in alir-compiler stage0; do
+        count=$((count + 1))
+        if ! run_compiler "$compiler" "$src" "$tmp/$name.$compiler.c" \
+            "$tmp/$name.$compiler.cerr"; then
+            echo "FAIL $name/$compiler: rejected"
+            cat "$tmp/$name.$compiler.cerr"
+            failures=$((failures + 1))
+            continue
+        fi
+        if ! "$cc" -std=c11 -O2 -Wall -Wextra -Werror \
+            "$tmp/$name.$compiler.c" -o "$tmp/$name.$compiler" \
+            >/dev/null 2>"$tmp/$name.$compiler.gcc"; then
+            echo "FAIL $name/$compiler: gcc rejected output"
+            failures=$((failures + 1))
+            continue
+        fi
+        actual="$("$tmp/$name.$compiler")"
+        if [ "$actual" != "$expected" ]; then
+            echo "FAIL $name/$compiler: got [$actual] want [$expected]"
+            failures=$((failures + 1))
+        else
+            echo "PASS $name/$compiler"
+        fi
+    done
+}
+
+check_reject() {
+    name="$1"
+    src="$tmp/$name.flow"
+    cat > "$src"
+    for compiler in alir-compiler stage0; do
+        count=$((count + 1))
+        set +e
+        run_compiler "$compiler" "$src" "$tmp/$name.$compiler.c" \
+            "$tmp/$name.$compiler.err"
+        actual=$?
+        set -e
+        if [ "$actual" -eq 0 ]; then
+            echo "FAIL $name/$compiler: invalid program accepted"
+            failures=$((failures + 1))
+        elif ! grep -Eqi "type|expects|array|unknown|declared|teks|number|parameter|argument" \
+            "$tmp/$name.$compiler.err"; then
+            echo "FAIL $name/$compiler: unclear error"
+            cat "$tmp/$name.$compiler.err"
+            failures=$((failures + 1))
+        else
+            echo "PASS $name/$compiler"
+        fi
+    done
+}
+
+check_accept text-literal $'Alir\n4' <<'EOF'
+state s: teks = "Alir";
+cetak_teks(s);
+cetak(panjang(s));
+EOF
+
+check_accept text-param-return "ok" <<'EOF'
+fungsi echo(s: teks) -> teks {
+    kembali s;
+}
+state t: teks = echo("ok");
+cetak_teks(t);
+EOF
+
+check_accept text-default-int $'5' <<'EOF'
+fungsi inc(x: int) -> int {
+    kembali x + 1;
+}
+cetak(inc(4));
+EOF
+
+check_accept array-bytes "A" <<'EOF'
+state b: int[3];
+b[0] = 65;
+tulis_arr(b, 0, 1);
+EOF
+
+check_accept baca-file-missing "-1" <<'EOF'
+state b: int[4];
+cetak(baca_file("no-such-file", b, 4));
+EOF
+
+check_accept shadow-scope $'a\n1' <<'EOF'
+state x: int = 1;
+jika (1) {
+    state x: teks = "a";
+    cetak_teks(x);
+}
+cetak(x);
+EOF
+
+check_reject int-from-text <<'EOF'
+state x: int = "hi";
+EOF
+
+check_reject text-from-int <<'EOF'
+state s: teks = 1;
+EOF
+
+check_reject write-text-int <<'EOF'
+tulis_teks(1);
+EOF
+
+check_reject print-text-int <<'EOF'
+cetak("hi");
+EOF
+
+check_reject text-arithmetic <<'EOF'
+state s: teks = "hi";
+cetak(s + 1);
+EOF
+
+check_reject arg-type <<'EOF'
+fungsi f(a: teks) -> int {
+    kembali panjang(a);
+}
+cetak(f(1));
+EOF
+
+check_reject too-many-args <<'EOF'
+fungsi f(a: int) -> int {
+    kembali a;
+}
+cetak(f(1, 2));
+EOF
+
+check_reject too-few-args <<'EOF'
+fungsi f(a: int, b: int) -> int {
+    kembali a + b;
+}
+cetak(f(1));
+EOF
+
+check_reject return-type <<'EOF'
+fungsi f() -> teks {
+    kembali 1;
+}
+EOF
+
+check_reject assign-type <<'EOF'
+state a: int;
+state s: teks = "hi";
+a = s;
+EOF
+
+check_reject array-as-value <<'EOF'
+state b: int[2];
+cetak(b);
+EOF
+
+check_reject assign-array <<'EOF'
+state b: int[2];
+b = 1;
+EOF
+
+check_reject tulis-arr-int <<'EOF'
+tulis_arr(1, 0, 1);
+EOF
+
+check_reject array-element-text <<'EOF'
+state s: teks = "hi";
+state b: int[2];
+b[0] = s;
+EOF
+
+check_reject text-array <<'EOF'
+state s: teks[2];
+EOF
+
+check_reject duplicate-local <<'EOF'
+fungsi f() -> int {
+    state a: int;
+    state a: int;
+    kembali a;
+}
+EOF
+
+check_reject duplicate-global <<'EOF'
+state a: int;
+state a: int;
+EOF
+
+check_reject duplicate-function <<'EOF'
+fungsi f() -> int {
+    kembali 0;
+}
+fungsi f() -> int {
+    kembali 1;
+}
+EOF
+
+check_reject unknown-variable <<'EOF'
+cetak(nope);
+EOF
+
+check_reject unknown-function <<'EOF'
+cetak(nope(1));
+EOF
+
+check_reject index-non-array <<'EOF'
+state x: int = 1;
+cetak(x[0]);
+EOF
+
+check_reject index-text <<'EOF'
+state b: int[2];
+state s: teks = "hi";
+cetak(b[s]);
+EOF
+
+echo "$count checks, $failures failures"
+if [ "$failures" -ne 0 ]; then
+    exit 1
+fi

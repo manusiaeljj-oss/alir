@@ -29,3 +29,4 @@ selfhost:
 
 selfhost-test:
 	./selfhost/test-standalone.sh
+	./selfhost/test-types.sh
