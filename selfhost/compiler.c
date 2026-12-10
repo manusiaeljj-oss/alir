@@ -26,6 +26,14 @@ static inline int64_t alir_byte_teks(const char *text, int64_t index) {
     return (int64_t)(unsigned char)text[index];
 }
 
+static inline int64_t alir_teks_eq(const char *a, const char *b) {
+    if (a == NULL || b == NULL) {
+        fprintf(stderr, "alir: teks_eq on null text\n");
+        exit(1);
+    }
+    return strcmp(a, b) == 0 ? 1 : 0;
+}
+
 static inline int64_t alir_addsub(int64_t a, int64_t op, int64_t b) {
     int64_t result;
     if (op == 0) {
@@ -1498,6 +1506,19 @@ if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"byte_teks"))))))))))) 
 (void)(((((u_last_type)))) = ((((1LL)))));
 return ((((0LL))));
 }
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"teks_eq"))))))))))) {
+(void)(((((u_outs(((((((int64_t)(intptr_t)"alir_teks_eq((const char *)(intptr_t)(")))))))))));
+(void)(((((u_emit_expr())))));
+(void)(((((u_need_teks(((((((int64_t)(intptr_t)"teks_eq expects teks\n")))))))))));
+(void)(((((u_expect(((((24LL))))))))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"), (const char *)(intptr_t)(")))))))))));
+(void)(((((u_emit_expr())))));
+(void)(((((u_need_teks(((((((int64_t)(intptr_t)"teks_eq expects teks\n")))))))))));
+(void)(((((u_expect(((((19LL))))))))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"))")))))))))));
+(void)(((((u_last_type)))) = ((((4LL)))));
+return ((((0LL))));
+}
 if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"keluar"))))))))))) {
 (void)(((((u_outs(((((((int64_t)(intptr_t)"exit((int)(")))))))))));
 (void)(((((u_emit_expr())))));
@@ -2308,6 +2329,7 @@ int64_t u_assemble(void) {
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"#include <inttypes.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n")))))))))));
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_idx(int64_t index, int64_t size) {\n    if (index < 0 || index >= size) {\n        fprintf(stderr, \"alir: index out of range\\n\");\n        exit(1);\n    }\n    return index;\n}\n\n")))))))))));
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_byte_teks(const char *text, int64_t index) {\n    size_t length;\n    if (text == NULL) {\n        fprintf(stderr, \"alir: byte_teks on null text\\n\");\n        exit(1);\n    }\n    length = strlen(text);\n    if (index < 0 || (uint64_t)index > (uint64_t)length) {\n        fprintf(stderr, \"alir: byte_teks out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)(unsigned char)text[index];\n}\n\n")))))))))));
+(void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_teks_eq(const char *a, const char *b) {\n    if (a == NULL || b == NULL) {\n        fprintf(stderr, \"alir: teks_eq on null text\\n\");\n        exit(1);\n    }\n    return strcmp(a, b) == 0 ? 1 : 0;\n}\n\n")))))))))));
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_addsub(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_add_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (__builtin_sub_overflow(a, b, &result)) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    return result;\n}\n\n")))))))))));
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_muldivmod(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_mul_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (b == 0) {\n        if (op == 1) {\n            fprintf(stderr, \"alir: division by zero\\n\");\n        } else {\n            fprintf(stderr, \"alir: modulo by zero\\n\");\n        }\n        exit(1);\n    }\n    if (a == INT64_MIN && b == -1) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    if (op == 1) {\n        return a / b;\n    }\n    return a % b;\n}\n\n")))))))))));
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_neg(int64_t value) {\n    if (value == INT64_MIN) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    return -value;\n}\n\n")))))))))));

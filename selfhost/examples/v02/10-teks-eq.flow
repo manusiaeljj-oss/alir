@@ -1,0 +1,11 @@
+state a: teks = "alir";
+state b: teks = "alir";
+state c: teks = "lain";
+jika (teks_eq(a, b)) {
+    cetak(1);
+}
+jika (teks_eq(a, c)) {
+    cetak(0);
+} selain {
+    cetak(2);
+}

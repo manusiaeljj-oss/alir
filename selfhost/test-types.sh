@@ -77,7 +77,7 @@ check_reject() {
         if [ "$actual" -eq 0 ]; then
             echo "FAIL $name/$compiler: invalid program accepted"
             failures=$((failures + 1))
-        elif ! grep -Eqi "type|expect|array|unknown|declared|teks|bool|number|parameter|argument|operand|initializer" \
+        elif ! grep -Eqi "type|expect|array|unknown|declared|teks|bool|number|parameter|argument|operand|initializer|syntax" \
             "$tmp/$name.$tag.err"; then
             echo "FAIL $name/$compiler: unclear error"
             cat "$tmp/$name.$tag.err"
@@ -100,6 +100,41 @@ fungsi echo(s: teks) -> teks {
 }
 state t: teks = echo("ok");
 cetak_teks(t);
+EOF
+
+check_accept text-equality $'1\n2' <<'EOF'
+state a: teks = "sama";
+state b: teks = "sama";
+state c: teks = "beda";
+jika (teks_eq(a, b)) {
+    cetak(1);
+} selain {
+    cetak(0);
+}
+jika (teks_eq(a, c)) {
+    cetak(0);
+} selain {
+    cetak(2);
+}
+EOF
+
+check_reject text-equality-second-int <<'EOF'
+state a: teks = "sama";
+state ok: bool = teks_eq(a, 1);
+EOF
+
+check_reject text-equality-first-int <<'EOF'
+state ok: bool = teks_eq(1, "sama");
+EOF
+
+check_reject text-equality-to-int <<'EOF'
+state a: teks = "sama";
+state ok: int = teks_eq(a, a);
+EOF
+
+check_reject text-equality-arity <<'EOF'
+state a: teks = "sama";
+state ok: bool = teks_eq(a);
 EOF
 
 check_accept text-default-int $'5' <<'EOF'

@@ -185,13 +185,15 @@ Compiler harus bisa menulis C. v0.2 menyediakan output byte langsung:
 - `tulis_arr(arr, mulai, panjang)` — tulis byte dari array.
 - `panjang(s)` — panjang `teks` (byte).
 - `byte_teks(s, i)` — byte ke-`i` dari `teks`.
+- `teks_eq(a, b)` — kesamaan dua `teks`, menghasilkan `bool`.
 - `baca_file(path, arr, kapasitas)` — `path` bertipe `teks`, `arr` array `int`.
 
 Setiap builtin diperiksa statis oleh kedua compiler: aritas dan tipe argumen.
 `cetak`, `tulis_byte`, `tulis_galat_int`, dan `keluar` menerima `int`;
-`tulis_teks`, `cetak_teks`, `tulis_galat`, `panjang`, dan `byte_teks` menerima
-`teks` pada posisi yang sesuai; `argc()` mengembalikan `int`, `arg(n)`
-mengembalikan `teks`.
+`tulis_teks`, `cetak_teks`, `tulis_galat`, `panjang`, dan `teks_eq` menerima
+`teks` pada posisi yang sesuai; `byte_teks` menerima `teks, int`; `argc()`
+mengembalikan `int`, `arg(n)` mengembalikan `teks`, `teks_eq` mengembalikan
+`bool`.
 
 "String builder" dilakukan dengan menulis potongan literal + `tulis_int` yang
 didefinisikan di Alir (lihat `compiler.alir`). Ini cukup untuk membangun C.
@@ -232,6 +234,7 @@ galat. Ini menutup akses di luar batas tanpa memerlukan analisis rentang statis
 | `tulis_arr(a,m,p)` | byte dari array |
 | `panjang(s)` | panjang string |
 | `byte_teks(s,i)` | byte ke-i string |
+| `teks_eq(a,b)` | kesamaan dua string (bool) |
 | `baca_file(p,a,k)` | baca file ke array |
 | `argc()` / `arg(n)` | argumen proses |
 | `keluar(k)` | keluar |
@@ -247,6 +250,7 @@ Nama-nama ini dicadangkan; fungsi pengguna tidak boleh memakainya.
 - Ukuran array wajib konstanta. Compiler menolak ukuran <= 0.
 - Setiap akses array memakai helper `alir_idx(indeks, ukuran)` yang memeriksa
   `0 <= indeks < ukuran` saat runtime dan menghentikan program bila dilanggar.
+- `teks_eq` menolak pointer `NULL` dan membandingkan byte dengan `strcmp`.
 - `byte_teks` memeriksa indeks terhadap `strlen`; `tulis_arr` memeriksa
   `start`/`length` terhadap kapasitas array; `baca_file` menolak `capacity`
   yang melebihi ukuran array (mengembalikan -1).
@@ -390,8 +394,9 @@ contoh.flow --alir-standalone--> hasil.c --gcc--> program
 
 1. Perluas analisis statis: dukung tanda kurung dan buktikan rentang variabel
    sederhana; indeks konstanta datar sudah ditolak saat kompilasi.
-2. Rapikan tipe pertukaran teks/`byte_teks` (mis. helper `teks_eq`) dan
-   pertimbangkan `bool` sebagai satu-satunya tipe kondisi.
-3. Hilangkan heuristik pipeline: pakai penanda mode eksplisit atau coba parse
+2. Jadikan `bool` satu-satunya tipe kondisi; `teks_eq` sudah tersedia untuk
+   kesamaan teks, sedangkan `==` pada `teks` masih ditolak.
+3. Tambah tipe struct/record: sintaks, tabel field, akses field, dan codegen C.
+4. Hilangkan heuristik pipeline: pakai penanda mode eksplisit atau coba parse
    v0.2 lebih dulu lalu fallback ke pipeline.
-4. Tambah backend selain C (Stage 3) bila target "tanpa C" dikejar.
+5. Tambah backend selain C (Stage 3) bila target "tanpa C" dikejar.

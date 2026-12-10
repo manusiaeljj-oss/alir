@@ -832,8 +832,8 @@ static int is_reserved(const char *name) {
     static const char *names[] = {
         "cetak", "cetak_teks", "tulis_teks", "tulis_galat", "tulis_galat_int",
         "tulis_byte",
-        "tulis_arr", "panjang", "byte_teks", "baca_file", "arg", "argc",
-        "keluar"
+        "tulis_arr", "panjang", "byte_teks", "teks_eq", "baca_file", "arg",
+        "argc", "keluar"
     };
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         if (strcmp(name, names[i]) == 0) {
@@ -1076,6 +1076,13 @@ static int check_builtin(Checker *checker, Expr *call, Type *result) {
         checker_expect(check_expr(checker, call->args[0]), TY_TEKS, name);
         checker_expect(check_expr(checker, call->args[1]), TY_INT, name);
         *result = TY_INT;
+        return 1;
+    }
+    if (strcmp(name, "teks_eq") == 0) {
+        checker_arity(call, 2, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_TEKS, name);
+        checker_expect(check_expr(checker, call->args[1]), TY_TEKS, name);
+        *result = TY_BOOL;
         return 1;
     }
     if (strcmp(name, "tulis_arr") == 0) {
@@ -1550,6 +1557,15 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
         buf_append(buffer, "))");
         return;
     }
+    if (strcmp(name, "teks_eq") == 0) {
+        need_args(call, 2, name);
+        buf_append(buffer, "alir_teks_eq((const char *)(intptr_t)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "), (const char *)(intptr_t)(");
+        emit_expr(buffer, call->args[1], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
     if (strcmp(name, "keluar") == 0) {
         need_args(call, 1, name);
         buf_append(buffer, "exit((int)(");
@@ -1879,6 +1895,15 @@ static const char *BYTE_TEKS_HELPER =
     "    return (int64_t)(unsigned char)text[index];\n"
     "}\n\n";
 
+static const char *TEKS_EQ_HELPER =
+    "static inline int64_t alir_teks_eq(const char *a, const char *b) {\n"
+    "    if (a == NULL || b == NULL) {\n"
+    "        fprintf(stderr, \"alir: teks_eq on null text\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    return strcmp(a, b) == 0 ? 1 : 0;\n"
+    "}\n\n";
+
 static const char *ARITH_HELPER =
     "static inline int64_t alir_addsub(int64_t a, int64_t op, int64_t b) {\n"
     "    int64_t result;\n"
@@ -2082,6 +2107,7 @@ int main(int argc, char **argv) {
                "#include <string.h>\n\n");
     buf_append(&output, IDX_HELPER);
     buf_append(&output, BYTE_TEKS_HELPER);
+    buf_append(&output, TEKS_EQ_HELPER);
     buf_append(&output, ARITH_HELPER);
     if (codegen.uses_arg) {
         buf_append(&output, "static int alir_argc;\nstatic char **alir_argv;\n\n");

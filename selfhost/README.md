@@ -39,7 +39,8 @@ Declarations use `state name: int`, `state name: teks`, `state name: bool`, or
 uses `jika` / `selain jika` / `selain` and `selama`. Comparisons and `&& || !`
 produce `bool`; `benar`/`salah` are the boolean literals. Builtins: `cetak`, `cetak_teks`, `tulis_teks`,
 `tulis_galat`, `tulis_galat_int`, `tulis_byte`, `tulis_arr`, `panjang`, `byte_teks`,
-`baca_file(path, arr, kapasitas)`, `arg`, `argc`, `keluar`.
+`teks_eq(a, b)`, `baca_file(path, arr, kapasitas)`, `arg`, `argc`, `keluar`.
+`teks_eq` compares two `teks` values and returns `bool`.
 
 ## v0.1 pipeline (legacy input)
 
@@ -102,6 +103,8 @@ checks with no `stage0.c` or JavaScript present.
   `== !=` on matching `int`/`bool` produce `bool`; `&& || !` require `bool`;
   conditions accept `int` or `bool`; `bool` is rejected in arithmetic,
   indexing, and integer builtins.
+- `teks_eq(a, b)` compares two `teks` values (byte equality via `strcmp`),
+  returns `bool`, and is checked statically for arity and argument types.
 - M6: static type system. `int` and `teks` are distinct; `teks[N]` is
   rejected; builtin and user-function arity/type are checked; assignment,
   initializer, and `kembali` types must match; same-scope redeclarations are
@@ -122,5 +125,7 @@ checks with no `stage0.c` or JavaScript present.
   `buf[(2 + 3)]` and range proofs for variables still reach the runtime check.
 - Conditions still accept `int` for compatibility (`while (1)`), so `bool` is
   not yet the only condition type.
+- Text equality uses the `teks_eq(a, b)` builtin; `==` on `teks` is still
+  rejected.
 - No structs, enums, generics, modules, or heap strings yet; arrays hold `int`
   only and are not first-class values.
