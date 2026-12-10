@@ -6,12 +6,12 @@ self-hosting Alir compiler.
 - `stage0.c` — a small Alir v0.2 to C transpiler written in C. It is the host
   build stage only; it is not the final compiler.
 - `compiler.alir` — a compiler written in Alir v0.2. It parses the full Alir
-  v0.2 subset (state, arrays, expressions, if/else, while, functions, builtins)
+  v0.2 subset (state, arrays, structs, expressions, if/else, while, functions, builtins)
   and emits C. It also still accepts the v0.1 integer pipeline language.
 - `compiler.c` — the checked-in bootstrap C produced by `compiler.alir` itself.
   A standalone build needs only this file plus GCC: no `stage0.c`, no Node.js.
 - `examples/` — v0.1 pipeline examples (valid + invalid).
-- `examples/v02/` — the v0.2 test corpus (8 programs with expected output).
+- `examples/v02/` — the v0.2 test corpus (11 programs with expected output).
 
 ## Alir v0.2 (native input)
 
@@ -33,14 +33,36 @@ fungsi kuadrat(x: int) -> int {
 cetak(kuadrat(7));
 ```
 
-Declarations use `state name: int`, `state name: teks`, `state name: bool`, or
-`state name: int[N]`; functions use `fungsi name(a: int, b: bool) -> bool`
-(`int`, `teks`, and `bool` parameter/return types are checked); control flow
+Declarations use `state name: int`, `state name: teks`, `state name: bool`,
+`state name: int[N]`, or `state name: NamaStruktur`; functions use
+`fungsi name(a: int, b: bool) -> bool` (`int`, `teks`, and `bool`
+parameter/return types are checked); control flow
 uses `jika` / `selain jika` / `selain` and `selama`. Comparisons and `&& || !`
 produce `bool`; `benar`/`salah` are the boolean literals. Builtins: `cetak`, `cetak_teks`, `tulis_teks`,
 `tulis_galat`, `tulis_galat_int`, `tulis_byte`, `tulis_arr`, `panjang`, `byte_teks`,
 `teks_eq(a, b)`, `baca_file(path, arr, kapasitas)`, `arg`, `argc`, `keluar`.
 `teks_eq` compares two `teks` values and returns `bool`.
+
+Structs are declared before use and hold `int`, `teks`, or `bool` fields:
+
+```
+struktur Titik {
+    x: int;
+    y: int;
+    nama: teks;
+}
+
+state p: Titik;
+p.x = 3;
+p.y = 4;
+cetak(p.x + p.y);
+state q: Titik;
+q = p;
+```
+
+A struct is a fixed C value type (`int64_t` fields); whole-struct assignment
+copies all fields. Struct parameters, return values, initializers, nested
+structs, and arrays of structs are rejected in v0.2.
 
 ## v0.1 pipeline (legacy input)
 
@@ -59,7 +81,7 @@ stages and `cetak`:
 ./test.sh            # v0.1 pipeline tests
 ./test-v02.sh        # v0.2 corpus, compared against stage0
 ./test-m4.sh         # runtime bounds/byte_teks/tulis_arr/baca_file checks
-./test-types.sh      # static int/teks/array type and arity checks
+./test-types.sh      # static int/teks/bool/struct/array type and arity checks
 ./test-arith.sh      # checked add/sub/mul/div/mod and negation
 ./test-standalone.sh # standalone tree: no stage0.c, no JS, full corpus+checks
 ```
@@ -70,9 +92,10 @@ their stdout matches and equals the `.expected` file. `test-m4.sh` checks
 runtime bounds failures, compile-time rejection of constant out-of-range
 indices, and valid programs with both compilers (exit status, stdout, stderr). `test-arith.sh` does the same for integer overflow,
 division/modulo by zero, `INT64_MIN`, and valid arithmetic.
-`test-types.sh` accepts valid `int`/`teks`/array programs and rejects mixed
-types, wrong arity, wrong argument/return types, array-as-value, invalid
-indexing, unknown names, and duplicate declarations in both compilers.
+`test-types.sh` accepts valid `int`/`teks`/`bool`/struct/array programs and
+rejects mixed types, wrong arity, wrong argument/return types, array-as-value,
+invalid indexing, unknown names, duplicate declarations, and unsupported struct
+forms in both compilers.
 `test-standalone.sh` copies only `compiler.alir`, `compiler.c`, and the
 examples into a temp tree, builds with GCC, verifies the compiler reproduces
 its own bootstrap C byte-for-byte, then runs the v0.1/v0.2/M4/arithmetic
@@ -80,7 +103,7 @@ checks with no `stage0.c` or JavaScript present.
 
 ## Self-hosting status
 
-- M2: `compiler.alir` compiles the full v0.2 subset (state, arrays, if/else,
+- M2: `compiler.alir` compiles the full v0.2 subset (state, arrays, structs, if/else,
   while, functions, builtins). Verified by the v0.2 corpus.
 - M3: `compiler.alir` compiles itself. Stage-1 output and Stage-2 output are
   byte-identical (fixpoint), and the Stage-2 binary compiles programs correctly.
@@ -109,6 +132,11 @@ checks with no `stage0.c` or JavaScript present.
   indexing, and integer builtins.
 - `teks_eq(a, b)` compares two `teks` values (byte equality via `strcmp`),
   returns `bool`, and is checked statically for arity and argument types.
+- M8: structs. `struktur Nama { field: int|teks|bool; }` declares a value type;
+  struct variables are global or local, fields are read/written with `p.field`,
+  and whole-struct assignment copies all fields. Structs must be declared
+  before use; nested fields, struct parameters/returns, struct initializers,
+  arrays of structs, and structs in conditions/arithmetic are rejected.
 - M6: static type system. `int` and `teks` are distinct; `teks[N]` is
   rejected; builtin and user-function arity/type are checked; assignment,
   initializer, and `kembali` types must match; same-scope redeclarations are
@@ -131,5 +159,8 @@ checks with no `stage0.c` or JavaScript present.
   not yet the only condition type.
 - Text equality uses the `teks_eq(a, b)` builtin; `==` on `teks` is still
   rejected.
-- No structs, enums, generics, modules, or heap strings yet; arrays hold `int`
-  only and are not first-class values.
+- Structs are flat: fields must be `int`, `teks`, or `bool`; there are no
+  struct parameters, return values, initializers, nested structs, or arrays of
+  structs yet.
+- No enums, generics, modules, or heap strings yet; arrays hold `int` only and
+  are not first-class values.

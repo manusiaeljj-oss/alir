@@ -83,7 +83,8 @@ typedef enum {
     T_LPAREN, T_RPAREN, T_LBRACE, T_RBRACE, T_LBRACKET, T_RBRACKET,
     T_COMMA, T_SEMI, T_COLON, T_ASSIGN, T_ARROW,
     T_KW_FUNGSI, T_KW_STATE, T_KW_INT, T_KW_JIKA, T_KW_SELAIN,
-    T_KW_SELAMA, T_KW_KEMBALI, T_KW_TEKS, T_KW_BOOL, T_KW_BENAR, T_KW_SALAH
+    T_KW_SELAMA, T_KW_KEMBALI, T_KW_TEKS, T_KW_BOOL, T_KW_BENAR, T_KW_SALAH,
+    T_KW_STRUKTUR, T_DOT
 } TokenKind;
 
 typedef struct {
@@ -264,6 +265,7 @@ static Token *lex_all(const char *source, int *token_count) {
             else if (strcmp(name, "bool") == 0) token.kind = T_KW_BOOL;
             else if (strcmp(name, "benar") == 0) token.kind = T_KW_BENAR;
             else if (strcmp(name, "salah") == 0) token.kind = T_KW_SALAH;
+            else if (strcmp(name, "struktur") == 0) token.kind = T_KW_STRUKTUR;
             else {
                 token.kind = T_IDENT;
                 token.text = name;
@@ -299,6 +301,7 @@ static Token *lex_all(const char *source, int *token_count) {
             case ',': token.kind = T_COMMA; break;
             case ';': token.kind = T_SEMI; break;
             case ':': token.kind = T_COLON; break;
+            case '.': token.kind = T_DOT; break;
             case '=':
                 if (lexer.position < lexer.length &&
                     lexer.source[lexer.position] == '=') {
@@ -373,8 +376,24 @@ static Token *lex_all(const char *source, int *token_count) {
 typedef struct Expr Expr;
 typedef struct Stmt Stmt;
 
-typedef enum { E_INT, E_STR, E_BOOL, E_VAR, E_INDEX, E_BIN, E_UN, E_CALL } ExprKind;
-typedef enum { TY_INT, TY_TEKS, TY_BOOL } Type;
+typedef enum {
+    E_INT, E_STR, E_BOOL, E_VAR, E_INDEX, E_FIELD, E_BIN, E_UN, E_CALL
+} ExprKind;
+enum { TY_INT = 1, TY_TEKS = 2, TY_ARRAY = 3, TY_BOOL = 4, TY_STRUCT = 100 };
+typedef int Type;
+
+#define MAX_STRUCTS 64
+#define MAX_FIELDS 32
+
+typedef struct {
+    char *name;
+    int field_count;
+    char *field_names[MAX_FIELDS];
+    Type field_types[MAX_FIELDS];
+} StructDef;
+
+static StructDef struct_table[MAX_STRUCTS];
+static int struct_table_count = 0;
 
 struct Expr {
     ExprKind kind;
@@ -388,7 +407,8 @@ struct Expr {
 };
 
 typedef enum {
-    S_STATE, S_ASSIGN, S_INDEX_ASSIGN, S_IF, S_WHILE, S_RETURN, S_EXPR
+    S_STATE, S_ASSIGN, S_INDEX_ASSIGN, S_FIELD_ASSIGN, S_IF, S_WHILE,
+    S_RETURN, S_EXPR
 } StmtKind;
 
 struct Stmt {
@@ -399,6 +419,7 @@ struct Stmt {
     int64_t array_size;
     Expr *expr;
     Expr *index;
+    Expr *target;
     Stmt **body;
     int body_count;
     Stmt **else_body;
@@ -600,16 +621,27 @@ static Expr *parse_primary(Parser *parser) {
 
 static Expr *parse_postfix(Parser *parser) {
     Expr *expression = parse_primary(parser);
-    while (match(parser, T_LBRACKET)) {
-        Expr *index = parse_expr(parser);
-        expect(parser, T_RBRACKET, "]");
-        if (expression->kind != E_VAR) {
-            die("line %d: only a variable can be indexed", peek(parser)->line);
+    while (1) {
+        if (match(parser, T_LBRACKET)) {
+            Expr *index = parse_expr(parser);
+            expect(parser, T_RBRACKET, "]");
+            if (expression->kind != E_VAR) {
+                die("line %d: only a variable can be indexed",
+                    peek(parser)->line);
+            }
+            Expr *indexed = new_expr(E_INDEX);
+            indexed->text = expression->text;
+            indexed->a = index;
+            expression = indexed;
+        } else if (match(parser, T_DOT)) {
+            Token *field = expect(parser, T_IDENT, "field name");
+            Expr *access = new_expr(E_FIELD);
+            access->a = expression;
+            access->text = field->text;
+            expression = access;
+        } else {
+            break;
         }
-        Expr *indexed = new_expr(E_INDEX);
-        indexed->text = expression->text;
-        indexed->a = index;
-        expression = indexed;
     }
     return expression;
 }
@@ -727,6 +759,35 @@ static Stmt *parse_if_after_jika(Parser *parser) {
     return statement;
 }
 
+static StructDef *struct_lookup(const char *name) {
+    for (int i = 0; i < struct_table_count; i++) {
+        if (strcmp(struct_table[i].name, name) == 0) {
+            return &struct_table[i];
+        }
+    }
+    return NULL;
+}
+
+static StructDef *struct_by_type(Type type) {
+    if (type < TY_STRUCT) {
+        return NULL;
+    }
+    int index = type - TY_STRUCT;
+    if (index < 0 || index >= struct_table_count) {
+        return NULL;
+    }
+    return &struct_table[index];
+}
+
+static int struct_field_index(StructDef *definition, const char *name) {
+    for (int i = 0; i < definition->field_count; i++) {
+        if (strcmp(definition->field_names[i], name) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 static Type parse_type(Parser *parser, const char *context) {
     if (match(parser, T_KW_INT)) {
         return TY_INT;
@@ -737,8 +798,56 @@ static Type parse_type(Parser *parser, const char *context) {
     if (match(parser, T_KW_BOOL)) {
         return TY_BOOL;
     }
+    if (check(parser, T_IDENT)) {
+        StructDef *definition = struct_lookup(peek(parser)->text);
+        if (definition == NULL) {
+            die("line %d: unknown type '%s' for %s", peek(parser)->line,
+                peek(parser)->text, context);
+        }
+        advance(parser);
+        return TY_STRUCT + (int)(definition - struct_table);
+    }
     die("line %d: expected a type for %s", peek(parser)->line, context);
     return TY_INT;
+}
+
+static void parse_struct_decl(Parser *parser) {
+    Token *name = expect(parser, T_IDENT, "struct name");
+    if (struct_lookup(name->text) != NULL) {
+        die("line %d: struct '%s' already declared", name->line, name->text);
+    }
+    if (struct_table_count >= MAX_STRUCTS) {
+        die("line %d: too many struct types", name->line);
+    }
+    StructDef *definition = &struct_table[struct_table_count];
+    definition->name = name->text;
+    definition->field_count = 0;
+    expect(parser, T_LBRACE, "{");
+    while (!check(parser, T_RBRACE) && !check(parser, T_EOF)) {
+        Token *field = expect(parser, T_IDENT, "field name");
+        if (struct_field_index(definition, field->text) >= 0) {
+            die("line %d: field '%s' already declared", field->line,
+                field->text);
+        }
+        expect(parser, T_COLON, ":");
+        Type field_type = parse_type(parser, "struct field");
+        if (field_type >= TY_STRUCT) {
+            die("line %d: nested struct fields are not supported", field->line);
+        }
+        if (definition->field_count >= MAX_FIELDS) {
+            die("line %d: too many fields in struct", field->line);
+        }
+        definition->field_names[definition->field_count] = field->text;
+        definition->field_types[definition->field_count] = field_type;
+        definition->field_count += 1;
+        expect(parser, T_SEMI, ";");
+    }
+    if (definition->field_count == 0) {
+        die("line %d: struct must have at least one field", name->line);
+    }
+    expect(parser, T_RBRACE, "}");
+    match(parser, T_SEMI);
+    struct_table_count += 1;
 }
 
 static Stmt *parse_stmt(Parser *parser) {
@@ -816,6 +925,12 @@ static Stmt *parse_stmt(Parser *parser) {
             Stmt *statement = new_stmt(S_INDEX_ASSIGN);
             statement->name = expression->text;
             statement->index = expression->a;
+            statement->expr = value;
+            return statement;
+        }
+        if (expression->kind == E_FIELD) {
+            Stmt *statement = new_stmt(S_FIELD_ASSIGN);
+            statement->target = expression;
             statement->expr = value;
             return statement;
         }
@@ -900,6 +1015,10 @@ static void parse_function(Parser *parser) {
             if (match(parser, T_COLON)) {
                 parameter_type = parse_type(parser, "parameter");
             }
+            if (parameter_type >= TY_STRUCT) {
+                die("line %d: struct parameters are not supported yet",
+                    parameter->line);
+            }
             if (function.param_count == 16) {
                 die("line %d: too many parameters", parameter->line);
             }
@@ -911,6 +1030,10 @@ static void parse_function(Parser *parser) {
     expect(parser, T_RPAREN, ")");
     if (match(parser, T_ARROW)) {
         function.ret_type = parse_type(parser, "return type");
+        if (function.ret_type >= TY_STRUCT) {
+            die("line %d: struct return values are not supported yet",
+                name->line);
+        }
     }
     StmtList body;
     body.items = NULL;
@@ -926,6 +1049,8 @@ static void parse_program(Parser *parser, StmtList *main_body) {
     while (!check(parser, T_EOF)) {
         if (match(parser, T_KW_FUNGSI)) {
             parse_function(parser);
+        } else if (match(parser, T_KW_STRUKTUR)) {
+            parse_struct_decl(parser);
         } else {
             stmt_list_push(main_body, parse_stmt(parser));
         }
@@ -954,6 +1079,9 @@ static const char *type_name(Type type) {
     }
     if (type == TY_BOOL) {
         return "bool";
+    }
+    if (type >= TY_STRUCT) {
+        return "struct";
     }
     return "int";
 }
@@ -1161,6 +1289,19 @@ static Type check_expr(Checker *checker, Expr *expression) {
         checker_expect(check_expr(checker, expression->a), TY_INT, "index");
         return TY_INT;
     }
+    if (expression->kind == E_FIELD) {
+        Type base = check_expr(checker, expression->a);
+        StructDef *definition = struct_by_type(base);
+        int field;
+        if (definition == NULL) {
+            die("field '%s' needs a struct value", expression->text);
+        }
+        field = struct_field_index(definition, expression->text);
+        if (field < 0) {
+            die("struct has no field '%s'", expression->text);
+        }
+        return definition->field_types[field];
+    }
     if (expression->kind == E_CALL) {
         return check_call(checker, expression);
     }
@@ -1216,6 +1357,9 @@ static void check_stmt(Checker *checker, Stmt *statement) {
             if (statement->is_array) {
                 die("array '%s' cannot have an initializer", statement->name);
             }
+            if (statement->var_type >= TY_STRUCT) {
+                die("struct '%s' cannot have an initializer", statement->name);
+            }
             checker_expect(check_expr(checker, statement->expr),
                            statement->var_type, "state initializer");
         }
@@ -1240,6 +1384,21 @@ static void check_stmt(Checker *checker, Stmt *statement) {
         checker_expect(check_expr(checker, statement->expr), TY_INT,
                        "array element assignment");
         break;
+    case S_FIELD_ASSIGN: {
+        Type base = check_expr(checker, statement->target->a);
+        StructDef *definition = struct_by_type(base);
+        int field;
+        if (definition == NULL) {
+            die("field '%s' needs a struct value", statement->target->text);
+        }
+        field = struct_field_index(definition, statement->target->text);
+        if (field < 0) {
+            die("struct has no field '%s'", statement->target->text);
+        }
+        checker_expect(check_expr(checker, statement->expr),
+                       definition->field_types[field], "field assignment");
+        break;
+    }
     case S_IF:
         checker_condition(checker, statement->expr, "if condition");
         checker_enter(checker);
@@ -1504,6 +1663,16 @@ static void need_args(Expr *call, int expected, const char *name) {
 
 static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen);
 
+static void emit_c_type(Buf *buffer, Type type) {
+    StructDef *definition = struct_by_type(type);
+    if (definition != NULL) {
+        buf_append(buffer, "alir_st_");
+        buf_append(buffer, definition->name);
+    } else {
+        buf_append(buffer, "int64_t");
+    }
+}
+
 static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
     const char *name = call->text;
     if (strcmp(name, "cetak") == 0) {
@@ -1663,6 +1832,12 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
     case E_VAR:
         buf_append(buffer, expression->text);
         break;
+    case E_FIELD:
+        buf_char(buffer, '(');
+        emit_expr(buffer, expression->a, codegen);
+        buf_append(buffer, ").alir_f_");
+        buf_append(buffer, expression->text);
+        break;
     case E_INDEX:
         check_static_index(codegen, expression->text, expression->a);
         buf_append(buffer, expression->text);
@@ -1740,10 +1915,13 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
             }
         } else {
             emit_indent(buffer, level);
-            buf_append(buffer, "int64_t ");
+            emit_c_type(buffer, statement->var_type);
+            buf_char(buffer, ' ');
             buf_append(buffer, statement->name);
             if (statement->is_array) {
                 buf_printf(buffer, "[%lld]", (long long)statement->array_size);
+            } else if (statement->var_type >= TY_STRUCT) {
+                buf_append(buffer, " = {0}");
             }
             buf_append(buffer, ";\n");
             if (statement->expr != NULL) {
@@ -1758,6 +1936,13 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
     case S_ASSIGN:
         emit_indent(buffer, level);
         buf_append(buffer, statement->name);
+        buf_append(buffer, " = ");
+        emit_expr(buffer, statement->expr, codegen);
+        buf_append(buffer, ";\n");
+        break;
+    case S_FIELD_ASSIGN:
+        emit_indent(buffer, level);
+        emit_expr(buffer, statement->target, codegen);
         buf_append(buffer, " = ");
         emit_expr(buffer, statement->expr, codegen);
         buf_append(buffer, ";\n");
@@ -2042,6 +2227,18 @@ int main(int argc, char **argv) {
         }
     }
 
+    Buf structs;
+    buf_init(&structs);
+    for (int i = 0; i < struct_table_count; i++) {
+        StructDef *definition = &struct_table[i];
+        buf_printf(&structs, "typedef struct alir_st_%s {\n", definition->name);
+        for (int j = 0; j < definition->field_count; j++) {
+            buf_printf(&structs, "    int64_t alir_f_%s;\n",
+                       definition->field_names[j]);
+        }
+        buf_printf(&structs, "} alir_st_%s;\n\n", definition->name);
+    }
+
     Buf globals;
     buf_init(&globals);
     for (int i = 0; i < main_body.count; i++) {
@@ -2051,7 +2248,8 @@ int main(int argc, char **argv) {
                 buf_printf(&globals, "int64_t %s[%lld];\n", statement->name,
                            (long long)statement->array_size);
             } else {
-                buf_printf(&globals, "int64_t %s;\n", statement->name);
+                emit_c_type(&globals, statement->var_type);
+                buf_printf(&globals, " %s;\n", statement->name);
             }
         }
     }
@@ -2126,6 +2324,9 @@ int main(int argc, char **argv) {
     }
     if (codegen.uses_tulis_arr) {
         buf_append(&output, TULIS_ARR_HELPER);
+    }
+    if (structs.len > 0) {
+        buf_append(&output, structs.data);
     }
     if (globals.len > 0) {
         buf_append(&output, globals.data);

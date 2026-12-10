@@ -77,7 +77,7 @@ check_reject() {
         if [ "$actual" -eq 0 ]; then
             echo "FAIL $name/$compiler: invalid program accepted"
             failures=$((failures + 1))
-        elif ! grep -Eqi "type|expect|array|unknown|declared|teks|bool|number|parameter|argument|operand|initializer|syntax" \
+        elif ! grep -Eqi "type|expect|array|unknown|declared|teks|bool|number|parameter|argument|operand|initializer|syntax|struct|field" \
             "$tmp/$name.$tag.err"; then
             echo "FAIL $name/$compiler: unclear error"
             cat "$tmp/$name.$tag.err"
@@ -397,6 +397,210 @@ jika (a == b) {
     cetak(1);
 }
 EOF
+
+check_accept struct-basic $'7\nA\n1\n4\n5' <<'EOF'
+struktur Titik {
+    x: int;
+    y: int;
+    nama: teks;
+    aktif: bool;
+}
+state p: Titik;
+p.x = 3;
+p.y = 4;
+p.nama = "A";
+p.aktif = benar;
+cetak(p.x + p.y);
+cetak_teks(p.nama);
+jika (p.aktif) {
+    cetak(1);
+} selain {
+    cetak(0);
+}
+state q: Titik;
+q = p;
+cetak(q.y);
+q.x = 5;
+cetak(q.x);
+EOF
+
+check_accept struct-local-zero $'9\n2' <<'EOF'
+struktur Pasangan {
+    a: int;
+    b: int;
+}
+fungsi jumlah() -> int {
+    state t: Pasangan;
+    t.a = 9;
+    kembali t.a + t.b;
+}
+fungsi salin() -> int {
+    state a: Pasangan;
+    state b: Pasangan;
+    a.a = 2;
+    b = a;
+    kembali b.a;
+}
+cetak(jumlah());
+cetak(salin());
+EOF
+
+check_accept struct-forward-global "6" <<'EOF'
+struktur Kotak {
+    v: int;
+}
+fungsi ambil() -> int {
+    kembali kotak.v;
+}
+state kotak: Kotak;
+kotak.v = 6;
+cetak(ambil());
+EOF
+
+check_reject struct-unknown-field <<'EOF'
+struktur Titik {
+    x: int;
+}
+state p: Titik;
+p.z = 1;
+EOF
+
+check_reject struct-field-type <<'EOF'
+struktur Titik {
+    x: int;
+}
+state p: Titik;
+p.x = "salah";
+EOF
+
+check_reject struct-nested <<'EOF'
+struktur A {
+    x: int;
+}
+struktur B {
+    a: A;
+}
+EOF
+
+check_reject struct-initializer <<'EOF'
+struktur Titik {
+    x: int;
+}
+state p: Titik = 1;
+EOF
+
+check_reject struct-local-initializer <<'EOF'
+struktur Titik {
+    x: int;
+}
+fungsi f() -> int {
+    state t: Titik = 1;
+    kembali t.x;
+}
+EOF
+
+check_reject struct-param <<'EOF'
+struktur Titik {
+    x: int;
+}
+fungsi f(t: Titik) -> int {
+    kembali t.x;
+}
+EOF
+
+check_reject struct-return <<'EOF'
+struktur Titik {
+    x: int;
+}
+fungsi f() -> Titik {
+    state t: Titik;
+    kembali t;
+}
+EOF
+
+check_reject struct-cetak <<'EOF'
+struktur Titik {
+    x: int;
+}
+state p: Titik;
+cetak(p);
+EOF
+
+check_reject struct-array <<'EOF'
+struktur Titik {
+    x: int;
+}
+state ps: Titik[2];
+EOF
+
+check_reject struct-access-nonstruct <<'EOF'
+state n: int;
+cetak(n.x);
+EOF
+
+check_reject struct-copy-mismatch <<'EOF'
+struktur A {
+    x: int;
+}
+struktur B {
+    y: int;
+}
+state a: A;
+state b: B;
+b = a;
+EOF
+
+check_reject struct-condition <<'EOF'
+struktur Titik {
+    x: int;
+}
+state p: Titik;
+jika (p) {
+    cetak(1);
+}
+EOF
+
+check_reject struct-duplicate <<'EOF'
+struktur Titik {
+    x: int;
+}
+struktur Titik {
+    y: int;
+}
+EOF
+
+check_reject struct-duplicate-field <<'EOF'
+struktur Titik {
+    x: int;
+    x: int;
+}
+EOF
+
+check_reject struct-unknown-type <<'EOF'
+state p: TidakAda;
+EOF
+check_reject struct-use-before-decl <<'EOF'
+fungsi f() -> int {
+    state t: Titik;
+    kembali t.x;
+}
+struktur Titik {
+    x: int;
+}
+EOF
+
+check_reject struct-global-before-decl <<'EOF'
+state p: Titik;
+struktur Titik {
+    x: int;
+}
+EOF
+
+check_reject struct-empty <<'EOF'
+struktur Kosong {
+}
+EOF
+
 
 echo "$count checks, $failures failures"
 if [ "$failures" -ne 0 ]; then

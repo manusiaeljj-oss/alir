@@ -80,10 +80,11 @@ Prinsip yang dipertahankan dari v0.1:
 
 ### 4.1 Tipe dan memori
 
-- Tiga tipe nilai: `int` (integer bertanda 64-bit / `int64_t` di C), `teks`
-  (string literal ASCII, pointer byte), dan `bool` (`benar`/`salah`, tetap
-  direpresentasikan `int64_t` 0/1 di C). Semuanya diperiksa statis: tidak ada
-  konversi implisit antar tipe.
+- Tiga tipe nilai dasar: `int` (integer bertanda 64-bit / `int64_t` di C),
+  `teks` (string literal ASCII, pointer byte), dan `bool` (`benar`/`salah`,
+  tetap direpresentasikan `int64_t` 0/1 di C). Semuanya diperiksa statis: tidak
+  ada konversi implisit antar tipe. Struktur adalah tipe nilai tambahan yang
+  berisi field bertipe dasar (lihat 4.2a).
 - Array: `int[N]`, elemen `int`, ukuran `N` konstanta positif, statis. Array
   hanya boleh `int`; `teks[N]` ditolak. Array bukan nilai first-class — hanya
   boleh dioper ke `tulis_arr`/`baca_file` atau diindeks.
@@ -112,6 +113,31 @@ state digit: int[32];
 
 Ini satu-satunya penambahan "state" dan sengaja eksplisit: tidak ada state diam
 yang tersembunyi. Pipeline v0.1 tidak berubah.
+
+### 4.2a Struktur (record)
+
+```
+struktur Titik {
+    x: int;
+    y: int;
+    nama: teks;
+    aktif: bool;
+}
+```
+
+- `struktur` hanya boleh di top-level dan harus dideklarasikan sebelum dipakai
+  (fungsi/global yang menyebut tipe ini harus berada setelah definisinya).
+- Field hanya boleh `int`, `teks`, atau `bool`; struct bersarang, array field,
+  dan array of struct ditolak di v0.2.
+- Variabel struct boleh global atau lokal: `state p: Titik;`. Variabel lokal
+  diinisialisasi nol (`{0}` di C); variabel global sudah nol secara default.
+- Akses field: `p.x` untuk baca dan `p.x = nilai` untuk tulis. Tipe field
+  diperiksa statis.
+- Assignment seluruh struct `q = p;` menyalin semua field (semantik nilai C).
+- Struct tidak boleh dipakai di aritmetika, perbandingan, kondisi, indeks,
+  atau builtin yang mengharapkan `int`/`teks`/`bool`.
+- Parameter dan nilai balik struct, literal/initializer struct, dan field
+  bertipe struct belum didukung.
 
 ### 4.3 Ekspresi dan operator
 
@@ -257,7 +283,9 @@ Nama-nama ini dicadangkan; fungsi pengguna tidak boleh memakainya.
 - String literal dibatasi ASCII printable + `\n \r \t`.
 - Type checker menolak campuran `int`/`teks` (mis. `cetak("hi")`,
   `tulis_teks(1)`, `s + 1`), assignment beda tipe, `kembali` beda tipe, array
-  sebagai nilai, indeks non-array, dan indeks non-`int`.
+  sebagai nilai, indeks non-array, dan indeks non-`int`. Struct diperiksa
+  field-nya; field yang tidak ada, assignment field beda tipe, akses field pada
+  non-struct, dan operasi struct yang tidak didukung ditolak saat kompilasi.
 - Kondisi `jika`/`selama` menerima `int` atau `bool`; perbandingan dan operator
   logika menghasilkan `bool`. `int` masih diterima agar korpus lama dan pola
   `while (1)` tetap valid.
@@ -285,7 +313,7 @@ compiler.alir (Alir v0.2) --stage0--> compiler.c --gcc--> alir-compiler
 ### Stage 1 — compiler Alir ditulis dalam Alir
 
 `compiler.alir` (sudah ada di folder ini) adalah stage-1: ia mengompilasi
-seluruh subset Alir v0.2 (state, array, if/else, while, fungsi, builtin)
+seluruh subset Alir v0.2 (state, array, struktur, if/else, while, fungsi, builtin)
 menjadi C, dan ditulis dalam Alir v0.2. Ia dijalankan sebagai binary native
 setelah dibangun oleh stage-0.
 
@@ -331,6 +359,7 @@ target yang wajar untuk sementara.
 | M3 (selesai) | `compiler.alir` mengompilasi dirinya sendiri; output stage-1 == stage-2 (SHA1 identik) |
 | M4 (selesai) | pemeriksaan batas runtime untuk semua akses array, byte_teks, tulis_arr, baca_file; indeks konstanta (literal dan aritmetika datar seperti `2 + 3`) di luar batas ditolak saat kompilasi; aritmetika diperiksa (overflow, bagi/modulo nol, INT64_MIN); tidak ada akses di luar batas atau UB aritmetika |
 | M5 (selesai) | build standalone tanpa JS dan tanpa `stage0.c`: `compiler.c` di-commit, `standalone.sh` hanya butuh GCC, dan binary hasilnya mereproduksi `compiler.c` byte-identik |
+| M8 (selesai) | `struktur` dengan field `int`/`teks`/`bool`, akses/tulis field, assignment salinan, cek tipe field, larangan bentuk struct yang belum didukung; kedua compiler konsisten dan self-host tetap byte-identik |
 
 ---
 
@@ -339,8 +368,8 @@ target yang wajar untuk sementara.
 - `DESIGN.md` — dokumen ini.
 - `stage0.c` — bootstrap C untuk Alir v0.2 (parser + codegen ke C).
 - `compiler.alir` — **compiler yang ditulis dalam Alir v0.2**. Mem-parse penuh
-  subset v0.2 (`state`, array, ekspresi, `jika/selain jika/selain`, `selama`,
-  `fungsi` berparameter + `kembali`, builtin) dan meng-emit C. Identifier user
+  subset v0.2 (`state`, array, `struktur`, ekspresi, `jika/selain jika/selain`,
+  `selama`, `fungsi` berparameter + `kembali`, builtin) dan meng-emit C. Identifier user
   di-prefix `u_` agar tidak bentrok dengan helper runtime atau kata kunci C.
   Jalur pipeline v0.1 (`tambah/kurang/kali/bagi`) dipertahankan untuk
   kompatibilitas.

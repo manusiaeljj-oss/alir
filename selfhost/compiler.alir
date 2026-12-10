@@ -76,12 +76,20 @@ state fn_np: int[512];
 state fn_pt: int[8192];
 state fn_count: int;
 
+state st_name: int[64];
+state st_field_tok: int[2048];
+state st_field_ty: int[2048];
+state st_field_n: int[64];
+state st_pos: int[64];
+state st_count: int;
+state last_lvalue: int;
+
 
 # Token kinds:
 # 0 EOF 1 INT 2 STR 3 IDENT 4 + 5 - 6 * 7 / 8 % 9 < 10 > 11 <= 12 >=
 # 13 == 14 != 15 && 16 || 17 ! 18 ( 19 ) 20 { 21 } 22 [ 23 ] 24 , 25 ;
 # 26 : 27 = 28 -> 29 fungsi 30 state 31 int 32 jika 33 selain 34 selama 35 kembali
-# 36 teks 37 bool 38 benar 39 salah
+# 36 teks 37 bool 38 benar 39 salah 40 struktur 41 .
 
 fungsi emit_char(c: int) -> int {
     out[out_len] = c;
@@ -434,6 +442,9 @@ fungsi kw_kind(off: int, length: int) -> int {
     jika (text_eq(off, length, "salah")) {
         kembali 39;
     }
+    jika (text_eq(off, length, "struktur")) {
+        kembali 40;
+    }
     kembali 3;
 }
 
@@ -553,6 +564,8 @@ fungsi lex_all() -> int {
                 push_tok(25, 0, 0, 0);
             } selain jika (c == 58) {
                 push_tok(26, 0, 0, 0);
+            } selain jika (c == 46) {
+                push_tok(41, 0, 0, 0);
             } selain jika (c == 61) {
                 jika (spos < src_len && src[spos] == 61) {
                     spos = spos + 1;
@@ -752,6 +765,16 @@ fungsi outtok(idx: int) -> int {
     kembali 0;
 }
 
+fungsi outraw(idx: int) -> int {
+    state k: int;
+    k = 0;
+    selama (k < tlen[idx]) {
+        outc(txt[toff[idx] + k]);
+        k = k + 1;
+    }
+    kembali 0;
+}
+
 fungsi emit_string_at(idx: int) -> int {
     state k: int;
     state c: int;
@@ -842,7 +865,44 @@ fungsi array_size_of(name_idx: int) -> int {
 }
 
 
+fungsi struct_slot(name_idx: int) -> int {
+    state k: int;
+    k = 0;
+    selama (k < st_count) {
+        jika (token_text_equal(st_name[k], name_idx)) {
+            kembali k;
+        }
+        k = k + 1;
+    }
+    kembali 0 - 1;
+}
+
+fungsi struct_field_slot(sid: int, field_idx: int) -> int {
+    state k: int;
+    state base: int;
+    base = sid * 32;
+    k = 0;
+    selama (k < st_field_n[sid]) {
+        jika (token_text_equal(st_field_tok[base + k], field_idx)) {
+            kembali base + k;
+        }
+        k = k + 1;
+    }
+    kembali 0 - 1;
+}
+
+fungsi emit_c_type(ty: int) -> int {
+    jika (ty >= 100) {
+        outs("alir_st_");
+        outraw(st_name[ty - 100]);
+    } selain {
+        outs("int64_t");
+    }
+    kembali 0;
+}
+
 fungsi parse_type() -> int {
+    state sid: int;
     jika (tkind[tpos] == 31) {
         advance();
         kembali 1;
@@ -855,7 +915,18 @@ fungsi parse_type() -> int {
         advance();
         kembali 4;
     }
-    fail("expected type int, teks, or bool\n");
+    jika (tkind[tpos] == 3) {
+        sid = struct_slot(tpos);
+        jika (sid < 0) {
+            fail("unknown type\n");
+        }
+        jika (st_pos[sid] >= tpos) {
+            fail("struct used before its declaration\n");
+        }
+        advance();
+        kembali 100 + sid;
+    }
+    fail("expected type int, teks, bool, or struktur\n");
     kembali 1;
 }
 
@@ -1321,6 +1392,7 @@ fungsi emit_primary() -> int {
     state idx: int;
     state ty: int;
     last_expr_name = 0 - 1;
+    last_lvalue = 0;
     k = tkind[tpos];
     jika (k == 1) {
         outn(tval[tpos]);
@@ -1352,6 +1424,7 @@ fungsi emit_primary() -> int {
             advance();
             emit_call(idx);
             last_expr_name = 0 - 1;
+            last_lvalue = 0;
             kembali 0;
         }
         ty = lookup_sym(idx);
@@ -1359,6 +1432,7 @@ fungsi emit_primary() -> int {
             fail("unknown variable\n");
         }
         last_type = ty;
+        last_lvalue = 1;
         outtok(idx);
         kembali 0;
     }
@@ -1377,30 +1451,56 @@ fungsi emit_primary() -> int {
 fungsi emit_postfix() -> int {
     state name_idx: int;
     state base_ty: int;
+    state field_idx: int;
+    state fslot: int;
     emit_primary();
     name_idx = last_expr_name;
     base_ty = last_type;
-    selama (tkind[tpos] == 22) {
-        jika (name_idx < 0) {
-            fail("only a variable can be indexed\n");
+    selama (1) {
+        jika (tkind[tpos] == 22) {
+            jika (name_idx < 0) {
+                fail("only a variable can be indexed\n");
+            }
+            jika (base_ty != 3) {
+                fail("only an array can be indexed\n");
+            }
+            advance();
+            check_static_index(name_idx, array_size_of(name_idx));
+            outs("[alir_idx((int64_t)(");
+            emit_expr();
+            need_int("array index must be int\n");
+            expect(23);
+            outs("), (int64_t)(sizeof(");
+            outtok(name_idx);
+            outs(")/sizeof(");
+            outtok(name_idx);
+            outs("[0])))]");
+            base_ty = 1;
+            last_type = 1;
+            last_expr_name = name_idx;
+            last_lvalue = 1;
+        } selain jika (tkind[tpos] == 41) {
+            advance();
+            field_idx = tpos;
+            expect(3);
+            jika (base_ty < 100) {
+                fail("field access needs a struct value\n");
+            }
+            fslot = struct_field_slot(base_ty - 100, field_idx);
+            jika (fslot < 0) {
+                fail("struct has no such field\n");
+            }
+            outc(46);
+            outs("alir_f_");
+            outraw(field_idx);
+            base_ty = st_field_ty[fslot];
+            last_type = base_ty;
+            last_expr_name = 0 - 1;
+            last_lvalue = 2;
+            name_idx = 0 - 1;
+        } selain {
+            kembali 0;
         }
-        jika (base_ty != 3) {
-            fail("only an array can be indexed\n");
-        }
-        advance();
-        check_static_index(name_idx, array_size_of(name_idx));
-        outs("[alir_idx((int64_t)(");
-        emit_expr();
-        need_int("array index must be int\n");
-        expect(23);
-        outs("), (int64_t)(sizeof(");
-        outtok(name_idx);
-        outs(")/sizeof(");
-        outtok(name_idx);
-        outs("[0])))]");
-        base_ty = 1;
-        last_type = 1;
-        last_expr_name = name_idx;
     }
     kembali 0;
 }
@@ -1423,6 +1523,7 @@ fungsi emit_unary() -> int {
             outc(41);
             last_type = 4;
         }
+        last_lvalue = 0;
         kembali 0;
     }
     emit_postfix();
@@ -1481,6 +1582,7 @@ fungsi emit_mul() -> int {
         k = k + 1;
     }
     last_type = 1;
+    last_lvalue = 0;
     kembali 0;
 }
 
@@ -1535,6 +1637,7 @@ fungsi emit_add() -> int {
         k = k + 1;
     }
     last_type = 1;
+    last_lvalue = 0;
     kembali 0;
 }
 
@@ -1567,6 +1670,7 @@ fungsi emit_rel() -> int {
     outc(41);
     jika (had == 1) {
         last_type = 4;
+        last_lvalue = 0;
     }
     kembali 0;
 }
@@ -1601,6 +1705,7 @@ fungsi emit_eq() -> int {
     outc(41);
     jika (had == 1) {
         last_type = 4;
+        last_lvalue = 0;
     }
     kembali 0;
 }
@@ -1623,6 +1728,7 @@ fungsi emit_and() -> int {
     outc(41);
     jika (had == 1) {
         last_type = 4;
+        last_lvalue = 0;
     }
     kembali 0;
 }
@@ -1645,6 +1751,7 @@ fungsi emit_or() -> int {
     outc(41);
     jika (had == 1) {
         last_type = 4;
+        last_lvalue = 0;
     }
     kembali 0;
 }
@@ -1659,7 +1766,6 @@ fungsi emit_expr() -> int {
 
 fungsi emit_stmt() -> int {
     state k: int;
-    state lhs_name: int;
     state lhs_type: int;
     k = tkind[tpos];
     jika (k == 30) {
@@ -1688,10 +1794,9 @@ fungsi emit_stmt() -> int {
     outs("(void)(");
     emit_expr();
     lhs_type = last_type;
-    lhs_name = last_expr_name;
     jika (tkind[tpos] == 27) {
         advance();
-        jika (lhs_name < 0) {
+        jika (last_lvalue == 0) {
             fail("invalid assignment target\n");
         }
         jika (lhs_type == 3) {
@@ -1783,12 +1888,15 @@ fungsi emit_state_decl(top: int) -> int {
     }
     jika (top == 0) {
         bind_sym(name_idx, ty);
-        outs("int64_t ");
+        emit_c_type(ty);
+        outs(" ");
         outtok(name_idx);
         jika (ty == 3) {
             outs("[");
             outn(size_val);
             outs("]");
+        } selain jika (ty >= 100) {
+            outs(" = {0}");
         }
         outs(";\n");
     }
@@ -1796,6 +1904,9 @@ fungsi emit_state_decl(top: int) -> int {
         jika (top == 1) {
             last_name = name_idx;
             kembali 1;
+        }
+        jika (ty >= 100) {
+            fail("struct initializer is not supported\n");
         }
         advance();
         outtok(name_idx);
@@ -1818,6 +1929,9 @@ fungsi emit_top_state() -> int {
     has_init = emit_state_decl(1);
     jika (has_init == 1) {
         ty = lookup_sym(last_name);
+        jika (ty >= 100) {
+            fail("struct initializer is not supported\n");
+        }
         target = 1;
         advance();
         outtok(last_name);
@@ -1858,6 +1972,9 @@ fungsi parse_signature(mode: int) -> int {
                 advance();
                 ty = parse_type();
             }
+            jika (ty >= 100) {
+                fail("struct parameters are not supported yet\n");
+            }
             sig_pt[param_count] = ty;
             params[param_count] = p_idx;
             param_count = param_count + 1;
@@ -1876,6 +1993,9 @@ fungsi parse_signature(mode: int) -> int {
     jika (tkind[tpos] == 28) {
         advance();
         sig_ret = parse_type();
+        jika (sig_ret >= 100) {
+            fail("struct return values are not supported yet\n");
+        }
     }
     outs(")");
     jika (mode == 1) {
@@ -1906,6 +2026,84 @@ fungsi emit_function() -> int {
     cur_ret = 1;
     kembali 0;
 }
+fungsi scan_structs() -> int {
+    state depth: int;
+    state name_idx: int;
+    state field_idx: int;
+    state ty: int;
+    state fslot: int;
+    state base: int;
+    target = 0;
+    tpos = 0;
+    depth = 0;
+    selama (tkind[tpos] != 0) {
+        jika (depth == 0 && tkind[tpos] == 40) {
+            advance();
+            name_idx = tpos;
+            expect(3);
+            jika (struct_slot(name_idx) >= 0) {
+                fail("struct already declared\n");
+            }
+            jika (st_count >= 64) {
+                fail("too many struct types\n");
+            }
+            expect(20);
+            outs("typedef struct alir_st_");
+            outraw(name_idx);
+            outs(" {\n");
+            st_name[st_count] = name_idx;
+            st_pos[st_count] = name_idx;
+            st_field_n[st_count] = 0;
+            selama (tkind[tpos] != 21 && tkind[tpos] != 0) {
+                field_idx = tpos;
+                expect(3);
+                fslot = struct_field_slot(st_count, field_idx);
+                jika (fslot >= 0) {
+                    fail("field already declared\n");
+                }
+                jika (st_field_n[st_count] >= 32) {
+                    fail("too many fields in struct\n");
+                }
+                expect(26);
+                ty = parse_type();
+                jika (ty >= 100) {
+                    fail("nested struct fields are not supported\n");
+                }
+                base = st_count * 32 + st_field_n[st_count];
+                st_field_tok[base] = field_idx;
+                st_field_ty[base] = ty;
+                st_field_n[st_count] = st_field_n[st_count] + 1;
+                outs("    int64_t alir_f_");
+                outraw(field_idx);
+                outs(";\n");
+                expect(25);
+            }
+            jika (st_field_n[st_count] == 0) {
+                fail("struct must have at least one field\n");
+            }
+            expect(21);
+            jika (tkind[tpos] == 25) {
+                advance();
+            }
+            outs("} alir_st_");
+            outraw(name_idx);
+            outs(";\n\n");
+            st_count = st_count + 1;
+        } selain jika (tkind[tpos] == 20) {
+            depth = depth + 1;
+            tpos = tpos + 1;
+        } selain jika (tkind[tpos] == 21) {
+            jika (depth > 0) {
+                depth = depth - 1;
+            }
+            tpos = tpos + 1;
+        } selain {
+            tpos = tpos + 1;
+        }
+    }
+    kembali 0;
+}
+
 fungsi scan_prototypes() -> int {
     target = 0;
     tpos = 0;
@@ -1962,7 +2160,8 @@ fungsi prescan_globals() -> int {
                 arr_size[arr_count] = size_val;
                 arr_count = arr_count + 1;
             }
-            outs("int64_t ");
+            emit_c_type(ty);
+            outs(" ");
             outtok(name_idx);
             jika (ty == 3) {
                 outs("[");
@@ -1991,6 +2190,30 @@ fungsi prescan_globals() -> int {
     kembali 0;
 }
 
+fungsi skip_struct() -> int {
+    state depth: int;
+    depth = 0;
+    selama (tkind[tpos] != 0) {
+        jika (tkind[tpos] == 20) {
+            depth = depth + 1;
+            tpos = tpos + 1;
+        } selain jika (tkind[tpos] == 21) {
+            jika (depth <= 1) {
+                tpos = tpos + 1;
+                jika (tkind[tpos] == 25) {
+                    tpos = tpos + 1;
+                }
+                kembali 0;
+            }
+            depth = depth - 1;
+            tpos = tpos + 1;
+        } selain {
+            tpos = tpos + 1;
+        }
+    }
+    kembali 0;
+}
+
 fungsi emit_program() -> int {
     tpos = 0;
     selama (tkind[tpos] != 0) {
@@ -1998,6 +2221,8 @@ fungsi emit_program() -> int {
             emit_function();
         } selain jika (tkind[tpos] == 30) {
             emit_top_state();
+        } selain jika (tkind[tpos] == 40) {
+            skip_struct();
         } selain {
             target = 1;
             emit_stmt();
@@ -2075,6 +2300,7 @@ scope_depth = 0;
 fn_count = 0;
 cur_ret = 1;
 lex_all();
+scan_structs();
 scan_prototypes();
 prescan_globals();
 emit_program();

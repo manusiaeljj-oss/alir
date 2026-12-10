@@ -1,0 +1,31 @@
+struktur Titik {
+    x: int;
+    y: int;
+    nama: teks;
+    aktif: bool;
+}
+
+state awal: Titik;
+awal.x = 3;
+awal.y = 4;
+awal.nama = "Alir";
+awal.aktif = benar;
+
+cetak(awal.x + awal.y);
+cetak_teks(awal.nama);
+jika (awal.aktif) {
+    cetak(1);
+} selain {
+    cetak(0);
+}
+
+state salinan: Titik;
+salinan = awal;
+cetak(salinan.y);
+
+fungsi lokal() -> int {
+    state t: Titik;
+    t.x = 9;
+    kembali t.x + t.y;
+}
+cetak(lokal());
