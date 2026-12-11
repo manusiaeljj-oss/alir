@@ -11,7 +11,7 @@ self-hosting Alir compiler.
 - `compiler.c` — the checked-in bootstrap C produced by `compiler.alir` itself.
   A standalone build needs only this file plus GCC: no `stage0.c`, no Node.js.
 - `examples/` — v0.1 pipeline examples (valid + invalid).
-- `examples/v02/` — the v0.2 test corpus (13 programs with expected output).
+- `examples/v02/` — the v0.2 test corpus (14 programs with expected output).
 
 ## Alir v0.2 (native input)
 
@@ -43,7 +43,8 @@ produce `bool`; `benar`/`salah` are the boolean literals. Builtins: `cetak`, `ce
 `teks_eq(a, b)`, `baca_file(path, arr, kapasitas)`, `arg`, `argc`, `keluar`.
 `teks_eq` compares two `teks` values and returns `bool`.
 
-Structs are declared before use and hold `int`, `teks`, or `bool` fields:
+Structs are declared before use and hold `int`, `teks`, `bool`, or earlier
+struct types as fields:
 
 ```
 struktur Titik {
@@ -60,10 +61,9 @@ state q: Titik;
 q = p;
 ```
 
-A struct is a fixed C value type (`int64_t` fields); whole-struct assignment
-and calls copy the struct value. Struct parameters and return values are
-supported. Struct initializers, nested structs, fields of struct type, and
-arrays of structs are rejected in v0.2.
+A struct is a fixed C value type; whole-struct assignment and calls copy the
+struct value. Struct parameters, return values, and nested struct fields are
+supported. Struct initializers and arrays of structs are rejected in v0.2.
 
 Enums are C-style named variants and are declared before use:
 
@@ -156,12 +156,15 @@ checks with no `stage0.c` or JavaScript present.
 - M8: structs. `struktur Nama { field: int|teks|bool; }` declares a value type;
   struct variables are global or local, fields are read/written with `p.field`,
   and whole-struct assignment copies all fields. Structs must be declared
-  before use; nested fields, struct initializers, arrays of structs, and
-  structs in conditions/arithmetic are rejected.
+  before use; struct initializers, arrays of structs, and structs in
+  conditions/arithmetic are rejected.
 - M10: struct functions. Struct values may be passed to and returned from
   functions by value; parameter mutation does not change the caller's value.
   Struct return types are emitted in C prototypes and definitions, and field
   assignment through a temporary call result is rejected.
+- M11: nested struct fields. A struct may contain a field of an earlier
+  struct type (`k.awal.x`), and whole-field assignment copies the inner struct.
+  Recursive structs, forward references, and arrays of structs are rejected.
 - M9: enums. `enum Nama { Varian1, Varian2 }` declares a value type with
   zero-based variants; variables are global or local, variants are used as bare
   names, and enums may be function parameters/returns. Enums must be declared
@@ -190,10 +193,10 @@ checks with no `stage0.c` or JavaScript present.
   not yet the only condition type.
 - Text equality uses the `teks_eq(a, b)` builtin; `==` on `teks` is still
   rejected.
-- Structs are flat: fields must be `int`, `teks`, or `bool`; there are no
-  struct initializers, nested structs, fields of struct type, or arrays of
-  structs yet. Struct parameters/returns copy the struct value, including the
-  `teks` pointer, not the string contents.
+- Structs are flat by value: fields may be `int`, `teks`, `bool`, or an
+  earlier struct type; recursive structs and arrays of structs are rejected.
+  There are no struct initializers yet. Struct copies include the `teks`
+  pointer, not the string contents.
 - Enums are flat C-style variants: no explicit discriminant values, pattern
   matching, payloads, or enum fields in structs yet.
 - No generics, modules, or heap strings yet; arrays hold `int` only and are not

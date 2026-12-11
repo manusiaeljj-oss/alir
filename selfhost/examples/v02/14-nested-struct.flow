@@ -1,0 +1,21 @@
+struktur Titik {
+    x: int;
+    y: int;
+}
+struktur Kotak {
+    awal: Titik;
+    akhir: Titik;
+}
+fungsi tengah(k: Kotak) -> Titik {
+    state t: Titik;
+    t.x = (k.awal.x + k.akhir.x) / 2;
+    t.y = (k.awal.y + k.akhir.y) / 2;
+    kembali t;
+}
+state k: Kotak;
+k.awal.x = 0;
+k.awal.y = 0;
+k.akhir.x = 10;
+k.akhir.y = 20;
+cetak(tengah(k).x);
+cetak(tengah(k).y);

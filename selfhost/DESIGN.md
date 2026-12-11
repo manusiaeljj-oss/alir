@@ -127,19 +127,21 @@ struktur Titik {
 
 - `struktur` hanya boleh di top-level dan harus dideklarasikan sebelum dipakai
   (fungsi/global yang menyebut tipe ini harus berada setelah definisinya).
-- Field hanya boleh `int`, `teks`, atau `bool`; struct bersarang, array field,
-  dan array of struct ditolak di v0.2.
+- Field boleh `int`, `teks`, `bool`, atau struct lain yang sudah dideklarasikan
+  sebelumnya (nested by value). Struct rekursif, forward reference, array
+  field, dan array of struct ditolak di v0.2.
 - Variabel struct boleh global atau lokal: `state p: Titik;`. Variabel lokal
   diinisialisasi nol (`{0}` di C); variabel global sudah nol secara default.
-- Akses field: `p.x` untuk baca dan `p.x = nilai` untuk tulis. Tipe field
-  diperiksa statis.
+- Akses field: `p.x` untuk baca dan `p.x = nilai` untuk tulis; rantai seperti
+  `k.awal.x` dan assignment seluruh inner struct `k.awal = q` didukung. Tipe
+  field diperiksa statis.
 - Assignment seluruh struct `q = p;` menyalin semua field (semantik nilai C).
 - Struct tidak boleh dipakai di aritmetika, perbandingan, kondisi, indeks,
   atau builtin yang mengharapkan `int`/`teks`/`bool`.
 - Parameter dan nilai balik struct didukung dan disalin by value (termasuk
   nilai pointer `teks`, bukan isi string). Mutasi parameter tidak mengubah
   argumen pemanggil.
-- Literal/initializer struct dan field bertipe struct belum didukung; field
+- Literal/initializer struct dan array of struct belum didukung; field
   assignment pada hasil fungsi sementara ditolak.
 
 ### 4.2b Enum
@@ -394,6 +396,7 @@ target yang wajar untuk sementara.
 | M8 (selesai) | `struktur` dengan field `int`/`teks`/`bool`, akses/tulis field, assignment salinan, cek tipe field, larangan bentuk struct yang belum didukung; kedua compiler konsisten dan self-host tetap byte-identik |
 | M9 (selesai) | `enum` C-style dengan varian bernomor nol, variabel global/lokal, parameter/nilai balik enum, equality enum sejenis, penolakan campuran `int`/enum dan operasi tak didukung; kedua compiler konsisten dan self-host tetap byte-identik |
 | M10 (selesai) | parameter dan nilai balik `struktur` by value, copy semantics, signature C bertipe struct, penolakan assignment field pada nilai sementara; kedua compiler konsisten dan self-host tetap byte-identik |
+| M11 (selesai) | field struct bertipe struct sebelumnya, akses rantai `k.awal.x`, assignment/copy inner struct, penolakan struct rekursif dan array of struct; kedua compiler konsisten dan self-host tetap byte-identik |
 
 ---
 

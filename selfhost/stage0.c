@@ -884,8 +884,8 @@ static void parse_struct_decl(Parser *parser) {
         }
         expect(parser, T_COLON, ":");
         Type field_type = parse_type(parser, "struct field");
-        if (field_type >= TY_STRUCT) {
-            die("line %d: struct fields must be int, teks, or bool",
+        if (field_type >= TY_ENUM) {
+            die("line %d: struct fields must be int, teks, bool, or struktur",
                 field->line);
         }
         if (definition->field_count >= MAX_FIELDS) {
@@ -1504,10 +1504,10 @@ static void check_stmt(Checker *checker, Stmt *statement) {
         Type base;
         StructDef *definition;
         int field;
+        base = check_expr(checker, statement->target->a);
         if (!lvalue_expr(checker, statement->target->a)) {
             die("field assignment needs a struct variable");
         }
-        base = check_expr(checker, statement->target->a);
         definition = struct_by_type(base);
         if (definition == NULL) {
             die("field '%s' needs a struct value", statement->target->text);
@@ -2355,8 +2355,9 @@ int main(int argc, char **argv) {
         StructDef *definition = &struct_table[i];
         buf_printf(&structs, "typedef struct alir_st_%s {\n", definition->name);
         for (int j = 0; j < definition->field_count; j++) {
-            buf_printf(&structs, "    int64_t alir_f_%s;\n",
-                       definition->field_names[j]);
+            buf_append(&structs, "    ");
+            emit_c_type(&structs, definition->field_types[j]);
+            buf_printf(&structs, " alir_f_%s;\n", definition->field_names[j]);
         }
         buf_printf(&structs, "} alir_st_%s;\n\n", definition->name);
     }

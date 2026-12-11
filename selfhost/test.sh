@@ -23,4 +23,10 @@ if "$here/alir-compiler" "$here/examples/bad.flow" > "$tmp/bad.c" 2> "$tmp/bad.e
     exit 1
 fi
 
-echo "selfhost tests passed"
+"$here/alir-compiler" "$here/compiler.alir" > "$tmp/compiler.c"
+if ! cmp "$here/compiler.c" "$tmp/compiler.c" > /dev/null; then
+    echo "FAIL: compiler.c is not the self-hosting fixpoint" >&2
+    exit 1
+fi
+
+echo "selfhost tests passed (fixpoint byte-identical)"

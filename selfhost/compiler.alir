@@ -1549,7 +1549,7 @@ fungsi emit_postfix() -> int {
             advance();
             field_idx = tpos;
             expect(3);
-            jika (base_ty < 100) {
+            jika (base_ty < 100 || base_ty >= 200) {
                 fail("field access needs a struct value\n");
             }
             fslot = struct_field_slot(base_ty - 100, field_idx);
@@ -2220,14 +2220,19 @@ fungsi scan_structs() -> int {
                 }
                 expect(26);
                 ty = parse_type();
-                jika (ty >= 100) {
-                    fail("struct fields must be int, teks, or bool\n");
+                jika (ty >= 200) {
+                    fail("struct fields must be int, teks, bool, or struktur\n");
+                }
+                jika (ty >= 100 && ty - 100 == st_count) {
+                    fail("recursive struct field is not supported\n");
                 }
                 base = st_count * 32 + st_field_n[st_count];
                 st_field_tok[base] = field_idx;
                 st_field_ty[base] = ty;
                 st_field_n[st_count] = st_field_n[st_count] + 1;
-                outs("    int64_t alir_f_");
+                outs("    ");
+                emit_c_type(ty);
+                outs(" alir_f_");
                 outraw(field_idx);
                 outs(";\n");
                 expect(25);

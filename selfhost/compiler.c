@@ -1900,7 +1900,7 @@ if (((((u_base_ty) != (3LL))))) {
 (void)(((((u_advance())))));
 (void)(((((u_field_idx)))) = ((((u_tpos)))));
 (void)(((((u_expect(((((3LL))))))))));
-if (((((u_base_ty < 100LL))))) {
+if (((((u_base_ty < 100LL))) || (((u_base_ty >= 200LL))))) {
 (void)(((((u_fail(((((((int64_t)(intptr_t)"field access needs a struct value\n")))))))))));
 }
 (void)(((((u_fslot)))) = ((((u_struct_field_slot(((((alir_addsub(u_base_ty, (int64_t)1, 100LL))))), ((((u_field_idx))))))))));
@@ -2608,14 +2608,19 @@ if (((((u_st_field_n[alir_idx((int64_t)(((((u_st_count))))), (int64_t)(sizeof(u_
 }
 (void)(((((u_expect(((((26LL))))))))));
 (void)(((((u_ty)))) = ((((u_parse_type())))));
-if (((((u_ty >= 100LL))))) {
-(void)(((((u_fail(((((((int64_t)(intptr_t)"struct fields must be int, teks, or bool\n")))))))))));
+if (((((u_ty >= 200LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"struct fields must be int, teks, bool, or struktur\n")))))))))));
+}
+if (((((u_ty >= 100LL)) && ((alir_addsub(u_ty, (int64_t)1, 100LL)) == (u_st_count))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"recursive struct field is not supported\n")))))))))));
 }
 (void)(((((u_base)))) = ((((alir_addsub(alir_muldivmod(u_st_count, (int64_t)0, 32LL), (int64_t)0, u_st_field_n[alir_idx((int64_t)(((((u_st_count))))), (int64_t)(sizeof(u_st_field_n)/sizeof(u_st_field_n[0])))]))))));
 (void)(((((u_st_field_tok[alir_idx((int64_t)(((((u_base))))), (int64_t)(sizeof(u_st_field_tok)/sizeof(u_st_field_tok[0])))])))) = ((((u_field_idx)))));
 (void)(((((u_st_field_ty[alir_idx((int64_t)(((((u_base))))), (int64_t)(sizeof(u_st_field_ty)/sizeof(u_st_field_ty[0])))])))) = ((((u_ty)))));
 (void)(((((u_st_field_n[alir_idx((int64_t)(((((u_st_count))))), (int64_t)(sizeof(u_st_field_n)/sizeof(u_st_field_n[0])))])))) = ((((alir_addsub(u_st_field_n[alir_idx((int64_t)(((((u_st_count))))), (int64_t)(sizeof(u_st_field_n)/sizeof(u_st_field_n[0])))], (int64_t)0, 1LL))))));
-(void)(((((u_outs(((((((int64_t)(intptr_t)"    int64_t alir_f_")))))))))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"    ")))))))))));
+(void)(((((u_emit_c_type(((((u_ty))))))))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)" alir_f_")))))))))));
 (void)(((((u_outraw(((((u_field_idx))))))))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)";\n")))))))))));
 (void)(((((u_expect(((((25LL))))))))));

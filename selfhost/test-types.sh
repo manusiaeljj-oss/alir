@@ -473,13 +473,112 @@ state p: Titik;
 p.x = "salah";
 EOF
 
-check_reject struct-nested <<'EOF'
+check_accept struct-nested $'5\n10\n1\n1\n99' <<'EOF'
+struktur Titik {
+    x: int;
+    y: int;
+}
+struktur Kotak {
+    awal: Titik;
+    akhir: Titik;
+    nama: teks;
+}
+fungsi tengah(k: Kotak) -> Titik {
+    state t: Titik;
+    t.x = (k.awal.x + k.akhir.x) / 2;
+    t.y = (k.awal.y + k.akhir.y) / 2;
+    kembali t;
+}
+state k: Kotak;
+k.awal.x = 0;
+k.awal.y = 0;
+k.akhir.x = 10;
+k.akhir.y = 20;
+k.nama = "kotak";
+cetak(tengah(k).x);
+cetak(tengah(k).y);
+state dalam: Titik;
+dalam.x = 1;
+dalam.y = 2;
+k.awal = dalam;
+cetak(k.awal.x);
+state salin: Kotak;
+salin = k;
+salin.awal.x = 99;
+cetak(k.awal.x);
+cetak(salin.awal.x);
+EOF
+
+check_accept struct-nested-local-zero "0" <<'EOF'
+struktur Titik {
+    x: int;
+}
+struktur Kotak {
+    isi: Titik;
+}
+fungsi ambil() -> int {
+    state k: Kotak;
+    kembali k.isi.x;
+}
+cetak(ambil());
+EOF
+
+check_reject struct-recursive <<'EOF'
+struktur Node {
+    next: Node;
+}
+EOF
+
+check_reject struct-nested-type <<'EOF'
 struktur A {
     x: int;
 }
 struktur B {
     a: A;
 }
+state b: B;
+state a: A;
+a.x = 1;
+b.a = 1;
+EOF
+
+check_reject struct-nested-field-scalar <<'EOF'
+struktur A {
+    x: int;
+}
+struktur B {
+    a: A;
+}
+state b: B;
+cetak(b.a.x.y);
+EOF
+
+check_reject struct-nested-temp <<'EOF'
+struktur A {
+    x: int;
+}
+struktur B {
+    a: A;
+}
+fungsi buat() -> B {
+    state b: B;
+    kembali b;
+}
+buat().a.x = 1;
+EOF
+
+check_reject enum-field-access <<'EOF'
+enum Warna { Merah, Biru }
+state w: Warna;
+cetak(w.x);
+EOF
+
+check_reject enum-return-field <<'EOF'
+enum Warna { Merah, Biru }
+fungsi ambil() -> Warna {
+    kembali Merah;
+}
+cetak(ambil().x);
 EOF
 
 check_reject struct-initializer <<'EOF'
