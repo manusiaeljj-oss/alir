@@ -1,5 +1,7 @@
 # Alir
 
+<img src="assets/alir-icon.png" align="right" width="96" alt="Ikon Alir">
+
 Alir adalah prototipe compiler bahasa pemrograman yang menghasilkan C11. Ada
 dua jalur input:
 
