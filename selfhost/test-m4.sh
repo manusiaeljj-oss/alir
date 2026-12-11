@@ -99,6 +99,32 @@ buf[i] = 7;
 cetak(buf[i]);
 EOF
 
+check_case oob-runtime-struct 1 "" "alir: index out of range" <<'EOF'
+struktur Titik {
+    x: int;
+}
+state ps: Titik[2];
+state i: int = 2;
+ps[i].x = 7;
+cetak(ps[i].x);
+EOF
+
+check_reject oob-constant-struct <<'EOF'
+struktur Titik {
+    x: int;
+}
+state ps: Titik[2];
+ps[2].x = 7;
+EOF
+
+check_reject oob-constant-struct-read <<'EOF'
+struktur Titik {
+    x: int;
+}
+state ps: Titik[2];
+cetak(ps[2].x);
+EOF
+
 check_reject oob-constant <<'EOF'
 state buf: int[4];
 buf[4] = 7;

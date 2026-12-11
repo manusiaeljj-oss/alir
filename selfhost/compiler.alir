@@ -937,10 +937,27 @@ fungsi variant_enum(tok_idx: int) -> int {
     kembali 0 - 1;
 }
 
+fungsi is_array_type(ty: int) -> int {
+    jika (ty == 3 || (ty >= 300 && ty < 400)) {
+        kembali 1;
+    }
+    kembali 0;
+}
+
+fungsi array_element_type(ty: int) -> int {
+    jika (ty == 3) {
+        kembali 1;
+    }
+    kembali (ty - 200);
+}
+
 fungsi emit_c_type(ty: int) -> int {
     jika (ty >= 100 && ty < 200) {
         outs("alir_st_");
         outraw(st_name[ty - 100]);
+    } selain jika (ty >= 300 && ty < 400) {
+        outs("alir_st_");
+        outraw(st_name[ty - 300]);
     } selain {
         outs("int64_t");
     }
@@ -1527,7 +1544,7 @@ fungsi emit_postfix() -> int {
             jika (name_idx < 0) {
                 fail("only a variable can be indexed\n");
             }
-            jika (base_ty != 3) {
+            jika (is_array_type(base_ty) == 0) {
                 fail("only an array can be indexed\n");
             }
             advance();
@@ -1541,8 +1558,8 @@ fungsi emit_postfix() -> int {
             outs(")/sizeof(");
             outtok(name_idx);
             outs("[0])))]");
-            base_ty = 1;
-            last_type = 1;
+            base_ty = array_element_type(base_ty);
+            last_type = base_ty;
             last_expr_name = name_idx;
             last_lvalue = 1;
         } selain jika (tkind[tpos] == 41) {
@@ -1870,7 +1887,7 @@ fungsi emit_stmt() -> int {
         jika (last_lvalue == 0) {
             fail("invalid assignment target\n");
         }
-        jika (lhs_type == 3) {
+        jika (is_array_type(lhs_type) == 1) {
             fail("cannot assign to an array\n");
         }
         outs(" = ");
@@ -1933,17 +1950,22 @@ fungsi emit_state_decl(top: int) -> int {
     state name_idx: int;
     state size_val: int;
     state ty: int;
+    state base_ty: int;
     advance();
     name_idx = tpos;
     expect(3);
     expect(26);
     ty = parse_type();
+    base_ty = ty;
     jika (tkind[tpos] == 22) {
-        jika (ty != 1) {
-            fail("arrays must hold int\n");
+        jika (base_ty == 1) {
+            ty = 3;
+        } selain jika (base_ty >= 100 && base_ty < 200) {
+            ty = 200 + base_ty;
+        } selain {
+            fail("arrays must hold int or struct\n");
         }
         advance();
-        ty = 3;
         jika (tkind[tpos] == 1) {
             size_val = tval[tpos];
             advance();
@@ -1962,10 +1984,13 @@ fungsi emit_state_decl(top: int) -> int {
         emit_c_type(ty);
         outs(" ");
         outtok(name_idx);
-        jika (ty == 3) {
+        jika (is_array_type(ty) == 1) {
             outs("[");
             outn(size_val);
             outs("]");
+            jika (ty != 3) {
+                outs(" = {0}");
+            }
         } selain jika (ty >= 100 && ty < 200) {
             outs(" = {0}");
         }
@@ -1975,6 +2000,9 @@ fungsi emit_state_decl(top: int) -> int {
         jika (top == 1) {
             last_name = name_idx;
             kembali 1;
+        }
+        jika (is_array_type(ty) == 1) {
+            fail("array initializer is not supported\n");
         }
         jika (ty >= 100 && ty < 200) {
             fail("struct initializer is not supported\n");
@@ -2000,6 +2028,9 @@ fungsi emit_top_state() -> int {
     has_init = emit_state_decl(1);
     jika (has_init == 1) {
         ty = lookup_sym(last_name);
+        jika (is_array_type(ty) == 1) {
+            fail("array initializer is not supported\n");
+        }
         jika (ty >= 100 && ty < 200) {
             fail("struct initializer is not supported\n");
         }
@@ -2287,6 +2318,7 @@ fungsi prescan_globals() -> int {
     state depth: int;
     state name_idx: int;
     state ty: int;
+    state base_ty: int;
     state size_val: int;
     target = 0;
     tpos = 0;
@@ -2298,13 +2330,17 @@ fungsi prescan_globals() -> int {
             expect(3);
             expect(26);
             ty = parse_type();
+            base_ty = ty;
             size_val = 0;
             jika (tkind[tpos] == 22) {
-                jika (ty != 1) {
-                    fail("arrays must hold int\n");
+                jika (base_ty == 1) {
+                    ty = 3;
+                } selain jika (base_ty >= 100 && base_ty < 200) {
+                    ty = 200 + base_ty;
+                } selain {
+                    fail("arrays must hold int or struct\n");
                 }
                 advance();
-                ty = 3;
                 jika (tkind[tpos] == 1) {
                     size_val = tval[tpos];
                     advance();
@@ -2314,7 +2350,7 @@ fungsi prescan_globals() -> int {
                 expect(23);
             }
             bind_sym(name_idx, ty);
-            jika (ty == 3 && arr_count < 256) {
+            jika (is_array_type(ty) == 1 && arr_count < 256) {
                 arr_idx[arr_count] = name_idx;
                 arr_size[arr_count] = size_val;
                 arr_count = arr_count + 1;
@@ -2322,7 +2358,7 @@ fungsi prescan_globals() -> int {
             emit_c_type(ty);
             outs(" ");
             outtok(name_idx);
-            jika (ty == 3) {
+            jika (is_array_type(ty) == 1) {
                 outs("[");
                 outn(size_val);
                 outs("]");

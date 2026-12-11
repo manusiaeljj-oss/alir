@@ -16,12 +16,14 @@ sendiri. Build standalone hanya membutuhkan GCC.
 
 ## Status
 
-- M11 selesai: field `struktur` boleh bertipe struct lain (`k.awal.x`), termasuk
-  assignment dan copy seluruh inner struct.
+- M12 selesai: array of struct `Titik[N]`, akses `ps[i].field`, copy elemen,
+  dan argumen struct.
+- Field `struktur` boleh bertipe struct lain (`k.awal.x`), termasuk assignment
+  dan copy seluruh inner struct.
 - Parameter dan nilai balik `struktur` didukung dan disalin by value.
 - `enum` C-style dengan varian bernomor nol, parameter/return enum, dan
   equality enum sejenis.
-- Korpus v0.2 saat ini 14 program; suite tipe 200 cek; self-host fixpoint
+- Korpus v0.2 saat ini 15 program; suite tipe 220 cek; self-host fixpoint
   byte-identik.
 - Target masih C/GCC. Belum ada backend native, modules, generics, atau heap.
 
@@ -72,11 +74,13 @@ state nama: teks = "Alir";
 state aktif: bool = benar;
 state angka: int[3];
 state p: Titik;
+state ps: Titik[3];
 ```
 
-Tipe yang didukung: `int` (64-bit), `teks`, `bool`, `int[N]` satu dimensi, nama
-`struktur`, dan nama `enum`. Array hanya boleh berisi `int`; array of struct
-belum didukung. Variabel lokal diinisialisasi nol.
+Tipe yang didukung: `int` (64-bit), `teks`, `bool`, `int[N]`, `Titik[N]` satu
+dimensi, nama `struktur`, dan nama `enum`. Array hanya boleh berisi `int` atau
+struct; array `teks`, `bool`, dan `enum` ditolak. Variabel lokal diinisialisasi
+nol.
 
 ### Kendali dan fungsi
 
@@ -123,8 +127,17 @@ k.awal = t;
 
 Struct harus dideklarasikan sebelum dipakai. Field boleh `int`, `teks`, `bool`,
 atau struct lain yang sudah dideklarasikan. Struct rekursif, forward reference,
-initializer struct, dan array of struct ditolak. Assignment dan pemanggilan
-fungsi menyalin nilai struct; field `teks` menyalin pointer, bukan isi string.
+initializer struct, dan array field ditolak. Array of struct didukung:
+
+```alir
+state ps: Titik[3];
+ps[0].x = 3;
+ps[1] = ps[0];       # copy elemen
+cetak(ps[1].x);
+```
+
+Assignment dan pemanggilan fungsi menyalin nilai struct; field `teks` menyalin
+pointer, bukan isi string.
 
 ### Enum
 
@@ -165,10 +178,10 @@ Suite lengkap dijalankan dari `selfhost/`:
 
 ```bash
 ./test.sh            # v0.1 + fixpoint compiler.c byte-identik
-./test-v02.sh        # 14 program v0.2, stage0 vs alir-compiler vs expected
+./test-v02.sh        # 15 program v0.2, stage0 vs alir-compiler vs expected
 ./test-arith.sh      # overflow, bagi/modulo nol, INT64_MIN
 ./test-m4.sh         # batas array, byte_teks, tulis_arr, baca_file
-./test-types.sh      # 200 cek tipe, arity, struct/enum/nested
+./test-types.sh      # 220 cek tipe, arity, struct/enum/nested array
 ./test-standalone.sh # tree tanpa stage0.c/JS: fixpoint + korpus penuh
 ```
 
@@ -189,7 +202,7 @@ compiler v0.2.
 | `selfhost/stage0.c` | bootstrap C untuk membangun compiler v0.2 |
 | `selfhost/compiler.alir` | compiler v0.2 yang ditulis dalam Alir |
 | `selfhost/compiler.c` | artefak bootstrap mandiri, dihasilkan compiler sendiri |
-| `selfhost/examples/v02/` | 14 program uji v0.2 + expected |
+| `selfhost/examples/v02/` | 15 program uji v0.2 + expected |
 | `selfhost/DESIGN.md` | desain tipe, codegen, dan milestone |
 | `selfhost/README.md` | detail compiler, tes, dan batasan |
 
@@ -197,7 +210,7 @@ compiler v0.2.
 
 - Target keluaran C; GCC tetap diperlukan untuk membangun program hasil.
 - `stage0.c` hanya jalur development/regenerasi, bukan syarat build normal.
-- Array hanya `int[N]`; belum ada array of struct, slice, atau array
+- Array hanya `int[N]` dan `Struct[N]`; belum ada slice atau array
   multidimensi.
 - Belum ada initializer struct, pattern matching, payload enum, atau enum field
   di struct.

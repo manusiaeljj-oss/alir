@@ -1,0 +1,37 @@
+struktur Titik {
+    x: int;
+    y: int;
+}
+
+struktur Kotak {
+    awal: Titik;
+    akhir: Titik;
+}
+
+fungsi jumlah(p: Titik) -> int {
+    kembali p.x + p.y;
+}
+
+fungsi lokal() -> int {
+    state ls: Titik[2];
+    kembali ls[0].x + ls[1].y;
+}
+
+state ps: Titik[3];
+ps[0].x = 3;
+ps[0].y = 4;
+ps[1] = ps[0];
+ps[2].x = jumlah(ps[1]);
+ps[2].y = ps[1].y;
+cetak(ps[2].x + ps[2].y);
+state q: Titik;
+q = ps[2];
+cetak(q.x + q.y);
+
+state ks: Kotak[2];
+ks[0].awal.x = 1;
+ks[0].akhir.x = 5;
+ks[1] = ks[0];
+ks[1].awal.x = 7;
+cetak(ks[0].awal.x + ks[1].awal.x);
+cetak(lokal());

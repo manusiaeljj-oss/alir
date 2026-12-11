@@ -728,11 +728,104 @@ state p: Titik;
 cetak(p);
 EOF
 
-check_reject struct-array <<'EOF'
+check_accept struct-array $'7\n4\n1' <<'EOF'
+struktur Titik {
+    x: int;
+    y: int;
+}
+state ps: Titik[2];
+ps[0].x = 3;
+ps[0].y = 4;
+ps[1] = ps[0];
+cetak(ps[1].x + ps[1].y);
+state q: Titik;
+q = ps[1];
+q.y = 0;
+cetak(ps[1].y);
+ps[1].y = ps[1].y - 3;
+cetak(ps[1].y);
+EOF
+
+check_accept struct-array-local-zero "0" <<'EOF'
+struktur Titik {
+    x: int;
+}
+fungsi f() -> int {
+    state ps: Titik[3];
+    kembali ps[2].x;
+}
+cetak(f());
+EOF
+
+check_reject struct-array-index-type <<'EOF'
 struktur Titik {
     x: int;
 }
 state ps: Titik[2];
+state s: teks = "0";
+ps[s].x = 1;
+EOF
+
+check_reject struct-array-unknown-field <<'EOF'
+struktur Titik {
+    x: int;
+}
+state ps: Titik[2];
+ps[0].z = 1;
+EOF
+
+check_reject struct-array-whole-assign <<'EOF'
+struktur Titik {
+    x: int;
+}
+state ps: Titik[2];
+state qs: Titik[2];
+ps = qs;
+EOF
+
+check_reject struct-array-initializer <<'EOF'
+struktur Titik {
+    x: int;
+}
+state ps: Titik[2] = 1;
+EOF
+
+check_reject struct-array-bytes <<'EOF'
+struktur Titik {
+    x: int;
+}
+state ps: Titik[2];
+tulis_arr(ps, 0, 1);
+EOF
+
+check_reject struct-array-baca <<'EOF'
+struktur Titik {
+    x: int;
+}
+state ps: Titik[2];
+cetak(baca_file("x", ps, 1));
+EOF
+
+check_reject bool-array <<'EOF'
+state b: bool[2];
+EOF
+
+check_reject enum-array <<'EOF'
+enum Warna {
+    merah,
+    biru,
+}
+state w: Warna[2];
+EOF
+
+check_reject struct-array-field <<'EOF'
+struktur Titik {
+    x: int;
+}
+struktur Papan {
+    isi: Titik[2];
+}
+state p: Papan;
 EOF
 
 check_reject struct-access-nonstruct <<'EOF'

@@ -128,8 +128,14 @@ struktur Titik {
 - `struktur` hanya boleh di top-level dan harus dideklarasikan sebelum dipakai
   (fungsi/global yang menyebut tipe ini harus berada setelah definisinya).
 - Field boleh `int`, `teks`, `bool`, atau struct lain yang sudah dideklarasikan
-  sebelumnya (nested by value). Struct rekursif, forward reference, array
-  field, dan array of struct ditolak di v0.2.
+  sebelumnya (nested by value). Struct rekursif, forward reference, dan array
+  field ditolak di v0.2.
+- Array of struct didukung: `state ps: Titik[3];`. Elemen diakses dengan
+  `ps[i].x` (termasuk rantai field nested), dapat dibaca/ditulis, disalin
+  dengan `ps[i] = q` atau `q = ps[i]`, dan diteruskan ke fungsi sebagai nilai
+  struct (`jumlah(ps[0])`). Variabel lokal diinisialisasi nol (`{0}`); array
+  of struct global sudah nol secara default. Array `bool`, `teks`, dan `enum`,
+  array field, serta initializer array tetap ditolak.
 - Variabel struct boleh global atau lokal: `state p: Titik;`. Variabel lokal
   diinisialisasi nol (`{0}` di C); variabel global sudah nol secara default.
 - Akses field: `p.x` untuk baca dan `p.x = nilai` untuk tulis; rantai seperti
@@ -141,7 +147,7 @@ struktur Titik {
 - Parameter dan nilai balik struct didukung dan disalin by value (termasuk
   nilai pointer `teks`, bukan isi string). Mutasi parameter tidak mengubah
   argumen pemanggil.
-- Literal/initializer struct dan array of struct belum didukung; field
+- Literal/initializer struct dan initializer array belum didukung; field
   assignment pada hasil fungsi sementara ditolak.
 
 ### 4.2b Enum
@@ -396,7 +402,8 @@ target yang wajar untuk sementara.
 | M8 (selesai) | `struktur` dengan field `int`/`teks`/`bool`, akses/tulis field, assignment salinan, cek tipe field, larangan bentuk struct yang belum didukung; kedua compiler konsisten dan self-host tetap byte-identik |
 | M9 (selesai) | `enum` C-style dengan varian bernomor nol, variabel global/lokal, parameter/nilai balik enum, equality enum sejenis, penolakan campuran `int`/enum dan operasi tak didukung; kedua compiler konsisten dan self-host tetap byte-identik |
 | M10 (selesai) | parameter dan nilai balik `struktur` by value, copy semantics, signature C bertipe struct, penolakan assignment field pada nilai sementara; kedua compiler konsisten dan self-host tetap byte-identik |
-| M11 (selesai) | field struct bertipe struct sebelumnya, akses rantai `k.awal.x`, assignment/copy inner struct, penolakan struct rekursif dan array of struct; kedua compiler konsisten dan self-host tetap byte-identik |
+| M11 (selesai) | field struct bertipe struct sebelumnya, akses rantai `k.awal.x`, assignment/copy inner struct, penolakan struct rekursif dan forward reference; kedua compiler konsisten dan self-host tetap byte-identik |
+| M12 (selesai) | array of struct `Titik[N]` global/lokal, akses/tulis `ps[i].field` dan field nested, copy elemen `ps[i] = q` / `q = ps[i]`, argumen struct, zero-init lokal, batas runtime; penolakan array `bool`/`teks`/`enum`, array field, initializer array, dan builtin array `int`; kedua compiler konsisten dan self-host tetap byte-identik |
 
 ---
 

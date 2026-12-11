@@ -967,8 +967,9 @@ static Stmt *parse_stmt(Parser *parser) {
             if (array_size <= 0) {
                 die("line %d: array size must be positive", size->line);
             }
-            if (var_type != TY_INT) {
-                die("line %d: arrays must hold int elements", size->line);
+            if (var_type != TY_INT && !is_struct_type(var_type)) {
+                die("line %d: arrays must hold int or struct elements",
+                    size->line);
             }
         }
         Expr *initializer = NULL;
@@ -1255,6 +1256,9 @@ static void checker_array_arg(Checker *checker, Expr *argument,
     if (binding == NULL || !binding->is_array) {
         die("%s: '%s' is not an array", builtin, argument->text);
     }
+    if (binding->type != TY_INT) {
+        die("%s: '%s' is not an int array", builtin, argument->text);
+    }
 }
 
 static Type check_expr(Checker *checker, Expr *expression);
@@ -1391,7 +1395,7 @@ static Type check_expr(Checker *checker, Expr *expression) {
             die("'%s' is not an array", expression->text);
         }
         checker_expect(check_expr(checker, expression->a), TY_INT, "index");
-        return TY_INT;
+        return binding->type;
     }
     if (expression->kind == E_FIELD) {
         Type base = check_expr(checker, expression->a);
@@ -1458,6 +1462,11 @@ static int lvalue_expr(Checker *checker, Expr *expression) {
     if (expression->kind == E_FIELD) {
         return lvalue_expr(checker, expression->a);
     }
+    if (expression->kind == E_INDEX) {
+        Binding *binding = checker_lookup(checker, expression->text);
+        return binding != NULL && binding->is_array &&
+               is_struct_type(binding->type);
+    }
     return 0;
 }
 
@@ -1497,7 +1506,7 @@ static void check_stmt(Checker *checker, Stmt *statement) {
             die("'%s' is not an array", statement->name);
         }
         checker_expect(check_expr(checker, statement->index), TY_INT, "index");
-        checker_expect(check_expr(checker, statement->expr), TY_INT,
+        checker_expect(check_expr(checker, statement->expr), binding->type,
                        "array element assignment");
         break;
     case S_FIELD_ASSIGN: {
@@ -2042,6 +2051,9 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
             buf_append(buffer, statement->name);
             if (statement->is_array) {
                 buf_printf(buffer, "[%lld]", (long long)statement->array_size);
+                if (is_struct_type(statement->var_type)) {
+                    buf_append(buffer, " = {0}");
+                }
             } else if (is_struct_type(statement->var_type)) {
                 buf_append(buffer, " = {0}");
             }
@@ -2368,7 +2380,8 @@ int main(int argc, char **argv) {
         Stmt *statement = main_body.items[i];
         if (statement->kind == S_STATE && statement->is_global) {
             if (statement->is_array) {
-                buf_printf(&globals, "int64_t %s[%lld];\n", statement->name,
+                emit_c_type(&globals, statement->var_type);
+                buf_printf(&globals, " %s[%lld];\n", statement->name,
                            (long long)statement->array_size);
             } else {
                 emit_c_type(&globals, statement->var_type);
