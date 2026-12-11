@@ -1,97 +1,207 @@
-# Alir demo
+# Alir
 
-Alir adalah prototipe bahasa pipeline yang ditranspilasi menjadi C. Jalur demo
-utama memakai compiler bootstrap C dan GCC; Node.js hanya diperlukan untuk
-menjalankan transpiler lama dan tes.
+Alir adalah prototipe compiler bahasa pemrograman yang menghasilkan C11. Ada
+dua jalur input:
 
-## Coba
+- **v0.1 pipeline** — jalur demo lama: integer, stage `tambah/kurang/kali/bagi`,
+  teks, daftar, dan `baca_lipat`.
+- **v0.2 native** — subset imperatif dengan `state`, array, fungsi, `jika`,
+  `selama`, `struktur`, dan `enum`. Ini fokus pengembangan saat ini.
+
+Compiler v0.2 sudah **self-hosting**: `selfhost/compiler.alir` ditulis dalam
+Alir v0.2 dan `selfhost/compiler.c` adalah artefak C yang dihasilkan dirinya
+sendiri. Build standalone hanya membutuhkan GCC.
+
+## Status
+
+- M11 selesai: field `struktur` boleh bertipe struct lain (`k.awal.x`), termasuk
+  assignment dan copy seluruh inner struct.
+- Parameter dan nilai balik `struktur` didukung dan disalin by value.
+- `enum` C-style dengan varian bernomor nol, parameter/return enum, dan
+  equality enum sejenis.
+- Korpus v0.2 saat ini 14 program; suite tipe 200 cek; self-host fixpoint
+  byte-identik.
+- Target masih C/GCC. Belum ada backend native, modules, generics, atau heap.
+
+## Coba cepat
+
+Demo v0.1 tidak memerlukan Node.js:
 
 ```bash
 make demo
 ```
 
-Jalur ini tidak menjalankan Node.js. Untuk menjalankan seluruh tes regresi
-(memerlukan Node.js dan GCC):
+Compiler v0.2 standalone:
 
 ```bash
-make test
+make selfhost
+./selfhost/build/alir-standalone program.flow > program.c
+gcc -std=c11 -O2 -Wall -Wextra -Werror program.c -o program
+./program
 ```
 
-Tes integrasi mengompilasi beberapa hasil C dengan GCC dan flags peringatan
-ketat, jadi Node.js dan GCC harus tersedia.
+Contoh `program.flow`:
 
-## Jalur bootstrap C
+```alir
+struktur Titik {
+    x: int;
+    y: int;
+}
 
-`bootstrap.c` adalah compiler bootstrap tahap awal yang ditulis dalam C. Ia
-bisa menerjemahkan fitur demo tanpa menjalankan transpiler JavaScript:
+fungsi jumlah(p: Titik) -> int {
+    kembali p.x + p.y;
+}
+
+state p: Titik;
+p.x = 3;
+p.y = 4;
+cetak(jumlah(p));
+```
+
+Keluaran: `7`.
+
+## Bahasa v0.2
+
+### Deklarasi dan tipe
+
+```alir
+state n: int = 5;
+state nama: teks = "Alir";
+state aktif: bool = benar;
+state angka: int[3];
+state p: Titik;
+```
+
+Tipe yang didukung: `int` (64-bit), `teks`, `bool`, `int[N]` satu dimensi, nama
+`struktur`, dan nama `enum`. Array hanya boleh berisi `int`; array of struct
+belum didukung. Variabel lokal diinisialisasi nol.
+
+### Kendali dan fungsi
+
+```alir
+fungsi kuadrat(x: int) -> int {
+    kembali x * x;
+}
+
+state i: int = 0;
+selama (i < 3) {
+    jika (i == 1) {
+        cetak(kuadrat(i));
+    } selain {
+        cetak(i);
+    }
+    i = i + 1;
+}
+```
+
+Perbandingan dan `&& || !` menghasilkan `bool`; `benar`/`salah` adalah literal
+boolean. Kondisi menerima `int` atau `bool`.
+
+### Struktur
+
+```alir
+struktur Titik {
+    x: int;
+    y: int;
+}
+
+struktur Kotak {
+    awal: Titik;
+    akhir: Titik;
+    nama: teks;
+}
+
+state k: Kotak;
+k.awal.x = 0;
+k.akhir.x = 10;
+state t: Titik;
+t = k.awal;          # copy seluruh inner struct
+k.awal = t;
+```
+
+Struct harus dideklarasikan sebelum dipakai. Field boleh `int`, `teks`, `bool`,
+atau struct lain yang sudah dideklarasikan. Struct rekursif, forward reference,
+initializer struct, dan array of struct ditolak. Assignment dan pemanggilan
+fungsi menyalin nilai struct; field `teks` menyalin pointer, bukan isi string.
+
+### Enum
+
+```alir
+enum Warna {
+    Merah,
+    Hijau,
+    Biru
+}
+
+state w: Warna = Hijau;
+jika (w == Hijau) {
+    cetak(1);
+}
+```
+
+Varian ditulis sebagai nama bare (`Hijau`, bukan `Warna.Hijau`) dan bernomor
+nol. Enum boleh menjadi parameter/return; equality hanya dengan enum yang sama.
+Enum ditolak di aritmetika, kondisi, indeks, `cetak`, array, dan field struct.
+
+### Builtin
+
+`cetak`, `cetak_teks`, `tulis_teks`, `tulis_galat`, `tulis_galat_int`,
+`tulis_byte`, `tulis_arr`, `panjang`, `byte_teks`, `teks_eq(a, b)`,
+`baca_file(path, arr, kapasitas)`, `arg`, `argc`, `keluar`.
+
+`teks_eq` membandingkan dua `teks` dengan `strcmp` dan mengembalikan `bool`.
+Perbandingan `==` langsung pada `teks` masih ditolak.
+
+## Build dan tes
 
 ```bash
-gcc -std=c11 -O2 -Wall -Wextra -Werror bootstrap.c -o alir-bootstrap
-./alir-bootstrap bootstrap.flow bootstrap-generated.c
-gcc -std=c11 -O3 -Wall -Wextra -Werror bootstrap-generated.c -o bootstrap-program
-printf 'AAB' | ./bootstrap-program
+make selfhost        # gcc compiler.c -> selfhost/build/alir-standalone
+make selfhost-test   # standalone corpus + type checks
 ```
 
-Subset bootstrap saat ini menerima literal integer 64-bit, operasi aritmetika,
-perbandingan, `pilih`, `baca_byte`, teks ASCII literal dan transformasi statis,
-daftar integer literal, fungsi transformasi yang didefinisikan sebelumnya, dan
-pengulangan compile-time `ulang(n)`. Fold byte berbatas memakai sintaks
-`baca_lipat(jumlah_byte, nilai_awal) -> jumlahkan -> cetak`; jumlah byte harus
-konstanta compile-time antara 0 dan 4096. Byte dibaca ke buffer statis 4096
-byte, lalu dijumlahkan dengan satu akumulator implisit. Compiler membuktikan
-batas atas jumlah sebelum mengeluarkan C; input yang berakhir terlalu cepat
-menghasilkan error eksplisit. Akses buffer berada dalam loop dengan batas
-konstanta yang sudah divalidasi, tanpa pemeriksaan indeks runtime.
-
-Pemeriksaan rentang dan indeks lainnya dilakukan sebelum kode C ditulis. Batas
-sumber per baris adalah 4095 byte, teks 4095 karakter, daftar 256 item, jumlah
-stage/transform/fungsi dibatasi, dan program hasil unroll dibatasi 10.000
-pipeline. Escape teks yang didukung: `\\`, `\"`, `\n`, `\r`, dan `\t`; escape
-lain ditolak. File sumber boleh diawali penanda BOM UTF-8, yang diabaikan.
-
-## Sintaks demo
-
-- Angka 64-bit: `10 -> tambah(5) -> kali(2) -> cetak`
-- Operasi: `tambah(n)`, `kurang(n)`, `kali(n)`, `bagi(n)`
-- Perbandingan: `lebih_dari(n)`, `kurang_dari(n)`, `sama_dengan(n)`,
-  `beda_dengan(n)`; hasilnya `1` atau `0`
-- Pilihan: `pilih(nilai_benar,nilai_salah)`
-- Fungsi transformasi tanpa argumen: `fungsi kali_dua = kali(2)`, kemudian
-  `10 -> kali_dua -> cetak`
-- Pengulangan compile-time: `ulang(2) 7 -> tambah(1) -> cetak`
-- Teks ASCII literal: `"...teks..." -> cetak`, `panjang`, `byte(indeks)`,
-  `gabung("...")`, `huruf_kecil`, `huruf_besar`, `potong(mulai,panjang)`,
-  `diawali("...")`, dan `mengandung("...")`
-- Daftar integer literal: `[10,20,30] -> panjang -> cetak`,
-  `byte(indeks)`, atau `jumlah`
-- Satu byte input: `baca_byte -> tambah(1) -> cetak`
-- Fold input berbatas: `baca_lipat(3,5) -> jumlahkan -> cetak`
-- Baris kosong dan komentar yang dimulai dengan `#` diabaikan.
-
-Indeks statis, overflow aritmetika yang dapat dibuktikan, pembagian nol, dan
-jumlah daftar yang overflow ditolak saat transpile. Pengulangan dibatasi sampai
-10.000 ekspansi. Teks dibatasi ke ASCII printable serta newline, carriage
-return, dan tab.
-
-## Self-hosting Alir v0.2 (M5)
-
-`selfhost/` berisi compiler Alir v0.2 yang ditulis dalam Alir
-(`compiler.alir`) dan artefak C bootstrap yang dihasilkan dirinya sendiri
-(`compiler.c`). Build standalone hanya butuh GCC — tanpa `stage0.c` dan tanpa
-Node.js:
+Suite lengkap dijalankan dari `selfhost/`:
 
 ```bash
-make selfhost        # gcc selfhost/compiler.c -> selfhost/build/alir-standalone
-make selfhost-test   # build dari tree tanpa stage0.c/JS + jalankan korpus v0.2
+./test.sh            # v0.1 + fixpoint compiler.c byte-identik
+./test-v02.sh        # 14 program v0.2, stage0 vs alir-compiler vs expected
+./test-arith.sh      # overflow, bagi/modulo nol, INT64_MIN
+./test-m4.sh         # batas array, byte_teks, tulis_arr, baca_file
+./test-types.sh      # 200 cek tipe, arity, struct/enum/nested
+./test-standalone.sh # tree tanpa stage0.c/JS: fixpoint + korpus penuh
 ```
 
-`selfhost/standalone.sh` membuktikan fixpoint: binary standalone mengompilasi
-`compiler.alir` menjadi C yang byte-identik dengan `compiler.c` yang di-commit.
+`test-v02.sh` mengompilasi setiap contoh dengan kedua compiler, membangun
+hasilnya dengan `-Werror`, menjalankan keduanya, lalu membandingkan stdout
+dengan `.expected`. `test-standalone.sh` membuktikan build standalone tidak
+memerlukan `stage0.c` atau JavaScript.
 
-## Batasan dan keamanan
+`make test` menjalankan tes transpiler JavaScript lama; itu bukan suite
+compiler v0.2.
 
-Demo pipeline v0.1 di atas masih memakai `bootstrap.c`/`transpiler.js` dan
-bukan compiler umum. Compiler self-hosting ada di `selfhost/`, tetapi targetnya
-masih C: GCC tetap diperlukan untuk membangun hasil generate. `stage0.c`
-dipertahankan sebagai jalur pengembangan/bootstrap awal, bukan syarat build
-normal. Tidak ada backend selain C.
+## Struktur repo
+
+| Path | Isi |
+|---|---|
+| `bootstrap.c`, `bootstrap.flow` | compiler/demo pipeline v0.1 |
+| `transpiler.js`, `transpiler.test.js` | transpiler JavaScript lama |
+| `selfhost/stage0.c` | bootstrap C untuk membangun compiler v0.2 |
+| `selfhost/compiler.alir` | compiler v0.2 yang ditulis dalam Alir |
+| `selfhost/compiler.c` | artefak bootstrap mandiri, dihasilkan compiler sendiri |
+| `selfhost/examples/v02/` | 14 program uji v0.2 + expected |
+| `selfhost/DESIGN.md` | desain tipe, codegen, dan milestone |
+| `selfhost/README.md` | detail compiler, tes, dan batasan |
+
+## Batasan
+
+- Target keluaran C; GCC tetap diperlukan untuk membangun program hasil.
+- `stage0.c` hanya jalur development/regenerasi, bukan syarat build normal.
+- Array hanya `int[N]`; belum ada array of struct, slice, atau array
+  multidimensi.
+- Belum ada initializer struct, pattern matching, payload enum, atau enum field
+  di struct.
+- Belum ada modules/imports, generics, trait, closure, heap string, atau
+  standard library.
+- Pemeriksaan indeks array dan overflow aritmetika dilakukan saat runtime;
+  indeks konstan di luar batas ditolak saat compile. Rekursi tetap dibatasi
+  stack proses, bukan sandbox.
+- Baru diuji di Linux/GCC; platform dan compiler C lain belum diverifikasi.

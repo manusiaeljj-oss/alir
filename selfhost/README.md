@@ -6,8 +6,9 @@ self-hosting Alir compiler.
 - `stage0.c` — a small Alir v0.2 to C transpiler written in C. It is the host
   build stage only; it is not the final compiler.
 - `compiler.alir` — a compiler written in Alir v0.2. It parses the full Alir
-  v0.2 subset (state, arrays, structs, expressions, if/else, while, functions, builtins)
-  and emits C. It also still accepts the v0.1 integer pipeline language.
+  v0.2 subset (state, arrays, structs including nested fields, enums,
+  expressions, if/else, while, functions, builtins) and emits C. It also still
+  accepts the v0.1 integer pipeline language.
 - `compiler.c` — the checked-in bootstrap C produced by `compiler.alir` itself.
   A standalone build needs only this file plus GCC: no `stage0.c`, no Node.js.
 - `examples/` — v0.1 pipeline examples (valid + invalid).
@@ -35,8 +36,8 @@ cetak(kuadrat(7));
 
 Declarations use `state name: int`, `state name: teks`, `state name: bool`,
 `state name: int[N]`, or `state name: NamaStruktur`; functions use
-`fungsi name(a: int, b: bool) -> bool` (`int`, `teks`, and `bool`
-parameter/return types are checked); control flow
+`fungsi name(a: int, b: bool) -> bool` (`int`, `teks`, `bool`, struct, and
+enum parameter/return types are checked); control flow
 uses `jika` / `selain jika` / `selain` and `selama`. Comparisons and `&& || !`
 produce `bool`; `benar`/`salah` are the boolean literals. Builtins: `cetak`, `cetak_teks`, `tulis_teks`,
 `tulis_galat`, `tulis_galat_int`, `tulis_byte`, `tulis_arr`, `panjang`, `byte_teks`,
@@ -99,7 +100,7 @@ stages and `cetak`:
 ```
 ./build.sh           # stage0 -> build/compiler.dev.c -> alir-compiler (dev)
 ./standalone.sh      # gcc compiler.c -> build/alir-standalone (no stage0/JS)
-./test.sh            # v0.1 pipeline tests
+./test.sh            # v0.1 pipeline + compiler.c fixpoint
 ./test-v02.sh        # v0.2 corpus, compared against stage0
 ./test-m4.sh         # runtime bounds/byte_teks/tulis_arr/baca_file checks
 ./test-types.sh      # static int/teks/bool/struct/array type and arity checks
@@ -115,8 +116,9 @@ indices, and valid programs with both compilers (exit status, stdout, stderr). `
 division/modulo by zero, `INT64_MIN`, and valid arithmetic.
 `test-types.sh` accepts valid `int`/`teks`/`bool`/struct/enum/array programs
 and rejects mixed types, wrong arity, wrong argument/return types,
-array-as-value, invalid indexing, unknown names, duplicate declarations, and
-unsupported struct/enum forms in both compilers.
+array-as-value, invalid indexing, unknown names, duplicate declarations,
+recursive/forward structs, array of struct, and unsupported struct/enum forms
+in both compilers.
 `test-standalone.sh` copies only `compiler.alir`, `compiler.c`, and the
 examples into a temp tree, builds with GCC, verifies the compiler reproduces
 its own bootstrap C byte-for-byte, then runs the v0.1/v0.2/M4/arithmetic
