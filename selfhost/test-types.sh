@@ -77,7 +77,7 @@ check_reject() {
         if [ "$actual" -eq 0 ]; then
             echo "FAIL $name/$compiler: invalid program accepted"
             failures=$((failures + 1))
-        elif ! grep -Eqi "type|expect|array|unknown|declared|teks|bool|number|parameter|argument|operand|initializer|syntax|struct|field|enum|variant" \
+        elif ! grep -Eqi "type|expect|array|unknown|declared|teks|bool|number|parameter|argument|operand|initializer|syntax|struct|field|enum|variant|target" \
             "$tmp/$name.$tag.err"; then
             echo "FAIL $name/$compiler: unclear error"
             cat "$tmp/$name.$tag.err"
@@ -499,16 +499,118 @@ fungsi f() -> int {
 }
 EOF
 
-check_reject struct-param <<'EOF'
+check_accept struct-param "7" <<'EOF'
 struktur Titik {
     x: int;
 }
 fungsi f(t: Titik) -> int {
     kembali t.x;
 }
+state p: Titik;
+p.x = 7;
+cetak(f(p));
 EOF
 
-check_reject struct-return <<'EOF'
+check_accept struct-return $'3\n8' <<'EOF'
+struktur Titik {
+    x: int;
+    y: int;
+}
+fungsi f() -> Titik {
+    state t: Titik;
+    t.x = 3;
+    t.y = 8;
+    kembali t;
+}
+state p: Titik;
+p = f();
+cetak(p.x);
+cetak(p.y);
+EOF
+
+check_accept struct-param-copy $'99\n4' <<'EOF'
+struktur Titik {
+    x: int;
+}
+fungsi ubah(t: Titik) -> int {
+    t.x = 99;
+    kembali t.x;
+}
+state p: Titik;
+p.x = 4;
+cetak(ubah(p));
+cetak(p.x);
+EOF
+
+check_accept struct-return-fields $'siap\n9\n9' <<'EOF'
+struktur Data {
+    nama: teks;
+    aktif: bool;
+    n: int;
+}
+fungsi buat(nama: teks, n: int) -> Data {
+    state d: Data;
+    d.nama = nama;
+    d.aktif = benar;
+    d.n = n;
+    kembali d;
+}
+fungsi pakai(d: Data) -> int {
+    jika (d.aktif) {
+        cetak_teks(d.nama);
+    }
+    kembali d.n;
+}
+state x: Data;
+x = buat("siap", 9);
+cetak(pakai(x));
+cetak(x.n);
+EOF
+
+check_reject struct-param-type <<'EOF'
+struktur Titik {
+    x: int;
+}
+fungsi f(t: Titik) -> int {
+    kembali t.x;
+}
+cetak(f(1));
+EOF
+
+check_reject struct-return-type <<'EOF'
+struktur Titik {
+    x: int;
+}
+fungsi f() -> Titik {
+    kembali 1;
+}
+EOF
+
+check_reject struct-return-other <<'EOF'
+struktur A {
+    x: int;
+}
+struktur B {
+    y: int;
+}
+fungsi f() -> A {
+    state b: B;
+    kembali b;
+}
+EOF
+
+check_reject struct-param-arity <<'EOF'
+struktur Titik {
+    x: int;
+}
+fungsi f(t: Titik) -> int {
+    kembali t.x;
+}
+state p: Titik;
+cetak(f(p, p));
+EOF
+
+check_reject struct-field-assign-call <<'EOF'
 struktur Titik {
     x: int;
 }
@@ -516,6 +618,7 @@ fungsi f() -> Titik {
     state t: Titik;
     kembali t;
 }
+f().x = 1;
 EOF
 
 check_reject struct-cetak <<'EOF'

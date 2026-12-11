@@ -1515,11 +1515,13 @@ fungsi emit_primary() -> int {
 fungsi emit_postfix() -> int {
     state name_idx: int;
     state base_ty: int;
+    state base_lv: int;
     state field_idx: int;
     state fslot: int;
     emit_primary();
     name_idx = last_expr_name;
     base_ty = last_type;
+    base_lv = last_lvalue;
     selama (1) {
         jika (tkind[tpos] == 22) {
             jika (name_idx < 0) {
@@ -1560,7 +1562,12 @@ fungsi emit_postfix() -> int {
             base_ty = st_field_ty[fslot];
             last_type = base_ty;
             last_expr_name = 0 - 1;
-            last_lvalue = 2;
+            jika (base_lv == 0) {
+                last_lvalue = 0;
+            } selain {
+                last_lvalue = 2;
+            }
+            base_lv = last_lvalue;
             name_idx = 0 - 1;
         } selain {
             kembali 0;
@@ -2013,17 +2020,13 @@ fungsi parse_signature(mode: int) -> int {
     state name_idx: int;
     state p_idx: int;
     state ty: int;
+    state k: int;
     advance();
     name_idx = tpos;
     expect(3);
-    outs("int64_t ");
-    outtok(name_idx);
-    outs("(");
     expect(18);
     param_count = 0;
-    jika (tkind[tpos] == 19) {
-        outs("void");
-    } selain {
+    jika (tkind[tpos] != 19) {
         more = 1;
         selama (more == 1) {
             jika (param_count >= 16) {
@@ -2036,17 +2039,11 @@ fungsi parse_signature(mode: int) -> int {
                 advance();
                 ty = parse_type();
             }
-            jika (ty >= 100 && ty < 200) {
-                fail("struct parameters are not supported yet\n");
-            }
             sig_pt[param_count] = ty;
             params[param_count] = p_idx;
             param_count = param_count + 1;
-            outs("int64_t ");
-            outtok(p_idx);
             jika (tkind[tpos] == 24) {
                 advance();
-                outs(", ");
             } selain {
                 more = 0;
             }
@@ -2057,8 +2054,23 @@ fungsi parse_signature(mode: int) -> int {
     jika (tkind[tpos] == 28) {
         advance();
         sig_ret = parse_type();
-        jika (sig_ret >= 100 && sig_ret < 200) {
-            fail("struct return values are not supported yet\n");
+    }
+    emit_c_type(sig_ret);
+    outs(" ");
+    outtok(name_idx);
+    outs("(");
+    jika (param_count == 0) {
+        outs("void");
+    } selain {
+        k = 0;
+        selama (k < param_count) {
+            jika (k > 0) {
+                outs(", ");
+            }
+            emit_c_type(sig_pt[k]);
+            outs(" ");
+            outtok(params[k]);
+            k = k + 1;
         }
     }
     outs(")");
@@ -2085,7 +2097,15 @@ fungsi emit_function() -> int {
         k = k + 1;
     }
     emit_block_body();
-    outs("    return 0;\n}\n\n");
+    outs("    return ");
+    jika (sig_ret >= 100 && sig_ret < 200) {
+        outc(40);
+        emit_c_type(sig_ret);
+        outs("){0}");
+    } selain {
+        outs("0");
+    }
+    outs(";\n}\n\n");
     leave_scope();
     cur_ret = 1;
     kembali 0;

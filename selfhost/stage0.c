@@ -1114,10 +1114,6 @@ static void parse_function(Parser *parser) {
             if (match(parser, T_COLON)) {
                 parameter_type = parse_type(parser, "parameter");
             }
-            if (is_struct_type(parameter_type)) {
-                die("line %d: struct parameters are not supported yet",
-                    parameter->line);
-            }
             if (function.param_count == 16) {
                 die("line %d: too many parameters", parameter->line);
             }
@@ -1129,10 +1125,6 @@ static void parse_function(Parser *parser) {
     expect(parser, T_RPAREN, ")");
     if (match(parser, T_ARROW)) {
         function.ret_type = parse_type(parser, "return type");
-        if (is_struct_type(function.ret_type)) {
-            die("line %d: struct return values are not supported yet",
-                name->line);
-        }
     }
     StmtList body;
     body.items = NULL;
@@ -1458,6 +1450,17 @@ static Type check_expr(Checker *checker, Expr *expression) {
     return TY_INT;
 }
 
+static int lvalue_expr(Checker *checker, Expr *expression) {
+    if (expression->kind == E_VAR) {
+        Binding *binding = checker_lookup(checker, expression->text);
+        return binding != NULL && !binding->is_array;
+    }
+    if (expression->kind == E_FIELD) {
+        return lvalue_expr(checker, expression->a);
+    }
+    return 0;
+}
+
 static void check_stmt(Checker *checker, Stmt *statement) {
     Binding *binding;
     switch (statement->kind) {
@@ -1498,9 +1501,14 @@ static void check_stmt(Checker *checker, Stmt *statement) {
                        "array element assignment");
         break;
     case S_FIELD_ASSIGN: {
-        Type base = check_expr(checker, statement->target->a);
-        StructDef *definition = struct_by_type(base);
+        Type base;
+        StructDef *definition;
         int field;
+        if (!lvalue_expr(checker, statement->target->a)) {
+            die("field assignment needs a struct variable");
+        }
+        base = check_expr(checker, statement->target->a);
+        definition = struct_by_type(base);
         if (definition == NULL) {
             die("field '%s' needs a struct value", statement->target->text);
         }
@@ -2372,7 +2380,8 @@ int main(int argc, char **argv) {
     buf_init(&prototypes);
     for (int i = 0; i < parser.funcs.count; i++) {
         Func *function = &parser.funcs.items[i];
-        buf_printf(&prototypes, "int64_t %s(", function->name);
+        emit_c_type(&prototypes, function->ret_type);
+        buf_printf(&prototypes, " %s(", function->name);
         if (function->param_count == 0) {
             buf_append(&prototypes, "void");
         } else {
@@ -2380,7 +2389,8 @@ int main(int argc, char **argv) {
                 if (j > 0) {
                     buf_append(&prototypes, ", ");
                 }
-                buf_printf(&prototypes, "int64_t %s", function->params[j]);
+                emit_c_type(&prototypes, function->param_types[j]);
+                buf_printf(&prototypes, " %s", function->params[j]);
             }
         }
         buf_append(&prototypes, ");\n");
@@ -2393,7 +2403,8 @@ int main(int argc, char **argv) {
     buf_init(&definitions);
     for (int i = 0; i < parser.funcs.count; i++) {
         Func *function = &parser.funcs.items[i];
-        buf_printf(&definitions, "int64_t %s(", function->name);
+        emit_c_type(&definitions, function->ret_type);
+        buf_printf(&definitions, " %s(", function->name);
         if (function->param_count == 0) {
             buf_append(&definitions, "void");
         } else {
@@ -2401,7 +2412,8 @@ int main(int argc, char **argv) {
                 if (j > 0) {
                     buf_append(&definitions, ", ");
                 }
-                buf_printf(&definitions, "int64_t %s", function->params[j]);
+                emit_c_type(&definitions, function->param_types[j]);
+                buf_printf(&definitions, " %s", function->params[j]);
             }
         }
         buf_append(&definitions, ") {\n");
@@ -2410,7 +2422,15 @@ int main(int argc, char **argv) {
         }
         emit_body(&definitions, function->body, function->body_count, &codegen,
                   1);
-        buf_append(&definitions, "    return 0;\n}\n\n");
+        buf_append(&definitions, "    return ");
+        if (is_struct_type(function->ret_type)) {
+            buf_char(&definitions, '(');
+            emit_c_type(&definitions, function->ret_type);
+            buf_append(&definitions, "){0}");
+        } else {
+            buf_char(&definitions, '0');
+        }
+        buf_append(&definitions, ";\n}\n\n");
     }
 
     Buf main_buffer;

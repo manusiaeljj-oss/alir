@@ -136,8 +136,11 @@ struktur Titik {
 - Assignment seluruh struct `q = p;` menyalin semua field (semantik nilai C).
 - Struct tidak boleh dipakai di aritmetika, perbandingan, kondisi, indeks,
   atau builtin yang mengharapkan `int`/`teks`/`bool`.
-- Parameter dan nilai balik struct, literal/initializer struct, dan field
-  bertipe struct belum didukung.
+- Parameter dan nilai balik struct didukung dan disalin by value (termasuk
+  nilai pointer `teks`, bukan isi string). Mutasi parameter tidak mengubah
+  argumen pemanggil.
+- Literal/initializer struct dan field bertipe struct belum didukung; field
+  assignment pada hasil fungsi sementara ditolak.
 
 ### 4.2b Enum
 
@@ -390,6 +393,7 @@ target yang wajar untuk sementara.
 | M5 (selesai) | build standalone tanpa JS dan tanpa `stage0.c`: `compiler.c` di-commit, `standalone.sh` hanya butuh GCC, dan binary hasilnya mereproduksi `compiler.c` byte-identik |
 | M8 (selesai) | `struktur` dengan field `int`/`teks`/`bool`, akses/tulis field, assignment salinan, cek tipe field, larangan bentuk struct yang belum didukung; kedua compiler konsisten dan self-host tetap byte-identik |
 | M9 (selesai) | `enum` C-style dengan varian bernomor nol, variabel global/lokal, parameter/nilai balik enum, equality enum sejenis, penolakan campuran `int`/enum dan operasi tak didukung; kedua compiler konsisten dan self-host tetap byte-identik |
+| M10 (selesai) | parameter dan nilai balik `struktur` by value, copy semantics, signature C bertipe struct, penolakan assignment field pada nilai sementara; kedua compiler konsisten dan self-host tetap byte-identik |
 
 ---
 

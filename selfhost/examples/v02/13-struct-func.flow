@@ -1,0 +1,30 @@
+struktur Titik {
+    x: int;
+    y: int;
+}
+fungsi buat(a: int, b: int) -> Titik {
+    state t: Titik;
+    t.x = a;
+    t.y = b;
+    kembali t;
+}
+fungsi jumlah(t: Titik) -> int {
+    kembali t.x + t.y;
+}
+fungsi geser(t: Titik) -> Titik {
+    state hasil: Titik;
+    hasil.x = t.x + 10;
+    hasil.y = t.y + 20;
+    kembali hasil;
+}
+state p: Titik;
+p.x = 1;
+p.y = 2;
+cetak(jumlah(p));
+state q: Titik;
+q = buat(3, 4);
+cetak(jumlah(q));
+q = geser(q);
+cetak(jumlah(q));
+cetak(q.x);
+cetak(q.y);

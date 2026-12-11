@@ -1866,11 +1866,13 @@ return ((((0LL))));
 int64_t u_emit_postfix(void) {
 int64_t u_name_idx;
 int64_t u_base_ty;
+int64_t u_base_lv;
 int64_t u_field_idx;
 int64_t u_fslot;
 (void)(((((u_emit_primary())))));
 (void)(((((u_name_idx)))) = ((((u_last_expr_name)))));
 (void)(((((u_base_ty)))) = ((((u_last_type)))));
+(void)(((((u_base_lv)))) = ((((u_last_lvalue)))));
 while (((((1LL))))) {
 if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (22LL))))) {
 if (((((u_name_idx < 0LL))))) {
@@ -1911,7 +1913,12 @@ if (((((u_fslot < 0LL))))) {
 (void)(((((u_base_ty)))) = ((((u_st_field_ty[alir_idx((int64_t)(((((u_fslot))))), (int64_t)(sizeof(u_st_field_ty)/sizeof(u_st_field_ty[0])))])))));
 (void)(((((u_last_type)))) = ((((u_base_ty)))));
 (void)(((((u_last_expr_name)))) = ((((alir_addsub(0LL, (int64_t)1, 1LL))))));
+if (((((u_base_lv) == (0LL))))) {
+(void)(((((u_last_lvalue)))) = ((((0LL)))));
+} else {
 (void)(((((u_last_lvalue)))) = ((((2LL)))));
+}
+(void)(((((u_base_lv)))) = ((((u_last_lvalue)))));
 (void)(((((u_name_idx)))) = ((((alir_addsub(0LL, (int64_t)1, 1LL))))));
 } else {
 return ((((0LL))));
@@ -2394,17 +2401,13 @@ int64_t u_parse_signature(int64_t u_mode) {
 int64_t u_name_idx;
 int64_t u_p_idx;
 int64_t u_ty;
+int64_t u_k;
 (void)(((((u_advance())))));
 (void)(((((u_name_idx)))) = ((((u_tpos)))));
 (void)(((((u_expect(((((3LL))))))))));
-(void)(((((u_outs(((((((int64_t)(intptr_t)"int64_t ")))))))))));
-(void)(((((u_outtok(((((u_name_idx))))))))));
-(void)(((((u_outs(((((((int64_t)(intptr_t)"(")))))))))));
 (void)(((((u_expect(((((18LL))))))))));
 (void)(((((u_param_count)))) = ((((0LL)))));
-if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (19LL))))) {
-(void)(((((u_outs(((((((int64_t)(intptr_t)"void")))))))))));
-} else {
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (19LL))))) {
 (void)(((((u_more)))) = ((((1LL)))));
 while (((((u_more) == (1LL))))) {
 if (((((u_param_count >= 16LL))))) {
@@ -2417,17 +2420,11 @@ if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/si
 (void)(((((u_advance())))));
 (void)(((((u_ty)))) = ((((u_parse_type())))));
 }
-if (((((u_ty >= 100LL)) && ((u_ty < 200LL))))) {
-(void)(((((u_fail(((((((int64_t)(intptr_t)"struct parameters are not supported yet\n")))))))))));
-}
 (void)(((((u_sig_pt[alir_idx((int64_t)(((((u_param_count))))), (int64_t)(sizeof(u_sig_pt)/sizeof(u_sig_pt[0])))])))) = ((((u_ty)))));
 (void)(((((u_params[alir_idx((int64_t)(((((u_param_count))))), (int64_t)(sizeof(u_params)/sizeof(u_params[0])))])))) = ((((u_p_idx)))));
 (void)(((((u_param_count)))) = ((((alir_addsub(u_param_count, (int64_t)0, 1LL))))));
-(void)(((((u_outs(((((((int64_t)(intptr_t)"int64_t ")))))))))));
-(void)(((((u_outtok(((((u_p_idx))))))))));
 if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (24LL))))) {
 (void)(((((u_advance())))));
-(void)(((((u_outs(((((((int64_t)(intptr_t)", ")))))))))));
 } else {
 (void)(((((u_more)))) = ((((0LL)))));
 }
@@ -2438,8 +2435,23 @@ if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/si
 if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (28LL))))) {
 (void)(((((u_advance())))));
 (void)(((((u_sig_ret)))) = ((((u_parse_type())))));
-if (((((u_sig_ret >= 100LL)) && ((u_sig_ret < 200LL))))) {
-(void)(((((u_fail(((((((int64_t)(intptr_t)"struct return values are not supported yet\n")))))))))));
+}
+(void)(((((u_emit_c_type(((((u_sig_ret))))))))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)" ")))))))))));
+(void)(((((u_outtok(((((u_name_idx))))))))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"(")))))))))));
+if (((((u_param_count) == (0LL))))) {
+(void)(((((u_outs(((((((int64_t)(intptr_t)"void")))))))))));
+} else {
+(void)(((((u_k)))) = ((((0LL)))));
+while (((((u_k < u_param_count))))) {
+if (((((u_k > 0LL))))) {
+(void)(((((u_outs(((((((int64_t)(intptr_t)", ")))))))))));
+}
+(void)(((((u_emit_c_type(((((u_sig_pt[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_sig_pt)/sizeof(u_sig_pt[0])))]))))))))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)" ")))))))))));
+(void)(((((u_outtok(((((u_params[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_params)/sizeof(u_params[0])))]))))))))));
+(void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
 }
 }
 (void)(((((u_outs(((((((int64_t)(intptr_t)")")))))))))));
@@ -2468,7 +2480,15 @@ while (((((u_k < u_param_count))))) {
 (void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
 }
 (void)(((((u_emit_block_body())))));
-(void)(((((u_outs(((((((int64_t)(intptr_t)"    return 0;\n}\n\n")))))))))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"    return ")))))))))));
+if (((((u_sig_ret >= 100LL)) && ((u_sig_ret < 200LL))))) {
+(void)(((((u_outc(((((40LL))))))))));
+(void)(((((u_emit_c_type(((((u_sig_ret))))))))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"){0}")))))))))));
+} else {
+(void)(((((u_outs(((((((int64_t)(intptr_t)"0")))))))))));
+}
+(void)(((((u_outs(((((((int64_t)(intptr_t)";\n}\n\n")))))))))));
 (void)(((((u_leave_scope())))));
 (void)(((((u_cur_ret)))) = ((((1LL)))));
 return ((((0LL))));
