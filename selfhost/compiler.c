@@ -203,6 +203,15 @@ int64_t u_emit_stmt(void);
 int64_t u_emit_block_body(void);
 int64_t u_emit_if(void);
 int64_t u_emit_while(void);
+int64_t u_itgt_reset(void);
+int64_t u_itgt_char(int64_t u_c);
+int64_t u_itgt_text(int64_t u_s);
+int64_t u_itgt_raw(int64_t u_idx);
+int64_t u_itgt_tok(int64_t u_idx);
+int64_t u_itgt_num(int64_t u_value);
+int64_t u_itgt_emit(void);
+int64_t u_init_value(int64_t u_ty);
+int64_t u_init_array(int64_t u_ty, int64_t u_size);
 int64_t u_emit_state_decl(int64_t u_top);
 int64_t u_emit_top_state(void);
 int64_t u_parse_signature(int64_t u_mode);
@@ -293,6 +302,8 @@ int64_t u_en_var_n[64LL];
 int64_t u_en_pos[64LL];
 int64_t u_en_count;
 int64_t u_last_lvalue;
+int64_t u_itgt[8192LL];
+int64_t u_itgt_len;
 int64_t u_cc_ok;
 int64_t u_cc_val;
 int64_t u_emit_char(int64_t u_c) {
@@ -2327,18 +2338,202 @@ return ((((0LL))));
     return 0;
 }
 
+int64_t u_itgt_reset(void) {
+(void)(((((u_itgt_len)))) = ((((0LL)))));
+return ((((0LL))));
+    return 0;
+}
+
+int64_t u_itgt_char(int64_t u_c) {
+    (void)u_c;
+if (((((u_itgt_len >= 8192LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"initializer target too large\n")))))))))));
+}
+(void)(((((u_itgt[alir_idx((int64_t)(((((u_itgt_len))))), (int64_t)(sizeof(u_itgt)/sizeof(u_itgt[0])))])))) = ((((u_c)))));
+(void)(((((u_itgt_len)))) = ((((alir_addsub(u_itgt_len, (int64_t)0, 1LL))))));
+return ((((0LL))));
+    return 0;
+}
+
+int64_t u_itgt_text(int64_t u_s) {
+    (void)u_s;
+int64_t u_k;
+int64_t u_c;
+(void)(((((u_k)))) = ((((0LL)))));
+while (((((1LL))))) {
+(void)(((((u_c)))) = ((((alir_byte_teks((const char *)(intptr_t)(((((u_s))))), (int64_t)(((((u_k)))))))))));
+if (((((u_c) == (0LL))))) {
+return ((((0LL))));
+}
+(void)(((((u_itgt_char(((((u_c))))))))));
+(void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
+}
+return ((((0LL))));
+    return 0;
+}
+
+int64_t u_itgt_raw(int64_t u_idx) {
+    (void)u_idx;
+int64_t u_k;
+(void)(((((u_k)))) = ((((0LL)))));
+while (((((u_k < u_tlen[alir_idx((int64_t)(((((u_idx))))), (int64_t)(sizeof(u_tlen)/sizeof(u_tlen[0])))]))))) {
+(void)(((((u_itgt_char(((((u_txt[alir_idx((int64_t)(((((alir_addsub(u_toff[alir_idx((int64_t)(((((u_idx))))), (int64_t)(sizeof(u_toff)/sizeof(u_toff[0])))], (int64_t)0, u_k)))))), (int64_t)(sizeof(u_txt)/sizeof(u_txt[0])))]))))))))));
+(void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
+}
+return ((((0LL))));
+    return 0;
+}
+
+int64_t u_itgt_tok(int64_t u_idx) {
+    (void)u_idx;
+(void)(((((u_itgt_char(((((117LL))))))))));
+(void)(((((u_itgt_char(((((95LL))))))))));
+(void)(((((u_itgt_raw(((((u_idx))))))))));
+return ((((0LL))));
+    return 0;
+}
+
+int64_t u_itgt_num(int64_t u_value) {
+    (void)u_value;
+int64_t u_d[32LL];
+int64_t u_cnt;
+(void)(((((u_cnt)))) = ((((0LL)))));
+if (((((u_value) == (0LL))))) {
+(void)(((((u_itgt_char(((((48LL))))))))));
+return ((((0LL))));
+}
+while (((((u_value > 0LL))))) {
+(void)(((((u_d[alir_idx((int64_t)(((((u_cnt))))), (int64_t)(sizeof(u_d)/sizeof(u_d[0])))])))) = ((((alir_addsub(48LL, (int64_t)0, (((((alir_muldivmod(u_value, (int64_t)2, 10LL))))))))))));
+(void)(((((u_cnt)))) = ((((alir_addsub(u_cnt, (int64_t)0, 1LL))))));
+(void)(((((u_value)))) = ((((alir_muldivmod(u_value, (int64_t)1, 10LL))))));
+}
+while (((((u_cnt > 0LL))))) {
+(void)(((((u_cnt)))) = ((((alir_addsub(u_cnt, (int64_t)1, 1LL))))));
+(void)(((((u_itgt_char(((((u_d[alir_idx((int64_t)(((((u_cnt))))), (int64_t)(sizeof(u_d)/sizeof(u_d[0])))]))))))))));
+}
+return ((((0LL))));
+    return 0;
+}
+
+int64_t u_itgt_emit(void) {
+int64_t u_k;
+(void)(((((u_k)))) = ((((0LL)))));
+while (((((u_k < u_itgt_len))))) {
+(void)(((((u_outc(((((u_itgt[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_itgt)/sizeof(u_itgt[0])))]))))))))));
+(void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
+}
+return ((((0LL))));
+    return 0;
+}
+
+int64_t u_init_value(int64_t u_ty) {
+    (void)u_ty;
+int64_t u_sid;
+int64_t u_fields;
+int64_t u_k;
+int64_t u_saved;
+int64_t u_fslot;
+int64_t u_more;
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (20LL))))) {
+if (((((u_ty >= 100LL)) && ((u_ty < 200LL))))) {
+(void)(((((u_sid)))) = ((((alir_addsub(u_ty, (int64_t)1, 100LL))))));
+(void)(((((u_fields)))) = ((((u_st_field_n[alir_idx((int64_t)(((((u_sid))))), (int64_t)(sizeof(u_st_field_n)/sizeof(u_st_field_n[0])))])))));
+(void)(((((u_expect(((((20LL))))))))));
+(void)(((((u_k)))) = ((((0LL)))));
+(void)(((((u_more)))) = ((((1LL)))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (21LL))))) {
+(void)(((((u_more)))) = ((((0LL)))));
+}
+while (((((u_more) == (1LL))))) {
+if (((((u_k >= u_fields))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"too many initializers for struct\n")))))))))));
+}
+(void)(((((u_saved)))) = ((((u_itgt_len)))));
+(void)(((((u_itgt_text(((((((int64_t)(intptr_t)".alir_f_")))))))))));
+(void)(((((u_itgt_raw(((((u_st_field_tok[alir_idx((int64_t)(((((alir_addsub(alir_muldivmod(u_sid, (int64_t)0, 32LL), (int64_t)0, u_k)))))), (int64_t)(sizeof(u_st_field_tok)/sizeof(u_st_field_tok[0])))]))))))))));
+(void)(((((u_fslot)))) = ((((alir_addsub(alir_muldivmod(u_sid, (int64_t)0, 32LL), (int64_t)0, u_k))))));
+(void)(((((u_init_value(((((u_st_field_ty[alir_idx((int64_t)(((((u_fslot))))), (int64_t)(sizeof(u_st_field_ty)/sizeof(u_st_field_ty[0])))]))))))))));
+(void)(((((u_itgt_len)))) = ((((u_saved)))));
+(void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (24LL))))) {
+(void)(((((u_advance())))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (21LL))))) {
+(void)(((((u_more)))) = ((((0LL)))));
+}
+} else {
+(void)(((((u_more)))) = ((((0LL)))));
+}
+}
+(void)(((((u_expect(((((21LL))))))))));
+} else {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"scalar initializer cannot be a list\n")))))))))));
+}
+} else {
+(void)(((((u_itgt_emit())))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)" = ")))))))))));
+(void)(((((u_emit_expr())))));
+if (((((u_last_type) != (u_ty))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"initializer type mismatch\n")))))))))));
+}
+(void)(((((u_outs(((((((int64_t)(intptr_t)";\n")))))))))));
+}
+return ((((0LL))));
+    return 0;
+}
+
+int64_t u_init_array(int64_t u_ty, int64_t u_size) {
+    (void)u_ty;
+    (void)u_size;
+int64_t u_k;
+int64_t u_saved;
+int64_t u_elem;
+int64_t u_more;
+(void)(((((u_elem)))) = ((((u_array_element_type(((((u_ty))))))))));
+(void)(((((u_expect(((((20LL))))))))));
+(void)(((((u_k)))) = ((((0LL)))));
+(void)(((((u_more)))) = ((((1LL)))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (21LL))))) {
+(void)(((((u_more)))) = ((((0LL)))));
+}
+while (((((u_more) == (1LL))))) {
+if (((((u_k >= u_size))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"too many initializers for array\n")))))))))));
+}
+(void)(((((u_saved)))) = ((((u_itgt_len)))));
+(void)(((((u_itgt_text(((((((int64_t)(intptr_t)"[")))))))))));
+(void)(((((u_itgt_num(((((u_k))))))))));
+(void)(((((u_itgt_text(((((((int64_t)(intptr_t)"]")))))))))));
+(void)(((((u_init_value(((((u_elem))))))))));
+(void)(((((u_itgt_len)))) = ((((u_saved)))));
+(void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (24LL))))) {
+(void)(((((u_advance())))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (21LL))))) {
+(void)(((((u_more)))) = ((((0LL)))));
+}
+} else {
+(void)(((((u_more)))) = ((((0LL)))));
+}
+}
+(void)(((((u_expect(((((21LL))))))))));
+return ((((0LL))));
+    return 0;
+}
+
 int64_t u_emit_state_decl(int64_t u_top) {
     (void)u_top;
 int64_t u_name_idx;
 int64_t u_size_val;
 int64_t u_ty;
 int64_t u_base_ty;
+int64_t u_has_list;
 (void)(((((u_advance())))));
 (void)(((((u_name_idx)))) = ((((u_tpos)))));
 (void)(((((u_expect(((((3LL))))))))));
 (void)(((((u_expect(((((26LL))))))))));
 (void)(((((u_ty)))) = ((((u_parse_type())))));
 (void)(((((u_base_ty)))) = ((((u_ty)))));
+(void)(((((u_size_val)))) = ((((0LL)))));
 if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (22LL))))) {
 if (((((u_base_ty) == (1LL))))) {
 (void)(((((u_ty)))) = ((((3LL)))));
@@ -2362,6 +2557,10 @@ if (((((u_top) == (0LL)) && ((u_arr_count < 256LL))))) {
 }
 (void)(((((u_expect(((((23LL))))))))));
 }
+(void)(((((u_has_list)))) = ((((0LL)))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (27LL)) && ((u_tkind[alir_idx((int64_t)(((((alir_addsub(u_tpos, (int64_t)0, 1LL)))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (20LL))))) {
+(void)(((((u_has_list)))) = ((((1LL)))));
+}
 if (((((u_top) == (0LL))))) {
 (void)(((((u_bind_sym(((((u_name_idx)))), ((((u_ty))))))))));
 (void)(((((u_emit_c_type(((((u_ty))))))))));
@@ -2371,7 +2570,7 @@ if (((((u_is_array_type(((((u_ty)))))) == (1LL))))) {
 (void)(((((u_outs(((((((int64_t)(intptr_t)"[")))))))))));
 (void)(((((u_outn(((((u_size_val))))))))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)"]")))))))))));
-if (((((u_ty) != (3LL))))) {
+if (((((u_ty) != (3LL))) || (((u_has_list) == (1LL))))) {
 (void)(((((u_outs(((((((int64_t)(intptr_t)" = {0}")))))))))));
 }
 } else if (((((u_ty >= 100LL)) && ((u_ty < 200LL))))) {
@@ -2385,13 +2584,24 @@ if (((((u_top) == (1LL))))) {
 (void)(((((u_last_name)))) = ((((u_name_idx)))));
 return ((((1LL))));
 }
-if (((((u_is_array_type(((((u_ty)))))) == (1LL))))) {
-(void)(((((u_fail(((((((int64_t)(intptr_t)"array initializer is not supported\n")))))))))));
-}
-if (((((u_ty >= 100LL)) && ((u_ty < 200LL))))) {
-(void)(((((u_fail(((((((int64_t)(intptr_t)"struct initializer is not supported\n")))))))))));
-}
 (void)(((((u_advance())))));
+if (((((u_has_list) == (1LL))))) {
+(void)(((((u_itgt_reset())))));
+(void)(((((u_itgt_tok(((((u_name_idx))))))))));
+if (((((u_is_array_type(((((u_ty)))))) == (1LL))))) {
+(void)(((((u_init_array(((((u_ty)))), ((((u_size_val))))))))));
+} else if (((((u_ty >= 100LL)) && ((u_ty < 200LL))))) {
+(void)(((((u_init_value(((((u_ty))))))))));
+} else {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"scalar initializer cannot be a list\n")))))))))));
+}
+
+(void)(((((u_expect(((((25LL))))))))));
+return ((((0LL))));
+}
+if (((((u_is_array_type(((((u_ty)))))) == (1LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"array initializer must be a list\n")))))))))));
+}
 (void)(((((u_outtok(((((u_name_idx))))))))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)" = ")))))))))));
 (void)(((((u_emit_expr())))));
@@ -2414,14 +2624,25 @@ int64_t u_ty;
 (void)(((((u_has_init)))) = ((((u_emit_state_decl(((((1LL))))))))));
 if (((((u_has_init) == (1LL))))) {
 (void)(((((u_ty)))) = ((((u_lookup_sym(((((u_last_name))))))))));
-if (((((u_is_array_type(((((u_ty)))))) == (1LL))))) {
-(void)(((((u_fail(((((((int64_t)(intptr_t)"array initializer is not supported\n")))))))))));
-}
-if (((((u_ty >= 100LL)) && ((u_ty < 200LL))))) {
-(void)(((((u_fail(((((((int64_t)(intptr_t)"struct initializer is not supported\n")))))))))));
-}
 (void)(((((u_target)))) = ((((1LL)))));
 (void)(((((u_advance())))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (20LL))))) {
+(void)(((((u_itgt_reset())))));
+(void)(((((u_itgt_tok(((((u_last_name))))))))));
+if (((((u_is_array_type(((((u_ty)))))) == (1LL))))) {
+(void)(((((u_init_array(((((u_ty)))), ((((u_array_size_of(((((u_last_name)))))))))))))));
+} else if (((((u_ty >= 100LL)) && ((u_ty < 200LL))))) {
+(void)(((((u_init_value(((((u_ty))))))))));
+} else {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"scalar initializer cannot be a list\n")))))))))));
+}
+
+(void)(((((u_expect(((((25LL))))))))));
+return ((((0LL))));
+}
+if (((((u_is_array_type(((((u_ty)))))) == (1LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"array initializer must be a list\n")))))))))));
+}
 (void)(((((u_outtok(((((u_last_name))))))))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)" = ")))))))))));
 (void)(((((u_emit_expr())))));

@@ -88,6 +88,8 @@ state en_var_n: int[64];
 state en_pos: int[64];
 state en_count: int;
 state last_lvalue: int;
+state itgt: int[8192];
+state itgt_len: int;
 
 
 # Token kinds:
@@ -1946,17 +1948,185 @@ fungsi emit_while() -> int {
     outs("}\n");
     kembali 0;
 }
+
+fungsi itgt_reset() -> int {
+    itgt_len = 0;
+    kembali 0;
+}
+
+fungsi itgt_char(c: int) -> int {
+    jika (itgt_len >= 8192) {
+        fail("initializer target too large\n");
+    }
+    itgt[itgt_len] = c;
+    itgt_len = itgt_len + 1;
+    kembali 0;
+}
+
+fungsi itgt_text(s: teks) -> int {
+    state k: int;
+    state c: int;
+    k = 0;
+    selama (1) {
+        c = byte_teks(s, k);
+        jika (c == 0) {
+            kembali 0;
+        }
+        itgt_char(c);
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi itgt_raw(idx: int) -> int {
+    state k: int;
+    k = 0;
+    selama (k < tlen[idx]) {
+        itgt_char(txt[toff[idx] + k]);
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi itgt_tok(idx: int) -> int {
+    itgt_char(117);
+    itgt_char(95);
+    itgt_raw(idx);
+    kembali 0;
+}
+
+fungsi itgt_num(value: int) -> int {
+    state d: int[32];
+    state cnt: int;
+    cnt = 0;
+    jika (value == 0) {
+        itgt_char(48);
+        kembali 0;
+    }
+    selama (value > 0) {
+        d[cnt] = 48 + (value % 10);
+        cnt = cnt + 1;
+        value = value / 10;
+    }
+    selama (cnt > 0) {
+        cnt = cnt - 1;
+        itgt_char(d[cnt]);
+    }
+    kembali 0;
+}
+
+fungsi itgt_emit() -> int {
+    state k: int;
+    k = 0;
+    selama (k < itgt_len) {
+        outc(itgt[k]);
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi init_value(ty: int) -> int {
+    state sid: int;
+    state fields: int;
+    state k: int;
+    state saved: int;
+    state fslot: int;
+    state more: int;
+    jika (tkind[tpos] == 20) {
+        jika (ty >= 100 && ty < 200) {
+            sid = ty - 100;
+            fields = st_field_n[sid];
+            expect(20);
+            k = 0;
+            more = 1;
+            jika (tkind[tpos] == 21) {
+                more = 0;
+            }
+            selama (more == 1) {
+                jika (k >= fields) {
+                    fail("too many initializers for struct\n");
+                }
+                saved = itgt_len;
+                itgt_text(".alir_f_");
+                itgt_raw(st_field_tok[sid * 32 + k]);
+                fslot = sid * 32 + k;
+                init_value(st_field_ty[fslot]);
+                itgt_len = saved;
+                k = k + 1;
+                jika (tkind[tpos] == 24) {
+                    advance();
+                    jika (tkind[tpos] == 21) {
+                        more = 0;
+                    }
+                } selain {
+                    more = 0;
+                }
+            }
+            expect(21);
+        } selain {
+            fail("scalar initializer cannot be a list\n");
+        }
+    } selain {
+        itgt_emit();
+        outs(" = ");
+        emit_expr();
+        jika (last_type != ty) {
+            fail("initializer type mismatch\n");
+        }
+        outs(";\n");
+    }
+    kembali 0;
+}
+
+fungsi init_array(ty: int, size: int) -> int {
+    state k: int;
+    state saved: int;
+    state elem: int;
+    state more: int;
+    elem = array_element_type(ty);
+    expect(20);
+    k = 0;
+    more = 1;
+    jika (tkind[tpos] == 21) {
+        more = 0;
+    }
+    selama (more == 1) {
+        jika (k >= size) {
+            fail("too many initializers for array\n");
+        }
+        saved = itgt_len;
+        itgt_text("[");
+        itgt_num(k);
+        itgt_text("]");
+        init_value(elem);
+        itgt_len = saved;
+        k = k + 1;
+        jika (tkind[tpos] == 24) {
+            advance();
+            jika (tkind[tpos] == 21) {
+                more = 0;
+            }
+        } selain {
+            more = 0;
+        }
+    }
+    expect(21);
+    kembali 0;
+}
+
 fungsi emit_state_decl(top: int) -> int {
     state name_idx: int;
     state size_val: int;
     state ty: int;
     state base_ty: int;
+    state has_list: int;
     advance();
     name_idx = tpos;
     expect(3);
     expect(26);
     ty = parse_type();
     base_ty = ty;
+    size_val = 0;
     jika (tkind[tpos] == 22) {
         jika (base_ty == 1) {
             ty = 3;
@@ -1979,6 +2149,10 @@ fungsi emit_state_decl(top: int) -> int {
         }
         expect(23);
     }
+    has_list = 0;
+    jika (tkind[tpos] == 27 && tkind[tpos + 1] == 20) {
+        has_list = 1;
+    }
     jika (top == 0) {
         bind_sym(name_idx, ty);
         emit_c_type(ty);
@@ -1988,7 +2162,7 @@ fungsi emit_state_decl(top: int) -> int {
             outs("[");
             outn(size_val);
             outs("]");
-            jika (ty != 3) {
+            jika (ty != 3 || has_list == 1) {
                 outs(" = {0}");
             }
         } selain jika (ty >= 100 && ty < 200) {
@@ -2001,13 +2175,23 @@ fungsi emit_state_decl(top: int) -> int {
             last_name = name_idx;
             kembali 1;
         }
-        jika (is_array_type(ty) == 1) {
-            fail("array initializer is not supported\n");
-        }
-        jika (ty >= 100 && ty < 200) {
-            fail("struct initializer is not supported\n");
-        }
         advance();
+        jika (has_list == 1) {
+            itgt_reset();
+            itgt_tok(name_idx);
+            jika (is_array_type(ty) == 1) {
+                init_array(ty, size_val);
+            } selain jika (ty >= 100 && ty < 200) {
+                init_value(ty);
+            } selain {
+                fail("scalar initializer cannot be a list\n");
+            }
+            expect(25);
+            kembali 0;
+        }
+        jika (is_array_type(ty) == 1) {
+            fail("array initializer must be a list\n");
+        }
         outtok(name_idx);
         outs(" = ");
         emit_expr();
@@ -2021,6 +2205,7 @@ fungsi emit_state_decl(top: int) -> int {
     expect(25);
     kembali 0;
 }
+
 fungsi emit_top_state() -> int {
     state has_init: int;
     state ty: int;
@@ -2028,14 +2213,24 @@ fungsi emit_top_state() -> int {
     has_init = emit_state_decl(1);
     jika (has_init == 1) {
         ty = lookup_sym(last_name);
-        jika (is_array_type(ty) == 1) {
-            fail("array initializer is not supported\n");
-        }
-        jika (ty >= 100 && ty < 200) {
-            fail("struct initializer is not supported\n");
-        }
         target = 1;
         advance();
+        jika (tkind[tpos] == 20) {
+            itgt_reset();
+            itgt_tok(last_name);
+            jika (is_array_type(ty) == 1) {
+                init_array(ty, array_size_of(last_name));
+            } selain jika (ty >= 100 && ty < 200) {
+                init_value(ty);
+            } selain {
+                fail("scalar initializer cannot be a list\n");
+            }
+            expect(25);
+            kembali 0;
+        }
+        jika (is_array_type(ty) == 1) {
+            fail("array initializer must be a list\n");
+        }
         outtok(last_name);
         outs(" = ");
         emit_expr();
@@ -2047,6 +2242,7 @@ fungsi emit_top_state() -> int {
     }
     kembali 0;
 }
+
 fungsi parse_signature(mode: int) -> int {
     state name_idx: int;
     state p_idx: int;

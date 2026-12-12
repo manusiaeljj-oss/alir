@@ -12,7 +12,7 @@ self-hosting Alir compiler.
 - `compiler.c` — the checked-in bootstrap C produced by `compiler.alir` itself.
   A standalone build needs only this file plus GCC: no `stage0.c`, no Node.js.
 - `examples/` — v0.1 pipeline examples (valid + invalid).
-- `examples/v02/` — the v0.2 test corpus (15 programs with expected output).
+- `examples/v02/` — the v0.2 test corpus (16 programs with expected output).
 
 ## Alir v0.2 (native input)
 
@@ -64,7 +64,18 @@ q = p;
 
 A struct is a fixed C value type; whole-struct assignment and calls copy the
 struct value. Struct parameters, return values, and nested struct fields are
-supported. Struct initializers and array fields are rejected in v0.2.
+supported. Aggregate initializers work in `state` declarations:
+
+```
+state p: Titik = {3, 4};
+state a: int[4] = {1, 2};          /* a[2] and a[3] are zero */
+state k: Kotak = {{1, 2}, {3, 4}};
+state ps: Titik[2] = {{10, 20}, {30}};
+```
+
+Initializers are positional, may be shorter than the type, and support nested
+lists for struct fields. Array fields are still rejected in v0.2; only
+one-dimensional `int[]` and `struct[]` arrays can be initialized.
 
 Enums are C-style named variants and are declared before use:
 
@@ -118,7 +129,7 @@ division/modulo by zero, `INT64_MIN`, and valid arithmetic.
 and rejects mixed types, wrong arity, wrong argument/return types,
 array-as-value, invalid indexing, unknown names, duplicate declarations,
 recursive/forward structs, invalid array element types, and unsupported
-struct/enum forms in both compilers.
+struct/enum forms, and invalid aggregate initializers in both compilers.
 `test-standalone.sh` copies only `compiler.alir`, `compiler.c`, and the
 examples into a temp tree, builds with GCC, verifies the compiler reproduces
 its own bootstrap C byte-for-byte, then runs the v0.1/v0.2/M4/arithmetic
@@ -158,8 +169,7 @@ checks with no `stage0.c` or JavaScript present.
 - M8: structs. `struktur Nama { field: int|teks|bool; }` declares a value type;
   struct variables are global or local, fields are read/written with `p.field`,
   and whole-struct assignment copies all fields. Structs must be declared
-  before use; struct initializers, array fields, and structs in
-  conditions/arithmetic are rejected.
+  before use; array fields and structs in conditions/arithmetic are rejected.
 - M10: struct functions. Struct values may be passed to and returned from
   functions by value; parameter mutation does not change the caller's value.
   Struct return types are emitted in C prototypes and definitions, and field
@@ -171,9 +181,14 @@ checks with no `stage0.c` or JavaScript present.
   (locals are zero-initialized); `ps[i].field` reads and writes, nested field
   chains work, `ps[i] = q` / `q = ps[i]` copy whole elements, and `ps[0]` may
   be passed to a struct parameter. Bounds checks and constant-index rejection
-  apply as for `int[]`. Arrays of `bool`/`teks`/`enum`, array fields, array
-  initializers, and `int`-only builtins (`tulis_arr`, `baca_file`) on struct
-  arrays are rejected.
+  apply as for `int[]`. Arrays of `bool`/`teks`/`enum`, array fields, and
+  `int`-only builtins (`tulis_arr`, `baca_file`) on struct arrays are rejected.
+- M13: aggregate initializers. `state p: Titik = {3, 4};`,
+  `state a: int[4] = {1, 2};`, and `state ps: Titik[2] = {{10, 20}, {30}};`
+  initialize positionally, zero-fill missing elements, and support nested
+  lists for struct fields. Initializer lists are only valid in `state`
+  declarations; array initializers must be lists; excess elements and scalar
+  lists are rejected.
 - M9: enums. `enum Nama { Varian1, Varian2 }` declares a value type with
   zero-based variants; variables are global or local, variants are used as bare
   names, and enums may be function parameters/returns. Enums must be declared
@@ -203,10 +218,11 @@ checks with no `stage0.c` or JavaScript present.
 - Text equality uses the `teks_eq(a, b)` builtin; `==` on `teks` is still
   rejected.
 - Structs are flat by value: fields may be `int`, `teks`, `bool`, or an
-  earlier struct type; arrays of structs are supported, while recursive structs and array fields are rejected.
-  There are no struct initializers yet. Struct copies include the `teks`
+  earlier struct type; arrays of structs are supported, while recursive structs
+  and array fields are rejected. Aggregate initializers for structs and
+  one-dimensional arrays are supported. Struct copies include the `teks`
   pointer, not the string contents.
 - Enums are flat C-style variants: no explicit discriminant values, pattern
   matching, payloads, or enum fields in structs yet.
-- No generics, modules, or heap strings yet; arrays hold `int` only and are not
-  first-class values.
+- No generics, modules, or heap strings yet; arrays hold `int` or struct values
+  and are not first-class values.

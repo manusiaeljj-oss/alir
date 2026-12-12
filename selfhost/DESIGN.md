@@ -134,8 +134,12 @@ struktur Titik {
   `ps[i].x` (termasuk rantai field nested), dapat dibaca/ditulis, disalin
   dengan `ps[i] = q` atau `q = ps[i]`, dan diteruskan ke fungsi sebagai nilai
   struct (`jumlah(ps[0])`). Variabel lokal diinisialisasi nol (`{0}`); array
-  of struct global sudah nol secara default. Array `bool`, `teks`, dan `enum`,
-  array field, serta initializer array tetap ditolak.
+  of struct global sudah nol secara default. Array `bool`, `teks`, dan `enum`
+  serta array field tetap ditolak.
+- Initializer agregat didukung pada deklarasi `state`: struct dan array satu
+  dimensi (`int[N]`, `Titik[N]`) memakai list posisional, boleh lebih pendek
+  atau kosong (sisanya nol), dan boleh nested untuk field struct. Initializer
+  array harus berupa list; list untuk skalar dan jumlah elemen berlebih ditolak.
 - Variabel struct boleh global atau lokal: `state p: Titik;`. Variabel lokal
   diinisialisasi nol (`{0}` di C); variabel global sudah nol secara default.
 - Akses field: `p.x` untuk baca dan `p.x = nilai` untuk tulis; rantai seperti
@@ -147,8 +151,8 @@ struktur Titik {
 - Parameter dan nilai balik struct didukung dan disalin by value (termasuk
   nilai pointer `teks`, bukan isi string). Mutasi parameter tidak mengubah
   argumen pemanggil.
-- Literal/initializer struct dan initializer array belum didukung; field
-  assignment pada hasil fungsi sementara ditolak.
+- Initializer agregat struct dan array satu dimensi didukung secara posisional;
+  field assignment pada hasil fungsi sementara ditolak.
 
 ### 4.2b Enum
 
@@ -404,6 +408,7 @@ target yang wajar untuk sementara.
 | M10 (selesai) | parameter dan nilai balik `struktur` by value, copy semantics, signature C bertipe struct, penolakan assignment field pada nilai sementara; kedua compiler konsisten dan self-host tetap byte-identik |
 | M11 (selesai) | field struct bertipe struct sebelumnya, akses rantai `k.awal.x`, assignment/copy inner struct, penolakan struct rekursif dan forward reference; kedua compiler konsisten dan self-host tetap byte-identik |
 | M12 (selesai) | array of struct `Titik[N]` global/lokal, akses/tulis `ps[i].field` dan field nested, copy elemen `ps[i] = q` / `q = ps[i]`, argumen struct, zero-init lokal, batas runtime; penolakan array `bool`/`teks`/`enum`, array field, initializer array, dan builtin array `int`; kedua compiler konsisten dan self-host tetap byte-identik |
+| M13 (selesai) | initializer agregat posisional pada `state` untuk struct, `int[N]`, dan `Titik[N]`; nested list, zero-fill, ekspresi struct sejenis, penolakan list skalar/array skalar/elemen berlebih/tipe salah; kedua compiler konsisten dan self-host tetap byte-identik |
 
 ---
 
@@ -421,7 +426,7 @@ target yang wajar untuk sementara.
   Di-commit agar build standalone tidak memerlukan `stage0.c` atau JS.
 - `examples/program.flow` + `examples/program.expected` — input/keluaran uji v0.1.
 - `examples/bad.flow` — input invalid untuk uji penolakan.
-- `examples/v02/*.flow` + `*.expected` — korpus uji v0.2 (8 program): state,
+- `examples/v02/*.flow` + `*.expected` — korpus uji v0.2 (16 program): state,
   if/else-if/else, while, fungsi/recursion, array, teks, logika, byte.
 - `build.sh`, `test.sh` — build dan uji pipeline v0.1.
 - `test-v02.sh` — uji korpus v0.2: kompilasi dengan `alir-compiler` dan `stage0`,

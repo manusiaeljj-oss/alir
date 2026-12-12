@@ -581,14 +581,14 @@ fungsi ambil() -> Warna {
 cetak(ambil().x);
 EOF
 
-check_reject struct-initializer <<'EOF'
+check_reject struct-initializer-scalar <<'EOF'
 struktur Titik {
     x: int;
 }
 state p: Titik = 1;
 EOF
 
-check_reject struct-local-initializer <<'EOF'
+check_reject struct-local-initializer-scalar <<'EOF'
 struktur Titik {
     x: int;
 }
@@ -788,6 +788,98 @@ struktur Titik {
     x: int;
 }
 state ps: Titik[2] = 1;
+EOF
+
+check_accept struct-initializers $'7\n3\n5\n5\n50\n30\n21' <<'EOF'
+struktur Titik {
+    x: int;
+    y: int;
+}
+struktur Kotak {
+    awal: Titik;
+    akhir: Titik;
+}
+state p: Titik = {3, 4};
+cetak(p.x + p.y);
+state a: int[4] = {1, 2};
+cetak(a[0] + a[1] + a[2] + a[3]);
+state q: Titik = {5};
+cetak(q.x + q.y);
+state k: Kotak = {{1, 2}, {3, 4}};
+cetak(k.awal.x + k.akhir.y);
+state ps: Titik[3] = {{10, 20}, {30}};
+cetak(ps[0].y + ps[1].x + ps[2].x);
+state gs: Titik = ps[0];
+cetak(gs.x + gs.y);
+fungsi lokal() -> int {
+    state ls: int[3] = {7, 8};
+    state lp: Titik = {1, 2};
+    state lps: Titik[2] = {{3, 4}};
+    kembali ls[0] + ls[1] + ls[2] + lp.x + lp.y + lps[0].x + lps[1].x;
+}
+cetak(lokal());
+EOF
+
+check_accept struct-initializer-expression "1" <<'EOF'
+struktur Titik {
+    x: int;
+    y: int;
+}
+state a: Titik = {1, 2};
+state b: Titik = a;
+cetak(b.x);
+EOF
+
+check_accept initializer-local "15" <<'EOF'
+struktur Titik {
+    x: int;
+    y: int;
+}
+fungsi f() -> int {
+    state a: int[3] = {1, 2};
+    state p: Titik = {3, 4};
+    state ps: Titik[2] = {{5}};
+    kembali a[0] + a[1] + a[2] + p.x + p.y + ps[0].x + ps[1].x;
+}
+cetak(f());
+EOF
+
+check_reject int-array-initializer-scalar <<'EOF'
+state a: int[3] = 1;
+EOF
+
+check_reject int-array-initializer-excess <<'EOF'
+state a: int[3] = {1, 2, 3, 4};
+EOF
+
+check_reject struct-initializer-excess <<'EOF'
+struktur Titik {
+    x: int;
+}
+state p: Titik = {1, 2};
+EOF
+
+check_reject struct-initializer-field-type <<'EOF'
+struktur Titik {
+    x: int;
+    y: int;
+}
+state p: Titik = {1, "x"};
+EOF
+
+check_reject scalar-initializer-list <<'EOF'
+state x: int = {1};
+EOF
+
+check_reject struct-array-initializer-element <<'EOF'
+struktur Titik {
+    x: int;
+}
+state ps: Titik[2] = {1, 2};
+EOF
+
+check_reject int-array-initializer-nested <<'EOF'
+state a: int[2] = {{1}, {2}};
 EOF
 
 check_reject struct-array-bytes <<'EOF'

@@ -18,12 +18,14 @@ sendiri. Build standalone hanya membutuhkan GCC.
 
 - M12 selesai: array of struct `Titik[N]`, akses `ps[i].field`, copy elemen,
   dan argumen struct.
+- M13 selesai: initializer agregat posisional untuk `struktur`, `int[N]`, dan
+  `Titik[N]`, termasuk nested list dan zero-fill; kedua compiler konsisten.
 - Field `struktur` boleh bertipe struct lain (`k.awal.x`), termasuk assignment
   dan copy seluruh inner struct.
 - Parameter dan nilai balik `struktur` didukung dan disalin by value.
 - `enum` C-style dengan varian bernomor nol, parameter/return enum, dan
   equality enum sejenis.
-- Korpus v0.2 saat ini 15 program; suite tipe 220 cek; self-host fixpoint
+- Korpus v0.2 saat ini 16 program; suite tipe 240 cek; self-host fixpoint
   byte-identik.
 - Target masih C/GCC. Belum ada backend native, modules, generics, atau heap.
 
@@ -127,7 +129,8 @@ k.awal = t;
 
 Struct harus dideklarasikan sebelum dipakai. Field boleh `int`, `teks`, `bool`,
 atau struct lain yang sudah dideklarasikan. Struct rekursif, forward reference,
-initializer struct, dan array field ditolak. Array of struct didukung:
+dan array field ditolak. Struct dan array satu dimensi mendukung initializer
+agregat posisional dengan zero-fill. Array of struct didukung:
 
 ```alir
 state ps: Titik[3];
@@ -178,10 +181,10 @@ Suite lengkap dijalankan dari `selfhost/`:
 
 ```bash
 ./test.sh            # v0.1 + fixpoint compiler.c byte-identik
-./test-v02.sh        # 15 program v0.2, stage0 vs alir-compiler vs expected
+./test-v02.sh        # 16 program v0.2, stage0 vs alir-compiler vs expected
 ./test-arith.sh      # overflow, bagi/modulo nol, INT64_MIN
 ./test-m4.sh         # batas array, byte_teks, tulis_arr, baca_file
-./test-types.sh      # 220 cek tipe, arity, struct/enum/nested array
+./test-types.sh      # 240 cek tipe, arity, struct/enum/nested array/initializer
 ./test-standalone.sh # tree tanpa stage0.c/JS: fixpoint + korpus penuh
 ```
 
@@ -202,7 +205,7 @@ compiler v0.2.
 | `selfhost/stage0.c` | bootstrap C untuk membangun compiler v0.2 |
 | `selfhost/compiler.alir` | compiler v0.2 yang ditulis dalam Alir |
 | `selfhost/compiler.c` | artefak bootstrap mandiri, dihasilkan compiler sendiri |
-| `selfhost/examples/v02/` | 15 program uji v0.2 + expected |
+| `selfhost/examples/v02/` | 16 program uji v0.2 + expected |
 | `selfhost/DESIGN.md` | desain tipe, codegen, dan milestone |
 | `selfhost/README.md` | detail compiler, tes, dan batasan |
 
@@ -212,8 +215,7 @@ compiler v0.2.
 - `stage0.c` hanya jalur development/regenerasi, bukan syarat build normal.
 - Array hanya `int[N]` dan `Struct[N]`; belum ada slice atau array
   multidimensi.
-- Belum ada initializer struct, pattern matching, payload enum, atau enum field
-  di struct.
+- Belum ada pattern matching, payload enum, atau enum field di struct.
 - Belum ada modules/imports, generics, trait, closure, heap string, atau
   standard library.
 - Pemeriksaan indeks array dan overflow aritmetika dilakukan saat runtime;

@@ -378,7 +378,8 @@ typedef struct Expr Expr;
 typedef struct Stmt Stmt;
 
 typedef enum {
-    E_INT, E_STR, E_BOOL, E_VAR, E_ENUM, E_INDEX, E_FIELD, E_BIN, E_UN, E_CALL
+    E_INT, E_STR, E_BOOL, E_VAR, E_ENUM, E_INDEX, E_FIELD, E_BIN, E_UN, E_CALL,
+    E_INIT
 } ExprKind;
 enum {
     TY_INT = 1, TY_TEKS = 2, TY_ARRAY = 3, TY_BOOL = 4,
@@ -583,6 +584,32 @@ static Expr *make_binary(int op, Expr *left, Expr *right) {
 }
 
 static Expr *parse_expr(Parser *parser);
+
+static Expr *parse_initializer(Parser *parser) {
+    if (match(parser, T_LBRACE)) {
+        ExprList items;
+        items.items = NULL;
+        items.count = 0;
+        items.cap = 0;
+        if (!check(parser, T_RBRACE)) {
+            while (1) {
+                expr_list_push(&items, parse_initializer(parser));
+                if (!match(parser, T_COMMA)) {
+                    break;
+                }
+                if (check(parser, T_RBRACE)) {
+                    break;
+                }
+            }
+        }
+        expect(parser, T_RBRACE, "}");
+        Expr *expression = new_expr(E_INIT);
+        expression->args = items.items;
+        expression->argc = items.count;
+        return expression;
+    }
+    return parse_expr(parser);
+}
 
 static Expr *parse_primary(Parser *parser) {
     Token *token = peek(parser);
@@ -974,7 +1001,7 @@ static Stmt *parse_stmt(Parser *parser) {
         }
         Expr *initializer = NULL;
         if (match(parser, T_ASSIGN)) {
-            initializer = parse_expr(parser);
+            initializer = parse_initializer(parser);
         }
         expect(parser, T_SEMI, ";");
         Stmt *statement = new_stmt(S_STATE);
@@ -1362,6 +1389,9 @@ static Type check_call(Checker *checker, Expr *call) {
 
 static Type check_expr(Checker *checker, Expr *expression) {
     Binding *binding;
+    if (expression->kind == E_INIT) {
+        die("initializer list is not allowed here");
+    }
     if (expression->kind == E_INT) {
         return TY_INT;
     }
@@ -1470,6 +1500,46 @@ static int lvalue_expr(Checker *checker, Expr *expression) {
     return 0;
 }
 
+static void check_initializer(Checker *checker, Expr *expression, Type type,
+                              int is_array, int64_t size, const char *what) {
+    if (is_array) {
+        if (expression->kind != E_INIT) {
+            die("array initializer must be a list");
+        }
+        if (expression->argc > size) {
+            die("too many initializers for array");
+        }
+        for (int i = 0; i < expression->argc; i++) {
+            check_initializer(checker, expression->args[i], type, 0, 0,
+                              "array element");
+        }
+        return;
+    }
+    if (is_struct_type(type)) {
+        StructDef *definition = struct_by_type(type);
+        if (expression->kind == E_INIT) {
+            if (definition == NULL) {
+                die("unknown struct type");
+            }
+            if (expression->argc > definition->field_count) {
+                die("too many initializers for struct");
+            }
+            for (int i = 0; i < expression->argc; i++) {
+                check_initializer(checker, expression->args[i],
+                                  definition->field_types[i], 0, 0,
+                                  "struct field");
+            }
+        } else {
+            checker_expect(check_expr(checker, expression), type, what);
+        }
+        return;
+    }
+    if (expression->kind == E_INIT) {
+        die("scalar initializer cannot be a list");
+    }
+    checker_expect(check_expr(checker, expression), type, what);
+}
+
 static void check_stmt(Checker *checker, Stmt *statement) {
     Binding *binding;
     switch (statement->kind) {
@@ -1479,14 +1549,9 @@ static void check_stmt(Checker *checker, Stmt *statement) {
                          statement->is_array);
         }
         if (statement->expr != NULL) {
-            if (statement->is_array) {
-                die("array '%s' cannot have an initializer", statement->name);
-            }
-            if (is_struct_type(statement->var_type)) {
-                die("struct '%s' cannot have an initializer", statement->name);
-            }
-            checker_expect(check_expr(checker, statement->expr),
-                           statement->var_type, "state initializer");
+            check_initializer(checker, statement->expr, statement->var_type,
+                              statement->is_array, statement->array_size,
+                              "state initializer");
         }
         break;
     case S_ASSIGN:
@@ -2020,6 +2085,9 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
     case E_CALL:
         emit_call(buffer, expression, codegen);
         break;
+    case E_INIT:
+        die("internal error: initializer list in expression");
+        break;
     }
 }
 
@@ -2027,6 +2095,47 @@ static void emit_indent(Buf *buffer, int level) {
     for (int i = 0; i < level; i++) {
         buf_append(buffer, "    ");
     }
+}
+
+static void emit_init_value(Buf *buffer, Expr *expression, const char *target,
+                            Type type, Codegen *codegen, int level);
+
+static void emit_init_list(Buf *buffer, Expr *expression, const char *target,
+                           Type element_type, Codegen *codegen, int level) {
+    for (int i = 0; i < expression->argc; i++) {
+        Buf item;
+        buf_init(&item);
+        buf_append(&item, target);
+        buf_printf(&item, "[%d]", i);
+        emit_init_value(buffer, expression->args[i], item.data, element_type,
+                        codegen, level);
+        free(item.data);
+    }
+}
+
+static void emit_init_value(Buf *buffer, Expr *expression, const char *target,
+                            Type type, Codegen *codegen, int level) {
+    if (is_struct_type(type)) {
+        StructDef *definition = struct_by_type(type);
+        if (expression->kind == E_INIT) {
+            for (int i = 0; i < expression->argc; i++) {
+                Buf item;
+                buf_init(&item);
+                buf_append(&item, target);
+                buf_append(&item, ".alir_f_");
+                buf_append(&item, definition->field_names[i]);
+                emit_init_value(buffer, expression->args[i], item.data,
+                                definition->field_types[i], codegen, level);
+                free(item.data);
+            }
+            return;
+        }
+    }
+    emit_indent(buffer, level);
+    buf_append(buffer, target);
+    buf_append(buffer, " = ");
+    emit_expr(buffer, expression, codegen);
+    buf_append(buffer, ";\n");
 }
 
 static void emit_body(Buf *buffer, Stmt **body, int count, Codegen *codegen,
@@ -2038,11 +2147,23 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
     case S_STATE:
         if (statement->is_global) {
             if (statement->expr != NULL) {
-                emit_indent(buffer, level);
-                buf_append(buffer, statement->name);
-                buf_append(buffer, " = ");
-                emit_expr(buffer, statement->expr, codegen);
-                buf_append(buffer, ";\n");
+                if (statement->expr->kind == E_INIT) {
+                    if (statement->is_array) {
+                        emit_init_list(buffer, statement->expr,
+                                       statement->name, statement->var_type,
+                                       codegen, level);
+                    } else {
+                        emit_init_value(buffer, statement->expr,
+                                        statement->name, statement->var_type,
+                                        codegen, level);
+                    }
+                } else {
+                    emit_indent(buffer, level);
+                    buf_append(buffer, statement->name);
+                    buf_append(buffer, " = ");
+                    emit_expr(buffer, statement->expr, codegen);
+                    buf_append(buffer, ";\n");
+                }
             }
         } else {
             emit_indent(buffer, level);
@@ -2051,7 +2172,8 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
             buf_append(buffer, statement->name);
             if (statement->is_array) {
                 buf_printf(buffer, "[%lld]", (long long)statement->array_size);
-                if (is_struct_type(statement->var_type)) {
+                if (is_struct_type(statement->var_type) ||
+                    statement->expr != NULL) {
                     buf_append(buffer, " = {0}");
                 }
             } else if (is_struct_type(statement->var_type)) {
@@ -2059,11 +2181,23 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
             }
             buf_append(buffer, ";\n");
             if (statement->expr != NULL) {
-                emit_indent(buffer, level);
-                buf_append(buffer, statement->name);
-                buf_append(buffer, " = ");
-                emit_expr(buffer, statement->expr, codegen);
-                buf_append(buffer, ";\n");
+                if (statement->expr->kind == E_INIT) {
+                    if (statement->is_array) {
+                        emit_init_list(buffer, statement->expr,
+                                       statement->name, statement->var_type,
+                                       codegen, level);
+                    } else {
+                        emit_init_value(buffer, statement->expr,
+                                        statement->name, statement->var_type,
+                                        codegen, level);
+                    }
+                } else {
+                    emit_indent(buffer, level);
+                    buf_append(buffer, statement->name);
+                    buf_append(buffer, " = ");
+                    emit_expr(buffer, statement->expr, codegen);
+                    buf_append(buffer, ";\n");
+                }
             }
         }
         break;
