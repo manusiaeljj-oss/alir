@@ -175,6 +175,40 @@ jika (teks_eq(a, c)) {
 }
 EOF
 
+check_accept text-equality-operator $'1\n2\n3\n4' <<'EOF'
+state a: teks = "sama";
+state b: teks = "sama";
+state c: teks = "beda";
+jika (a == b) {
+    cetak(1);
+} selain {
+    cetak(0);
+}
+jika (a != b) {
+    cetak(9);
+} selain {
+    cetak(2);
+}
+jika (a == c) {
+    cetak(8);
+} selain {
+    cetak(3);
+}
+jika (a != c) {
+    cetak(4);
+} selain {
+    cetak(7);
+}
+EOF
+
+check_reject text-equality-mismatch <<'EOF'
+state a: teks = "sama";
+state n: int = 1;
+jika (a == n) {
+    cetak(1);
+}
+EOF
+
 check_accept forward-global "7" <<'EOF'
 fungsi f() -> int {
     kembali x;
@@ -427,14 +461,6 @@ EOF
 
 check_reject compare-bool <<'EOF'
 jika (1 < benar) {
-    cetak(1);
-}
-EOF
-
-check_reject text-equality <<'EOF'
-state a: teks = "x";
-state b: teks = "x";
-jika (a == b) {
     cetak(1);
 }
 EOF

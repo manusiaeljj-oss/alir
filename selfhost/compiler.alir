@@ -1792,12 +1792,48 @@ fungsi emit_rel() -> int {
 fungsi emit_eq() -> int {
     state had: int;
     state cur: int;
+    state lbase: int;
+    state llen: int;
+    state neg: int;
     had = 0;
-    outc(40);
+    neg = 0;
+    cap_push();
     emit_rel();
+    cap_pop();
+    lbase = cap_last_base;
+    llen = cap_last_len;
+    cur = last_type;
+    jika (cur == 2 && (tkind[tpos] == 13 || tkind[tpos] == 14)) {
+        jika (tkind[tpos] == 13) {
+            advance();
+            outs("alir_teks_eq((const char *)(intptr_t)(");
+        } selain {
+            advance();
+            neg = 1;
+            outs("!(alir_teks_eq((const char *)(intptr_t)(");
+        }
+        cap_emit(lbase, llen);
+        outs("), (const char *)(intptr_t)(");
+        emit_rel();
+        jika (last_type != 2) {
+            fail("equality operands must match\n");
+        }
+        jika (tkind[tpos] == 13 || tkind[tpos] == 14) {
+            fail("equality operands must match\n");
+        }
+        jika (neg == 1) {
+            outs(")))");
+        } selain {
+            outs("))");
+        }
+        last_type = 4;
+        last_lvalue = 0;
+        kembali 0;
+    }
+    outc(40);
+    cap_emit(lbase, llen);
     selama (tkind[tpos] == 13 || tkind[tpos] == 14) {
         jika (had == 0) {
-            cur = last_type;
             jika (cur != 1 && cur != 4 && cur < 200) {
                 fail("equality expects int, bool, or enum\n");
             }

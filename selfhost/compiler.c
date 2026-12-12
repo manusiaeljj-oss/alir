@@ -2173,12 +2173,48 @@ return ((((0LL))));
 int64_t u_emit_eq(void) {
 int64_t u_had;
 int64_t u_cur;
+int64_t u_lbase;
+int64_t u_llen;
+int64_t u_neg;
 (void)(((((u_had)))) = ((((0LL)))));
-(void)(((((u_outc(((((40LL))))))))));
+(void)(((((u_neg)))) = ((((0LL)))));
+(void)(((((u_cap_push())))));
 (void)(((((u_emit_rel())))));
+(void)(((((u_cap_pop())))));
+(void)(((((u_lbase)))) = ((((u_cap_last_base)))));
+(void)(((((u_llen)))) = ((((u_cap_last_len)))));
+(void)(((((u_cur)))) = ((((u_last_type)))));
+if (((((u_cur) == (2LL)) && (((((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (13LL))) || (((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (14LL)))))))))) {
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (13LL))))) {
+(void)(((((u_advance())))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"alir_teks_eq((const char *)(intptr_t)(")))))))))));
+} else {
+(void)(((((u_advance())))));
+(void)(((((u_neg)))) = ((((1LL)))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"!(alir_teks_eq((const char *)(intptr_t)(")))))))))));
+}
+(void)(((((u_cap_emit(((((u_lbase)))), ((((u_llen))))))))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"), (const char *)(intptr_t)(")))))))))));
+(void)(((((u_emit_rel())))));
+if (((((u_last_type) != (2LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"equality operands must match\n")))))))))));
+}
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (13LL))) || (((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (14LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"equality operands must match\n")))))))))));
+}
+if (((((u_neg) == (1LL))))) {
+(void)(((((u_outs(((((((int64_t)(intptr_t)")))")))))))))));
+} else {
+(void)(((((u_outs(((((((int64_t)(intptr_t)"))")))))))))));
+}
+(void)(((((u_last_type)))) = ((((4LL)))));
+(void)(((((u_last_lvalue)))) = ((((0LL)))));
+return ((((0LL))));
+}
+(void)(((((u_outc(((((40LL))))))))));
+(void)(((((u_cap_emit(((((u_lbase)))), ((((u_llen))))))))));
 while (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (13LL))) || (((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (14LL))))) {
 if (((((u_had) == (0LL))))) {
-(void)(((((u_cur)))) = ((((u_last_type)))));
 if (((((u_cur) != (1LL)) && ((u_cur) != (4LL)) && ((u_cur < 200LL))))) {
 (void)(((((u_fail(((((((int64_t)(intptr_t)"equality expects int, bool, or enum\n")))))))))));
 }

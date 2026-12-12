@@ -416,6 +416,7 @@ static int is_struct_type(Type type) {
 
 struct Expr {
     ExprKind kind;
+    Type type;
     int64_t ival;
     char *text;
     int op;
@@ -1389,7 +1390,7 @@ static Type check_call(Checker *checker, Expr *call) {
     return function->ret_type;
 }
 
-static Type check_expr(Checker *checker, Expr *expression) {
+static Type check_expr_impl(Checker *checker, Expr *expression) {
     Binding *binding;
     if (expression->kind == E_INIT) {
         die("initializer list is not allowed here");
@@ -1466,9 +1467,14 @@ static Type check_expr(Checker *checker, Expr *expression) {
     if (expression->op == T_EQ || expression->op == T_NE) {
         Type left = check_expr(checker, expression->a);
         Type right = check_expr(checker, expression->b);
-        if ((left != TY_INT && left != TY_BOOL && left < TY_ENUM) ||
-            left != right) {
-            die("equality needs matching int, bool, or enum operands");
+        if (left != right) {
+            die("equality needs matching operands");
+        }
+        if (left == TY_TEKS) {
+            return TY_BOOL;
+        }
+        if (left != TY_INT && left != TY_BOOL && left < TY_ENUM) {
+            die("equality needs int, bool, or enum operands");
         }
         return TY_BOOL;
     }
@@ -1484,6 +1490,12 @@ static Type check_expr(Checker *checker, Expr *expression) {
     checker_expect(check_expr(checker, expression->b), TY_INT,
                    "binary operator");
     return TY_INT;
+}
+
+static Type check_expr(Checker *checker, Expr *expression) {
+    Type type = check_expr_impl(checker, expression);
+    expression->type = type;
+    return type;
 }
 
 static int lvalue_expr(Checker *checker, Expr *expression) {
@@ -2064,6 +2076,20 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
                        muldiv_code(expression->op));
             emit_expr(buffer, expression->b, codegen);
             buf_char(buffer, ')');
+        } else if ((expression->op == T_EQ || expression->op == T_NE) &&
+                   expression->a->type == TY_TEKS) {
+            if (expression->op == T_NE) {
+                buf_append(buffer, "!(");
+            }
+            buf_append(buffer,
+                       "alir_teks_eq((const char *)(intptr_t)(");
+            emit_expr(buffer, expression->a, codegen);
+            buf_append(buffer, "), (const char *)(intptr_t)(");
+            emit_expr(buffer, expression->b, codegen);
+            buf_append(buffer, "))");
+            if (expression->op == T_NE) {
+                buf_char(buffer, ')');
+            }
         } else {
             buf_char(buffer, '(');
             emit_expr(buffer, expression->a, codegen);
