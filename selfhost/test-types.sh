@@ -209,6 +209,11 @@ jika (a == n) {
 }
 EOF
 
+check_accept v02-integer-first "3" <<'EOF'
+1 + 2;
+cetak(3);
+EOF
+
 check_accept forward-global "7" <<'EOF'
 fungsi f() -> int {
     kembali x;

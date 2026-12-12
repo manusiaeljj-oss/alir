@@ -340,13 +340,19 @@ fungsi is_pipeline() -> int {
     selama (k < src_len && (src[k] == 32 || src[k] == 9 || src[k] == 10 || src[k] == 13)) {
         k = k + 1;
     }
-    jika (k >= src_len) {
+    jika (k < src_len && src[k] == 45) {
+        k = k + 1;
+    }
+    jika (k >= src_len || !is_digit(src[k])) {
         kembali 0;
     }
-    jika (is_digit(src[k])) {
-        kembali 1;
+    selama (k < src_len && is_digit(src[k])) {
+        k = k + 1;
     }
-    jika (src[k] == 45 && k + 1 < src_len && is_digit(src[k + 1])) {
+    selama (k < src_len && (src[k] == 32 || src[k] == 9 || src[k] == 10 || src[k] == 13)) {
+        k = k + 1;
+    }
+    jika (k + 1 < src_len && src[k] == 45 && src[k + 1] == 62) {
         kembali 1;
     }
     kembali 0;
