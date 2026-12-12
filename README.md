@@ -27,7 +27,7 @@ sendiri. Build standalone hanya membutuhkan GCC.
 - Parameter dan nilai balik `struktur` didukung dan disalin by value.
 - `enum` C-style dengan varian bernomor nol, parameter/return enum, dan
   equality enum sejenis.
-- Korpus v0.2 saat ini 17 program; suite tipe 244 cek; self-host fixpoint
+- Korpus v0.2 saat ini 17 program; suite tipe 246 cek; self-host fixpoint
   byte-identik.
 - Target masih C/GCC. Belum ada backend native, modules, generics, atau heap.
 
@@ -161,7 +161,7 @@ jika (w == Hijau) {
 
 Varian ditulis sebagai nama bare (`Hijau`, bukan `Warna.Hijau`) dan bernomor
 nol. Enum boleh menjadi parameter/return; equality hanya dengan enum yang sama.
-Enum ditolak di aritmetika, kondisi, indeks, `cetak`, array, dan field struct.
+Enum ditolak di aritmetika, kondisi, indeks, `cetak`, dan array; field struct bertipe enum didukung.
 
 ### Builtin
 
@@ -186,7 +186,7 @@ Suite lengkap dijalankan dari `selfhost/`:
 ./test-v02.sh        # 17 program v0.2, stage0 vs alir-compiler vs expected
 ./test-arith.sh      # overflow, bagi/modulo nol, INT64_MIN
 ./test-m4.sh         # batas array, byte_teks, tulis_arr, baca_file
-./test-types.sh      # 244 cek tipe, arity, struct/enum/nested array/initializer
+./test-types.sh      # 246 cek tipe, arity, struct/enum/nested array/initializer
 ./test-standalone.sh # tree tanpa stage0.c/JS: fixpoint + korpus penuh
 ```
 

@@ -198,7 +198,7 @@ checks with no `stage0.c` or JavaScript present.
   zero-based variants; variables are global or local, variants are used as bare
   names, and enums may be function parameters/returns. Enums must be declared
   before use; variants are unique across all enums. Equality requires the same
-  enum type; arithmetic, conditions, `cetak`, arrays, struct fields, and
+  enum type; arithmetic, conditions, `cetak`, arrays, and
   mixing with `int` are rejected.
 - M6: static type system. `int` and `teks` are distinct; `teks[N]` is
   rejected; builtin and user-function arity/type are checked; assignment,

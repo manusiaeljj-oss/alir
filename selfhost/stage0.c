@@ -479,6 +479,7 @@ typedef struct {
     int count;
     int position;
     int expr_depth;
+    int init_depth;
     FuncList funcs;
 } Parser;
 
@@ -586,7 +587,11 @@ static Expr *make_binary(int op, Expr *left, Expr *right) {
 static Expr *parse_expr(Parser *parser);
 
 static Expr *parse_initializer(Parser *parser) {
+    if (parser->init_depth >= 256) {
+        die("line %d: initializer too deeply nested", peek(parser)->line);
+    }
     if (match(parser, T_LBRACE)) {
+        parser->init_depth++;
         ExprList items;
         items.items = NULL;
         items.count = 0;
@@ -603,6 +608,7 @@ static Expr *parse_initializer(Parser *parser) {
             }
         }
         expect(parser, T_RBRACE, "}");
+        parser->init_depth--;
         Expr *expression = new_expr(E_INIT);
         expression->args = items.items;
         expression->argc = items.count;
@@ -2453,6 +2459,7 @@ int main(int argc, char **argv) {
     parser.count = token_count;
     parser.position = 0;
     parser.expr_depth = 0;
+    parser.init_depth = 0;
     parser.funcs.items = NULL;
     parser.funcs.count = 0;
     parser.funcs.cap = 0;

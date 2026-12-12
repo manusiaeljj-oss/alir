@@ -115,6 +115,36 @@ for compiler in $compilers; do
     fi
 done
 
+deepinit="$tmp/nested-initializer.flow"
+{
+    printf 'state x: int = '
+    awk 'BEGIN { for (i = 0; i < 200000; i++) printf "{"; printf "1"; for (i = 0; i < 200000; i++) printf "}"; printf ";\n" }'
+} > "$deepinit"
+for compiler in $compilers; do
+    count=$((count + 1))
+    tag="$(printf '%s' "$compiler" | tr '/' '-')"
+    set +e
+    run_compiler "$compiler" "$deepinit" "$tmp/deepinit.$tag.c" "$tmp/deepinit.$tag.err"
+    actual=$?
+    set -e
+    if [ "$actual" -eq 0 ]; then
+        echo "FAIL nested-initializer/$compiler: accepted"
+        failures=$((failures + 1))
+    elif [ "$actual" -gt 128 ]; then
+        echo "FAIL nested-initializer/$compiler: crashed (exit $actual)"
+        failures=$((failures + 1))
+    elif [ ! -s "$tmp/deepinit.$tag.err" ]; then
+        echo "FAIL nested-initializer/$compiler: no diagnostic"
+        failures=$((failures + 1))
+    elif [ "$compiler" = stage0 ] && ! grep -qi "deeply nested" "$tmp/deepinit.$tag.err"; then
+        echo "FAIL nested-initializer/$compiler: expected depth-limit error"
+        cat "$tmp/deepinit.$tag.err"
+        failures=$((failures + 1))
+    else
+        echo "PASS nested-initializer/$compiler"
+    fi
+done
+
 check_accept text-literal $'Alir\n4' <<'EOF'
 state s: teks = "Alir";
 cetak_teks(s);
