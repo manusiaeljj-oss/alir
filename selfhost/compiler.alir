@@ -1131,6 +1131,20 @@ fungsi cc_primary(p: int) -> int {
         neg = 1;
         p = p + 1;
     }
+    jika (tkind[p] == 18) {
+        p = cc_expr(p + 1);
+        jika (cc_ok == 0) {
+            kembali p;
+        }
+        jika (tkind[p] != 19) {
+            cc_ok = 0;
+            kembali p;
+        }
+        jika (neg == 1) {
+            cc_val = 0 - cc_val;
+        }
+        kembali p + 1;
+    }
     jika (tkind[p] != 1) {
         cc_ok = 0;
         kembali p;
@@ -1147,22 +1161,16 @@ fungsi cc_primary(p: int) -> int {
     kembali p + 1;
 }
 
-fungsi check_static_index(name_idx: int, size: int) -> int {
-    state value: int;
-    state p: int;
+fungsi cc_expr(p: int) -> int {
     state op: int;
     state sign: int;
     state sum: int;
     state term: int;
     state rhs: int;
     state done: int;
-    jika (size < 0) {
-        kembali 0;
-    }
-    cc_ok = 1;
-    p = cc_primary(tpos);
+    p = cc_primary(p);
     jika (cc_ok == 0) {
-        kembali 0;
+        kembali p;
     }
     term = cc_val;
     sum = 0;
@@ -1173,41 +1181,45 @@ fungsi check_static_index(name_idx: int, size: int) -> int {
         jika (op == 6) {
             p = cc_primary(p + 1);
             jika (cc_ok == 0) {
-                kembali 0;
+                kembali p;
             }
             rhs = cc_val;
             term = term * rhs;
             jika (term < 0 - 1000000000 || term > 1000000000) {
-                kembali 0;
+                cc_ok = 0;
+                kembali p;
             }
         } selain jika (op == 7) {
             p = cc_primary(p + 1);
             jika (cc_ok == 0) {
-                kembali 0;
+                kembali p;
             }
             rhs = cc_val;
             jika (rhs == 0) {
-                kembali 0;
+                cc_ok = 0;
+                kembali p;
             }
             term = term / rhs;
             jika (term < 0 - 1000000000 || term > 1000000000) {
-                kembali 0;
+                cc_ok = 0;
+                kembali p;
             }
         } selain jika (op == 8) {
             p = cc_primary(p + 1);
             jika (cc_ok == 0) {
-                kembali 0;
+                kembali p;
             }
             rhs = cc_val;
             jika (rhs == 0) {
-                kembali 0;
+                cc_ok = 0;
+                kembali p;
             }
             term = term % rhs;
         } selain jika (op == 4) {
             sum = sum + sign * term;
             p = cc_primary(p + 1);
             jika (cc_ok == 0) {
-                kembali 0;
+                kembali p;
             }
             term = cc_val;
             sign = 1;
@@ -1215,7 +1227,7 @@ fungsi check_static_index(name_idx: int, size: int) -> int {
             sum = sum + sign * term;
             p = cc_primary(p + 1);
             jika (cc_ok == 0) {
-                kembali 0;
+                kembali p;
             }
             term = cc_val;
             sign = 0 - 1;
@@ -1223,12 +1235,24 @@ fungsi check_static_index(name_idx: int, size: int) -> int {
             done = 1;
         }
     }
-    sum = sum + sign * term;
+    cc_val = sum + sign * term;
+    kembali p;
+}
+
+fungsi check_static_index(name_idx: int, size: int) -> int {
+    state p: int;
+    jika (size < 0) {
+        kembali 0;
+    }
+    cc_ok = 1;
+    p = cc_expr(tpos);
+    jika (cc_ok == 0) {
+        kembali 0;
+    }
     jika (tkind[p] != 23) {
         kembali 0;
     }
-    value = sum;
-    jika (value < 0 || value >= size) {
+    jika (cc_val < 0 || cc_val >= size) {
         fail("constant array index out of range\n");
     }
     kembali 0;

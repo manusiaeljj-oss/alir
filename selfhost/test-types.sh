@@ -357,6 +357,17 @@ state s: teks = "hi";
 cetak(b[s]);
 EOF
 
+check_reject const-index-paren-out-of-range <<'EOF'
+state buf: int[4];
+cetak(buf[(2 + 3)]);
+EOF
+
+check_accept const-index-paren-in-range 7 <<'EOF'
+state buf: int[4];
+buf[(2 + 1)] = 7;
+cetak(buf[(1 + 2)]);
+EOF
+
 check_accept bool-logic $'1\n2\n3' <<'EOF'
 state b: bool = benar;
 jika (b) {

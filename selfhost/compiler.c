@@ -185,6 +185,7 @@ int64_t u_need_array(int64_t u_what);
 int64_t u_need_bool(int64_t u_what);
 int64_t u_need_cond(int64_t u_what);
 int64_t u_cc_primary(int64_t u_p);
+int64_t u_cc_expr(int64_t u_p);
 int64_t u_check_static_index(int64_t u_name_idx, int64_t u_size);
 int64_t u_advance(void);
 int64_t u_expect(int64_t u_kind);
@@ -1483,6 +1484,20 @@ if (((((u_tkind[alir_idx((int64_t)(((((u_p))))), (int64_t)(sizeof(u_tkind)/sizeo
 (void)(((((u_neg)))) = ((((1LL)))));
 (void)(((((u_p)))) = ((((alir_addsub(u_p, (int64_t)0, 1LL))))));
 }
+if (((((u_tkind[alir_idx((int64_t)(((((u_p))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (18LL))))) {
+(void)(((((u_p)))) = ((((u_cc_expr(((((alir_addsub(u_p, (int64_t)0, 1LL)))))))))));
+if (((((u_cc_ok) == (0LL))))) {
+return ((((u_p))));
+}
+if (((((u_tkind[alir_idx((int64_t)(((((u_p))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (19LL))))) {
+(void)(((((u_cc_ok)))) = ((((0LL)))));
+return ((((u_p))));
+}
+if (((((u_neg) == (1LL))))) {
+(void)(((((u_cc_val)))) = ((((alir_addsub(0LL, (int64_t)1, u_cc_val))))));
+}
+return ((((alir_addsub(u_p, (int64_t)0, 1LL)))));
+}
 if (((((u_tkind[alir_idx((int64_t)(((((u_p))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (1LL))))) {
 (void)(((((u_cc_ok)))) = ((((0LL)))));
 return ((((u_p))));
@@ -1500,24 +1515,17 @@ return ((((alir_addsub(u_p, (int64_t)0, 1LL)))));
     return 0;
 }
 
-int64_t u_check_static_index(int64_t u_name_idx, int64_t u_size) {
-    (void)u_name_idx;
-    (void)u_size;
-int64_t u_value;
-int64_t u_p;
+int64_t u_cc_expr(int64_t u_p) {
+    (void)u_p;
 int64_t u_op;
 int64_t u_sign;
 int64_t u_sum;
 int64_t u_term;
 int64_t u_rhs;
 int64_t u_done;
-if (((((u_size < 0LL))))) {
-return ((((0LL))));
-}
-(void)(((((u_cc_ok)))) = ((((1LL)))));
-(void)(((((u_p)))) = ((((u_cc_primary(((((u_tpos))))))))));
+(void)(((((u_p)))) = ((((u_cc_primary(((((u_p))))))))));
 if (((((u_cc_ok) == (0LL))))) {
-return ((((0LL))));
+return ((((u_p))));
 }
 (void)(((((u_term)))) = ((((u_cc_val)))));
 (void)(((((u_sum)))) = ((((0LL)))));
@@ -1528,41 +1536,45 @@ while (((((u_done) == (0LL))))) {
 if (((((u_op) == (6LL))))) {
 (void)(((((u_p)))) = ((((u_cc_primary(((((alir_addsub(u_p, (int64_t)0, 1LL)))))))))));
 if (((((u_cc_ok) == (0LL))))) {
-return ((((0LL))));
+return ((((u_p))));
 }
 (void)(((((u_rhs)))) = ((((u_cc_val)))));
 (void)(((((u_term)))) = ((((alir_muldivmod(u_term, (int64_t)0, u_rhs))))));
 if (((((u_term < alir_addsub(0LL, (int64_t)1, 1000000000LL)))) || (((u_term > 1000000000LL))))) {
-return ((((0LL))));
+(void)(((((u_cc_ok)))) = ((((0LL)))));
+return ((((u_p))));
 }
 } else if (((((u_op) == (7LL))))) {
 (void)(((((u_p)))) = ((((u_cc_primary(((((alir_addsub(u_p, (int64_t)0, 1LL)))))))))));
 if (((((u_cc_ok) == (0LL))))) {
-return ((((0LL))));
+return ((((u_p))));
 }
 (void)(((((u_rhs)))) = ((((u_cc_val)))));
 if (((((u_rhs) == (0LL))))) {
-return ((((0LL))));
+(void)(((((u_cc_ok)))) = ((((0LL)))));
+return ((((u_p))));
 }
 (void)(((((u_term)))) = ((((alir_muldivmod(u_term, (int64_t)1, u_rhs))))));
 if (((((u_term < alir_addsub(0LL, (int64_t)1, 1000000000LL)))) || (((u_term > 1000000000LL))))) {
-return ((((0LL))));
+(void)(((((u_cc_ok)))) = ((((0LL)))));
+return ((((u_p))));
 }
 } else if (((((u_op) == (8LL))))) {
 (void)(((((u_p)))) = ((((u_cc_primary(((((alir_addsub(u_p, (int64_t)0, 1LL)))))))))));
 if (((((u_cc_ok) == (0LL))))) {
-return ((((0LL))));
+return ((((u_p))));
 }
 (void)(((((u_rhs)))) = ((((u_cc_val)))));
 if (((((u_rhs) == (0LL))))) {
-return ((((0LL))));
+(void)(((((u_cc_ok)))) = ((((0LL)))));
+return ((((u_p))));
 }
 (void)(((((u_term)))) = ((((alir_muldivmod(u_term, (int64_t)2, u_rhs))))));
 } else if (((((u_op) == (4LL))))) {
 (void)(((((u_sum)))) = ((((alir_addsub(u_sum, (int64_t)0, alir_muldivmod(u_sign, (int64_t)0, u_term)))))));
 (void)(((((u_p)))) = ((((u_cc_primary(((((alir_addsub(u_p, (int64_t)0, 1LL)))))))))));
 if (((((u_cc_ok) == (0LL))))) {
-return ((((0LL))));
+return ((((u_p))));
 }
 (void)(((((u_term)))) = ((((u_cc_val)))));
 (void)(((((u_sign)))) = ((((1LL)))));
@@ -1570,7 +1582,7 @@ return ((((0LL))));
 (void)(((((u_sum)))) = ((((alir_addsub(u_sum, (int64_t)0, alir_muldivmod(u_sign, (int64_t)0, u_term)))))));
 (void)(((((u_p)))) = ((((u_cc_primary(((((alir_addsub(u_p, (int64_t)0, 1LL)))))))))));
 if (((((u_cc_ok) == (0LL))))) {
-return ((((0LL))));
+return ((((u_p))));
 }
 (void)(((((u_term)))) = ((((u_cc_val)))));
 (void)(((((u_sign)))) = ((((alir_addsub(0LL, (int64_t)1, 1LL))))));
@@ -1582,12 +1594,27 @@ return ((((0LL))));
 
 
 }
-(void)(((((u_sum)))) = ((((alir_addsub(u_sum, (int64_t)0, alir_muldivmod(u_sign, (int64_t)0, u_term)))))));
+(void)(((((u_cc_val)))) = ((((alir_addsub(u_sum, (int64_t)0, alir_muldivmod(u_sign, (int64_t)0, u_term)))))));
+return ((((u_p))));
+    return 0;
+}
+
+int64_t u_check_static_index(int64_t u_name_idx, int64_t u_size) {
+    (void)u_name_idx;
+    (void)u_size;
+int64_t u_p;
+if (((((u_size < 0LL))))) {
+return ((((0LL))));
+}
+(void)(((((u_cc_ok)))) = ((((1LL)))));
+(void)(((((u_p)))) = ((((u_cc_expr(((((u_tpos))))))))));
+if (((((u_cc_ok) == (0LL))))) {
+return ((((0LL))));
+}
 if (((((u_tkind[alir_idx((int64_t)(((((u_p))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (23LL))))) {
 return ((((0LL))));
 }
-(void)(((((u_value)))) = ((((u_sum)))));
-if (((((u_value < 0LL))) || (((u_value >= u_size))))) {
+if (((((u_cc_val < 0LL))) || (((u_cc_val >= u_size))))) {
 (void)(((((u_fail(((((((int64_t)(intptr_t)"constant array index out of range\n")))))))))));
 }
 return ((((0LL))));
