@@ -12,7 +12,7 @@ self-hosting Alir compiler.
 - `compiler.c` — the checked-in bootstrap C produced by `compiler.alir` itself.
   A standalone build needs only this file plus GCC: no `stage0.c`, no Node.js.
 - `examples/` — v0.1 pipeline examples (valid + invalid).
-- `examples/v02/` — the v0.2 test corpus (16 programs with expected output).
+- `examples/v02/` — the v0.2 test corpus (17 programs with expected output).
 
 ## Alir v0.2 (native input)
 
@@ -94,8 +94,9 @@ jika (w == Hijau) {
 Variants are bare names (`Merah`, not `Warna.Merah`) and are numbered from
 zero, so an uninitialized enum variable equals its first variant. Enum
 parameters and return values are supported; equality requires the same enum
-type. Enums are rejected in arithmetic, conditions, indexing, `cetak`, arrays,
-and struct fields, and cannot be mixed with `int`.
+type. Enums are rejected in arithmetic, conditions, indexing, `cetak`, and
+arrays, and cannot be mixed with `int`. Enum fields inside structs are
+supported.
 
 ## v0.1 pipeline (legacy input)
 
@@ -189,6 +190,10 @@ checks with no `stage0.c` or JavaScript present.
   lists for struct fields. Initializer lists are only valid in `state`
   declarations; array initializers must be lists; excess elements and scalar
   lists are rejected.
+- M14: enum fields. A struct may contain a field of an earlier enum type
+  (`w: Warna;`); the field supports initialization, assignment, equality,
+  whole-struct copy, and `k.w` access. Enums are still rejected in arithmetic,
+  conditions, indexing, `cetak`, and arrays.
 - M9: enums. `enum Nama { Varian1, Varian2 }` declares a value type with
   zero-based variants; variables are global or local, variants are used as bare
   names, and enums may be function parameters/returns. Enums must be declared
@@ -217,12 +222,12 @@ checks with no `stage0.c` or JavaScript present.
   not yet the only condition type.
 - Text equality uses the `teks_eq(a, b)` builtin; `==` on `teks` is still
   rejected.
-- Structs are flat by value: fields may be `int`, `teks`, `bool`, or an
-  earlier struct type; arrays of structs are supported, while recursive structs
-  and array fields are rejected. Aggregate initializers for structs and
-  one-dimensional arrays are supported. Struct copies include the `teks`
-  pointer, not the string contents.
+- Structs are flat by value: fields may be `int`, `teks`, `bool`, an earlier
+  enum, or an earlier struct type; arrays of structs are supported, while
+  recursive structs and array fields are rejected. Aggregate initializers for
+  structs and one-dimensional arrays are supported. Struct copies include the
+  `teks` pointer, not the string contents.
 - Enums are flat C-style variants: no explicit discriminant values, pattern
-  matching, payloads, or enum fields in structs yet.
+  matching, or payloads yet; enum fields in structs are supported.
 - No generics, modules, or heap strings yet; arrays hold `int` or struct values
   and are not first-class values.

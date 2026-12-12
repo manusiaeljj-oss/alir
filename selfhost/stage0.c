@@ -911,10 +911,6 @@ static void parse_struct_decl(Parser *parser) {
         }
         expect(parser, T_COLON, ":");
         Type field_type = parse_type(parser, "struct field");
-        if (field_type >= TY_ENUM) {
-            die("line %d: struct fields must be int, teks, bool, or struktur",
-                field->line);
-        }
         if (definition->field_count >= MAX_FIELDS) {
             die("line %d: too many fields in struct", field->line);
         }

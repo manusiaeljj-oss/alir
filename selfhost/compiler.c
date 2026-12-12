@@ -2868,9 +2868,6 @@ if (((((u_st_field_n[alir_idx((int64_t)(((((u_st_count))))), (int64_t)(sizeof(u_
 }
 (void)(((((u_expect(((((26LL))))))))));
 (void)(((((u_ty)))) = ((((u_parse_type())))));
-if (((((u_ty >= 200LL))))) {
-(void)(((((u_fail(((((((int64_t)(intptr_t)"struct fields must be int, teks, bool, or struktur\n")))))))))));
-}
 if (((((u_ty >= 100LL)) && ((alir_addsub(u_ty, (int64_t)1, 100LL)) == (u_st_count))))) {
 (void)(((((u_fail(((((((int64_t)(intptr_t)"recursive struct field is not supported\n")))))))))));
 }

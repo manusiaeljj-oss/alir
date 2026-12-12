@@ -2447,9 +2447,6 @@ fungsi scan_structs() -> int {
                 }
                 expect(26);
                 ty = parse_type();
-                jika (ty >= 200) {
-                    fail("struct fields must be int, teks, bool, or struktur\n");
-                }
                 jika (ty >= 100 && ty - 100 == st_count) {
                     fail("recursive struct field is not supported\n");
                 }

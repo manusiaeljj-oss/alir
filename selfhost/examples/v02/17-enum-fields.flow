@@ -1,0 +1,18 @@
+enum Warna {
+    Merah,
+    Biru
+}
+struktur Kotak {
+    w: Warna;
+    n: int;
+}
+state k: Kotak = {Biru, 3};
+jika (k.w == Biru) {
+    cetak(1);
+}
+k.w = Merah;
+jika (k.w == Merah) {
+    cetak(2);
+}
+state q: Kotak = k;
+cetak(q.n);

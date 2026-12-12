@@ -127,9 +127,9 @@ struktur Titik {
 
 - `struktur` hanya boleh di top-level dan harus dideklarasikan sebelum dipakai
   (fungsi/global yang menyebut tipe ini harus berada setelah definisinya).
-- Field boleh `int`, `teks`, `bool`, atau struct lain yang sudah dideklarasikan
-  sebelumnya (nested by value). Struct rekursif, forward reference, dan array
-  field ditolak di v0.2.
+- Field boleh `int`, `teks`, `bool`, enum yang sudah dideklarasikan, atau struct
+  lain yang sudah dideklarasikan sebelumnya (nested by value). Struct rekursif,
+  forward reference, dan array field ditolak di v0.2.
 - Array of struct didukung: `state ps: Titik[3];`. Elemen diakses dengan
   `ps[i].x` (termasuk rantai field nested), dapat dibaca/ditulis, disalin
   dengan `ps[i] = q` atau `q = ps[i]`, dan diteruskan ke fungsi sebagai nilai
@@ -176,8 +176,8 @@ enum Warna {
 - `==`/`!=` hanya boleh antara dua nilai enum bertipe sama dan menghasilkan
   `bool`.
 - Enum ditolak di aritmetika, kondisi, indeks array, `cetak` dan builtin
-  integer/teks, array enum, field struct bertipe enum, serta campuran dengan
-  `int`.
+  integer/teks, array enum, serta campuran dengan `int`. Field struct bertipe
+  enum didukung.
 - Tidak ada nilai diskriminan eksplisit, pattern matching, atau payload di
   v0.2.
 
@@ -409,6 +409,7 @@ target yang wajar untuk sementara.
 | M11 (selesai) | field struct bertipe struct sebelumnya, akses rantai `k.awal.x`, assignment/copy inner struct, penolakan struct rekursif dan forward reference; kedua compiler konsisten dan self-host tetap byte-identik |
 | M12 (selesai) | array of struct `Titik[N]` global/lokal, akses/tulis `ps[i].field` dan field nested, copy elemen `ps[i] = q` / `q = ps[i]`, argumen struct, zero-init lokal, batas runtime; penolakan array `bool`/`teks`/`enum`, array field, initializer array, dan builtin array `int`; kedua compiler konsisten dan self-host tetap byte-identik |
 | M13 (selesai) | initializer agregat posisional pada `state` untuk struct, `int[N]`, dan `Titik[N]`; nested list, zero-fill, ekspresi struct sejenis, penolakan list skalar/array skalar/elemen berlebih/tipe salah; kedua compiler konsisten dan self-host tetap byte-identik |
+| M14 (selesai) | field struct bertipe enum, mendukung initializer, assignment, equality, copy struct, dan akses `k.w`; penolakan assignment `int` ke field enum dan `cetak` enum; kedua compiler konsisten dan self-host tetap byte-identik |
 
 ---
 
@@ -426,7 +427,7 @@ target yang wajar untuk sementara.
   Di-commit agar build standalone tidak memerlukan `stage0.c` atau JS.
 - `examples/program.flow` + `examples/program.expected` — input/keluaran uji v0.1.
 - `examples/bad.flow` — input invalid untuk uji penolakan.
-- `examples/v02/*.flow` + `*.expected` — korpus uji v0.2 (16 program): state,
+- `examples/v02/*.flow` + `*.expected` — korpus uji v0.2 (17 program): state,
   if/else-if/else, while, fungsi/recursion, array, teks, logika, byte.
 - `build.sh`, `test.sh` — build dan uji pipeline v0.1.
 - `test-v02.sh` — uji korpus v0.2: kompilasi dengan `alir-compiler` dan `stage0`,

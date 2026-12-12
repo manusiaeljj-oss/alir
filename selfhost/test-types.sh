@@ -1096,13 +1096,47 @@ enum Warna {
 }
 EOF
 
-check_reject enum-struct-field <<'EOF'
+check_accept enum-struct-field $'1\n2\n3' <<'EOF'
+enum Warna {
+    Merah,
+    Biru
+}
+struktur Kotak {
+    w: Warna;
+    n: int;
+}
+state k: Kotak = {Biru, 3};
+jika (k.w == Biru) {
+    cetak(1);
+}
+k.w = Merah;
+jika (k.w == Merah) {
+    cetak(2);
+}
+state q: Kotak = k;
+cetak(q.n);
+EOF
+
+check_reject enum-field-assign-int <<'EOF'
 enum Warna {
     Merah
 }
 struktur Kotak {
     w: Warna;
 }
+state k: Kotak;
+k.w = 1;
+EOF
+
+check_reject enum-field-cetak <<'EOF'
+enum Warna {
+    Merah
+}
+struktur Kotak {
+    w: Warna;
+}
+state k: Kotak;
+cetak(k.w);
 EOF
 
 check_reject enum-different-equality <<'EOF'
