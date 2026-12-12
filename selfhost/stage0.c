@@ -92,6 +92,7 @@ typedef struct {
     int64_t ival;
     char *text;
     int line;
+    int is_min_literal;
 } Token;
 
 typedef struct {
@@ -150,8 +151,9 @@ static char *lex_identifier(Lexer *lexer) {
     return name;
 }
 
-static int64_t lex_number(Lexer *lexer) {
+static int64_t lex_number(Lexer *lexer, int *is_min_literal) {
     uint64_t value = 0;
+    size_t start = lexer->position;
     while (lexer->position < lexer->length &&
            is_digit(lexer->source[lexer->position])) {
         unsigned digit = (unsigned)(lexer->source[lexer->position] - '0');
@@ -160,6 +162,15 @@ static int64_t lex_number(Lexer *lexer) {
         }
         value = value * 10 + digit;
         lexer->position += 1;
+    }
+    size_t length = lexer->position - start;
+    *is_min_literal = 0;
+    if (length == 19) {
+        static const char min_literal[] = "9223372036854775808";
+        if (strncmp(lexer->source + start, min_literal, length) == 0) {
+            *is_min_literal = 1;
+            return INT64_MIN;
+        }
     }
     if (value > (uint64_t)INT64_MAX) {
         die("line %d: integer literal is out of range", lexer->line);
@@ -248,10 +259,11 @@ static Token *lex_all(const char *source, int *token_count) {
         token.ival = 0;
         token.text = NULL;
         token.line = lexer.line;
+        token.is_min_literal = 0;
 
         if (is_digit(character)) {
             token.kind = T_INT;
-            token.ival = lex_number(&lexer);
+            token.ival = lex_number(&lexer, &token.is_min_literal);
         } else if (is_letter(character)) {
             char *name = lex_identifier(&lexer);
             if (strcmp(name, "fungsi") == 0) token.kind = T_KW_FUNGSI;
@@ -621,6 +633,9 @@ static Expr *parse_initializer(Parser *parser) {
 static Expr *parse_primary(Parser *parser) {
     Token *token = peek(parser);
     if (token->kind == T_INT) {
+        if (token->is_min_literal) {
+            die("line %d: integer literal is out of range", token->line);
+        }
         advance(parser);
         Expr *expression = new_expr(E_INT);
         expression->ival = token->ival;
@@ -701,6 +716,14 @@ static Expr *parse_postfix(Parser *parser) {
 static Expr *parse_unary(Parser *parser) {
     if (check(parser, T_MINUS) || check(parser, T_BANG)) {
         int op = advance(parser)->kind;
+        if (op == T_MINUS && check(parser, T_INT) &&
+            peek(parser)->is_min_literal) {
+            Token *token = advance(parser);
+            Expr *expression = new_expr(E_INT);
+            expression->ival = INT64_MIN;
+            (void)token;
+            return expression;
+        }
         Expr *expression = new_expr(E_UN);
         expression->op = op;
         expression->a = parse_unary(parser);
@@ -2376,7 +2399,7 @@ static const char *BYTE_TEKS_HELPER =
     "        exit(1);\n"
     "    }\n"
     "    length = strlen(text);\n"
-    "    if (index < 0 || (uint64_t)index > (uint64_t)length) {\n"
+    "    if (index < 0 || (uint64_t)index >= (uint64_t)length) {\n"
     "        fprintf(stderr, \"alir: byte_teks out of range\\n\");\n"
     "        exit(1);\n"
     "    }\n"

@@ -188,6 +188,10 @@ check_case byte-teks-oob 1 "" "alir: byte_teks out of range" <<'EOF'
 cetak(byte_teks("A", 5));
 EOF
 
+check_case byte-teks-equal-length-oob 1 "" "alir: byte_teks out of range" <<'EOF'
+cetak(byte_teks("A", 1));
+EOF
+
 check_case tulis-arr-oob 1 "" "alir: tulis_arr out of range" <<'EOF'
 state buf: int[4];
 tulis_arr(buf, 2, 4);

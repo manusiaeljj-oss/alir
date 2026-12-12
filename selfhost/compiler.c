@@ -19,7 +19,7 @@ static inline int64_t alir_byte_teks(const char *text, int64_t index) {
         exit(1);
     }
     length = strlen(text);
-    if (index < 0 || (uint64_t)index > (uint64_t)length) {
+    if (index < 0 || (uint64_t)index >= (uint64_t)length) {
         fprintf(stderr, "alir: byte_teks out of range\n");
         exit(1);
     }
@@ -233,6 +233,7 @@ int64_t u_tval[262144LL];
 int64_t u_toff[262144LL];
 int64_t u_tlen[262144LL];
 int64_t u_tline[262144LL];
+int64_t u_tmin[262144LL];
 int64_t u_line;
 int64_t u_tcount;
 int64_t u_tpos;
@@ -320,11 +321,8 @@ int64_t u_emit_text(int64_t u_s) {
 int64_t u_n;
 int64_t u_c;
 (void)(((((u_n)))) = ((((0LL)))));
-while (((((1LL))))) {
+while (((((u_n < (int64_t)strlen((const char *)(intptr_t)(((((u_s))))))))))) {
 (void)(((((u_c)))) = ((((alir_byte_teks((const char *)(intptr_t)(((((u_s))))), (int64_t)(((((u_n)))))))))));
-if (((((u_c) == (0LL))))) {
-return ((((0LL))));
-}
 (void)(((((u_emit_char(((((u_c))))))))));
 (void)(((((u_n)))) = ((((alir_addsub(u_n, (int64_t)0, 1LL))))));
 }
@@ -398,12 +396,8 @@ int64_t u_match_word(int64_t u_word) {
 int64_t u_n;
 int64_t u_c;
 (void)(((((u_n)))) = ((((0LL)))));
-while (((((1LL))))) {
+while (((((u_n < (int64_t)strlen((const char *)(intptr_t)(((((u_word))))))))))) {
 (void)(((((u_c)))) = ((((alir_byte_teks((const char *)(intptr_t)(((((u_word))))), (int64_t)(((((u_n)))))))))));
-if (((((u_c) == (0LL))))) {
-(void)(((((u_pos)))) = ((((alir_addsub(u_pos, (int64_t)0, u_n))))));
-return ((((1LL))));
-}
 if (((((alir_addsub(u_pos, (int64_t)0, u_n) >= u_src_len))))) {
 return ((((0LL))));
 }
@@ -412,6 +406,8 @@ return ((((0LL))));
 }
 (void)(((((u_n)))) = ((((alir_addsub(u_n, (int64_t)0, 1LL))))));
 }
+(void)(((((u_pos)))) = ((((alir_addsub(u_pos, (int64_t)0, u_n))))));
+return ((((1LL))));
 return ((((0LL))));
     return 0;
 }
@@ -631,6 +627,7 @@ int64_t u_push_tok(int64_t u_kind, int64_t u_value, int64_t u_off, int64_t u_len
 (void)(((((u_toff[alir_idx((int64_t)(((((u_tcount))))), (int64_t)(sizeof(u_toff)/sizeof(u_toff[0])))])))) = ((((u_off)))));
 (void)(((((u_tlen[alir_idx((int64_t)(((((u_tcount))))), (int64_t)(sizeof(u_tlen)/sizeof(u_tlen[0])))])))) = ((((u_length)))));
 (void)(((((u_tline[alir_idx((int64_t)(((((u_tcount))))), (int64_t)(sizeof(u_tline)/sizeof(u_tline[0])))])))) = ((((u_line)))));
+(void)(((((u_tmin[alir_idx((int64_t)(((((u_tcount))))), (int64_t)(sizeof(u_tmin)/sizeof(u_tmin[0])))])))) = ((((0LL)))));
 (void)(((((u_tcount)))) = ((((alir_addsub(u_tcount, (int64_t)0, 1LL))))));
 return ((((0LL))));
     return 0;
@@ -643,24 +640,17 @@ int64_t u_text_eq(int64_t u_off, int64_t u_length, int64_t u_literal) {
 int64_t u_k;
 int64_t u_c;
 (void)(((((u_k)))) = ((((0LL)))));
-while (((((1LL))))) {
+if (((((u_length) != ((int64_t)strlen((const char *)(intptr_t)(((((u_literal))))))))))) {
+return ((((0LL))));
+}
+while (((((u_k < u_length))))) {
 (void)(((((u_c)))) = ((((alir_byte_teks((const char *)(intptr_t)(((((u_literal))))), (int64_t)(((((u_k)))))))))));
-if (((((u_c) == (0LL))))) {
-if (((((u_k) == (u_length))))) {
-return ((((1LL))));
-} else {
-return ((((0LL))));
-}
-}
-if (((((u_k >= u_length))))) {
-return ((((0LL))));
-}
 if (((((u_txt[alir_idx((int64_t)(((((alir_addsub(u_off, (int64_t)0, u_k)))))), (int64_t)(sizeof(u_txt)/sizeof(u_txt[0])))]) != (u_c))))) {
 return ((((0LL))));
 }
 (void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
 }
-return ((((0LL))));
+return ((((1LL))));
     return 0;
 }
 
@@ -763,6 +753,9 @@ int64_t u_lex_all(void) {
 int64_t u_c;
 int64_t u_off;
 int64_t u_val;
+int64_t u_k;
+int64_t u_len;
+int64_t u_exact;
 (void)(((((u_tcount)))) = ((((0LL)))));
 (void)(((((u_tpos)))) = ((((0LL)))));
 (void)(((((u_text_len)))) = ((((0LL)))));
@@ -780,12 +773,55 @@ while (((((u_spos < u_src_len)) && ((u_src[alir_idx((int64_t)(((((u_spos))))), (
 (void)(((((u_spos)))) = ((((alir_addsub(u_spos, (int64_t)0, 1LL))))));
 }
 } else if (((((u_is_digit(((((u_c)))))))))) {
-(void)(((((u_val)))) = ((((0LL)))));
+(void)(((((u_off)))) = ((((u_spos)))));
 while (((((u_spos < u_src_len)) && ((u_is_digit(((((u_src[alir_idx((int64_t)(((((u_spos))))), (int64_t)(sizeof(u_src)/sizeof(u_src[0])))])))))))))) {
-(void)(((((u_val)))) = ((((alir_addsub(alir_muldivmod(u_val, (int64_t)0, 10LL), (int64_t)0, (((((alir_addsub(u_src[alir_idx((int64_t)(((((u_spos))))), (int64_t)(sizeof(u_src)/sizeof(u_src[0])))], (int64_t)1, 48LL))))))))))));
 (void)(((((u_spos)))) = ((((alir_addsub(u_spos, (int64_t)0, 1LL))))));
 }
+(void)(((((u_len)))) = ((((alir_addsub(u_spos, (int64_t)1, u_off))))));
+if (((((u_len) == (19LL))))) {
+(void)(((((u_exact)))) = ((((1LL)))));
+(void)(((((u_k)))) = ((((0LL)))));
+while (((((u_k < 19LL))))) {
+if (((((u_src[alir_idx((int64_t)(((((alir_addsub(u_off, (int64_t)0, u_k)))))), (int64_t)(sizeof(u_src)/sizeof(u_src[0])))]) != (alir_byte_teks((const char *)(intptr_t)(((((((int64_t)(intptr_t)"9223372036854775808")))))), (int64_t)(((((u_k))))))))))) {
+(void)(((((u_exact)))) = ((((0LL)))));
+}
+(void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
+}
+if (((((u_exact) == (1LL))))) {
+(void)(((((u_push_tok(((((1LL)))), ((((alir_addsub(alir_addsub(0LL, (int64_t)1, 9223372036854775807LL), (int64_t)1, 1LL))))), ((((0LL)))), ((((0LL))))))))));
+(void)(((((u_tmin[alir_idx((int64_t)(((((alir_addsub(u_tcount, (int64_t)1, 1LL)))))), (int64_t)(sizeof(u_tmin)/sizeof(u_tmin[0])))])))) = ((((1LL)))));
+} else {
+(void)(((((u_k)))) = ((((0LL)))));
+while (((((u_k < 19LL))))) {
+if (((((u_src[alir_idx((int64_t)(((((alir_addsub(u_off, (int64_t)0, u_k)))))), (int64_t)(sizeof(u_src)/sizeof(u_src[0])))] > alir_byte_teks((const char *)(intptr_t)(((((((int64_t)(intptr_t)"9223372036854775807")))))), (int64_t)(((((u_k))))))))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"integer literal out of range\n")))))))))));
+} else if (((((u_src[alir_idx((int64_t)(((((alir_addsub(u_off, (int64_t)0, u_k)))))), (int64_t)(sizeof(u_src)/sizeof(u_src[0])))] < alir_byte_teks((const char *)(intptr_t)(((((((int64_t)(intptr_t)"9223372036854775807")))))), (int64_t)(((((u_k))))))))))) {
+(void)(((((u_k)))) = ((((19LL)))));
+} else {
+(void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
+}
+
+}
+(void)(((((u_val)))) = ((((0LL)))));
+(void)(((((u_k)))) = ((((u_off)))));
+while (((((u_k < alir_addsub(u_off, (int64_t)0, u_len)))))) {
+(void)(((((u_val)))) = ((((alir_addsub(alir_muldivmod(u_val, (int64_t)0, 10LL), (int64_t)0, (((((alir_addsub(u_src[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_src)/sizeof(u_src[0])))], (int64_t)1, 48LL))))))))))));
+(void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
+}
 (void)(((((u_push_tok(((((1LL)))), ((((u_val)))), ((((0LL)))), ((((0LL))))))))));
+}
+} else {
+if (((((u_len > 19LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"integer literal out of range\n")))))))))));
+}
+(void)(((((u_val)))) = ((((0LL)))));
+(void)(((((u_k)))) = ((((u_off)))));
+while (((((u_k < alir_addsub(u_off, (int64_t)0, u_len)))))) {
+(void)(((((u_val)))) = ((((alir_addsub(alir_muldivmod(u_val, (int64_t)0, 10LL), (int64_t)0, (((((alir_addsub(u_src[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_src)/sizeof(u_src[0])))], (int64_t)1, 48LL))))))))))));
+(void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
+}
+(void)(((((u_push_tok(((((1LL)))), ((((u_val)))), ((((0LL)))), ((((0LL))))))))));
+}
 } else if (((((u_is_letter(((((u_c)))))))))) {
 (void)(((((u_off)))) = ((((u_text_len)))));
 while (((((u_spos < u_src_len)) && (((((((u_is_letter(((((u_src[alir_idx((int64_t)(((((u_spos))))), (int64_t)(sizeof(u_src)/sizeof(u_src[0])))])))))))) || (((u_is_digit(((((u_src[alir_idx((int64_t)(((((u_spos))))), (int64_t)(sizeof(u_src)/sizeof(u_src[0])))]))))))))))))))) {
@@ -980,11 +1016,8 @@ int64_t u_outs(int64_t u_s) {
 int64_t u_k;
 int64_t u_c;
 (void)(((((u_k)))) = ((((0LL)))));
-while (((((1LL))))) {
+while (((((u_k < (int64_t)strlen((const char *)(intptr_t)(((((u_s))))))))))) {
 (void)(((((u_c)))) = ((((alir_byte_teks((const char *)(intptr_t)(((((u_s))))), (int64_t)(((((u_k)))))))))));
-if (((((u_c) == (0LL))))) {
-return ((((0LL))));
-}
 (void)(((((u_outc(((((u_c))))))))));
 (void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
 }
@@ -997,11 +1030,8 @@ int64_t u_oadds(int64_t u_s) {
 int64_t u_k;
 int64_t u_c;
 (void)(((((u_k)))) = ((((0LL)))));
-while (((((1LL))))) {
+while (((((u_k < (int64_t)strlen((const char *)(intptr_t)(((((u_s))))))))))) {
 (void)(((((u_c)))) = ((((alir_byte_teks((const char *)(intptr_t)(((((u_s))))), (int64_t)(((((u_k)))))))))));
-if (((((u_c) == (0LL))))) {
-return ((((0LL))));
-}
 (void)(((((u_oadd(((((u_c))))))))));
 (void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
 }
@@ -1127,24 +1157,17 @@ int64_t u_is_name(int64_t u_idx, int64_t u_literal) {
 int64_t u_k;
 int64_t u_c;
 (void)(((((u_k)))) = ((((0LL)))));
-while (((((1LL))))) {
+if ((((((int64_t)strlen((const char *)(intptr_t)(((((u_literal))))))) != (u_tlen[alir_idx((int64_t)(((((u_idx))))), (int64_t)(sizeof(u_tlen)/sizeof(u_tlen[0])))]))))) {
+return ((((0LL))));
+}
+while (((((u_k < u_tlen[alir_idx((int64_t)(((((u_idx))))), (int64_t)(sizeof(u_tlen)/sizeof(u_tlen[0])))]))))) {
 (void)(((((u_c)))) = ((((alir_byte_teks((const char *)(intptr_t)(((((u_literal))))), (int64_t)(((((u_k)))))))))));
-if (((((u_c) == (0LL))))) {
-if (((((u_k) == (u_tlen[alir_idx((int64_t)(((((u_idx))))), (int64_t)(sizeof(u_tlen)/sizeof(u_tlen[0])))]))))) {
-return ((((1LL))));
-} else {
-return ((((0LL))));
-}
-}
-if (((((u_k >= u_tlen[alir_idx((int64_t)(((((u_idx))))), (int64_t)(sizeof(u_tlen)/sizeof(u_tlen[0])))]))))) {
-return ((((0LL))));
-}
 if (((((u_txt[alir_idx((int64_t)(((((alir_addsub(u_toff[alir_idx((int64_t)(((((u_idx))))), (int64_t)(sizeof(u_toff)/sizeof(u_toff[0])))], (int64_t)0, u_k)))))), (int64_t)(sizeof(u_txt)/sizeof(u_txt[0])))]) != (u_c))))) {
 return ((((0LL))));
 }
 (void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
 }
-return ((((0LL))));
+return ((((1LL))));
     return 0;
 }
 
@@ -1868,6 +1891,9 @@ int64_t u_vslot;
 (void)(((((u_last_lvalue)))) = ((((0LL)))));
 (void)(((((u_k)))) = ((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))])))));
 if (((((u_k) == (1LL))))) {
+if (((((u_tmin[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tmin)/sizeof(u_tmin[0])))]) == (1LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"integer literal out of range\n")))))))))));
+}
 (void)(((((u_outn(((((u_tval[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tval)/sizeof(u_tval[0])))]))))))))));
 (void)(((((u_last_type)))) = ((((1LL)))));
 (void)(((((u_advance())))));
@@ -2003,10 +2029,15 @@ int64_t u_k;
 if (((((u_k) == (5LL))) || (((u_k) == (17LL))))) {
 (void)(((((u_advance())))));
 if (((((u_k) == (5LL))))) {
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (1LL)) && ((u_tmin[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tmin)/sizeof(u_tmin[0])))]) == (1LL))))) {
+(void)(((((u_advance())))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"(-9223372036854775807LL - 1LL)")))))))))));
+} else {
 (void)(((((u_outs(((((((int64_t)(intptr_t)"alir_neg(")))))))))));
 (void)(((((u_emit_unary())))));
 (void)(((((u_need_int(((((((int64_t)(intptr_t)"unary operator expects int\n")))))))))));
 (void)(((((u_outc(((((41LL))))))))));
+}
 (void)(((((u_last_type)))) = ((((1LL)))));
 } else {
 (void)(((((u_outc(((((40LL))))))))));
@@ -2429,11 +2460,8 @@ int64_t u_itgt_text(int64_t u_s) {
 int64_t u_k;
 int64_t u_c;
 (void)(((((u_k)))) = ((((0LL)))));
-while (((((1LL))))) {
+while (((((u_k < (int64_t)strlen((const char *)(intptr_t)(((((u_s))))))))))) {
 (void)(((((u_c)))) = ((((alir_byte_teks((const char *)(intptr_t)(((((u_s))))), (int64_t)(((((u_k)))))))))));
-if (((((u_c) == (0LL))))) {
-return ((((0LL))));
-}
 (void)(((((u_itgt_char(((((u_c))))))))));
 (void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
 }
@@ -3155,7 +3183,7 @@ int64_t u_assemble(void) {
 (void)(((((u_out_len)))) = ((((0LL)))));
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"#include <inttypes.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n")))))))))));
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_idx(int64_t index, int64_t size) {\n    if (index < 0 || index >= size) {\n        fprintf(stderr, \"alir: index out of range\\n\");\n        exit(1);\n    }\n    return index;\n}\n\n")))))))))));
-(void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_byte_teks(const char *text, int64_t index) {\n    size_t length;\n    if (text == NULL) {\n        fprintf(stderr, \"alir: byte_teks on null text\\n\");\n        exit(1);\n    }\n    length = strlen(text);\n    if (index < 0 || (uint64_t)index > (uint64_t)length) {\n        fprintf(stderr, \"alir: byte_teks out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)(unsigned char)text[index];\n}\n\n")))))))))));
+(void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_byte_teks(const char *text, int64_t index) {\n    size_t length;\n    if (text == NULL) {\n        fprintf(stderr, \"alir: byte_teks on null text\\n\");\n        exit(1);\n    }\n    length = strlen(text);\n    if (index < 0 || (uint64_t)index >= (uint64_t)length) {\n        fprintf(stderr, \"alir: byte_teks out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)(unsigned char)text[index];\n}\n\n")))))))))));
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_teks_eq(const char *a, const char *b) {\n    if (a == NULL || b == NULL) {\n        fprintf(stderr, \"alir: teks_eq on null text\\n\");\n        exit(1);\n    }\n    return strcmp(a, b) == 0 ? 1 : 0;\n}\n\n")))))))))));
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_addsub(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_add_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (__builtin_sub_overflow(a, b, &result)) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    return result;\n}\n\n")))))))))));
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_muldivmod(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_mul_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (b == 0) {\n        if (op == 1) {\n            fprintf(stderr, \"alir: division by zero\\n\");\n        } else {\n            fprintf(stderr, \"alir: modulo by zero\\n\");\n        }\n        exit(1);\n    }\n    if (a == INT64_MIN && b == -1) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    if (op == 1) {\n        return a / b;\n    }\n    return a % b;\n}\n\n")))))))))));

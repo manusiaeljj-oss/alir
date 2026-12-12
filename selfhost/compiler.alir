@@ -8,6 +8,7 @@ state tval: int[262144];
 state toff: int[262144];
 state tlen: int[262144];
 state tline: int[262144];
+state tmin: int[262144];
 state line: int;
 state tcount: int;
 state tpos: int;
@@ -108,11 +109,8 @@ fungsi emit_text(s: teks) -> int {
     state n: int;
     state c: int;
     n = 0;
-    selama (1) {
+    selama (n < panjang(s)) {
         c = byte_teks(s, n);
-        jika (c == 0) {
-            kembali 0;
-        }
         emit_char(c);
         n = n + 1;
     }
@@ -177,12 +175,8 @@ fungsi match_word(word: teks) -> int {
     state n: int;
     state c: int;
     n = 0;
-    selama (1) {
+    selama (n < panjang(word)) {
         c = byte_teks(word, n);
-        jika (c == 0) {
-            pos = pos + n;
-            kembali 1;
-        }
         jika (pos + n >= src_len) {
             kembali 0;
         }
@@ -191,6 +185,8 @@ fungsi match_word(word: teks) -> int {
         }
         n = n + 1;
     }
+    pos = pos + n;
+    kembali 1;
     kembali 0;
 }
 
@@ -393,6 +389,7 @@ fungsi push_tok(kind: int, value: int, off: int, length: int) -> int {
     toff[tcount] = off;
     tlen[tcount] = length;
     tline[tcount] = line;
+    tmin[tcount] = 0;
     tcount = tcount + 1;
     kembali 0;
 }
@@ -401,24 +398,17 @@ fungsi text_eq(off: int, length: int, literal: teks) -> int {
     state k: int;
     state c: int;
     k = 0;
-    selama (1) {
+    jika (length != panjang(literal)) {
+        kembali 0;
+    }
+    selama (k < length) {
         c = byte_teks(literal, k);
-        jika (c == 0) {
-            jika (k == length) {
-                kembali 1;
-            } selain {
-                kembali 0;
-            }
-        }
-        jika (k >= length) {
-            kembali 0;
-        }
         jika (txt[off + k] != c) {
             kembali 0;
         }
         k = k + 1;
     }
-    kembali 0;
+    kembali 1;
 }
 
 fungsi kw_kind(off: int, length: int) -> int {
@@ -512,6 +502,9 @@ fungsi lex_all() -> int {
     state c: int;
     state off: int;
     state val: int;
+    state k: int;
+    state len: int;
+    state exact: int;
     tcount = 0;
     tpos = 0;
     text_len = 0;
@@ -529,12 +522,54 @@ fungsi lex_all() -> int {
                 spos = spos + 1;
             }
         } selain jika (is_digit(c)) {
-            val = 0;
+            off = spos;
             selama (spos < src_len && is_digit(src[spos])) {
-                val = val * 10 + (src[spos] - 48);
                 spos = spos + 1;
             }
-            push_tok(1, val, 0, 0);
+            len = spos - off;
+            jika (len == 19) {
+                exact = 1;
+                k = 0;
+                selama (k < 19) {
+                    jika (src[off + k] != byte_teks("9223372036854775808", k)) {
+                        exact = 0;
+                    }
+                    k = k + 1;
+                }
+                jika (exact == 1) {
+                    push_tok(1, 0 - 9223372036854775807 - 1, 0, 0);
+                    tmin[tcount - 1] = 1;
+                } selain {
+                    k = 0;
+                    selama (k < 19) {
+                        jika (src[off + k] > byte_teks("9223372036854775807", k)) {
+                            fail("integer literal out of range\n");
+                        } selain jika (src[off + k] < byte_teks("9223372036854775807", k)) {
+                            k = 19;
+                        } selain {
+                            k = k + 1;
+                        }
+                    }
+                    val = 0;
+                    k = off;
+                    selama (k < off + len) {
+                        val = val * 10 + (src[k] - 48);
+                        k = k + 1;
+                    }
+                    push_tok(1, val, 0, 0);
+                }
+            } selain {
+                jika (len > 19) {
+                    fail("integer literal out of range\n");
+                }
+                val = 0;
+                k = off;
+                selama (k < off + len) {
+                    val = val * 10 + (src[k] - 48);
+                    k = k + 1;
+                }
+                push_tok(1, val, 0, 0);
+            }
         } selain jika (is_letter(c)) {
             off = text_len;
             selama (spos < src_len && (is_letter(src[spos]) || is_digit(src[spos]))) {
@@ -693,11 +728,8 @@ fungsi outs(s: teks) -> int {
     state k: int;
     state c: int;
     k = 0;
-    selama (1) {
+    selama (k < panjang(s)) {
         c = byte_teks(s, k);
-        jika (c == 0) {
-            kembali 0;
-        }
         outc(c);
         k = k + 1;
     }
@@ -708,11 +740,8 @@ fungsi oadds(s: teks) -> int {
     state k: int;
     state c: int;
     k = 0;
-    selama (1) {
+    selama (k < panjang(s)) {
         c = byte_teks(s, k);
-        jika (c == 0) {
-            kembali 0;
-        }
         oadd(c);
         k = k + 1;
     }
@@ -821,24 +850,17 @@ fungsi is_name(idx: int, literal: teks) -> int {
     state k: int;
     state c: int;
     k = 0;
-    selama (1) {
+    jika (panjang(literal) != tlen[idx]) {
+        kembali 0;
+    }
+    selama (k < tlen[idx]) {
         c = byte_teks(literal, k);
-        jika (c == 0) {
-            jika (k == tlen[idx]) {
-                kembali 1;
-            } selain {
-                kembali 0;
-            }
-        }
-        jika (k >= tlen[idx]) {
-            kembali 0;
-        }
         jika (txt[toff[idx] + k] != c) {
             kembali 0;
         }
         k = k + 1;
     }
-    kembali 0;
+    kembali 1;
 }
 
 fungsi token_text_equal(a: int, b: int) -> int {
@@ -1500,6 +1522,9 @@ fungsi emit_primary() -> int {
     last_lvalue = 0;
     k = tkind[tpos];
     jika (k == 1) {
+        jika (tmin[tpos] == 1) {
+            fail("integer literal out of range\n");
+        }
         outn(tval[tpos]);
         last_type = 1;
         advance();
@@ -1630,10 +1655,15 @@ fungsi emit_unary() -> int {
     jika (k == 5 || k == 17) {
         advance();
         jika (k == 5) {
-            outs("alir_neg(");
-            emit_unary();
-            need_int("unary operator expects int\n");
-            outc(41);
+            jika (tkind[tpos] == 1 && tmin[tpos] == 1) {
+                advance();
+                outs("(-9223372036854775807LL - 1LL)");
+            } selain {
+                outs("alir_neg(");
+                emit_unary();
+                need_int("unary operator expects int\n");
+                outc(41);
+            }
             last_type = 1;
         } selain {
             outc(40);
@@ -2033,11 +2063,8 @@ fungsi itgt_text(s: teks) -> int {
     state k: int;
     state c: int;
     k = 0;
-    selama (1) {
+    selama (k < panjang(s)) {
         c = byte_teks(s, k);
-        jika (c == 0) {
-            kembali 0;
-        }
         itgt_char(c);
         k = k + 1;
     }
@@ -2713,7 +2740,7 @@ fungsi assemble() -> int {
     out_len = 0;
     oadds("#include <inttypes.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n");
     oadds("static inline int64_t alir_idx(int64_t index, int64_t size) {\n    if (index < 0 || index >= size) {\n        fprintf(stderr, \"alir: index out of range\\n\");\n        exit(1);\n    }\n    return index;\n}\n\n");
-    oadds("static inline int64_t alir_byte_teks(const char *text, int64_t index) {\n    size_t length;\n    if (text == NULL) {\n        fprintf(stderr, \"alir: byte_teks on null text\\n\");\n        exit(1);\n    }\n    length = strlen(text);\n    if (index < 0 || (uint64_t)index > (uint64_t)length) {\n        fprintf(stderr, \"alir: byte_teks out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)(unsigned char)text[index];\n}\n\n");
+    oadds("static inline int64_t alir_byte_teks(const char *text, int64_t index) {\n    size_t length;\n    if (text == NULL) {\n        fprintf(stderr, \"alir: byte_teks on null text\\n\");\n        exit(1);\n    }\n    length = strlen(text);\n    if (index < 0 || (uint64_t)index >= (uint64_t)length) {\n        fprintf(stderr, \"alir: byte_teks out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)(unsigned char)text[index];\n}\n\n");
     oadds("static inline int64_t alir_teks_eq(const char *a, const char *b) {\n    if (a == NULL || b == NULL) {\n        fprintf(stderr, \"alir: teks_eq on null text\\n\");\n        exit(1);\n    }\n    return strcmp(a, b) == 0 ? 1 : 0;\n}\n\n");
     oadds("static inline int64_t alir_addsub(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_add_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (__builtin_sub_overflow(a, b, &result)) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    return result;\n}\n\n");
     oadds("static inline int64_t alir_muldivmod(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_mul_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (b == 0) {\n        if (op == 1) {\n            fprintf(stderr, \"alir: division by zero\\n\");\n        } else {\n            fprintf(stderr, \"alir: modulo by zero\\n\");\n        }\n        exit(1);\n    }\n    if (a == INT64_MIN && b == -1) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    if (op == 1) {\n        return a / b;\n    }\n    return a % b;\n}\n\n");

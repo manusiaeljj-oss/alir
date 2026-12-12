@@ -67,6 +67,10 @@ check_case add-overflow 1 "" "alir: integer overflow" <<'EOF'
 cetak(9223372036854775807 + 1);
 EOF
 
+check_case valid-min 0 "-9223372036854775808" "" <<'EOF'
+cetak(-9223372036854775808);
+EOF
+
 check_case sub-overflow 1 "" "alir: integer overflow" <<'EOF'
 state m: int = 0 - 9223372036854775807 - 1;
 cetak(m - 1);
@@ -140,6 +144,31 @@ check_case unary-neg-min 1 "" "alir: integer overflow" <<'EOF'
 state m: int = 0 - 9223372036854775807 - 1;
 cetak(-m);
 EOF
+
+positive_min="$tmp/positive-min.flow"
+cat > "$positive_min" <<'EOF'
+cetak(9223372036854775808);
+EOF
+for compiler in alir-compiler stage0; do
+    count=$((count + 1))
+    if [ "$compiler" = stage0 ]; then
+        "$here/stage0" "$positive_min" "$tmp/positive-min.stage0.c" \
+            2>"$tmp/positive-min.stage0.err" && {
+            echo "FAIL positive-min-rejected/$compiler: compiler accepted out-of-range literal"
+            failures=$((failures + 1))
+            continue
+        }
+        echo "PASS positive-min-rejected/$compiler"
+    else
+        "$here/alir-compiler" "$positive_min" >"$tmp/positive-min.alir-compiler.c" \
+            2>"$tmp/positive-min.alir-compiler.err" && {
+            echo "FAIL positive-min-rejected/$compiler: compiler accepted out-of-range literal"
+            failures=$((failures + 1))
+            continue
+        }
+        echo "PASS positive-min-rejected/$compiler"
+    fi
+done
 
 if [ "$failures" -ne 0 ]; then
     echo "$failures of $count arithmetic runs failed"
