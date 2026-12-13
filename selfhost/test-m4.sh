@@ -230,6 +230,91 @@ selama (j < 4) {
 cetak(byte_teks("ABC", 1));
 EOF
 
+check_case range-loop-sum 0 $'6' "" <<'EOF'
+state buf: int[4];
+state i: int = 0;
+state total: int = 0;
+selama (i < 4) {
+    buf[i] = i;
+    total = total + buf[i];
+    i = i + 1;
+}
+cetak(total);
+EOF
+
+check_case range-loop-le 0 $'6' "" <<'EOF'
+state buf: int[4];
+state i: int = 0;
+state total: int = 0;
+selama (i <= 3) {
+    buf[i] = i;
+    total = total + buf[i];
+    i = i + 1;
+}
+cetak(total);
+EOF
+
+check_case range-loop-bound-var 0 $'6' "" <<'EOF'
+state buf: int[4];
+state i: int = 0;
+state n: int = 4;
+state total: int = 0;
+selama (i < n) {
+    buf[i] = i;
+    total = total + buf[i];
+    i = i + 1;
+}
+cetak(total);
+EOF
+
+check_case range-loop-start-offset 0 $'5' "" <<'EOF'
+state buf: int[4];
+state i: int = 2;
+state total: int = 0;
+selama (i < 4) {
+    buf[i] = i;
+    total = total + buf[i];
+    i = i + 1;
+}
+cetak(total);
+EOF
+
+check_case range-loop-assign-invalidates 1 "" "alir: index out of range" <<'EOF'
+state buf: int[4];
+state i: int = 0;
+selama (i < 4) {
+    i = i + 1;
+    buf[i] = 1;
+}
+EOF
+
+check_case range-loop-bound-change 1 "" "alir: index out of range" <<'EOF'
+state buf: int[4];
+state i: int = 0;
+state n: int = 4;
+selama (i < n) {
+    jika (i == 0) {
+        n = 10;
+    }
+    buf[i] = i;
+    i = i + 1;
+}
+EOF
+
+check_case range-loop-call-invalidates 1 "" "alir: index out of range" <<'EOF'
+state buf: int[4];
+state i: int = 0;
+fungsi naik() -> int {
+    i = i + 5;
+    kembali 0;
+}
+selama (i < 4) {
+    naik();
+    buf[i] = 1;
+    i = i + 1;
+}
+EOF
+
 if [ "$failures" -ne 0 ]; then
     echo "$failures of $count M4 runs failed"
     exit 1

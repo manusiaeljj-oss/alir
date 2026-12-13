@@ -1852,6 +1852,150 @@ static int static_index_in_bounds(const Codegen *codegen, const char *name,
     return *value >= 0 && *value < size;
 }
 
+#define RANGE_MAX 512
+#define LOOP_MAX 64
+
+static const char *range_name[RANGE_MAX];
+static int64_t range_value[RANGE_MAX];
+static int range_valid[RANGE_MAX];
+static int range_count;
+
+static const char *loop_name[LOOP_MAX];
+static const char *loop_bound[LOOP_MAX];
+static int64_t loop_limit[LOOP_MAX];
+static int loop_le[LOOP_MAX];
+static int loop_active[LOOP_MAX];
+static int loop_count;
+
+static void range_set(const char *name, int64_t value) {
+    for (int i = range_count - 1; i >= 0; i--) {
+        if (strcmp(range_name[i], name) == 0) {
+            range_value[i] = value;
+            range_valid[i] = 1;
+            return;
+        }
+    }
+    if (range_count < RANGE_MAX) {
+        range_name[range_count] = name;
+        range_value[range_count] = value;
+        range_valid[range_count] = 1;
+        range_count++;
+    }
+}
+
+static void range_unset(const char *name) {
+    for (int i = range_count - 1; i >= 0; i--) {
+        if (strcmp(range_name[i], name) == 0) {
+            range_valid[i] = 0;
+            return;
+        }
+    }
+}
+
+static int range_get(const char *name, int64_t *value) {
+    for (int i = range_count - 1; i >= 0; i--) {
+        if (strcmp(range_name[i], name) == 0) {
+            if (!range_valid[i]) {
+                return 0;
+            }
+            *value = range_value[i];
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void range_clear(void) { range_count = 0; }
+
+static void loop_deactivate(const char *name) {
+    for (int i = loop_count - 1; i >= 0; i--) {
+        if (strcmp(loop_name[i], name) == 0 ||
+            (loop_bound[i] != NULL && strcmp(loop_bound[i], name) == 0)) {
+            loop_active[i] = 0;
+        }
+    }
+}
+
+static int loop_index_safe(const Codegen *codegen, const char *array,
+                           const Expr *index) {
+    int64_t size;
+    if (index->kind != E_VAR || index->type != TY_INT) {
+        return 0;
+    }
+    if (!array_unique_size(codegen, array, &size)) {
+        return 0;
+    }
+    for (int i = loop_count - 1; i >= 0; i--) {
+        if (!loop_active[i] || strcmp(loop_name[i], index->text) != 0) {
+            continue;
+        }
+        return loop_le[i] ? loop_limit[i] < size : loop_limit[i] <= size;
+    }
+    return 0;
+}
+
+static int loop_enter(const Stmt *statement) {
+    const Expr *condition = statement->expr;
+    const char *name;
+    const char *bound = NULL;
+    int64_t limit;
+    int64_t start;
+    int le;
+    if (condition == NULL || condition->kind != E_BIN) {
+        return 0;
+    }
+    if (condition->op != T_LT && condition->op != T_LE) {
+        return 0;
+    }
+    if (condition->a->kind != E_VAR || condition->a->type != TY_INT) {
+        return 0;
+    }
+    if (!const_index_value(condition->b, &limit)) {
+        if (condition->b->kind != E_VAR ||
+            condition->b->type != TY_INT ||
+            !range_get(condition->b->text, &limit)) {
+            return 0;
+        }
+        bound = condition->b->text;
+    }
+    if (limit < 0) {
+        return 0;
+    }
+    if (!range_get(condition->a->text, &start) || start < 0) {
+        return 0;
+    }
+    if (condition->op == T_LT ? start >= limit : start > limit) {
+        return 0;
+    }
+    if (loop_count >= LOOP_MAX) {
+        return 0;
+    }
+    name = condition->a->text;
+    le = condition->op == T_LE;
+    loop_name[loop_count] = name;
+    loop_bound[loop_count] = bound;
+    loop_limit[loop_count] = limit;
+    loop_le[loop_count] = le;
+    loop_active[loop_count] = 1;
+    loop_count++;
+    return 1;
+}
+
+static int is_builtin_call(const char *name) {
+    static const char *builtins[] = {
+        "cetak", "cetak_teks", "tulis_teks", "tulis_galat",
+        "tulis_galat_int", "tulis_byte", "panjang", "byte_teks",
+        "teks_eq", "keluar", "argc", "arg", "baca_file", "tulis_arr",
+        NULL
+    };
+    for (int i = 0; builtins[i] != NULL; i++) {
+        if (strcmp(name, builtins[i]) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static const char *op_text(int op) {
     switch (op) {
     case T_PLUS: return "+";
@@ -2049,6 +2193,10 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
         buf_append(buffer, "[0])))");
         return;
     }
+    if (!is_builtin_call(name)) {
+        range_clear();
+        loop_count = 0;
+    }
     buf_append(buffer, name);
     buf_char(buffer, '(');
     for (int i = 0; i < call->argc; i++) {
@@ -2094,6 +2242,13 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
                                    &cval)) {
             buf_printf(buffer, "%s[%lld]", expression->text,
                        (long long)cval);
+            break;
+        }
+        if (loop_index_safe(codegen, expression->text, expression->a)) {
+            buf_append(buffer, expression->text);
+            buf_char(buffer, '[');
+            emit_expr(buffer, expression->a, codegen);
+            buf_char(buffer, ']');
             break;
         }
         buf_append(buffer, expression->text);
@@ -2218,6 +2373,7 @@ static void emit_body(Buf *buffer, Stmt **body, int count, Codegen *codegen,
 
 static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
                       int level) {
+    int64_t init_value;
     switch (statement->kind) {
     case S_STATE:
         if (statement->is_global) {
@@ -2275,6 +2431,14 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
                 }
             }
         }
+        if (!statement->is_array && statement->var_type == TY_INT &&
+            statement->expr != NULL &&
+            const_index_value(statement->expr, &init_value)) {
+            range_set(statement->name, init_value);
+        } else {
+            range_unset(statement->name);
+        }
+        loop_deactivate(statement->name);
         break;
     case S_ASSIGN:
         emit_indent(buffer, level);
@@ -2282,6 +2446,12 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         buf_append(buffer, " = ");
         emit_expr(buffer, statement->expr, codegen);
         buf_append(buffer, ";\n");
+        if (const_index_value(statement->expr, &init_value)) {
+            range_set(statement->name, init_value);
+        } else {
+            range_unset(statement->name);
+        }
+        loop_deactivate(statement->name);
         break;
     case S_FIELD_ASSIGN:
         emit_indent(buffer, level);
@@ -2298,6 +2468,15 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
                                    &cval)) {
             buf_printf(buffer, "%s[%lld] = ", statement->name,
                        (long long)cval);
+            emit_expr(buffer, statement->expr, codegen);
+            buf_append(buffer, ";\n");
+            break;
+        }
+        if (loop_index_safe(codegen, statement->name, statement->index)) {
+            buf_append(buffer, statement->name);
+            buf_char(buffer, '[');
+            emit_expr(buffer, statement->index, codegen);
+            buf_append(buffer, "] = ");
             emit_expr(buffer, statement->expr, codegen);
             buf_append(buffer, ";\n");
             break;
@@ -2341,6 +2520,7 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
                 }
             }
             free(dead.data);
+            range_clear();
             break;
         }
         emit_indent(buffer, level);
@@ -2359,18 +2539,26 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
             buf_char(buffer, '}');
         }
         buf_append(buffer, "\n");
+        range_clear();
         break;
     }
-    case S_WHILE:
+    case S_WHILE: {
+        int pushed;
         emit_indent(buffer, level);
         buf_append(buffer, "while (");
         emit_expr(buffer, statement->expr, codegen);
         buf_append(buffer, ") {\n");
+        pushed = loop_enter(statement);
         emit_body(buffer, statement->body, statement->body_count, codegen,
                   level + 1);
+        if (pushed) {
+            loop_count--;
+        }
         emit_indent(buffer, level);
         buf_append(buffer, "}\n");
+        range_clear();
         break;
+    }
     case S_RETURN:
         emit_indent(buffer, level);
         buf_append(buffer, "return ");
@@ -2683,8 +2871,12 @@ int main(int argc, char **argv) {
         for (int j = 0; j < function->param_count; j++) {
             buf_printf(&definitions, "    (void)%s;\n", function->params[j]);
         }
+        range_clear();
+        loop_count = 0;
         emit_body(&definitions, function->body, function->body_count, &codegen,
                   1);
+        range_clear();
+        loop_count = 0;
         buf_append(&definitions, "    return ");
         if (is_struct_type(function->ret_type)) {
             buf_char(&definitions, '(');

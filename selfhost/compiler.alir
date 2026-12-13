@@ -93,6 +93,16 @@ state last_lvalue: int;
 state itgt: int[8192];
 state itgt_len: int;
 
+state rng_ok: int[8192];
+state rng_val: int[8192];
+state rng_last: int;
+state lp_slot: int[64];
+state lp_bound: int[64];
+state lp_limit: int[64];
+state lp_le: int[64];
+state lp_on: int[64];
+state lp_count: int;
+
 
 # Token kinds:
 # 0 EOF 1 INT 2 STR 3 IDENT 4 + 5 - 6 * 7 / 8 % 9 < 10 > 11 <= 12 >=
@@ -1068,6 +1078,7 @@ fungsi bind_sym(idx: int, ty: int) -> int {
     sym_tok[sym_count] = idx;
     sym_ty[sym_count] = ty;
     sym_depth[sym_count] = scope_depth;
+    rng_ok[sym_count] = 0;
     sym_count = sym_count + 1;
     kembali 0;
 }
@@ -1295,6 +1306,174 @@ fungsi check_static_index(name_idx: int, size: int) -> int {
     kembali 0;
 }
 
+fungsi rng_slot(idx: int) -> int {
+    state k: int;
+    k = sym_count - 1;
+    selama (k >= 0) {
+        jika (token_text_equal(sym_tok[k], idx)) {
+            kembali k;
+        }
+        k = k - 1;
+    }
+    kembali 0 - 1;
+}
+
+fungsi rng_clear() -> int {
+    state k: int;
+    k = 0;
+    selama (k < sym_count) {
+        rng_ok[k] = 0;
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi rng_set(idx: int, value: int) -> int {
+    state s: int;
+    s = rng_slot(idx);
+    jika (s >= 0) {
+        rng_ok[s] = 1;
+        rng_val[s] = value;
+    }
+    kembali 0;
+}
+
+fungsi rng_unset(idx: int) -> int {
+    state s: int;
+    s = rng_slot(idx);
+    jika (s >= 0) {
+        rng_ok[s] = 0;
+    }
+    kembali 0;
+}
+
+fungsi rng_get(idx: int) -> int {
+    state s: int;
+    s = rng_slot(idx);
+    jika (s >= 0 && rng_ok[s] == 1) {
+        rng_last = rng_val[s];
+        kembali 1;
+    }
+    kembali 0;
+}
+
+fungsi rng_const_until(start: int, terminator: int) -> int {
+    state p: int;
+    cc_ok = 1;
+    p = cc_expr(start);
+    jika (cc_ok == 1 && tkind[p] == terminator) {
+        rng_last = cc_val;
+        kembali 1;
+    }
+    kembali 0;
+}
+
+fungsi lp_drop(idx: int) -> int {
+    state s: int;
+    state k: int;
+    s = rng_slot(idx);
+    k = lp_count - 1;
+    selama (k >= 0) {
+        jika (lp_slot[k] == s || lp_bound[k] == s) {
+            lp_on[k] = 0;
+        }
+        k = k - 1;
+    }
+    kembali 0;
+}
+
+fungsi lp_safe(tok: int, size: int) -> int {
+    state s: int;
+    state k: int;
+    jika (lookup_sym(tok) != 1) {
+        kembali 0;
+    }
+    s = rng_slot(tok);
+    k = lp_count - 1;
+    selama (k >= 0) {
+        jika (lp_on[k] == 1 && lp_slot[k] == s) {
+            jika (lp_le[k] == 1) {
+                jika (lp_limit[k] < size) {
+                    kembali 1;
+                }
+                kembali 0;
+            }
+            jika (lp_limit[k] <= size) {
+                kembali 1;
+            }
+            kembali 0;
+        }
+        k = k - 1;
+    }
+    kembali 0;
+}
+
+fungsi lp_enter() -> int {
+    state v: int;
+    state b: int;
+    state limit: int;
+    state start: int;
+    state s: int;
+    state bs: int;
+    jika (lp_count >= 64) {
+        kembali 0;
+    }
+    v = tpos + 2;
+    jika (tkind[v] != 3) {
+        kembali 0;
+    }
+    jika (lookup_sym(v) != 1) {
+        kembali 0;
+    }
+    jika (tkind[v + 1] != 9 && tkind[v + 1] != 11) {
+        kembali 0;
+    }
+    b = 0 - 1;
+    jika (rng_const_until(v + 2, 19) == 1) {
+        limit = rng_last;
+    } selain jika (tkind[v + 2] == 3 && tkind[v + 3] == 19 && rng_get(v + 2) == 1) {
+        limit = rng_last;
+        b = v + 2;
+    } selain {
+        kembali 0;
+    }
+    jika (limit < 0) {
+        kembali 0;
+    }
+    jika (rng_get(v) == 0) {
+        kembali 0;
+    }
+    start = rng_last;
+    jika (start < 0) {
+        kembali 0;
+    }
+    jika (tkind[v + 1] == 9) {
+        jika (start >= limit) {
+            kembali 0;
+        }
+    } selain {
+        jika (start > limit) {
+            kembali 0;
+        }
+    }
+    s = rng_slot(v);
+    bs = 0 - 1;
+    jika (b >= 0) {
+        bs = rng_slot(b);
+    }
+    lp_slot[lp_count] = s;
+    lp_bound[lp_count] = bs;
+    lp_limit[lp_count] = limit;
+    jika (tkind[v + 1] == 11) {
+        lp_le[lp_count] = 1;
+    } selain {
+        lp_le[lp_count] = 0;
+    }
+    lp_on[lp_count] = 1;
+    lp_count = lp_count + 1;
+    kembali 1;
+}
+
 fungsi advance() -> int {
     state k: int;
     k = tkind[tpos];
@@ -1487,6 +1666,8 @@ fungsi emit_call(idx: int) -> int {
     jika (slot < 0) {
         fail("unknown function\n");
     }
+    rng_clear();
+    lp_count = 0;
     outtok(idx);
     outc(40);
     argn = 0;
@@ -1615,7 +1796,13 @@ fungsi emit_postfix() -> int {
             }
             advance();
             check_static_index(name_idx, array_size_of(name_idx));
-            jika (cc_index_hit == 1) {
+            jika (tkind[tpos] == 3 && tkind[tpos + 1] == 23 && lp_safe(tpos, array_size_of(name_idx)) == 1) {
+                outc(91);
+                outtok(tpos);
+                outc(93);
+                advance();
+                expect(23);
+            } selain jika (cc_index_hit == 1) {
                 cap_push();
                 emit_expr();
                 need_int("array index must be int\n");
@@ -1973,6 +2160,9 @@ fungsi emit_expr() -> int {
 fungsi emit_stmt() -> int {
     state k: int;
     state lhs_type: int;
+    state lhs_tok: int;
+    state rhs_start: int;
+    state plain_lhs: int;
     k = tkind[tpos];
     jika (k == 30) {
         emit_state_decl(0);
@@ -2000,7 +2190,12 @@ fungsi emit_stmt() -> int {
     outs("(void)(");
     emit_expr();
     lhs_type = last_type;
+    plain_lhs = 0;
     jika (tkind[tpos] == 27) {
+        jika (last_expr_name >= 0 && lhs_type == 1 && lookup_sym(last_expr_name) == 1) {
+            plain_lhs = 1;
+            lhs_tok = last_expr_name;
+        }
         advance();
         jika (last_lvalue == 0) {
             fail("invalid assignment target\n");
@@ -2009,9 +2204,18 @@ fungsi emit_stmt() -> int {
             fail("cannot assign to an array\n");
         }
         outs(" = ");
+        rhs_start = tpos;
         emit_expr();
         jika (last_type != lhs_type) {
             fail("assignment type mismatch\n");
+        }
+        jika (plain_lhs == 1) {
+            jika (rng_const_until(rhs_start, 25) == 1) {
+                rng_set(lhs_tok, rng_last);
+            } selain {
+                rng_unset(lhs_tok);
+            }
+            lp_drop(lhs_tok);
         }
     }
     expect(25);
@@ -2077,6 +2281,7 @@ fungsi emit_if() -> int {
                 }
             }
         }
+        rng_clear();
         kembali 0;
     }
     outs("if (");
@@ -2098,9 +2303,12 @@ fungsi emit_if() -> int {
         }
     }
     outs("\n");
+    rng_clear();
     kembali 0;
 }
 fungsi emit_while() -> int {
+    state pushed: int;
+    pushed = lp_enter();
     advance();
     expect(18);
     outs("while (");
@@ -2110,6 +2318,10 @@ fungsi emit_while() -> int {
     outs(") {\n");
     emit_block_body();
     outs("}\n");
+    jika (pushed == 1) {
+        lp_count = lp_count - 1;
+    }
+    rng_clear();
     kembali 0;
 }
 
@@ -2281,6 +2493,7 @@ fungsi emit_state_decl(top: int) -> int {
     state ty: int;
     state base_ty: int;
     state has_list: int;
+    state init_start: int;
     advance();
     name_idx = tpos;
     expect(3);
@@ -2337,6 +2550,7 @@ fungsi emit_state_decl(top: int) -> int {
             kembali 1;
         }
         advance();
+        init_start = tpos;
         jika (has_list == 1) {
             itgt_reset();
             itgt_tok(name_idx);
@@ -2359,6 +2573,13 @@ fungsi emit_state_decl(top: int) -> int {
         jika (last_type != ty) {
             fail("initializer type mismatch\n");
         }
+        jika (ty == 1 && name_idx >= 0) {
+            jika (rng_const_until(init_start, 25) == 1) {
+                rng_set(name_idx, rng_last);
+            } selain {
+                rng_unset(name_idx);
+            }
+        }
         expect(25);
         outs(";\n");
         kembali 0;
@@ -2370,6 +2591,7 @@ fungsi emit_state_decl(top: int) -> int {
 fungsi emit_top_state() -> int {
     state has_init: int;
     state ty: int;
+    state init_start: int;
     target = 0;
     has_init = emit_state_decl(1);
     jika (has_init == 1) {
@@ -2394,9 +2616,17 @@ fungsi emit_top_state() -> int {
         }
         outtok(last_name);
         outs(" = ");
+        init_start = tpos;
         emit_expr();
         jika (last_type != ty) {
             fail("initializer type mismatch\n");
+        }
+        jika (ty == 1 && last_name >= 0) {
+            jika (rng_const_until(init_start, 25) == 1) {
+                rng_set(last_name, rng_last);
+            } selain {
+                rng_unset(last_name);
+            }
         }
         expect(25);
         outs(";\n");
@@ -2474,6 +2704,8 @@ fungsi emit_function() -> int {
     state k: int;
     target = 0;
     parse_signature(0);
+    rng_clear();
+    lp_count = 0;
     cur_ret = sig_ret;
     enter_scope();
     k = 0;
@@ -2495,6 +2727,8 @@ fungsi emit_function() -> int {
     }
     outs(";\n}\n\n");
     leave_scope();
+    rng_clear();
+    lp_count = 0;
     cur_ret = 1;
     kembali 0;
 }

@@ -407,6 +407,52 @@ buf[(2 + 1)] = 7;
 cetak(buf[(1 + 2)]);
 EOF
 
+for compiler in $compilers; do
+    count=$((count + 1))
+    tag="$(printf '%s' "$compiler" | tr '/' '-')"
+    cat > "$tmp/range-elide.flow" <<'EOF'
+state buf: int[4];
+state i: int = 0;
+selama (i < 4) {
+    buf[i] = i;
+    i = i + 1;
+}
+EOF
+    if ! run_compiler "$compiler" "$tmp/range-elide.flow" \
+        "$tmp/range-elide.$tag.c" "$tmp/range-elide.$tag.err"; then
+        echo "FAIL range-elide/$compiler: rejected"
+        failures=$((failures + 1))
+    elif grep -q "\[alir_idx(" "$tmp/range-elide.$tag.c"; then
+        echo "FAIL range-elide/$compiler: bounds check not elided"
+        failures=$((failures + 1))
+    else
+        echo "PASS range-elide/$compiler"
+    fi
+done
+
+for compiler in $compilers; do
+    count=$((count + 1))
+    tag="$(printf '%s' "$compiler" | tr '/' '-')"
+    cat > "$tmp/range-keep.flow" <<'EOF'
+state buf: int[4];
+state i: int = 0;
+selama (i < 5) {
+    buf[i] = i;
+    i = i + 1;
+}
+EOF
+    if ! run_compiler "$compiler" "$tmp/range-keep.flow" \
+        "$tmp/range-keep.$tag.c" "$tmp/range-keep.$tag.err"; then
+        echo "FAIL range-keep/$compiler: rejected"
+        failures=$((failures + 1))
+    elif ! grep -q "\[alir_idx(" "$tmp/range-keep.$tag.c"; then
+        echo "FAIL range-keep/$compiler: out-of-range loop elided"
+        failures=$((failures + 1))
+    else
+        echo "PASS range-keep/$compiler"
+    fi
+done
+
 check_accept bool-logic $'1\n2\n3' <<'EOF'
 state b: bool = benar;
 jika (b) {
