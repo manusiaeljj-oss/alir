@@ -263,6 +263,7 @@ int64_t u_cap_base[256LL];
 int64_t u_cap_len[256LL];
 int64_t u_cap_last_base;
 int64_t u_cap_last_len;
+int64_t u_sink;
 int64_t u_op_base[32768LL];
 int64_t u_op_len[32768LL];
 int64_t u_op_code[32768LL];
@@ -308,6 +309,8 @@ int64_t u_itgt[8192LL];
 int64_t u_itgt_len;
 int64_t u_cc_ok;
 int64_t u_cc_val;
+int64_t u_cc_index_hit;
+int64_t u_cc_index_val;
 int64_t u_emit_char(int64_t u_c) {
     (void)u_c;
 (void)(((((u_out[alir_idx((int64_t)(((((u_out_len))))), (int64_t)(sizeof(u_out)/sizeof(u_out[0])))])))) = ((((u_c)))));
@@ -948,6 +951,9 @@ return ((((0LL))));
 int64_t u_outc(int64_t u_c) {
     (void)u_c;
 int64_t u_idx;
+if (((((u_sink) != (0LL))))) {
+return ((((0LL))));
+}
 if (((((u_cap_depth > 0LL))))) {
 (void)(((((u_idx)))) = ((((alir_addsub(u_cap_base[alir_idx((int64_t)(((((alir_addsub(u_cap_depth, (int64_t)1, 1LL)))))), (int64_t)(sizeof(u_cap_base)/sizeof(u_cap_base[0])))], (int64_t)0, u_cap_len[alir_idx((int64_t)(((((alir_addsub(u_cap_depth, (int64_t)1, 1LL)))))), (int64_t)(sizeof(u_cap_len)/sizeof(u_cap_len[0])))]))))));
 if (((((u_idx >= alir_addsub(u_cap_base[alir_idx((int64_t)(((((alir_addsub(u_cap_depth, (int64_t)1, 1LL)))))), (int64_t)(sizeof(u_cap_base)/sizeof(u_cap_base[0])))], (int64_t)0, 8192LL)))))) {
@@ -1051,7 +1057,7 @@ if (((((u_value < 0LL))))) {
 }
 (void)(((((u_cnt)))) = ((((0LL)))));
 if (((((u_value) == (0LL))))) {
-(void)(((((u_d[alir_idx((int64_t)(((((0LL))))), (int64_t)(sizeof(u_d)/sizeof(u_d[0])))])))) = ((((48LL)))));
+(void)(((((u_d[0])))) = ((((48LL)))));
 (void)(((((u_cnt)))) = ((((1LL)))));
 }
 while (((((u_value > 0LL))))) {
@@ -1632,6 +1638,7 @@ int64_t u_check_static_index(int64_t u_name_idx, int64_t u_size) {
     (void)u_name_idx;
     (void)u_size;
 int64_t u_p;
+(void)(((((u_cc_index_hit)))) = ((((0LL)))));
 if (((((u_size < 0LL))))) {
 return ((((0LL))));
 }
@@ -1646,6 +1653,8 @@ return ((((0LL))));
 if (((((u_cc_val < 0LL))) || (((u_cc_val >= u_size))))) {
 (void)(((((u_fail(((((((int64_t)(intptr_t)"constant array index out of range\n")))))))))));
 }
+(void)(((((u_cc_index_hit)))) = ((((1LL)))));
+(void)(((((u_cc_index_val)))) = ((((u_cc_val)))));
 return ((((0LL))));
     return 0;
 }
@@ -1977,6 +1986,16 @@ if (((((u_is_array_type(((((u_base_ty)))))) == (0LL))))) {
 }
 (void)(((((u_advance())))));
 (void)(((((u_check_static_index(((((u_name_idx)))), ((((u_array_size_of(((((u_name_idx)))))))))))))));
+if (((((u_cc_index_hit) == (1LL))))) {
+(void)(((((u_cap_push())))));
+(void)(((((u_emit_expr())))));
+(void)(((((u_need_int(((((((int64_t)(intptr_t)"array index must be int\n")))))))))));
+(void)(((((u_expect(((((23LL))))))))));
+(void)(((((u_cap_pop())))));
+(void)(((((u_outc(((((91LL))))))))));
+(void)(((((u_outnum(((((u_cc_index_val))))))))));
+(void)(((((u_outc(((((93LL))))))))));
+} else {
 (void)(((((u_outs(((((((int64_t)(intptr_t)"[alir_idx((int64_t)(")))))))))));
 (void)(((((u_emit_expr())))));
 (void)(((((u_need_int(((((((int64_t)(intptr_t)"array index must be int\n")))))))))));
@@ -1986,6 +2005,7 @@ if (((((u_is_array_type(((((u_base_ty)))))) == (0LL))))) {
 (void)(((((u_outs(((((((int64_t)(intptr_t)")/sizeof(")))))))))));
 (void)(((((u_outtok(((((u_name_idx))))))))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)"[0])))]")))))))))));
+}
 (void)(((((u_base_ty)))) = ((((u_array_element_type(((((u_base_ty))))))))));
 (void)(((((u_last_type)))) = ((((u_base_ty)))));
 (void)(((((u_last_expr_name)))) = ((((u_name_idx)))));
@@ -2399,8 +2419,56 @@ return ((((0LL))));
 }
 
 int64_t u_emit_if(void) {
+int64_t u_is_const;
+int64_t u_cval;
+int64_t u_p;
 (void)(((((u_advance())))));
 (void)(((((u_expect(((((18LL))))))))));
+(void)(((((u_is_const)))) = ((((0LL)))));
+(void)(((((u_cval)))) = ((((0LL)))));
+(void)(((((u_cc_ok)))) = ((((1LL)))));
+(void)(((((u_p)))) = ((((u_cc_expr(((((u_tpos))))))))));
+if (((((u_cc_ok) == (1LL)) && ((u_tkind[alir_idx((int64_t)(((((u_p))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (19LL))))) {
+(void)(((((u_is_const)))) = ((((1LL)))));
+(void)(((((u_cval)))) = ((((u_cc_val)))));
+}
+if (((((u_is_const) == (1LL))))) {
+(void)(((((u_sink)))) = ((((alir_addsub(u_sink, (int64_t)0, 1LL))))));
+(void)(((((u_emit_expr())))));
+(void)(((((u_need_cond(((((((int64_t)(intptr_t)"if condition must be int or bool\n")))))))))));
+(void)(((((u_expect(((((19LL))))))))));
+(void)(((((u_sink)))) = ((((alir_addsub(u_sink, (int64_t)1, 1LL))))));
+if (((((u_cval) != (0LL))))) {
+(void)(((((u_outs(((((((int64_t)(intptr_t)"{\n")))))))))));
+(void)(((((u_emit_block_body())))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"}\n")))))))))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (33LL))))) {
+(void)(((((u_sink)))) = ((((alir_addsub(u_sink, (int64_t)0, 1LL))))));
+(void)(((((u_advance())))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (32LL))))) {
+(void)(((((u_emit_if())))));
+} else {
+(void)(((((u_emit_block_body())))));
+}
+(void)(((((u_sink)))) = ((((alir_addsub(u_sink, (int64_t)1, 1LL))))));
+}
+} else {
+(void)(((((u_sink)))) = ((((alir_addsub(u_sink, (int64_t)0, 1LL))))));
+(void)(((((u_emit_block_body())))));
+(void)(((((u_sink)))) = ((((alir_addsub(u_sink, (int64_t)1, 1LL))))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (33LL))))) {
+(void)(((((u_advance())))));
+if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (32LL))))) {
+(void)(((((u_emit_if())))));
+} else {
+(void)(((((u_outs(((((((int64_t)(intptr_t)"{\n")))))))))));
+(void)(((((u_emit_block_body())))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"}\n")))))))))));
+}
+}
+}
+return ((((0LL))));
+}
 (void)(((((u_outs(((((((int64_t)(intptr_t)"if (")))))))))));
 (void)(((((u_emit_expr())))));
 (void)(((((u_need_cond(((((((int64_t)(intptr_t)"if condition must be int or bool\n")))))))))));

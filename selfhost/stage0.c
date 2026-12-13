@@ -1764,6 +1764,10 @@ static int const_index_value(const Expr *expression, int64_t *value) {
         *value = expression->ival;
         return 1;
     }
+    if (expression->kind == E_BOOL || expression->kind == E_ENUM) {
+        *value = expression->ival;
+        return 1;
+    }
     if (expression->kind == E_UN && expression->op == T_MINUS) {
         int64_t inner;
         if (!const_index_value(expression->a, &inner)) {
@@ -1834,6 +1838,18 @@ static void check_static_index(const Codegen *codegen, const char *name,
         die("constant index %lld is out of range for array '%s' (size %lld)",
             (long long)value, name, (long long)size);
     }
+}
+
+static int static_index_in_bounds(const Codegen *codegen, const char *name,
+                                  const Expr *index, int64_t *value) {
+    int64_t size;
+    if (!array_unique_size(codegen, name, &size)) {
+        return 0;
+    }
+    if (!const_index_value(index, value)) {
+        return 0;
+    }
+    return *value >= 0 && *value < size;
 }
 
 static const char *op_text(int op) {
@@ -2071,8 +2087,15 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
         buf_append(buffer, ").alir_f_");
         buf_append(buffer, expression->text);
         break;
-    case E_INDEX:
+    case E_INDEX: {
+        int64_t cval;
         check_static_index(codegen, expression->text, expression->a);
+        if (static_index_in_bounds(codegen, expression->text, expression->a,
+                                   &cval)) {
+            buf_printf(buffer, "%s[%lld]", expression->text,
+                       (long long)cval);
+            break;
+        }
         buf_append(buffer, expression->text);
         buf_append(buffer, "[alir_idx((int64_t)(");
         emit_expr(buffer, expression->a, codegen);
@@ -2082,6 +2105,7 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
         buf_append(buffer, expression->text);
         buf_append(buffer, "[0])))]");
         break;
+    }
     case E_BIN:
         if (expression->op == T_PLUS || expression->op == T_MINUS) {
             buf_append(buffer, "alir_addsub(");
@@ -2266,9 +2290,18 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         emit_expr(buffer, statement->expr, codegen);
         buf_append(buffer, ";\n");
         break;
-    case S_INDEX_ASSIGN:
+    case S_INDEX_ASSIGN: {
+        int64_t cval;
         check_static_index(codegen, statement->name, statement->index);
         emit_indent(buffer, level);
+        if (static_index_in_bounds(codegen, statement->name, statement->index,
+                                   &cval)) {
+            buf_printf(buffer, "%s[%lld] = ", statement->name,
+                       (long long)cval);
+            emit_expr(buffer, statement->expr, codegen);
+            buf_append(buffer, ";\n");
+            break;
+        }
         buf_append(buffer, statement->name);
         buf_append(buffer, "[alir_idx((int64_t)(");
         emit_expr(buffer, statement->index, codegen);
@@ -2280,7 +2313,36 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         emit_expr(buffer, statement->expr, codegen);
         buf_append(buffer, ";\n");
         break;
-    case S_IF:
+    }
+    case S_IF: {
+        int64_t cval;
+        if (const_index_value(statement->expr, &cval)) {
+            Buf dead;
+            buf_init(&dead);
+            if (cval != 0) {
+                emit_indent(buffer, level);
+                buf_append(buffer, "{\n");
+                emit_body(buffer, statement->body, statement->body_count,
+                          codegen, level + 1);
+                emit_indent(buffer, level);
+                buf_append(buffer, "}\n");
+                emit_body(&dead, statement->else_body,
+                          statement->else_count, codegen, level + 1);
+            } else {
+                emit_body(&dead, statement->body, statement->body_count,
+                          codegen, level + 1);
+                if (statement->else_count > 0) {
+                    emit_indent(buffer, level);
+                    buf_append(buffer, "{\n");
+                    emit_body(buffer, statement->else_body,
+                              statement->else_count, codegen, level + 1);
+                    emit_indent(buffer, level);
+                    buf_append(buffer, "}\n");
+                }
+            }
+            free(dead.data);
+            break;
+        }
         emit_indent(buffer, level);
         buf_append(buffer, "if (");
         emit_expr(buffer, statement->expr, codegen);
@@ -2298,6 +2360,7 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         }
         buf_append(buffer, "\n");
         break;
+    }
     case S_WHILE:
         emit_indent(buffer, level);
         buf_append(buffer, "while (");

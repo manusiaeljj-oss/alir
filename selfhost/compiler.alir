@@ -43,6 +43,7 @@ state cap_base: int[256];
 state cap_len: int[256];
 state cap_last_base: int;
 state cap_last_len: int;
+state sink: int;
 state op_base: int[32768];
 state op_len: int[32768];
 state op_code: int[32768];
@@ -670,6 +671,9 @@ fungsi lex_all() -> int {
 
 fungsi outc(c: int) -> int {
     state idx: int;
+    jika (sink != 0) {
+        kembali 0;
+    }
     jika (cap_depth > 0) {
         idx = cap_base[cap_depth - 1] + cap_len[cap_depth - 1];
         jika (idx >= cap_base[cap_depth - 1] + 8192) {
@@ -1150,6 +1154,8 @@ fungsi need_cond(what: teks) -> int {
 
 state cc_ok: int;
 state cc_val: int;
+state cc_index_hit: int;
+state cc_index_val: int;
 
 fungsi cc_primary(p: int) -> int {
     state neg: int;
@@ -1269,6 +1275,7 @@ fungsi cc_expr(p: int) -> int {
 
 fungsi check_static_index(name_idx: int, size: int) -> int {
     state p: int;
+    cc_index_hit = 0;
     jika (size < 0) {
         kembali 0;
     }
@@ -1283,6 +1290,8 @@ fungsi check_static_index(name_idx: int, size: int) -> int {
     jika (cc_val < 0 || cc_val >= size) {
         fail("constant array index out of range\n");
     }
+    cc_index_hit = 1;
+    cc_index_val = cc_val;
     kembali 0;
 }
 
@@ -1606,15 +1615,26 @@ fungsi emit_postfix() -> int {
             }
             advance();
             check_static_index(name_idx, array_size_of(name_idx));
-            outs("[alir_idx((int64_t)(");
-            emit_expr();
-            need_int("array index must be int\n");
-            expect(23);
-            outs("), (int64_t)(sizeof(");
-            outtok(name_idx);
-            outs(")/sizeof(");
-            outtok(name_idx);
-            outs("[0])))]");
+            jika (cc_index_hit == 1) {
+                cap_push();
+                emit_expr();
+                need_int("array index must be int\n");
+                expect(23);
+                cap_pop();
+                outc(91);
+                outnum(cc_index_val);
+                outc(93);
+            } selain {
+                outs("[alir_idx((int64_t)(");
+                emit_expr();
+                need_int("array index must be int\n");
+                expect(23);
+                outs("), (int64_t)(sizeof(");
+                outtok(name_idx);
+                outs(")/sizeof(");
+                outtok(name_idx);
+                outs("[0])))]");
+            }
             base_ty = array_element_type(base_ty);
             last_type = base_ty;
             last_expr_name = name_idx;
@@ -2009,8 +2029,56 @@ fungsi emit_block_body() -> int {
     kembali 0;
 }
 fungsi emit_if() -> int {
+    state is_const: int;
+    state cval: int;
+    state p: int;
     advance();
     expect(18);
+    is_const = 0;
+    cval = 0;
+    cc_ok = 1;
+    p = cc_expr(tpos);
+    jika (cc_ok == 1 && tkind[p] == 19) {
+        is_const = 1;
+        cval = cc_val;
+    }
+    jika (is_const == 1) {
+        sink = sink + 1;
+        emit_expr();
+        need_cond("if condition must be int or bool\n");
+        expect(19);
+        sink = sink - 1;
+        jika (cval != 0) {
+            outs("{\n");
+            emit_block_body();
+            outs("}\n");
+            jika (tkind[tpos] == 33) {
+                sink = sink + 1;
+                advance();
+                jika (tkind[tpos] == 32) {
+                    emit_if();
+                } selain {
+                    emit_block_body();
+                }
+                sink = sink - 1;
+            }
+        } selain {
+            sink = sink + 1;
+            emit_block_body();
+            sink = sink - 1;
+            jika (tkind[tpos] == 33) {
+                advance();
+                jika (tkind[tpos] == 32) {
+                    emit_if();
+                } selain {
+                    outs("{\n");
+                    emit_block_body();
+                    outs("}\n");
+                }
+            }
+        }
+        kembali 0;
+    }
     outs("if (");
     emit_expr();
     need_cond("if condition must be int or bool\n");

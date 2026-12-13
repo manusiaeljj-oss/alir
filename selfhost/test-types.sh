@@ -1281,6 +1281,30 @@ fungsi f() -> Warna {
 }
 EOF
 
+check_accept const-condition-fold $'1\n2\n3' <<'EOF'
+jika (1) {
+    cetak(1);
+} selain {
+    cetak(9);
+}
+jika (0) {
+    cetak(9);
+} selain {
+    cetak(2);
+}
+jika (2 - 2) {
+    cetak(9);
+} selain jika (1) {
+    cetak(3);
+}
+EOF
+
+check_reject const-condition-still-checks <<'EOF'
+jika (0) {
+    cetak("teks");
+}
+EOF
+
 echo "$count checks, $failures failures"
 if [ "$failures" -ne 0 ]; then
     exit 1
