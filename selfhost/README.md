@@ -231,3 +231,32 @@ checks with no `stage0.c` or JavaScript present.
   matching, or payloads yet; enum fields in structs are supported.
 - No generics, modules, or heap strings yet; arrays hold `int` or struct values
   and are not first-class values.
+
+## Rust oracle (optional)
+
+`rust-oracle/` runs a per-case differential check: every case in
+`cases.txt` pairs an Alir program with an equivalent Rust program. The
+script compiles Alir through `compiler.alir` + GCC, compiles the Rust
+program with `rustc -O`, runs both in isolated working directories, and
+compares exit status, stdout, and stderr.
+
+Rust programs call the checked helpers in `runtime.rs`, which mirror
+`alir_addsub`/`alir_muldivmod`/`alir_neg`/`alir_idx`/`byte_teks`/`tulis_arr`,
+so overflow, division by zero, and bounds failures must match exactly.
+
+Requires `rustc` (rustup toolchain; the VS Code rust-analyzer extension
+uses the same toolchain). Run:
+
+    ./selfhost/rust-oracle/run.sh
+    make rust-oracle
+
+To add a case, append a section to `cases.txt`:
+
+    == group/name
+    -- alir
+    cetak(2 + 3);
+    -- rust
+    println!("{}", alir_add(2, 3));
+
+Compile-time rejection cases stay in `test-m4.sh`/`test-types.sh`; this
+harness compares runtime behavior only.

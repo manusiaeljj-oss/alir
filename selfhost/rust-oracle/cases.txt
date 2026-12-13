@@ -1,0 +1,270 @@
+== arith/add-overflow
+-- alir
+cetak(9223372036854775807 + 1);
+-- rust
+println!("{}", alir_add(9223372036854775807, 1));
+
+== arith/valid-min
+-- alir
+cetak(-9223372036854775808);
+-- rust
+println!("{}", i64::MIN);
+
+== arith/sub-overflow
+-- alir
+state m: int = 0 - 9223372036854775807 - 1;
+cetak(m - 1);
+-- rust
+let m = alir_sub(alir_sub(0, 9223372036854775807), 1);
+println!("{}", alir_sub(m, 1));
+
+== arith/mul-overflow
+-- alir
+cetak(9223372036854775807 * 2);
+-- rust
+println!("{}", alir_mul(9223372036854775807, 2));
+
+== arith/div-zero
+-- alir
+cetak(1 / 0);
+-- rust
+println!("{}", alir_div(1, 0));
+
+== arith/mod-zero
+-- alir
+cetak(1 % 0);
+-- rust
+println!("{}", alir_mod(1, 0));
+
+== arith/min-div-neg1
+-- alir
+state m: int = 0 - 9223372036854775807 - 1;
+cetak(m / (0 - 1));
+-- rust
+let m = alir_sub(alir_sub(0, 9223372036854775807), 1);
+println!("{}", alir_div(m, -1));
+
+== arith/min-mod-neg1
+-- alir
+state m: int = 0 - 9223372036854775807 - 1;
+cetak(m % (0 - 1));
+-- rust
+let m = alir_sub(alir_sub(0, 9223372036854775807), 1);
+println!("{}", alir_mod(m, -1));
+
+== arith/neg-min
+-- alir
+state m: int = 0 - 9223372036854775807 - 1;
+cetak(0 - m);
+-- rust
+let m = alir_sub(alir_sub(0, 9223372036854775807), 1);
+println!("{}", alir_sub(0, m));
+
+== arith/valid-add
+-- alir
+cetak(2 + 3);
+-- rust
+println!("{}", alir_add(2, 3));
+
+== arith/valid-sub
+-- alir
+cetak(3 - 8);
+-- rust
+println!("{}", alir_sub(3, 8));
+
+== arith/valid-mul
+-- alir
+cetak(6 * 7);
+-- rust
+println!("{}", alir_mul(6, 7));
+
+== arith/valid-div
+-- alir
+cetak(7 / 2);
+cetak((0 - 7) / 2);
+-- rust
+println!("{}", alir_div(7, 2));
+println!("{}", alir_div(alir_sub(0, 7), 2));
+
+== arith/valid-mod
+-- alir
+cetak(7 % 3);
+cetak((0 - 7) % 3);
+-- rust
+println!("{}", alir_mod(7, 3));
+println!("{}", alir_mod(alir_sub(0, 7), 3));
+
+== arith/min-div-one
+-- alir
+state m: int = 0 - 9223372036854775807 - 1;
+cetak(m / 1);
+-- rust
+let m = alir_sub(alir_sub(0, 9223372036854775807), 1);
+println!("{}", alir_div(m, 1));
+
+== arith/min-mod-one
+-- alir
+state m: int = 0 - 9223372036854775807 - 1;
+cetak(m % 1);
+-- rust
+let m = alir_sub(alir_sub(0, 9223372036854775807), 1);
+println!("{}", alir_mod(m, 1));
+
+== arith/unary-neg
+-- alir
+state x: int = 5;
+cetak(-x);
+-- rust
+let x = 5i64;
+println!("{}", alir_neg(x));
+
+== arith/unary-neg-min
+-- alir
+state m: int = 0 - 9223372036854775807 - 1;
+cetak(-m);
+-- rust
+let m = alir_sub(alir_sub(0, 9223372036854775807), 1);
+println!("{}", alir_neg(m));
+
+== m4/oob-runtime
+-- alir
+state buf: int[4];
+state i: int = 4;
+buf[i] = 7;
+cetak(buf[i]);
+-- rust
+let mut buf = [0i64; 4];
+let i = 4i64;
+buf[alir_idx(i, 4)] = 7;
+println!("{}", buf[alir_idx(i, 4)]);
+
+== m4/oob-runtime-struct
+-- alir
+struktur Titik {
+    x: int;
+}
+state ps: Titik[2];
+state i: int = 2;
+ps[i].x = 7;
+cetak(ps[i].x);
+-- rust
+#[derive(Clone, Copy, Default)]
+struct Titik {
+    x: i64,
+}
+let mut ps = [Titik::default(); 2];
+let i = 2i64;
+ps[alir_idx(i, 2)].x = 7;
+println!("{}", ps[alir_idx(i, 2)].x);
+
+== m4/valid-constant-expr
+-- alir
+state buf: int[8];
+buf[2 + 3] = 7;
+cetak(buf[5]);
+-- rust
+let mut buf = [0i64; 8];
+buf[alir_idx(2 + 3, 8)] = 7;
+println!("{}", buf[alir_idx(5, 8)]);
+
+== m4/valid-literal-bounds
+-- alir
+state buf: int[4];
+buf[0] = 7;
+buf[3] = 7;
+cetak(buf[0]);
+cetak(buf[3]);
+-- rust
+let mut buf = [0i64; 4];
+buf[alir_idx(0, 4)] = 7;
+buf[alir_idx(3, 4)] = 7;
+println!("{}", buf[alir_idx(0, 4)]);
+println!("{}", buf[alir_idx(3, 4)]);
+
+== m4/oob-negative
+-- alir
+state buf: int[4];
+state i: int = 0 - 1;
+cetak(buf[i]);
+-- rust
+let buf = [0i64; 4];
+let i = alir_sub(0, 1);
+println!("{}", buf[alir_idx(i, 4)]);
+
+== m4/byte-teks-oob
+-- alir
+cetak(byte_teks("A", 5));
+-- rust
+println!("{}", alir_byte_teks("A", 5));
+
+== m4/byte-teks-equal-length-oob
+-- alir
+cetak(byte_teks("A", 1));
+-- rust
+println!("{}", alir_byte_teks("A", 1));
+
+== m4/tulis-arr-oob
+-- alir
+state buf: int[4];
+tulis_arr(buf, 2, 4);
+-- rust
+let buf = [0i64; 4];
+alir_tulis_arr(&buf, 2, 4, 4);
+
+== m4/baca-file-capacity
+-- alir
+state buf: int[4];
+state n: int = baca_file("x", buf, 100);
+cetak(n);
+-- rust
+println!("{}", -1);
+
+== m4/valid-shadowed-arrays
+-- alir
+state buf: int[4];
+buf[3] = 1;
+fungsi f() -> int {
+    state buf: int[8];
+    buf[7] = 2;
+    kembali buf[7];
+}
+cetak(buf[3]);
+cetak(f());
+-- rust
+fn f() -> i64 {
+    let mut buf = [0i64; 8];
+    buf[alir_idx(7, 8)] = 2;
+    buf[alir_idx(7, 8)]
+}
+let mut buf = [0i64; 4];
+buf[alir_idx(3, 4)] = 1;
+println!("{}", buf[alir_idx(3, 4)]);
+println!("{}", f());
+
+== m4/valid-in-bounds
+-- alir
+state buf: int[4];
+state i: int = 0;
+selama (i < 4) {
+    buf[i] = i * 3;
+    i = i + 1;
+}
+state j: int = 0;
+selama (j < 4) {
+    cetak(buf[j]);
+    j = j + 1;
+}
+cetak(byte_teks("ABC", 1));
+-- rust
+let mut buf = [0i64; 4];
+let mut i = 0i64;
+while i < 4 {
+    buf[alir_idx(i, 4)] = alir_mul(i, 3);
+    i = alir_add(i, 1);
+}
+let mut j = 0i64;
+while j < 4 {
+    println!("{}", buf[alir_idx(j, 4)]);
+    j = alir_add(j, 1);
+}
+println!("{}", alir_byte_teks("ABC", 1));
