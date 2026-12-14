@@ -28,6 +28,7 @@ state target: int;
 state uses_arg: int;
 state uses_baca: int;
 state uses_tulis: int;
+state fast_mode: int;
 
 state last_name: int;
 state last_expr_name: int;
@@ -98,10 +99,14 @@ state rng_val: int[8192];
 state rng_last: int;
 state lp_slot: int[64];
 state lp_bound: int[64];
+state lp_start: int[64];
 state lp_limit: int[64];
 state lp_le: int[64];
 state lp_on: int[64];
 state lp_count: int;
+state iv_ok: int;
+state iv_lo: int;
+state iv_hi: int;
 
 
 # Token kinds:
@@ -1382,28 +1387,296 @@ fungsi lp_drop(idx: int) -> int {
     kembali 0;
 }
 
-fungsi lp_safe(tok: int, size: int) -> int {
-    state s: int;
-    state k: int;
-    jika (lookup_sym(tok) != 1) {
+fungsi iv_edge() -> int {
+    jika (iv_lo < 0 - 1000000000 || iv_hi > 1000000000) {
+        iv_ok = 0;
+    }
+    kembali 0;
+}
+
+fungsi iv_add(alo: int, ahi: int, blo: int, bhi: int) -> int {
+    iv_lo = alo + blo;
+    iv_hi = ahi + bhi;
+    kembali iv_edge();
+}
+
+fungsi iv_sub(alo: int, ahi: int, blo: int, bhi: int) -> int {
+    iv_lo = alo - bhi;
+    iv_hi = ahi - blo;
+    kembali iv_edge();
+}
+
+fungsi iv_mul(alo: int, ahi: int, blo: int, bhi: int) -> int {
+    state p1: int;
+    state p2: int;
+    state p3: int;
+    state p4: int;
+    state mn: int;
+    state mx: int;
+    p1 = alo * blo;
+    p2 = alo * bhi;
+    p3 = ahi * blo;
+    p4 = ahi * bhi;
+    mn = p1;
+    mx = p1;
+    jika (p2 < mn) {
+        mn = p2;
+    }
+    jika (p2 > mx) {
+        mx = p2;
+    }
+    jika (p3 < mn) {
+        mn = p3;
+    }
+    jika (p3 > mx) {
+        mx = p3;
+    }
+    jika (p4 < mn) {
+        mn = p4;
+    }
+    jika (p4 > mx) {
+        mx = p4;
+    }
+    iv_lo = mn;
+    iv_hi = mx;
+    kembali iv_edge();
+}
+
+fungsi iv_div(alo: int, ahi: int, blo: int, bhi: int) -> int {
+    jika (blo != bhi || blo <= 0) {
+        iv_ok = 0;
         kembali 0;
     }
+    iv_lo = alo / blo;
+    iv_hi = ahi / bhi;
+    kembali iv_edge();
+}
+
+fungsi iv_mod(alo: int, ahi: int, blo: int, bhi: int) -> int {
+    state c: int;
+    jika (blo != bhi || blo <= 0) {
+        iv_ok = 0;
+        kembali 0;
+    }
+    c = blo;
+    jika (c == 1) {
+        iv_lo = 0;
+        iv_hi = 0;
+        kembali 0;
+    }
+    jika (alo >= 0) {
+        iv_lo = 0;
+        iv_hi = c - 1;
+    } selain jika (ahi <= 0) {
+        iv_lo = 0 - (c - 1);
+        iv_hi = 0;
+    } selain {
+        iv_lo = 0 - (c - 1);
+        iv_hi = c - 1;
+    }
+    kembali iv_edge();
+}
+
+fungsi iv_ident(tok: int) -> int {
+    state s: int;
+    state k: int;
     s = rng_slot(tok);
+    jika (s < 0) {
+        kembali 0;
+    }
     k = lp_count - 1;
     selama (k >= 0) {
         jika (lp_on[k] == 1 && lp_slot[k] == s) {
+            iv_lo = lp_start[k];
             jika (lp_le[k] == 1) {
-                jika (lp_limit[k] < size) {
-                    kembali 1;
-                }
-                kembali 0;
+                iv_hi = lp_limit[k];
+            } selain {
+                iv_hi = lp_limit[k] - 1;
             }
-            jika (lp_limit[k] <= size) {
-                kembali 1;
-            }
-            kembali 0;
+            kembali 1;
         }
         k = k - 1;
+    }
+    jika (rng_ok[s] == 1) {
+        iv_lo = rng_val[s];
+        iv_hi = rng_val[s];
+        kembali 1;
+    }
+    kembali 0;
+}
+
+fungsi iv_primary(p: int) -> int {
+    state neg: int;
+    state v: int;
+    state lo: int;
+    state hi: int;
+    neg = 0;
+    jika (tkind[p] == 5) {
+        neg = 1;
+        p = p + 1;
+    }
+    jika (tkind[p] == 18) {
+        p = iv_expr(p + 1);
+        jika (iv_ok == 0) {
+            kembali p;
+        }
+        jika (tkind[p] != 19) {
+            iv_ok = 0;
+            kembali p;
+        }
+        jika (neg == 1) {
+            lo = 0 - iv_hi;
+            hi = 0 - iv_lo;
+            iv_lo = lo;
+            iv_hi = hi;
+        }
+        kembali p + 1;
+    }
+    jika (tkind[p] == 3) {
+        jika (iv_ident(p) == 0) {
+            iv_ok = 0;
+            kembali p + 1;
+        }
+        jika (neg == 1) {
+            lo = 0 - iv_hi;
+            hi = 0 - iv_lo;
+            iv_lo = lo;
+            iv_hi = hi;
+        }
+        kembali p + 1;
+    }
+    jika (tkind[p] != 1) {
+        iv_ok = 0;
+        kembali p;
+    }
+    v = tval[p];
+    jika (v < 0 - 1000000000 || v > 1000000000) {
+        iv_ok = 0;
+        kembali p + 1;
+    }
+    jika (neg == 1) {
+        v = 0 - v;
+    }
+    iv_lo = v;
+    iv_hi = v;
+    kembali p + 1;
+}
+
+fungsi iv_expr(p: int) -> int {
+    state op: int;
+    state done: int;
+    state sign: int;
+    state tlo: int;
+    state thi: int;
+    state slo: int;
+    state shi: int;
+    state rlo: int;
+    state rhi: int;
+    p = iv_primary(p);
+    jika (iv_ok == 0) {
+        kembali p;
+    }
+    tlo = iv_lo;
+    thi = iv_hi;
+    slo = 0;
+    shi = 0;
+    sign = 1;
+    done = 0;
+    selama (done == 0) {
+        op = tkind[p];
+        jika (op == 6) {
+            p = iv_primary(p + 1);
+            jika (iv_ok == 0) {
+                kembali p;
+            }
+            rlo = iv_lo;
+            rhi = iv_hi;
+            iv_mul(tlo, thi, rlo, rhi);
+            jika (iv_ok == 0) {
+                kembali p;
+            }
+            tlo = iv_lo;
+            thi = iv_hi;
+        } selain jika (op == 7) {
+            p = iv_primary(p + 1);
+            jika (iv_ok == 0) {
+                kembali p;
+            }
+            rlo = iv_lo;
+            rhi = iv_hi;
+            iv_div(tlo, thi, rlo, rhi);
+            jika (iv_ok == 0) {
+                kembali p;
+            }
+            tlo = iv_lo;
+            thi = iv_hi;
+        } selain jika (op == 8) {
+            p = iv_primary(p + 1);
+            jika (iv_ok == 0) {
+                kembali p;
+            }
+            rlo = iv_lo;
+            rhi = iv_hi;
+            iv_mod(tlo, thi, rlo, rhi);
+            jika (iv_ok == 0) {
+                kembali p;
+            }
+            tlo = iv_lo;
+            thi = iv_hi;
+        } selain jika (op == 4) {
+            jika (sign == 1) {
+                iv_add(slo, shi, tlo, thi);
+            } selain {
+                iv_sub(slo, shi, tlo, thi);
+            }
+            slo = iv_lo;
+            shi = iv_hi;
+            jika (iv_ok == 0) {
+                kembali p;
+            }
+            p = iv_primary(p + 1);
+            jika (iv_ok == 0) {
+                kembali p;
+            }
+            tlo = iv_lo;
+            thi = iv_hi;
+            sign = 1;
+        } selain jika (op == 5) {
+            jika (sign == 1) {
+                iv_add(slo, shi, tlo, thi);
+            } selain {
+                iv_sub(slo, shi, tlo, thi);
+            }
+            slo = iv_lo;
+            shi = iv_hi;
+            jika (iv_ok == 0) {
+                kembali p;
+            }
+            p = iv_primary(p + 1);
+            jika (iv_ok == 0) {
+                kembali p;
+            }
+            tlo = iv_lo;
+            thi = iv_hi;
+            sign = 0 - 1;
+        } selain {
+            done = 1;
+        }
+    }
+    jika (sign == 1) {
+        iv_add(slo, shi, tlo, thi);
+    } selain {
+        iv_sub(slo, shi, tlo, thi);
+    }
+    kembali p;
+}
+
+fungsi iv_safe(start: int, size: int) -> int {
+    state p: int;
+    iv_ok = 1;
+    p = iv_expr(start);
+    jika (iv_ok == 1 && tkind[p] == 23 && iv_lo >= 0 && iv_hi < size) {
+        kembali 1;
     }
     kembali 0;
 }
@@ -1463,6 +1736,7 @@ fungsi lp_enter() -> int {
     }
     lp_slot[lp_count] = s;
     lp_bound[lp_count] = bs;
+    lp_start[lp_count] = start;
     lp_limit[lp_count] = limit;
     jika (tkind[v + 1] == 11) {
         lp_le[lp_count] = 1;
@@ -1796,13 +2070,7 @@ fungsi emit_postfix() -> int {
             }
             advance();
             check_static_index(name_idx, array_size_of(name_idx));
-            jika (tkind[tpos] == 3 && tkind[tpos + 1] == 23 && lp_safe(tpos, array_size_of(name_idx)) == 1) {
-                outc(91);
-                outtok(tpos);
-                outc(93);
-                advance();
-                expect(23);
-            } selain jika (cc_index_hit == 1) {
+            jika (cc_index_hit == 1) {
                 cap_push();
                 emit_expr();
                 need_int("array index must be int\n");
@@ -1810,6 +2078,18 @@ fungsi emit_postfix() -> int {
                 cap_pop();
                 outc(91);
                 outnum(cc_index_val);
+                outc(93);
+            } selain jika (fast_mode == 1) {
+                outc(91);
+                emit_expr();
+                need_int("array index must be int\n");
+                expect(23);
+                outc(93);
+            } selain jika (iv_safe(tpos, array_size_of(name_idx)) == 1) {
+                outc(91);
+                emit_expr();
+                need_int("array index must be int\n");
+                expect(23);
                 outc(93);
             } selain {
                 outs("[alir_idx((int64_t)(");
@@ -1865,6 +2145,12 @@ fungsi emit_unary() -> int {
             jika (tkind[tpos] == 1 && tmin[tpos] == 1) {
                 advance();
                 outs("(-9223372036854775807LL - 1LL)");
+            } selain jika (fast_mode == 1) {
+                outc(40);
+                outc(45);
+                emit_unary();
+                need_int("unary operator expects int\n");
+                outc(41);
             } selain {
                 outs("alir_neg(");
                 emit_unary();
@@ -1923,6 +2209,27 @@ fungsi emit_mul() -> int {
         cap_emit(op_base[level * 128], op_len[level * 128]);
         kembali 0;
     }
+    jika (fast_mode == 1) {
+        outc(40);
+        cap_emit(op_base[level * 128], op_len[level * 128]);
+        k = 0;
+        selama (k < count) {
+            op = op_code[level * 128 + k];
+            jika (op == 0) {
+                outc(42);
+            } selain jika (op == 1) {
+                outc(47);
+            } selain {
+                outc(37);
+            }
+            cap_emit(op_base[level * 128 + k + 1], op_len[level * 128 + k + 1]);
+            k = k + 1;
+        }
+        outc(41);
+        last_type = 1;
+        last_lvalue = 0;
+        kembali 0;
+    }
     k = 0;
     selama (k < count) {
         outs("alir_muldivmod(");
@@ -1976,6 +2283,25 @@ fungsi emit_add() -> int {
     }
     jika (count == 0) {
         cap_emit(op_base[level * 128], op_len[level * 128]);
+        kembali 0;
+    }
+    jika (fast_mode == 1) {
+        outc(40);
+        cap_emit(op_base[level * 128], op_len[level * 128]);
+        k = 0;
+        selama (k < count) {
+            op = op_code[level * 128 + k];
+            jika (op == 0) {
+                outc(43);
+            } selain {
+                outc(45);
+            }
+            cap_emit(op_base[level * 128 + k + 1], op_len[level * 128 + k + 1]);
+            k = k + 1;
+        }
+        outc(41);
+        last_type = 1;
+        last_lvalue = 0;
         kembali 0;
     }
     k = 0;
@@ -3067,7 +3393,13 @@ fungsi assemble() -> int {
     kembali 0;
 }
 
-src_len = baca_file(arg(1), src, 1048576);
+fast_mode = 0;
+jika (teks_eq(arg(1), "--fast")) {
+    fast_mode = 1;
+    src_len = baca_file(arg(2), src, 1048576);
+} selain {
+    src_len = baca_file(arg(1), src, 1048576);
+}
 jika (src_len < 0) {
     tulis_galat("compiler: cannot read input file\n");
     keluar(1);

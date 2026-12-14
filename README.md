@@ -48,6 +48,15 @@ gcc -std=c11 -O2 -Wall -Wextra -Werror program.c -o program
 ./program
 ```
 
+Mode unchecked opsional (performa maksimum) tersedia lewat `--fast`. Flag ini
+menghapus pemeriksaan runtime `alir_idx`/`alir_addsub`/`alir_muldivmod`/`alir_neg`
+dari kode hasil; default tetap checked. Berlaku untuk `alir-compiler`,
+`stage0`, dan binary standalone:
+
+```bash
+./selfhost/build/alir-standalone --fast program.flow > program.c
+```
+
 Contoh `program.flow`:
 
 ```alir
@@ -186,7 +195,7 @@ Suite lengkap dijalankan dari `selfhost/`:
 ./test-v02.sh        # 17 program v0.2, stage0 vs alir-compiler vs expected
 ./test-arith.sh      # overflow, bagi/modulo nol, INT64_MIN
 ./test-m4.sh         # batas array, byte_teks, tulis_arr, baca_file
-./test-types.sh      # 246 cek tipe, arity, struct/enum/nested array/initializer
+./test-types.sh      # 270 cek tipe, arity, struct/enum/nested array/initializer
 ./test-standalone.sh # tree tanpa stage0.c/JS: fixpoint + korpus penuh
 ```
 
@@ -222,5 +231,6 @@ compiler v0.2.
   standard library.
 - Pemeriksaan indeks array dan overflow aritmetika dilakukan saat runtime;
   indeks konstan di luar batas ditolak saat compile. Rekursi tetap dibatasi
-  stack proses, bukan sandbox.
+  stack proses, bukan sandbox. Mode `--fast` mematikan pemeriksaan runtime
+  tersebut secara eksplisit; jaminan checked hanya berlaku pada mode default.
 - Baru diuji di Linux/GCC; platform dan compiler C lain belum diverifikasi.

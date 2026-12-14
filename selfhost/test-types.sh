@@ -30,6 +30,58 @@ run_compiler() {
     fi
 }
 
+run_compiler_fast() {
+    compiler="$1"
+    src="$2"
+    out="$3"
+    err="$4"
+    if [ "$compiler" = stage0 ]; then
+        "$here/stage0" --fast "$src" "$out" 2>"$err"
+    else
+        "$here/$compiler" --fast "$src" >"$out" 2>"$err"
+    fi
+}
+
+check_fast() {
+    name="$1"
+    expected="$2"
+    src="$tmp/$name.flow"
+    cat > "$src"
+    for compiler in $compilers; do
+        count=$((count + 1))
+        tag="$(printf '%s' "$compiler" | tr '/' '-')"
+        if ! run_compiler_fast "$compiler" "$src" "$tmp/$name.$tag.c" \
+            "$tmp/$name.$tag.cerr"; then
+            echo "FAIL $name/$compiler: rejected"
+            cat "$tmp/$name.$tag.cerr"
+            failures=$((failures + 1))
+            continue
+        fi
+        if grep -q 'alir_idx((int64_t)' "$tmp/$name.$tag.c" ||
+            grep 'alir_addsub(' "$tmp/$name.$tag.c" | grep -qv 'static inline' ||
+            grep 'alir_muldivmod(' "$tmp/$name.$tag.c" | grep -qv 'static inline' ||
+            grep 'alir_neg(' "$tmp/$name.$tag.c" | grep -qv 'static inline'; then
+            echo "FAIL $name/$compiler: fast mode still emits runtime checks"
+            failures=$((failures + 1))
+            continue
+        fi
+        if ! "$cc" -std=c11 -O2 -Wall -Wextra -Werror \
+            "$tmp/$name.$tag.c" -o "$tmp/$name.$tag" \
+            >/dev/null 2>"$tmp/$name.$tag.gcc"; then
+            echo "FAIL $name/$compiler: gcc rejected output"
+            failures=$((failures + 1))
+            continue
+        fi
+        actual="$("$tmp/$name.$tag")"
+        if [ "$actual" != "$expected" ]; then
+            echo "FAIL $name/$compiler: got [$actual] want [$expected]"
+            failures=$((failures + 1))
+        else
+            echo "PASS $name/$compiler"
+        fi
+    done
+}
+
 check_accept() {
     name="$1"
     expected="$2"
@@ -450,6 +502,55 @@ EOF
         failures=$((failures + 1))
     else
         echo "PASS range-keep/$compiler"
+    fi
+done
+
+for compiler in $compilers; do
+    count=$((count + 1))
+    tag="$(printf '%s' "$compiler" | tr '/' '-')"
+    cat > "$tmp/range-expr-elide.flow" <<'EOF'
+state buf: int[5];
+state wide: int[8];
+state i: int = 0;
+selama (i < 4) {
+    buf[i + 1] = i;
+    wide[i * 2] = i % 2;
+    buf[i] = wide[i * 2];
+    i = i + 1;
+}
+EOF
+    if ! run_compiler "$compiler" "$tmp/range-expr-elide.flow" \
+        "$tmp/range-expr-elide.$tag.c" "$tmp/range-expr-elide.$tag.err"; then
+        echo "FAIL range-expr-elide/$compiler: rejected"
+        failures=$((failures + 1))
+    elif grep -q "\[alir_idx(" "$tmp/range-expr-elide.$tag.c"; then
+        echo "FAIL range-expr-elide/$compiler: bounds check not elided"
+        failures=$((failures + 1))
+    else
+        echo "PASS range-expr-elide/$compiler"
+    fi
+done
+
+for compiler in $compilers; do
+    count=$((count + 1))
+    tag="$(printf '%s' "$compiler" | tr '/' '-')"
+    cat > "$tmp/range-expr-keep.flow" <<'EOF'
+state buf: int[4];
+state i: int = 0;
+selama (i < 4) {
+    buf[i + 1] = i;
+    i = i + 1;
+}
+EOF
+    if ! run_compiler "$compiler" "$tmp/range-expr-keep.flow" \
+        "$tmp/range-expr-keep.$tag.c" "$tmp/range-expr-keep.$tag.err"; then
+        echo "FAIL range-expr-keep/$compiler: rejected"
+        failures=$((failures + 1))
+    elif ! grep -q "\[alir_idx(" "$tmp/range-expr-keep.$tag.c"; then
+        echo "FAIL range-expr-keep/$compiler: out-of-range expr elided"
+        failures=$((failures + 1))
+    else
+        echo "PASS range-expr-keep/$compiler"
     fi
 done
 
@@ -1349,6 +1450,34 @@ check_reject const-condition-still-checks <<'EOF'
 jika (0) {
     cetak("teks");
 }
+EOF
+
+check_fast fast-arith-index $'20\n0\n-5' <<'EOF'
+state buf: int[5];
+state i: int;
+state total: int;
+i = 0;
+total = 0;
+selama (i < 5) {
+    buf[i] = i * 2 + 1;
+    total = total + buf[i] - 1;
+    i = i + 1;
+}
+cetak(total);
+cetak(buf[4] % 3);
+cetak(-(buf[2]));
+EOF
+
+check_fast fast-index-expression $'5\n2' <<'EOF'
+state w: int[10];
+state k: int;
+k = 1;
+selama (k < 3) {
+    w[k * 3] = k + 1;
+    k = k + 1;
+}
+cetak(w[3] + w[6]);
+cetak(w[9 / 3]);
 EOF
 
 echo "$count checks, $failures failures"

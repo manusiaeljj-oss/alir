@@ -1713,6 +1713,7 @@ typedef struct {
     int uses_arg;
     int uses_baca_file;
     int uses_tulis_arr;
+    int fast_mode;
     ArrayDecl arrays[256];
     int array_count;
 } Codegen;
@@ -1862,10 +1863,189 @@ static int range_count;
 
 static const char *loop_name[LOOP_MAX];
 static const char *loop_bound[LOOP_MAX];
+static int64_t loop_start[LOOP_MAX];
 static int64_t loop_limit[LOOP_MAX];
 static int loop_le[LOOP_MAX];
 static int loop_active[LOOP_MAX];
 static int loop_count;
+
+#define IV_LIMIT 1000000000LL
+
+static int range_get(const char *name, int64_t *value);
+
+static int interval_add(int64_t alo, int64_t ahi, int64_t blo, int64_t bhi,
+                        int64_t *lo, int64_t *hi) {
+    int64_t l;
+    int64_t h;
+    if (__builtin_add_overflow(alo, blo, &l) ||
+        __builtin_add_overflow(ahi, bhi, &h)) {
+        return 0;
+    }
+    if (l < -IV_LIMIT || h > IV_LIMIT) {
+        return 0;
+    }
+    *lo = l;
+    *hi = h;
+    return 1;
+}
+
+static int interval_sub(int64_t alo, int64_t ahi, int64_t blo, int64_t bhi,
+                        int64_t *lo, int64_t *hi) {
+    int64_t l;
+    int64_t h;
+    if (__builtin_sub_overflow(alo, bhi, &l) ||
+        __builtin_sub_overflow(ahi, blo, &h)) {
+        return 0;
+    }
+    if (l < -IV_LIMIT || h > IV_LIMIT) {
+        return 0;
+    }
+    *lo = l;
+    *hi = h;
+    return 1;
+}
+
+static int interval_mul(int64_t alo, int64_t ahi, int64_t blo, int64_t bhi,
+                        int64_t *lo, int64_t *hi) {
+    int64_t p0;
+    int64_t p1;
+    int64_t p2;
+    int64_t p3;
+    int64_t mn;
+    int64_t mx;
+    if (__builtin_mul_overflow(alo, blo, &p0) ||
+        __builtin_mul_overflow(alo, bhi, &p1) ||
+        __builtin_mul_overflow(ahi, blo, &p2) ||
+        __builtin_mul_overflow(ahi, bhi, &p3)) {
+        return 0;
+    }
+    mn = p0;
+    mx = p0;
+    if (p1 < mn) mn = p1;
+    if (p1 > mx) mx = p1;
+    if (p2 < mn) mn = p2;
+    if (p2 > mx) mx = p2;
+    if (p3 < mn) mn = p3;
+    if (p3 > mx) mx = p3;
+    if (mn < -IV_LIMIT || mx > IV_LIMIT) {
+        return 0;
+    }
+    *lo = mn;
+    *hi = mx;
+    return 1;
+}
+
+static int interval_div(int64_t alo, int64_t ahi, int64_t blo, int64_t bhi,
+                        int64_t *lo, int64_t *hi) {
+    int64_t l;
+    int64_t h;
+    if (blo != bhi || blo <= 0) {
+        return 0;
+    }
+    l = alo / blo;
+    h = ahi / bhi;
+    if (l < -IV_LIMIT || h > IV_LIMIT) {
+        return 0;
+    }
+    *lo = l;
+    *hi = h;
+    return 1;
+}
+
+static int interval_mod(int64_t alo, int64_t ahi, int64_t blo, int64_t bhi,
+                        int64_t *lo, int64_t *hi) {
+    int64_t c;
+    if (blo != bhi || blo <= 0) {
+        return 0;
+    }
+    c = blo;
+    if (c == 1) {
+        *lo = 0;
+        *hi = 0;
+    } else if (alo >= 0) {
+        *lo = 0;
+        *hi = c - 1;
+    } else if (ahi <= 0) {
+        *lo = -(c - 1);
+        *hi = 0;
+    } else {
+        *lo = -(c - 1);
+        *hi = c - 1;
+    }
+    return 1;
+}
+
+static int index_interval(const Expr *expression, int64_t *lo, int64_t *hi) {
+    int64_t alo;
+    int64_t ahi;
+    int64_t blo;
+    int64_t bhi;
+    int64_t l;
+    int64_t h;
+    if (expression == NULL) {
+        return 0;
+    }
+    switch (expression->kind) {
+    case E_INT:
+        if (expression->ival < -IV_LIMIT || expression->ival > IV_LIMIT) {
+            return 0;
+        }
+        *lo = expression->ival;
+        *hi = expression->ival;
+        return 1;
+    case E_VAR:
+        for (int i = loop_count - 1; i >= 0; i--) {
+            if (loop_active[i] &&
+                strcmp(loop_name[i], expression->text) == 0) {
+                *lo = loop_start[i];
+                *hi = loop_le[i] ? loop_limit[i] : loop_limit[i] - 1;
+                return 1;
+            }
+        }
+        if (range_get(expression->text, &l)) {
+            *lo = l;
+            *hi = l;
+            return 1;
+        }
+        return 0;
+    case E_UN:
+        if (expression->op != T_MINUS) {
+            return 0;
+        }
+        if (!index_interval(expression->a, &alo, &ahi)) {
+            return 0;
+        }
+        l = -ahi;
+        h = -alo;
+        if (l < -IV_LIMIT || h > IV_LIMIT) {
+            return 0;
+        }
+        *lo = l;
+        *hi = h;
+        return 1;
+    case E_BIN:
+        if (!index_interval(expression->a, &alo, &ahi) ||
+            !index_interval(expression->b, &blo, &bhi)) {
+            return 0;
+        }
+        switch (expression->op) {
+        case T_PLUS:
+            return interval_add(alo, ahi, blo, bhi, lo, hi);
+        case T_MINUS:
+            return interval_sub(alo, ahi, blo, bhi, lo, hi);
+        case T_STAR:
+            return interval_mul(alo, ahi, blo, bhi, lo, hi);
+        case T_SLASH:
+            return interval_div(alo, ahi, blo, bhi, lo, hi);
+        case T_PERCENT:
+            return interval_mod(alo, ahi, blo, bhi, lo, hi);
+        default:
+            return 0;
+        }
+    default:
+        return 0;
+    }
+}
 
 static void range_set(const char *name, int64_t value) {
     for (int i = range_count - 1; i >= 0; i--) {
@@ -1919,19 +2099,15 @@ static void loop_deactivate(const char *name) {
 static int loop_index_safe(const Codegen *codegen, const char *array,
                            const Expr *index) {
     int64_t size;
-    if (index->kind != E_VAR || index->type != TY_INT) {
-        return 0;
-    }
+    int64_t lo;
+    int64_t hi;
     if (!array_unique_size(codegen, array, &size)) {
         return 0;
     }
-    for (int i = loop_count - 1; i >= 0; i--) {
-        if (!loop_active[i] || strcmp(loop_name[i], index->text) != 0) {
-            continue;
-        }
-        return loop_le[i] ? loop_limit[i] < size : loop_limit[i] <= size;
+    if (!index_interval(index, &lo, &hi)) {
+        return 0;
     }
-    return 0;
+    return lo >= 0 && hi < size;
 }
 
 static int loop_enter(const Stmt *statement) {
@@ -1974,6 +2150,7 @@ static int loop_enter(const Stmt *statement) {
     le = condition->op == T_LE;
     loop_name[loop_count] = name;
     loop_bound[loop_count] = bound;
+    loop_start[loop_count] = start;
     loop_limit[loop_count] = limit;
     loop_le[loop_count] = le;
     loop_active[loop_count] = 1;
@@ -2244,6 +2421,13 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
                        (long long)cval);
             break;
         }
+        if (codegen->fast_mode) {
+            buf_append(buffer, expression->text);
+            buf_char(buffer, '[');
+            emit_expr(buffer, expression->a, codegen);
+            buf_char(buffer, ']');
+            break;
+        }
         if (loop_index_safe(codegen, expression->text, expression->a)) {
             buf_append(buffer, expression->text);
             buf_char(buffer, '[');
@@ -2262,7 +2446,16 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
         break;
     }
     case E_BIN:
-        if (expression->op == T_PLUS || expression->op == T_MINUS) {
+        if (codegen->fast_mode &&
+            (expression->op == T_PLUS || expression->op == T_MINUS ||
+             expression->op == T_STAR || expression->op == T_SLASH ||
+             expression->op == T_PERCENT)) {
+            buf_char(buffer, '(');
+            emit_expr(buffer, expression->a, codegen);
+            buf_printf(buffer, " %s ", op_text(expression->op));
+            emit_expr(buffer, expression->b, codegen);
+            buf_char(buffer, ')');
+        } else if (expression->op == T_PLUS || expression->op == T_MINUS) {
             buf_append(buffer, "alir_addsub(");
             emit_expr(buffer, expression->a, codegen);
             buf_printf(buffer, ", (int64_t)%d, ",
@@ -2302,9 +2495,15 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
         break;
     case E_UN:
         if (expression->op == T_MINUS) {
-            buf_append(buffer, "alir_neg(");
-            emit_expr(buffer, expression->a, codegen);
-            buf_char(buffer, ')');
+            if (codegen->fast_mode) {
+                buf_append(buffer, "(-");
+                emit_expr(buffer, expression->a, codegen);
+                buf_char(buffer, ')');
+            } else {
+                buf_append(buffer, "alir_neg(");
+                emit_expr(buffer, expression->a, codegen);
+                buf_char(buffer, ')');
+            }
         } else {
             buf_char(buffer, '(');
             buf_append(buffer, op_text(expression->op));
@@ -2468,6 +2667,15 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
                                    &cval)) {
             buf_printf(buffer, "%s[%lld] = ", statement->name,
                        (long long)cval);
+            emit_expr(buffer, statement->expr, codegen);
+            buf_append(buffer, ";\n");
+            break;
+        }
+        if (codegen->fast_mode) {
+            buf_append(buffer, statement->name);
+            buf_char(buffer, '[');
+            emit_expr(buffer, statement->index, codegen);
+            buf_append(buffer, "] = ");
             emit_expr(buffer, statement->expr, codegen);
             buf_append(buffer, ";\n");
             break;
@@ -2746,11 +2954,22 @@ static char *read_file(const char *path) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 3) {
-        fprintf(stderr, "Usage: %s <input.alir> <output.c>\n", argv[0]);
+    int fast_mode = 0;
+    char *input_path;
+    char *output_path;
+    if (argc == 4 && strcmp(argv[1], "--fast") == 0) {
+        fast_mode = 1;
+        input_path = argv[2];
+        output_path = argv[3];
+    } else if (argc == 3) {
+        input_path = argv[1];
+        output_path = argv[2];
+    } else {
+        fprintf(stderr, "Usage: %s [--fast] <input.alir> <output.c>\n",
+                argv[0]);
         return 2;
     }
-    char *source = read_file(argv[1]);
+    char *source = read_file(input_path);
     int token_count = 0;
     Token *tokens = lex_all(source, &token_count);
 
@@ -2787,6 +3006,7 @@ int main(int argc, char **argv) {
     codegen.uses_arg = 0;
     codegen.uses_baca_file = 0;
     codegen.uses_tulis_arr = 0;
+    codegen.fast_mode = fast_mode;
     codegen.array_count = 0;
     for (int i = 0; i < main_body.count; i++) {
         collect_arrays_stmt(main_body.items[i], &codegen);
@@ -2937,16 +3157,16 @@ int main(int argc, char **argv) {
     }
     buf_append(&output, "    return 0;\n}\n");
 
-    FILE *file = fopen(argv[2], "wb");
+    FILE *file = fopen(output_path, "wb");
     if (file == NULL) {
-        perror(argv[2]);
+        perror(output_path);
         return 1;
     }
     if (fwrite(output.data, 1, output.len, file) != output.len) {
-        die("failed writing %s", argv[2]);
+        die("failed writing %s", output_path);
     }
     if (fclose(file) != 0) {
-        die("failed closing %s", argv[2]);
+        die("failed closing %s", output_path);
     }
     free(source);
     return 0;

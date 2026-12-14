@@ -315,6 +315,63 @@ selama (i < 4) {
 }
 EOF
 
+check_case range-expr-offset 0 $'10' "" <<'EOF'
+state buf: int[5];
+state i: int = 0;
+state total: int = 0;
+selama (i < 4) {
+    buf[i + 1] = i + 1;
+    total = total + buf[i + 1];
+    i = i + 1;
+}
+cetak(total);
+EOF
+
+check_case range-expr-scale 0 $'6' "" <<'EOF'
+state buf: int[8];
+state i: int = 0;
+state total: int = 0;
+selama (i < 4) {
+    buf[i * 2] = i;
+    total = total + buf[i * 2];
+    i = i + 1;
+}
+cetak(total);
+EOF
+
+check_case range-expr-mod 0 $'10' "" <<'EOF'
+state buf: int[3];
+state i: int = 0;
+state total: int = 0;
+selama (i < 5) {
+    buf[i % 3] = i;
+    total = total + buf[i % 3];
+    i = i + 1;
+}
+cetak(total);
+EOF
+
+check_case range-expr-div 0 $'6' "" <<'EOF'
+state buf: int[2];
+state i: int = 0;
+state total: int = 0;
+selama (i < 4) {
+    buf[i / 2] = i;
+    total = total + buf[i / 2];
+    i = i + 1;
+}
+cetak(total);
+EOF
+
+check_case range-expr-keep 1 "" "alir: index out of range" <<'EOF'
+state buf: int[4];
+state i: int = 0;
+selama (i < 4) {
+    buf[i + 1] = i;
+    i = i + 1;
+}
+EOF
+
 if [ "$failures" -ne 0 ]; then
     echo "$failures of $count M4 runs failed"
     exit 1

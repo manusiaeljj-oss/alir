@@ -146,13 +146,19 @@ checks with no `stage0.c` or JavaScript present.
   `byte_teks`, `tulis_arr`, and `baca_file` capacity. Out-of-range access exits
   with a clear error instead of corrupting memory.
 - M4 static bounds: a constant index expression (integer literals, unary
-  minus, and flat `+ - * / %` arithmetic such as `buf[2 + 3]`) that is outside
-  a known array size is rejected during compilation in both compilers. Dynamic
-  indices keep the runtime check.
+  minus, and fully parenthesized `+ - * / %` arithmetic such as `buf[2 + 3]`
+  or `buf[(2 + 3) * 2]`) that is outside a known array size is rejected during
+  compilation in both compilers. Range proofs for loop indices (`buf[i]`,
+  `buf[i + 1]`, `buf[i * 2]`, `buf[i / 2]`, `buf[i % 3]`) elide the runtime
+  check when the computed interval fits the array; unproven indices keep it.
 - M4 arithmetic: `+`, `-`, `*`, `/`, `%`, and unary `-` go through checked
   helpers (`alir_addsub`, `alir_muldivmod`, `alir_neg`). Overflow, division or
   modulo by zero, and `INT64_MIN / -1` exit with a clear error instead of
   invoking C undefined behavior.
+- M4 fast mode (opt-in): `--fast` (accepted by `alir-compiler`, `stage0`, and
+  the standalone binary) emits raw C operators and raw `[index]` accesses
+  instead of the checked helpers, removing all runtime overflow, division, and
+  bounds checks for maximum performance. The default remains fully checked.
 - Generated identifiers are prefixed with `u_` so user names cannot collide
   with runtime helpers or C keywords.
 - Diagnostics from both compilers carry source line numbers
@@ -216,8 +222,11 @@ checks with no `stage0.c` or JavaScript present.
   normal build, not the C compiler.
 - `stage0.c` remains as a development/regeneration path; it is not required by
   `standalone.sh`.
-- Static bounds checking covers constant arithmetic without parentheses;
-  `buf[(2 + 3)]` and range proofs for variables still reach the runtime check.
+- Static bounds checking folds constant arithmetic (including parentheses,
+  such as `buf[(2 + 3) * 2]`) and proves simple loop-index ranges (`buf[i]`,
+  `buf[i + 1]`, `buf[i * 2]`, `buf[i / 2]`, `buf[i % 3]`) to elide the runtime
+  check. More complex index expressions still reach the runtime check, and
+  range proofs for variables not derived from a loop counter are not attempted.
 - Conditions still accept `int` for compatibility (`while (1)`), so `bool` is
   not yet the only condition type.
 - Text equality uses the `teks_eq(a, b)` builtin; `==` on `teks` is still
