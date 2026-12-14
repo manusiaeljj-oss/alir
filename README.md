@@ -27,7 +27,7 @@ sendiri. Build standalone hanya membutuhkan GCC.
 - Parameter dan nilai balik `struktur` didukung dan disalin by value.
 - `enum` C-style dengan varian bernomor nol, parameter/return enum, dan
   equality enum sejenis.
-- Korpus v0.2 saat ini 17 program; suite tipe 246 cek; self-host fixpoint
+- Korpus v0.2 saat ini 17 program; suite tipe 270 cek; self-host fixpoint
   byte-identik.
 - Target masih C/GCC. Belum ada backend native, modules, generics, atau heap.
 
@@ -206,6 +206,15 @@ memerlukan `stage0.c` atau JavaScript.
 
 `make test` menjalankan tes transpiler JavaScript lama; itu bukan suite
 compiler v0.2.
+
+## Rilis
+
+Versi ada di `VERSION`. Paket rilis (compiler + `Makefile` + contoh + lisensi)
+dibuat dengan:
+
+```bash
+./dist.sh      # -> dist/alir-<versi>.tar.gz
+```
 
 ## Struktur repo
 

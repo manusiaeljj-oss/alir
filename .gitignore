@@ -7,3 +7,6 @@ selfhost/alir-compiler
 *.o
 selfhost/build/
 selfhost/alir-standalone
+
+# Release bundles
+dist/
