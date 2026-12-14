@@ -1,6 +1,6 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v0.2.0** (tag + GitHub Release). Compiler v0.2 sudah
+Status saat ini: rilis **v0.2.1** (tag + GitHub Release). Compiler v0.2 sudah
 self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 
 ## Selesai
