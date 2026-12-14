@@ -90,7 +90,16 @@ for flow in "$tmp/src/examples/v02/"*.flow; do
         failures=$((failures + 1))
         continue
     fi
+    set +e
     "$tmp/$name.bin" > "$tmp/$name.out" 2> "$tmp/$name.err"
+    actual_exit=$?
+    set -e
+    if [ "$actual_exit" -ne 0 ]; then
+        echo "FAIL $name: program exited $actual_exit"
+        cat "$tmp/$name.err"
+        failures=$((failures + 1))
+        continue
+    fi
     if ! diff -u "$tmp/src/examples/v02/$name.expected" "$tmp/$name.out" \
         > "$tmp/$name.diff"; then
         echo "FAIL $name: output differs from expected"

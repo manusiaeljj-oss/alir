@@ -118,7 +118,11 @@ stages and `cetak`:
 ./test-types.sh      # static int/teks/bool/struct/array type and arity checks
 ./test-arith.sh      # checked add/sub/mul/div/mod and negation
 ./test-standalone.sh # standalone tree: no stage0.c, no JS, full corpus+checks
+./test-sanitize.sh   # compiler + programs under ASan/UBSan (UBSan-only fallback)
 ```
+
+`make test-all` runs all of the above except the sanitizer pass; `make
+test-sanitize` runs the sanitizer suite.
 
 `test-v02.sh` compiles every `examples/v02/*.flow` with both `alir-compiler`
 and `stage0`, builds both outputs with `-Werror`, runs them, and checks that

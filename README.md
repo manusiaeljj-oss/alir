@@ -197,7 +197,10 @@ Suite lengkap dijalankan dari `selfhost/`:
 ./test-m4.sh         # batas array, byte_teks, tulis_arr, baca_file
 ./test-types.sh      # 270 cek tipe, arity, struct/enum/nested array/initializer
 ./test-standalone.sh # tree tanpa stage0.c/JS: fixpoint + korpus penuh
+./test-sanitize.sh   # compiler + program di bawah ASan/UBSan
 ```
+
+Jalankan semuanya sekaligus dengan `make test-all` (dan `make test-sanitize`).
 
 `test-v02.sh` mengompilasi setiap contoh dengan kedua compiler, membangun
 hasilnya dengan `-Werror`, menjalankan keduanya, lalu membandingkan stdout
