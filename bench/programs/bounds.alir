@@ -1,0 +1,17 @@
+state n: int = 5000000;
+state buf: int[1024];
+state i: int = 0;
+state idx: int = 0;
+state acc: int = 0;
+selama (i < 1024) {
+    buf[i] = i;
+    i = i + 1;
+}
+i = 0;
+selama (i < n) {
+    idx = i % 1024;
+    buf[idx] = buf[idx] + 1;
+    acc = acc + buf[idx];
+    i = i + 1;
+}
+cetak(acc);

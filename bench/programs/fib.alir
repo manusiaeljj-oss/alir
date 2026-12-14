@@ -1,0 +1,7 @@
+fungsi fib(n: int) -> int {
+    jika (n < 2) {
+        kembali n;
+    }
+    kembali fib(n - 1) + fib(n - 2);
+}
+cetak(fib(30));
