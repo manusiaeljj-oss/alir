@@ -203,6 +203,12 @@ state n: int = baca_file("x", buf, 100);
 cetak(n);
 EOF
 
+check_case baca-file-read-error 0 "-1" "" <<'EOF'
+state buf: int[4];
+state n: int = baca_file(".", buf, 4);
+cetak(n);
+EOF
+
 check_case valid-shadowed-arrays 0 $'1\n2' "" <<'EOF'
 state buf: int[4];
 buf[3] = 1;

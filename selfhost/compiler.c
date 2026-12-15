@@ -130,6 +130,10 @@ static int64_t alir_baca_file(int64_t path, int64_t *buffer, int64_t capacity, i
         buffer[count] = (int64_t)(unsigned char)value;
         count++;
     }
+    if (ferror(file)) {
+        fclose(file);
+        return -1;
+    }
     fclose(file);
     return count;
 }
@@ -352,6 +356,7 @@ int64_t u_lp_bound[64LL];
 int64_t u_lp_start[64LL];
 int64_t u_lp_limit[64LL];
 int64_t u_lp_le[64LL];
+int64_t u_lp_desc[64LL];
 int64_t u_lp_on[64LL];
 int64_t u_lp_count;
 int64_t u_iv_ok;
@@ -675,6 +680,9 @@ int64_t u_push_tok(int64_t u_kind, int64_t u_value, int64_t u_off, int64_t u_len
     (void)u_value;
     (void)u_off;
     (void)u_length;
+if (((((u_tcount >= 262144LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"input has too many tokens\n")))))))))));
+}
 (void)(((((u_tkind[alir_idx((int64_t)(((((u_tcount))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))])))) = ((((u_kind)))));
 (void)(((((u_tval[alir_idx((int64_t)(((((u_tcount))))), (int64_t)(sizeof(u_tval)/sizeof(u_tval[0])))])))) = ((((u_value)))));
 (void)(((((u_toff[alir_idx((int64_t)(((((u_tcount))))), (int64_t)(sizeof(u_toff)/sizeof(u_toff[0])))])))) = ((((u_off)))));
@@ -1012,9 +1020,15 @@ if (((((u_idx >= alir_addsub(u_cap_base[alir_idx((int64_t)(((((alir_addsub(u_cap
 (void)(((((u_cap[alir_idx((int64_t)(((((u_idx))))), (int64_t)(sizeof(u_cap)/sizeof(u_cap[0])))])))) = ((((u_c)))));
 (void)(((((u_cap_len[alir_idx((int64_t)(((((alir_addsub(u_cap_depth, (int64_t)1, 1LL)))))), (int64_t)(sizeof(u_cap_len)/sizeof(u_cap_len[0])))])))) = ((((alir_addsub(u_cap_len[alir_idx((int64_t)(((((alir_addsub(u_cap_depth, (int64_t)1, 1LL)))))), (int64_t)(sizeof(u_cap_len)/sizeof(u_cap_len[0])))], (int64_t)0, 1LL))))));
 } else if (((((u_target) == (0LL))))) {
+if (((((u_pre_len >= 1048576LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"generated program too large\n")))))))))));
+}
 (void)(((((u_pre[alir_idx((int64_t)(((((u_pre_len))))), (int64_t)(sizeof(u_pre)/sizeof(u_pre[0])))])))) = ((((u_c)))));
 (void)(((((u_pre_len)))) = ((((alir_addsub(u_pre_len, (int64_t)0, 1LL))))));
 } else {
+if (((((u_mb_len >= 1048576LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"generated program too large\n")))))))))));
+}
 (void)(((((u_mb[alir_idx((int64_t)(((((u_mb_len))))), (int64_t)(sizeof(u_mb)/sizeof(u_mb[0])))])))) = ((((u_c)))));
 (void)(((((u_mb_len)))) = ((((alir_addsub(u_mb_len, (int64_t)0, 1LL))))));
 }
@@ -1061,6 +1075,9 @@ return ((((0LL))));
 
 int64_t u_oadd(int64_t u_c) {
     (void)u_c;
+if (((((u_out_len >= 2097152LL))))) {
+(void)(((((u_fail(((((((int64_t)(intptr_t)"generated program too large\n")))))))))));
+}
 (void)(((((u_out[alir_idx((int64_t)(((((u_out_len))))), (int64_t)(sizeof(u_out)/sizeof(u_out[0])))])))) = ((((u_c)))));
 (void)(((((u_out_len)))) = ((((alir_addsub(u_out_len, (int64_t)0, 1LL))))));
 return ((((0LL))));
@@ -2025,11 +2042,20 @@ return ((((0LL))));
 (void)(((((u_k)))) = ((((alir_addsub(u_lp_count, (int64_t)1, 1LL))))));
 while (((((u_k >= 0LL))))) {
 if (((((u_lp_on[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_lp_on)/sizeof(u_lp_on[0])))]) == (1LL)) && ((u_lp_slot[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_lp_slot)/sizeof(u_lp_slot[0])))]) == (u_s))))) {
+if (((((u_lp_desc[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_lp_desc)/sizeof(u_lp_desc[0])))]) == (1LL))))) {
+if (((((u_lp_le[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_lp_le)/sizeof(u_lp_le[0])))]) == (1LL))))) {
+(void)(((((u_iv_lo)))) = ((((u_lp_limit[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_lp_limit)/sizeof(u_lp_limit[0])))])))));
+} else {
+(void)(((((u_iv_lo)))) = ((((alir_addsub(u_lp_limit[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_lp_limit)/sizeof(u_lp_limit[0])))], (int64_t)0, 1LL))))));
+}
+(void)(((((u_iv_hi)))) = ((((u_lp_start[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_lp_start)/sizeof(u_lp_start[0])))])))));
+} else {
 (void)(((((u_iv_lo)))) = ((((u_lp_start[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_lp_start)/sizeof(u_lp_start[0])))])))));
 if (((((u_lp_le[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_lp_le)/sizeof(u_lp_le[0])))]) == (1LL))))) {
 (void)(((((u_iv_hi)))) = ((((u_lp_limit[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_lp_limit)/sizeof(u_lp_limit[0])))])))));
 } else {
 (void)(((((u_iv_hi)))) = ((((alir_addsub(u_lp_limit[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_lp_limit)/sizeof(u_lp_limit[0])))], (int64_t)1, 1LL))))));
+}
 }
 return ((((1LL))));
 }
@@ -2238,6 +2264,7 @@ int64_t u_limit;
 int64_t u_start;
 int64_t u_s;
 int64_t u_bs;
+int64_t u_desc;
 if (((((u_lp_count >= 64LL))))) {
 return ((((0LL))));
 }
@@ -2248,8 +2275,12 @@ return ((((0LL))));
 if (((((u_lookup_sym(((((u_v)))))) != (1LL))))) {
 return ((((0LL))));
 }
-if (((((u_tkind[alir_idx((int64_t)(((((alir_addsub(u_v, (int64_t)0, 1LL)))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (9LL)) && ((u_tkind[alir_idx((int64_t)(((((alir_addsub(u_v, (int64_t)0, 1LL)))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (11LL))))) {
+if (((((u_tkind[alir_idx((int64_t)(((((alir_addsub(u_v, (int64_t)0, 1LL)))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (9LL)) && ((u_tkind[alir_idx((int64_t)(((((alir_addsub(u_v, (int64_t)0, 1LL)))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (11LL)) && ((u_tkind[alir_idx((int64_t)(((((alir_addsub(u_v, (int64_t)0, 1LL)))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (10LL)) && ((u_tkind[alir_idx((int64_t)(((((alir_addsub(u_v, (int64_t)0, 1LL)))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (12LL))))) {
 return ((((0LL))));
+}
+(void)(((((u_desc)))) = ((((0LL)))));
+if (((((u_tkind[alir_idx((int64_t)(((((alir_addsub(u_v, (int64_t)0, 1LL)))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (10LL))) || (((u_tkind[alir_idx((int64_t)(((((alir_addsub(u_v, (int64_t)0, 1LL)))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (12LL))))) {
+(void)(((((u_desc)))) = ((((1LL)))));
 }
 (void)(((((u_b)))) = ((((alir_addsub(0LL, (int64_t)1, 1LL))))));
 if (((((u_rng_const_until(((((alir_addsub(u_v, (int64_t)0, 2LL))))), ((((19LL)))))) == (1LL))))) {
@@ -2271,7 +2302,17 @@ return ((((0LL))));
 if (((((u_start < 0LL))))) {
 return ((((0LL))));
 }
-if (((((u_tkind[alir_idx((int64_t)(((((alir_addsub(u_v, (int64_t)0, 1LL)))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (9LL))))) {
+if (((((u_desc) == (1LL))))) {
+if (((((u_tkind[alir_idx((int64_t)(((((alir_addsub(u_v, (int64_t)0, 1LL)))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (10LL))))) {
+if (((((u_start <= u_limit))))) {
+return ((((0LL))));
+}
+} else {
+if (((((u_start < u_limit))))) {
+return ((((0LL))));
+}
+}
+} else if (((((u_tkind[alir_idx((int64_t)(((((alir_addsub(u_v, (int64_t)0, 1LL)))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (9LL))))) {
 if (((((u_start >= u_limit))))) {
 return ((((0LL))));
 }
@@ -2280,6 +2321,7 @@ if (((((u_start > u_limit))))) {
 return ((((0LL))));
 }
 }
+
 (void)(((((u_s)))) = ((((u_rng_slot(((((u_v))))))))));
 (void)(((((u_bs)))) = ((((alir_addsub(0LL, (int64_t)1, 1LL))))));
 if (((((u_b >= 0LL))))) {
@@ -2289,7 +2331,8 @@ if (((((u_b >= 0LL))))) {
 (void)(((((u_lp_bound[alir_idx((int64_t)(((((u_lp_count))))), (int64_t)(sizeof(u_lp_bound)/sizeof(u_lp_bound[0])))])))) = ((((u_bs)))));
 (void)(((((u_lp_start[alir_idx((int64_t)(((((u_lp_count))))), (int64_t)(sizeof(u_lp_start)/sizeof(u_lp_start[0])))])))) = ((((u_start)))));
 (void)(((((u_lp_limit[alir_idx((int64_t)(((((u_lp_count))))), (int64_t)(sizeof(u_lp_limit)/sizeof(u_lp_limit[0])))])))) = ((((u_limit)))));
-if (((((u_tkind[alir_idx((int64_t)(((((alir_addsub(u_v, (int64_t)0, 1LL)))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (11LL))))) {
+(void)(((((u_lp_desc[alir_idx((int64_t)(((((u_lp_count))))), (int64_t)(sizeof(u_lp_desc)/sizeof(u_lp_desc[0])))])))) = ((((u_desc)))));
+if (((((u_tkind[alir_idx((int64_t)(((((alir_addsub(u_v, (int64_t)0, 1LL)))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (11LL))) || (((u_tkind[alir_idx((int64_t)(((((alir_addsub(u_v, (int64_t)0, 1LL)))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (12LL))))) {
 (void)(((((u_lp_le[alir_idx((int64_t)(((((u_lp_count))))), (int64_t)(sizeof(u_lp_le)/sizeof(u_lp_le[0])))])))) = ((((1LL)))));
 } else {
 (void)(((((u_lp_le[alir_idx((int64_t)(((((u_lp_count))))), (int64_t)(sizeof(u_lp_le)/sizeof(u_lp_le[0])))])))) = ((((0LL)))));
@@ -3979,8 +4022,7 @@ int64_t u_copy_pre(void) {
 int64_t u_k;
 (void)(((((u_k)))) = ((((0LL)))));
 while (((((u_k < u_pre_len))))) {
-(void)(((((u_out[alir_idx((int64_t)(((((u_out_len))))), (int64_t)(sizeof(u_out)/sizeof(u_out[0])))])))) = ((((u_pre[((((u_k))))])))));
-(void)(((((u_out_len)))) = ((((alir_addsub(u_out_len, (int64_t)0, 1LL))))));
+(void)(((((u_oadd(((((u_pre[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_pre)/sizeof(u_pre[0])))]))))))))));
 (void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
 }
 return ((((0LL))));
@@ -3991,8 +4033,7 @@ int64_t u_copy_mb(void) {
 int64_t u_k;
 (void)(((((u_k)))) = ((((0LL)))));
 while (((((u_k < u_mb_len))))) {
-(void)(((((u_out[alir_idx((int64_t)(((((u_out_len))))), (int64_t)(sizeof(u_out)/sizeof(u_out[0])))])))) = ((((u_mb[((((u_k))))])))));
-(void)(((((u_out_len)))) = ((((alir_addsub(u_out_len, (int64_t)0, 1LL))))));
+(void)(((((u_oadd(((((u_mb[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_mb)/sizeof(u_mb[0])))]))))))))));
 (void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
 }
 return ((((0LL))));
@@ -4014,7 +4055,7 @@ if (((((u_uses_arg) == (1LL))))) {
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static int64_t alir_arg(int64_t index) {\n    if (index < 0 || index >= (int64_t)alir_argc) {\n        return (int64_t)(intptr_t)\"\";\n    }\n    return (int64_t)(intptr_t)alir_argv[index];\n}\n\n")))))))))));
 }
 if (((((u_uses_baca) == (1LL))))) {
-(void)(((((u_oadds(((((((int64_t)(intptr_t)"static int64_t alir_baca_file(int64_t path, int64_t *buffer, int64_t capacity, int64_t array_size) {\n    FILE *file;\n    int64_t count = 0;\n    int value;\n    if (buffer == NULL || capacity < 0 || capacity > array_size) {\n        return -1;\n    }\n    file = fopen((const char *)(intptr_t)path, \"rb\");\n    if (file == NULL) {\n        return -1;\n    }\n    while ((value = fgetc(file)) != EOF) {\n        if (count >= capacity) {\n            fclose(file);\n            return -1;\n        }\n        buffer[count] = (int64_t)(unsigned char)value;\n        count++;\n    }\n    fclose(file);\n    return count;\n}\n\n")))))))))));
+(void)(((((u_oadds(((((((int64_t)(intptr_t)"static int64_t alir_baca_file(int64_t path, int64_t *buffer, int64_t capacity, int64_t array_size) {\n    FILE *file;\n    int64_t count = 0;\n    int value;\n    if (buffer == NULL || capacity < 0 || capacity > array_size) {\n        return -1;\n    }\n    file = fopen((const char *)(intptr_t)path, \"rb\");\n    if (file == NULL) {\n        return -1;\n    }\n    while ((value = fgetc(file)) != EOF) {\n        if (count >= capacity) {\n            fclose(file);\n            return -1;\n        }\n        buffer[count] = (int64_t)(unsigned char)value;\n        count++;\n    }\n    if (ferror(file)) {\n        fclose(file);\n        return -1;\n    }\n    fclose(file);\n    return count;\n}\n\n")))))))))));
 }
 if (((((u_uses_tulis) == (1LL))))) {
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static void alir_tulis_arr(const int64_t *buffer, int64_t start, int64_t length, int64_t capacity) {\n    int64_t i;\n    if (buffer == NULL || start < 0 || length < 0 || start > capacity || length > capacity - start) {\n        fprintf(stderr, \"alir: tulis_arr out of range\\n\");\n        exit(1);\n    }\n    for (i = 0; i < length; i++) {\n        fputc((int)(unsigned char)buffer[start + i], stdout);\n    }\n}\n\n")))))))))));
@@ -4043,7 +4084,7 @@ if (((((alir_teks_eq((const char *)(intptr_t)(((((alir_arg((int64_t)(((((1LL))))
 (void)(((((u_src_len)))) = ((((alir_baca_file(((((alir_arg((int64_t)(((((1LL)))))))))), ((((u_src)))), ((((1048576LL)))), (int64_t)(sizeof(u_src)/sizeof(u_src[0]))))))));
 }
 if (((((u_src_len < 0LL))))) {
-(void)(((((fputs((const char *)(intptr_t)(((((((int64_t)(intptr_t)"compiler: cannot read input file\n")))))), stderr))))));
+(void)(((((fputs((const char *)(intptr_t)(((((((int64_t)(intptr_t)"compiler: cannot read input (missing file or larger than 1048576 bytes)\n")))))), stderr))))));
 (void)(((((alir_keluar((int64_t)(((((1LL)))))))))));
 }
 if (((((u_is_pipeline()) == (1LL))))) {

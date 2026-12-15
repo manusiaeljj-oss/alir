@@ -269,7 +269,8 @@ didefinisikan di Alir (lihat `compiler.alir`). Ini cukup untuk membangun C.
 ### 4.7 I/O byte dan file
 
 - `baca_file(path, arr, kapasitas)` — baca file ke array, kembalikan jumlah byte,
-  atau `-1` bila gagal/terlalu besar. Tidak ada alokasi dinamis.
+  atau `-1` bila gagal membuka/membaca atau kapasitas terlalu kecil. Tidak ada
+  alokasi dinamis.
 - `argc()` — jumlah argumen command line.
 - `arg(n)` — argumen ke-n sebagai string.
 - `keluar(kode)` — keluar proses.
@@ -321,7 +322,8 @@ Nama-nama ini dicadangkan; fungsi pengguna tidak boleh memakainya.
 - `teks_eq` menolak pointer `NULL` dan membandingkan byte dengan `strcmp`.
 - `byte_teks` memeriksa indeks terhadap `strlen`; `tulis_arr` memeriksa
   `start`/`length` terhadap kapasitas array; `baca_file` menolak `capacity`
-  yang melebihi ukuran array (mengembalikan -1).
+  yang melebihi ukuran array dan melaporkan kegagalan buka/baca (mengembalikan
+  -1).
 - String literal dibatasi ASCII printable + `\n \r \t`.
 - Type checker menolak campuran `int`/`teks` (mis. `cetak("hi")`,
   `tulis_teks(1)`, `s + 1`), assignment beda tipe, `kembali` beda tipe, array

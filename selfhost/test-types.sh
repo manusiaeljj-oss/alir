@@ -554,6 +554,52 @@ EOF
     fi
 done
 
+for compiler in $compilers; do
+    count=$((count + 1))
+    tag="$(printf '%s' "$compiler" | tr '/' '-')"
+    cat > "$tmp/range-desc-elide.flow" <<'EOF'
+state buf: int[4];
+state i: int = 3;
+selama (i >= 0) {
+    buf[i] = i;
+    i = i - 1;
+}
+EOF
+    if ! run_compiler "$compiler" "$tmp/range-desc-elide.flow" \
+        "$tmp/range-desc-elide.$tag.c" "$tmp/range-desc-elide.$tag.err"; then
+        echo "FAIL range-desc-elide/$compiler: rejected"
+        failures=$((failures + 1))
+    elif grep -q "\[alir_idx(" "$tmp/range-desc-elide.$tag.c"; then
+        echo "FAIL range-desc-elide/$compiler: bounds check not elided"
+        failures=$((failures + 1))
+    else
+        echo "PASS range-desc-elide/$compiler"
+    fi
+done
+
+for compiler in $compilers; do
+    count=$((count + 1))
+    tag="$(printf '%s' "$compiler" | tr '/' '-')"
+    cat > "$tmp/range-desc-keep.flow" <<'EOF'
+state buf: int[4];
+state i: int = 4;
+selama (i >= 0) {
+    buf[i] = i;
+    i = i - 1;
+}
+EOF
+    if ! run_compiler "$compiler" "$tmp/range-desc-keep.flow" \
+        "$tmp/range-desc-keep.$tag.c" "$tmp/range-desc-keep.$tag.err"; then
+        echo "FAIL range-desc-keep/$compiler: rejected"
+        failures=$((failures + 1))
+    elif ! grep -q "\[alir_idx(" "$tmp/range-desc-keep.$tag.c"; then
+        echo "FAIL range-desc-keep/$compiler: out-of-range descending loop elided"
+        failures=$((failures + 1))
+    else
+        echo "PASS range-desc-keep/$compiler"
+    fi
+done
+
 check_accept bool-logic $'1\n2\n3' <<'EOF'
 state b: bool = benar;
 jika (b) {
@@ -1479,6 +1525,29 @@ selama (k < 3) {
 cetak(w[3] + w[6]);
 cetak(w[9 / 3]);
 EOF
+
+count=$((count + 1))
+many="$tmp/many-tokens.flow"
+set +e
+yes '1;' | head -n 300000 > "$many"
+set -e
+limit_compiler="$here/alir-compiler"
+if [ ! -x "$limit_compiler" ]; then
+    limit_compiler="$here/build/alir-standalone"
+fi
+set +e
+"$limit_compiler" "$many" > "$tmp/many.c" 2> "$tmp/many.err"
+many_exit=$?
+set -e
+if [ "$many_exit" -eq 0 ]; then
+    echo "FAIL token-limit: oversized input accepted"
+    failures=$((failures + 1))
+elif ! grep -q "too many tokens" "$tmp/many.err"; then
+    echo "FAIL token-limit: unclear error [$(cat "$tmp/many.err")]"
+    failures=$((failures + 1))
+else
+    echo "PASS token-limit"
+fi
 
 echo "$count checks, $failures failures"
 if [ "$failures" -ne 0 ]; then

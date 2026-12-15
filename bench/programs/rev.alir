@@ -1,0 +1,18 @@
+state n: int = 20000;
+state buf: int[1000];
+state i: int = 0;
+state r: int = 0;
+state acc: int = 0;
+selama (i < 1000) {
+    buf[i] = i;
+    i = i + 1;
+}
+selama (r < n) {
+    i = 999;
+    selama (i >= 0) {
+        acc = acc + buf[i];
+        i = i - 1;
+    }
+    r = r + 1;
+}
+cetak(acc);

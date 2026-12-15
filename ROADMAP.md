@@ -11,6 +11,13 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 - Cek runtime indeks, overflow, bagi/modulo nol (`--fast` mematikannya).
 - Folding konstanta dan elisi cek indeks berbasis interval (`buf[i]`,
   `buf[i + 1]`, `buf[i * 2]`, `buf[i / 2]`, `buf[i % 3]`).
+- Elisi cek indeks untuk loop menurun (`i > n`, `i >= n`) di kedua compiler;
+  dijaga oleh syarat `0 <= lo` dan `hi < size`, jadi loop menurun yang mulai
+  di luar batas tetap memakai `alir_idx`.
+- Batas eksplisit pada buffer internal compiler (token, output, prelude) dan
+  pesan galat yang jelas untuk input terlalu besar, tidak lagi `index out of
+  range` dari array internal.
+- Benchmark `make bench` yang benar-benar jalan (Alir checked/fast, C, Rust, Go).
 - Rust oracle (differential test) dan suite M4/arith/types/v0.2.
 - `--fast`, `dist.sh`, paket rilis, CI GitHub Actions, sanitizer ASan+UBSan.
 
@@ -18,8 +25,8 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 
 - Diagnostik runtime menyertakan nomor baris sumber (mis. `(baris N)`).
 - Error yang bisa dipulihkan (recoverable), bukan langsung `exit`.
-- Elisi indeks untuk stride konstan dan loop turun (`i--`), dengan pelacakan
-  langkah yang aman.
+- Elisi indeks untuk stride konstan bukan satu (`i = i + 2`) dengan pelacakan
+  langkah.
 - Diagnostik compile lebih kaya: kolom dan potongan baris sumber.
 - Sanitizer dijalankan di seluruh suite (bukan subset).
 

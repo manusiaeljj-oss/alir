@@ -1866,6 +1866,7 @@ static const char *loop_bound[LOOP_MAX];
 static int64_t loop_start[LOOP_MAX];
 static int64_t loop_limit[LOOP_MAX];
 static int loop_le[LOOP_MAX];
+static int loop_desc[LOOP_MAX];
 static int loop_active[LOOP_MAX];
 static int loop_count;
 
@@ -1997,8 +1998,13 @@ static int index_interval(const Expr *expression, int64_t *lo, int64_t *hi) {
         for (int i = loop_count - 1; i >= 0; i--) {
             if (loop_active[i] &&
                 strcmp(loop_name[i], expression->text) == 0) {
-                *lo = loop_start[i];
-                *hi = loop_le[i] ? loop_limit[i] : loop_limit[i] - 1;
+                if (loop_desc[i]) {
+                    *lo = loop_le[i] ? loop_limit[i] : loop_limit[i] + 1;
+                    *hi = loop_start[i];
+                } else {
+                    *lo = loop_start[i];
+                    *hi = loop_le[i] ? loop_limit[i] : loop_limit[i] - 1;
+                }
                 return 1;
             }
         }
@@ -2117,10 +2123,12 @@ static int loop_enter(const Stmt *statement) {
     int64_t limit;
     int64_t start;
     int le;
+    int desc;
     if (condition == NULL || condition->kind != E_BIN) {
         return 0;
     }
-    if (condition->op != T_LT && condition->op != T_LE) {
+    if (condition->op != T_LT && condition->op != T_LE &&
+        condition->op != T_GT && condition->op != T_GE) {
         return 0;
     }
     if (condition->a->kind != E_VAR || condition->a->type != TY_INT) {
@@ -2140,19 +2148,25 @@ static int loop_enter(const Stmt *statement) {
     if (!range_get(condition->a->text, &start) || start < 0) {
         return 0;
     }
-    if (condition->op == T_LT ? start >= limit : start > limit) {
+    desc = condition->op == T_GT || condition->op == T_GE;
+    if (desc) {
+        if (condition->op == T_GT ? start <= limit : start < limit) {
+            return 0;
+        }
+    } else if (condition->op == T_LT ? start >= limit : start > limit) {
         return 0;
     }
     if (loop_count >= LOOP_MAX) {
         return 0;
     }
     name = condition->a->text;
-    le = condition->op == T_LE;
+    le = condition->op == T_LE || condition->op == T_GE;
     loop_name[loop_count] = name;
     loop_bound[loop_count] = bound;
     loop_start[loop_count] = start;
     loop_limit[loop_count] = limit;
     loop_le[loop_count] = le;
+    loop_desc[loop_count] = desc;
     loop_active[loop_count] = 1;
     loop_count++;
     return 1;
@@ -2822,6 +2836,10 @@ static const char *BACA_HELPER =
     "        }\n"
     "        buffer[count] = (int64_t)(unsigned char)value;\n"
     "        count++;\n"
+    "    }\n"
+    "    if (ferror(file)) {\n"
+    "        fclose(file);\n"
+    "        return -1;\n"
     "    }\n"
     "    fclose(file);\n"
     "    return count;\n"

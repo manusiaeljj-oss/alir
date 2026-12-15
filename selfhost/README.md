@@ -148,7 +148,8 @@ checks with no `stage0.c` or JavaScript present.
 - M3: `compiler.alir` compiles itself. Stage-1 output and Stage-2 output are
   byte-identical (fixpoint), and the Stage-2 binary compiles programs correctly.
 - M4: generated code checks every array index at runtime (`alir_idx`), plus
-  `byte_teks`, `tulis_arr`, and `baca_file` capacity. Out-of-range access exits
+  `byte_teks`, `tulis_arr`, and `baca_file` capacity/read errors. `baca_file`
+  returns `-1` on open, read, or capacity failure; out-of-range access exits
   with a clear error instead of corrupting memory.
 - M4 static bounds: a constant index expression (integer literals, unary
   minus, and fully parenthesized `+ - * / %` arithmetic such as `buf[2 + 3]`

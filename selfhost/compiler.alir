@@ -102,6 +102,7 @@ state lp_bound: int[64];
 state lp_start: int[64];
 state lp_limit: int[64];
 state lp_le: int[64];
+state lp_desc: int[64];
 state lp_on: int[64];
 state lp_count: int;
 state iv_ok: int;
@@ -400,6 +401,9 @@ fungsi is_digit(c: int) -> bool {
 }
 
 fungsi push_tok(kind: int, value: int, off: int, length: int) -> int {
+    jika (tcount >= 262144) {
+        fail("input has too many tokens\n");
+    }
     tkind[tcount] = kind;
     tval[tcount] = value;
     toff[tcount] = off;
@@ -697,9 +701,15 @@ fungsi outc(c: int) -> int {
         cap[idx] = c;
         cap_len[cap_depth - 1] = cap_len[cap_depth - 1] + 1;
     } selain jika (target == 0) {
+        jika (pre_len >= 1048576) {
+            fail("generated program too large\n");
+        }
         pre[pre_len] = c;
         pre_len = pre_len + 1;
     } selain {
+        jika (mb_len >= 1048576) {
+            fail("generated program too large\n");
+        }
         mb[mb_len] = c;
         mb_len = mb_len + 1;
     }
@@ -738,6 +748,9 @@ fungsi cap_emit(base: int, length: int) -> int {
 }
 
 fungsi oadd(c: int) -> int {
+    jika (out_len >= 2097152) {
+        fail("generated program too large\n");
+    }
     out[out_len] = c;
     out_len = out_len + 1;
     kembali 0;
@@ -1582,11 +1595,20 @@ fungsi iv_ident(tok: int) -> int {
     k = lp_count - 1;
     selama (k >= 0) {
         jika (lp_on[k] == 1 && lp_slot[k] == s) {
-            iv_lo = lp_start[k];
-            jika (lp_le[k] == 1) {
-                iv_hi = lp_limit[k];
+            jika (lp_desc[k] == 1) {
+                jika (lp_le[k] == 1) {
+                    iv_lo = lp_limit[k];
+                } selain {
+                    iv_lo = lp_limit[k] + 1;
+                }
+                iv_hi = lp_start[k];
             } selain {
-                iv_hi = lp_limit[k] - 1;
+                iv_lo = lp_start[k];
+                jika (lp_le[k] == 1) {
+                    iv_hi = lp_limit[k];
+                } selain {
+                    iv_hi = lp_limit[k] - 1;
+                }
             }
             kembali 1;
         }
@@ -1783,6 +1805,7 @@ fungsi lp_enter() -> int {
     state start: int;
     state s: int;
     state bs: int;
+    state desc: int;
     jika (lp_count >= 64) {
         kembali 0;
     }
@@ -1793,8 +1816,12 @@ fungsi lp_enter() -> int {
     jika (lookup_sym(v) != 1) {
         kembali 0;
     }
-    jika (tkind[v + 1] != 9 && tkind[v + 1] != 11) {
+    jika (tkind[v + 1] != 9 && tkind[v + 1] != 11 && tkind[v + 1] != 10 && tkind[v + 1] != 12) {
         kembali 0;
+    }
+    desc = 0;
+    jika (tkind[v + 1] == 10 || tkind[v + 1] == 12) {
+        desc = 1;
     }
     b = 0 - 1;
     jika (rng_const_until(v + 2, 19) == 1) {
@@ -1815,7 +1842,17 @@ fungsi lp_enter() -> int {
     jika (start < 0) {
         kembali 0;
     }
-    jika (tkind[v + 1] == 9) {
+    jika (desc == 1) {
+        jika (tkind[v + 1] == 10) {
+            jika (start <= limit) {
+                kembali 0;
+            }
+        } selain {
+            jika (start < limit) {
+                kembali 0;
+            }
+        }
+    } selain jika (tkind[v + 1] == 9) {
         jika (start >= limit) {
             kembali 0;
         }
@@ -1833,7 +1870,8 @@ fungsi lp_enter() -> int {
     lp_bound[lp_count] = bs;
     lp_start[lp_count] = start;
     lp_limit[lp_count] = limit;
-    jika (tkind[v + 1] == 11) {
+    lp_desc[lp_count] = desc;
+    jika (tkind[v + 1] == 11 || tkind[v + 1] == 12) {
         lp_le[lp_count] = 1;
     } selain {
         lp_le[lp_count] = 0;
@@ -3441,8 +3479,7 @@ fungsi copy_pre() -> int {
     state k: int;
     k = 0;
     selama (k < pre_len) {
-        out[out_len] = pre[k];
-        out_len = out_len + 1;
+        oadd(pre[k]);
         k = k + 1;
     }
     kembali 0;
@@ -3452,8 +3489,7 @@ fungsi copy_mb() -> int {
     state k: int;
     k = 0;
     selama (k < mb_len) {
-        out[out_len] = mb[k];
-        out_len = out_len + 1;
+        oadd(mb[k]);
         k = k + 1;
     }
     kembali 0;
@@ -3474,7 +3510,7 @@ fungsi assemble() -> int {
         oadds("static int64_t alir_arg(int64_t index) {\n    if (index < 0 || index >= (int64_t)alir_argc) {\n        return (int64_t)(intptr_t)\"\";\n    }\n    return (int64_t)(intptr_t)alir_argv[index];\n}\n\n");
     }
     jika (uses_baca == 1) {
-        oadds("static int64_t alir_baca_file(int64_t path, int64_t *buffer, int64_t capacity, int64_t array_size) {\n    FILE *file;\n    int64_t count = 0;\n    int value;\n    if (buffer == NULL || capacity < 0 || capacity > array_size) {\n        return -1;\n    }\n    file = fopen((const char *)(intptr_t)path, \"rb\");\n    if (file == NULL) {\n        return -1;\n    }\n    while ((value = fgetc(file)) != EOF) {\n        if (count >= capacity) {\n            fclose(file);\n            return -1;\n        }\n        buffer[count] = (int64_t)(unsigned char)value;\n        count++;\n    }\n    fclose(file);\n    return count;\n}\n\n");
+        oadds("static int64_t alir_baca_file(int64_t path, int64_t *buffer, int64_t capacity, int64_t array_size) {\n    FILE *file;\n    int64_t count = 0;\n    int value;\n    if (buffer == NULL || capacity < 0 || capacity > array_size) {\n        return -1;\n    }\n    file = fopen((const char *)(intptr_t)path, \"rb\");\n    if (file == NULL) {\n        return -1;\n    }\n    while ((value = fgetc(file)) != EOF) {\n        if (count >= capacity) {\n            fclose(file);\n            return -1;\n        }\n        buffer[count] = (int64_t)(unsigned char)value;\n        count++;\n    }\n    if (ferror(file)) {\n        fclose(file);\n        return -1;\n    }\n    fclose(file);\n    return count;\n}\n\n");
     }
     jika (uses_tulis == 1) {
         oadds("static void alir_tulis_arr(const int64_t *buffer, int64_t start, int64_t length, int64_t capacity) {\n    int64_t i;\n    if (buffer == NULL || start < 0 || length < 0 || start > capacity || length > capacity - start) {\n        fprintf(stderr, \"alir: tulis_arr out of range\\n\");\n        exit(1);\n    }\n    for (i = 0; i < length; i++) {\n        fputc((int)(unsigned char)buffer[start + i], stdout);\n    }\n}\n\n");
@@ -3497,7 +3533,7 @@ jika (teks_eq(arg(1), "--fast")) {
     src_len = baca_file(arg(1), src, 1048576);
 }
 jika (src_len < 0) {
-    tulis_galat("compiler: cannot read input file\n");
+    tulis_galat("compiler: cannot read input (missing file or larger than 1048576 bytes)\n");
     keluar(1);
 }
 jika (is_pipeline() == 1) {
