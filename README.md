@@ -27,7 +27,7 @@ sendiri. Build standalone hanya membutuhkan GCC.
 - Parameter dan nilai balik `struktur` didukung dan disalin by value.
 - `enum` C-style dengan varian bernomor nol, parameter/return enum, dan
   equality enum sejenis.
-- Korpus v0.2 saat ini 17 program; suite tipe 270 cek; self-host fixpoint
+- Korpus v0.2 saat ini 17 program; suite tipe 283 cek; self-host fixpoint
   byte-identik.
 - Target masih C/GCC. Belum ada backend native, modules, generics, atau heap.
 
@@ -48,10 +48,20 @@ gcc -std=c11 -O2 -Wall -Wextra -Werror program.c -o program
 ./program
 ```
 
-Mode unchecked opsional (performa maksimum) tersedia lewat `--fast`. Flag ini
-menghapus pemeriksaan runtime `alir_idx`/`alir_addsub`/`alir_muldivmod`/`alir_neg`
-dari kode hasil; default tetap checked. Berlaku untuk `alir-compiler`,
-`stage0`, dan binary standalone:
+Mode default tetap checked, tetapi pemeriksaan yang terbukti aman sudah
+dieliminasi saat kompilasi:
+
+- indeks array yang terbukti aman lewat analisis konstanta/interval
+  (`buf[i]`, `buf[i + 1]`, `buf[i * 2]`);
+- loop menurun (`i > n`, `i >= n`) selama `0 <= lo` dan `hi < size`;
+- update counter loop `i = i + 1` / `i = i - 1` bila interval loop membuktikan
+  hasilnya muat di `int64` (arah harus cocok, dan `i <= INT64_MAX - 1` untuk
+  loop menaik).
+
+Sisanya memakai helper checked. Mode unchecked (performa maksimum) tersedia
+lewat `--fast`, yang menghapus semua pemeriksaan runtime
+`alir_idx`/`alir_addsub`/`alir_muldivmod`/`alir_neg` dari kode hasil. Berlaku
+untuk `alir-compiler`, `stage0`, dan binary standalone:
 
 ```bash
 ./selfhost/build/alir-standalone --fast program.flow > program.c
