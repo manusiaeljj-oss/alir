@@ -115,6 +115,7 @@ stages and `cetak`:
 ./test.sh            # v0.1 pipeline + compiler.c fixpoint
 ./test-v02.sh        # v0.2 corpus, compared against stage0
 ./test-m4.sh         # runtime bounds/byte_teks/tulis_arr/baca_file checks
+./test-builtins.sh   # tulis_byte/keluar range (0..255) and reserved names
 ./test-types.sh      # static int/teks/bool/struct/array type and arity checks
 ./test-arith.sh      # checked add/sub/mul/div/mod and negation
 ./test-standalone.sh # standalone tree: no stage0.c, no JS, full corpus+checks

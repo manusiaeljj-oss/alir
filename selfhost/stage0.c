@@ -2281,9 +2281,9 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
     }
     if (strcmp(name, "tulis_byte") == 0) {
         need_args(call, 1, name);
-        buf_append(buffer, "fputc((int)(");
+        buf_append(buffer, "alir_tulis_byte((int64_t)(");
         emit_expr(buffer, call->args[0], codegen);
-        buf_append(buffer, "), stdout)");
+        buf_append(buffer, "))");
         return;
     }
     if (strcmp(name, "panjang") == 0) {
@@ -2313,7 +2313,7 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
     }
     if (strcmp(name, "keluar") == 0) {
         need_args(call, 1, name);
-        buf_append(buffer, "exit((int)(");
+        buf_append(buffer, "alir_keluar((int64_t)(");
         emit_expr(buffer, call->args[0], codegen);
         buf_append(buffer, "))");
         return;
@@ -2865,6 +2865,24 @@ static const char *BYTE_TEKS_HELPER =
     "    return (int64_t)(unsigned char)text[index];\n"
     "}\n\n";
 
+static const char *BYTE_EXIT_HELPER =
+    "static inline int64_t alir_tulis_byte(int64_t value) {\n"
+    "    if (value < 0 || value > 255) {\n"
+    "        fprintf(stderr, \"alir: tulis_byte out of range\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    return (int64_t)fputc((int)value, stdout);\n"
+    "}\n"
+    "\n"
+    "static inline int64_t alir_keluar(int64_t code) {\n"
+    "    if (code < 0 || code > 255) {\n"
+    "        fprintf(stderr, \"alir: keluar out of range\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    exit((int)code);\n"
+    "}\n"
+    "\n";
+
 static const char *TEKS_EQ_HELPER =
     "static inline int64_t alir_teks_eq(const char *a, const char *b) {\n"
     "    if (a == NULL || b == NULL) {\n"
@@ -3123,6 +3141,7 @@ int main(int argc, char **argv) {
     buf_append(&output, IDX_HELPER);
     buf_append(&output, BYTE_TEKS_HELPER);
     buf_append(&output, TEKS_EQ_HELPER);
+    buf_append(&output, BYTE_EXIT_HELPER);
     buf_append(&output, ARITH_HELPER);
     if (codegen.uses_arg) {
         buf_append(&output, "static int alir_argc;\nstatic char **alir_argv;\n\n");
