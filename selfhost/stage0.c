@@ -2116,6 +2116,88 @@ static int loop_index_safe(const Codegen *codegen, const char *array,
     return lo >= 0 && hi < size;
 }
 
+static int expr_contains_call(const Expr *expression) {
+    int i;
+    if (expression == NULL) {
+        return 0;
+    }
+    if (expression->kind == E_CALL) {
+        return 1;
+    }
+    if (expr_contains_call(expression->a)) {
+        return 1;
+    }
+    if (expr_contains_call(expression->b)) {
+        return 1;
+    }
+    for (i = 0; i < expression->argc; i++) {
+        if (expr_contains_call(expression->args[i])) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int body_safe_for_tracking(Stmt **body, int count, const char *vname,
+                                  const char *bname, int desc, int depth) {
+    int i;
+    for (i = 0; i < count; i++) {
+        const Stmt *statement = body[i];
+        if (statement == NULL) {
+            return 0;
+        }
+        if (expr_contains_call(statement->expr) ||
+            expr_contains_call(statement->index) ||
+            expr_contains_call(statement->target)) {
+            return 0;
+        }
+        switch (statement->kind) {
+        case S_ASSIGN: {
+            const Expr *rhs = statement->expr;
+            if (bname != NULL && strcmp(statement->name, bname) == 0) {
+                return 0;
+            }
+            if (strcmp(statement->name, vname) == 0) {
+                if (depth != 0 || rhs == NULL || rhs->kind != E_BIN) {
+                    return 0;
+                }
+                if (rhs->op != (desc ? T_MINUS : T_PLUS)) {
+                    return 0;
+                }
+                if (rhs->a == NULL || rhs->a->kind != E_VAR ||
+                    rhs->a->text == NULL ||
+                    strcmp(rhs->a->text, vname) != 0) {
+                    return 0;
+                }
+                if (rhs->b == NULL || rhs->b->kind != E_INT || rhs->b->ival != 1) {
+                    return 0;
+                }
+            }
+            break;
+        }
+        case S_IF:
+            if (!body_safe_for_tracking(statement->body, statement->body_count,
+                                        vname, bname, desc, depth + 1)) {
+                return 0;
+            }
+            if (!body_safe_for_tracking(statement->else_body, statement->else_count,
+                                        vname, bname, desc, depth + 1)) {
+                return 0;
+            }
+            break;
+        case S_WHILE:
+            if (!body_safe_for_tracking(statement->body, statement->body_count,
+                                        vname, bname, desc, depth + 1)) {
+                return 0;
+            }
+            break;
+        default:
+            break;
+        }
+    }
+    return 1;
+}
+
 static int loop_enter(const Stmt *statement) {
     const Expr *condition = statement->expr;
     const char *name;
@@ -2160,6 +2242,10 @@ static int loop_enter(const Stmt *statement) {
         return 0;
     }
     name = condition->a->text;
+    if (!body_safe_for_tracking(statement->body, statement->body_count, name,
+                                bound, desc, 0)) {
+        return 0;
+    }
     le = condition->op == T_LE || condition->op == T_GE;
     loop_name[loop_count] = name;
     loop_bound[loop_count] = bound;
@@ -2565,6 +2651,7 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
         break;
     case E_CALL:
         emit_call(buffer, expression, codegen);
+        range_clear();
         break;
     case E_INIT:
         die("internal error: initializer list in expression");
@@ -2816,6 +2903,7 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         emit_expr(buffer, statement->expr, codegen);
         buf_append(buffer, ") {\n");
         pushed = loop_enter(statement);
+        range_clear();
         emit_body(buffer, statement->body, statement->body_count, codegen,
                   level + 1);
         if (pushed) {

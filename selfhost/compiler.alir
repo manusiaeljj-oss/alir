@@ -1798,6 +1798,85 @@ fungsi iv_safe(start: int, size: int) -> int {
     kembali 0;
 }
 
+fungsi body_open_after(p: int) -> int {
+    state d: int;
+    state q: int;
+    d = 0;
+    q = p + 1;
+    selama (q < tcount) {
+        jika (tkind[q] == 18) {
+            d = d + 1;
+        } selain jika (tkind[q] == 19) {
+            d = d - 1;
+            jika (d == 0) {
+                kembali q + 1;
+            }
+        }
+        q = q + 1;
+    }
+    kembali 0 - 1;
+}
+
+# A tracked loop interval is only valid on every iteration when nothing in
+# the body can change the induction variable or the bound unexpectedly:
+# no function calls (they may write globals), the induction variable is only
+# updated by the canonical top-level step in the loop direction, and the
+# bound variable is never assigned.
+fungsi body_safe_for_tracking(open: int, v: int, b: int, desc: int) -> int {
+    state p: int;
+    state depth: int;
+    jika (open < 0) {
+        kembali 0;
+    }
+    depth = 1;
+    p = open + 1;
+    selama (depth > 0 && p < tcount) {
+        jika (tkind[p] == 20) {
+            depth = depth + 1;
+            p = p + 1;
+        } selain jika (tkind[p] == 21) {
+            depth = depth - 1;
+            p = p + 1;
+        } selain {
+            jika (tkind[p] == 3) {
+                jika (tkind[p + 1] == 18) {
+                    kembali 0;
+                }
+                jika (tkind[p + 1] == 27) {
+                    jika (token_text_equal(p, v) == 1) {
+                        jika (depth != 1) {
+                            kembali 0;
+                        }
+                        jika (tkind[p + 2] != 3 || token_text_equal(p + 2, v) == 0) {
+                            kembali 0;
+                        }
+                        jika (desc == 1) {
+                            jika (tkind[p + 3] != 5) {
+                                kembali 0;
+                            }
+                        } selain {
+                            jika (tkind[p + 3] != 4) {
+                                kembali 0;
+                            }
+                        }
+                        jika (tkind[p + 4] != 1 || tval[p + 4] != 1 || tmin[p + 4] == 1) {
+                            kembali 0;
+                        }
+                        jika (tkind[p + 5] != 25) {
+                            kembali 0;
+                        }
+                    }
+                    jika (b >= 0 && token_text_equal(p, b) == 1) {
+                        kembali 0;
+                    }
+                }
+            }
+            p = p + 1;
+        }
+    }
+    kembali 1;
+}
+
 fungsi lp_enter() -> int {
     state v: int;
     state b: int;
@@ -1806,6 +1885,7 @@ fungsi lp_enter() -> int {
     state s: int;
     state bs: int;
     state desc: int;
+    state open_tok: int;
     jika (lp_count >= 64) {
         kembali 0;
     }
@@ -1860,6 +1940,10 @@ fungsi lp_enter() -> int {
         jika (start > limit) {
             kembali 0;
         }
+    }
+    open_tok = body_open_after(tpos);
+    jika (body_safe_for_tracking(open_tok, v, b, desc) == 0) {
+        kembali 0;
     }
     s = rng_slot(v);
     bs = 0 - 1;
@@ -2150,6 +2234,7 @@ fungsi emit_primary() -> int {
         jika (tkind[tpos] == 18) {
             advance();
             emit_call(idx);
+            rng_clear();
             last_expr_name = 0 - 1;
             last_lvalue = 0;
             kembali 0;
@@ -2829,6 +2914,7 @@ fungsi emit_while() -> int {
     need_cond("while condition must be int or bool\n");
     expect(19);
     outs(") {\n");
+    rng_clear();
     emit_block_body();
     outs("}\n");
     jika (pushed == 1) {
