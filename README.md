@@ -206,6 +206,7 @@ Suite lengkap dijalankan dari `selfhost/`:
 ./test-arith.sh      # overflow, bagi/modulo nol, INT64_MIN
 ./test-m4.sh         # batas array, byte_teks, tulis_arr, baca_file
 ./test-builtins.sh   # rentang tulis_byte/keluar (0..255), nama reserved
+./test-soundness.sh  # kesehatan analisis interval (else, kondisi selama, loop)
 ./test-types.sh      # 298 cek tipe, arity, struct/enum/nested array/initializer
 ./test-standalone.sh # tree tanpa stage0.c/JS: fixpoint + korpus penuh
 ./test-sanitize.sh   # compiler + program di bawah ASan/UBSan

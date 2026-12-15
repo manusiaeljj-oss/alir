@@ -37,6 +37,7 @@ test-all:
 	./selfhost/test-arith.sh
 	./selfhost/test-m4.sh
 	./selfhost/test-builtins.sh
+	./selfhost/test-soundness.sh
 	./selfhost/test-types.sh
 	./selfhost/test-standalone.sh
 

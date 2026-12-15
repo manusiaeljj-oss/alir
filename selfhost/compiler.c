@@ -638,7 +638,7 @@ return ((((0LL))));
 int64_t u_is_pipeline(void) {
 int64_t u_k = 0;
 (void)(((((u_k)))) = ((((0LL)))));
-while (((((u_k < u_src_len)) && (((((((u_src[((((u_k))))]) == (32LL))) || (((u_src[((((u_k))))]) == (9LL))) || (((u_src[((((u_k))))]) == (10LL))) || (((u_src[((((u_k))))]) == (13LL)))))))))) {
+while (((((u_k < u_src_len)) && (((((((u_src[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_src)/sizeof(u_src[0])))]) == (32LL))) || (((u_src[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_src)/sizeof(u_src[0])))]) == (9LL))) || (((u_src[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_src)/sizeof(u_src[0])))]) == (10LL))) || (((u_src[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_src)/sizeof(u_src[0])))]) == (13LL)))))))))) {
 (void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
 }
 if (((((u_k < u_src_len)) && ((u_src[alir_idx((int64_t)(((((u_k))))), (int64_t)(sizeof(u_src)/sizeof(u_src[0])))]) == (45LL))))) {
@@ -3411,6 +3411,7 @@ if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/si
 (void)(((((u_sink)))) = ((((alir_addsub(u_sink, (int64_t)0, 1LL))))));
 (void)(((((u_emit_block_body())))));
 (void)(((((u_sink)))) = ((((alir_addsub(u_sink, (int64_t)1, 1LL))))));
+(void)(((((u_rng_clear())))));
 if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (33LL))))) {
 (void)(((((u_advance())))));
 if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (32LL))))) {
@@ -3432,6 +3433,7 @@ return ((((0LL))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)") {\n")))))))))));
 (void)(((((u_emit_block_body())))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)"}")))))))))));
+(void)(((((u_rng_clear())))));
 if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (33LL))))) {
 (void)(((((u_advance())))));
 if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (32LL))))) {
@@ -3452,6 +3454,7 @@ return ((((0LL))));
 int64_t u_emit_while(void) {
 int64_t u_pushed = 0;
 (void)(((((u_pushed)))) = ((((u_lp_enter())))));
+(void)(((((u_rng_clear())))));
 (void)(((((u_advance())))));
 (void)(((((u_expect(((((18LL))))))))));
 (void)(((((u_outs(((((((int64_t)(intptr_t)"while (")))))))))));
@@ -3919,7 +3922,7 @@ int64_t u_more = 0;
 (void)(((((u_target)))) = ((((0LL)))));
 (void)(((((u_tpos)))) = ((((0LL)))));
 (void)(((((u_depth)))) = ((((0LL)))));
-while (((((u_tkind[((((u_tpos))))]) != (0LL))))) {
+while (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (0LL))))) {
 if (((((u_depth) == (0LL)) && ((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (42LL))))) {
 (void)(((((u_advance())))));
 (void)(((((u_name_idx)))) = ((((u_tpos)))));
@@ -3994,7 +3997,7 @@ int64_t u_base = 0;
 (void)(((((u_target)))) = ((((0LL)))));
 (void)(((((u_tpos)))) = ((((0LL)))));
 (void)(((((u_depth)))) = ((((0LL)))));
-while (((((u_tkind[((((u_tpos))))]) != (0LL))))) {
+while (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (0LL))))) {
 if (((((u_depth) == (0LL)) && ((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (40LL))))) {
 (void)(((((u_advance())))));
 (void)(((((u_name_idx)))) = ((((u_tpos)))));
@@ -4071,7 +4074,7 @@ int64_t u_scan_prototypes(void) {
 (void)(((((u_target)))) = ((((0LL)))));
 (void)(((((u_tpos)))) = ((((0LL)))));
 (void)(((((u_scan_depth)))) = ((((0LL)))));
-while (((((u_tkind[((((u_tpos))))]) != (0LL))))) {
+while (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (0LL))))) {
 if (((((u_scan_depth) == (0LL)) && ((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (29LL))))) {
 (void)(((((u_parse_signature(((((1LL))))))))));
 } else if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (20LL))))) {
@@ -4099,7 +4102,7 @@ int64_t u_size_val = 0;
 (void)(((((u_target)))) = ((((0LL)))));
 (void)(((((u_tpos)))) = ((((0LL)))));
 (void)(((((u_depth)))) = ((((0LL)))));
-while (((((u_tkind[((((u_tpos))))]) != (0LL))))) {
+while (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (0LL))))) {
 if (((((u_depth) == (0LL)) && ((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (30LL))))) {
 (void)(((((u_advance())))));
 (void)(((((u_name_idx)))) = ((((u_tpos)))));
@@ -4199,7 +4202,7 @@ return ((((0LL))));
 
 int64_t u_emit_program(void) {
 (void)(((((u_tpos)))) = ((((0LL)))));
-while (((((u_tkind[((((u_tpos))))]) != (0LL))))) {
+while (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) != (0LL))))) {
 if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (29LL))))) {
 (void)(((((u_emit_function())))));
 } else if (((((u_tkind[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tkind)/sizeof(u_tkind[0])))]) == (30LL))))) {
