@@ -1731,6 +1731,60 @@ else
     echo "PASS array-limit"
 fi
 
+for compiler in $compilers; do
+    count=$((count + 1))
+    tag="$(printf '%s' "$compiler" | tr '/' '-')"
+    nul_src="$tmp/nul-$tag.flow"
+    printf 'state x: int = 1;\0\ncetak(x);\n' > "$nul_src"
+    set +e
+    run_compiler "$compiler" "$nul_src" "$tmp/nul-$tag.c" "$tmp/nul-$tag.err"
+    nul_exit=$?
+    set -e
+    if [ "$nul_exit" -eq 0 ]; then
+        echo "FAIL nul-byte-input/$compiler: NUL byte accepted"
+        failures=$((failures + 1))
+    elif ! grep -q "NUL byte" "$tmp/nul-$tag.err"; then
+        echo "FAIL nul-byte-input/$compiler: unclear error [$(cat "$tmp/nul-$tag.err")]"
+        failures=$((failures + 1))
+    else
+        echo "PASS nul-byte-input/$compiler"
+    fi
+
+    count=$((count + 1))
+    deep_blk="$tmp/deep-blk-$tag.flow"
+    awk 'BEGIN { for (i = 0; i < 140; i++) printf "jika (1) {\n"; printf "cetak(1);\n"; for (i = 0; i < 140; i++) printf "}\n"; }' > "$deep_blk"
+    set +e
+    run_compiler "$compiler" "$deep_blk" "$tmp/deep-blk-$tag.c" "$tmp/deep-blk-$tag.err"
+    deep_blk_exit=$?
+    set -e
+    if [ "$deep_blk_exit" -eq 0 ]; then
+        echo "FAIL deep-block/$compiler: >128 block nesting accepted"
+        failures=$((failures + 1))
+    elif ! grep -q "block nesting too deep" "$tmp/deep-blk-$tag.err"; then
+        echo "FAIL deep-block/$compiler: unclear error [$(cat "$tmp/deep-blk-$tag.err")]"
+        failures=$((failures + 1))
+    else
+        echo "PASS deep-block/$compiler"
+    fi
+
+    count=$((count + 1))
+    deep_expr="$tmp/deep-expr-$tag.flow"
+    awk 'BEGIN { printf "cetak("; for (i = 0; i < 270; i++) printf "("; printf "1"; for (i = 0; i < 270; i++) printf ")"; printf ");\n"; }' > "$deep_expr"
+    set +e
+    run_compiler "$compiler" "$deep_expr" "$tmp/deep-expr-$tag.c" "$tmp/deep-expr-$tag.err"
+    deep_expr_exit=$?
+    set -e
+    if [ "$deep_expr_exit" -eq 0 ]; then
+        echo "FAIL deep-expr/$compiler: >256 expr nesting accepted"
+        failures=$((failures + 1))
+    elif ! grep -q "expression too deeply nested" "$tmp/deep-expr-$tag.err"; then
+        echo "FAIL deep-expr/$compiler: unclear error [$(cat "$tmp/deep-expr-$tag.err")]"
+        failures=$((failures + 1))
+    else
+        echo "PASS deep-expr/$compiler"
+    fi
+done
+
 echo "$count checks, $failures failures"
 if [ "$failures" -ne 0 ]; then
     exit 1

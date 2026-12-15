@@ -1266,6 +1266,9 @@ static void checker_bind(Checker *checker, char *name, Type type,
 }
 
 static void checker_enter(Checker *checker) {
+    if (checker->depth >= 128) {
+        die("block nesting too deep");
+    }
     checker->depth += 1;
 }
 
@@ -2399,23 +2402,23 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
     }
     if (strcmp(name, "cetak_teks") == 0) {
         need_args(call, 1, name);
-        buf_append(buffer, "printf(\"%s\\n\", (const char *)(intptr_t)(");
+        buf_append(buffer, "printf(\"%s\\n\", alir_teks_check((const char *)(intptr_t)(");
         emit_expr(buffer, call->args[0], codegen);
-        buf_append(buffer, "))");
+        buf_append(buffer, "), \"cetak_teks\"))");
         return;
     }
     if (strcmp(name, "tulis_teks") == 0) {
         need_args(call, 1, name);
-        buf_append(buffer, "fputs((const char *)(intptr_t)(");
+        buf_append(buffer, "fputs(alir_teks_check((const char *)(intptr_t)(");
         emit_expr(buffer, call->args[0], codegen);
-        buf_append(buffer, "), stdout)");
+        buf_append(buffer, "), \"tulis_teks\"), stdout)");
         return;
     }
     if (strcmp(name, "tulis_galat") == 0) {
         need_args(call, 1, name);
-        buf_append(buffer, "fputs((const char *)(intptr_t)(");
+        buf_append(buffer, "fputs(alir_teks_check((const char *)(intptr_t)(");
         emit_expr(buffer, call->args[0], codegen);
-        buf_append(buffer, "), stderr)");
+        buf_append(buffer, "), \"tulis_galat\"), stderr)");
         return;
     }
     if (strcmp(name, "tulis_galat_int") == 0) {
@@ -2434,9 +2437,9 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
     }
     if (strcmp(name, "panjang") == 0) {
         need_args(call, 1, name);
-        buf_append(buffer, "(int64_t)strlen((const char *)(intptr_t)(");
+        buf_append(buffer, "(int64_t)strlen(alir_teks_check((const char *)(intptr_t)(");
         emit_expr(buffer, call->args[0], codegen);
-        buf_append(buffer, "))");
+        buf_append(buffer, "), \"panjang\"))");
         return;
     }
     if (strcmp(name, "byte_teks") == 0) {
@@ -2962,7 +2965,8 @@ static const char *BACA_HELPER =
     "    FILE *file;\n"
     "    int64_t count = 0;\n"
     "    int value;\n"
-    "    if (buffer == NULL || capacity < 0 || capacity > array_size) {\n"
+    "    if ((const char *)(intptr_t)path == NULL || buffer == NULL ||\n"
+    "        capacity < 0 || capacity > array_size) {\n"
     "        return -1;\n"
     "    }\n"
     "    file = fopen((const char *)(intptr_t)path, \"rb\");\n"
@@ -3006,6 +3010,15 @@ static const char *IDX_HELPER =
     "        exit(1);\n"
     "    }\n"
     "    return index;\n"
+    "}\n\n";
+
+static const char *TEKS_CHECK_HELPER =
+    "static inline const char *alir_teks_check(const char *text, const char *who) {\n"
+    "    if (text == NULL) {\n"
+    "        fprintf(stderr, \"alir: %s on null text\\n\", who);\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    return text;\n"
     "}\n\n";
 
 static const char *BYTE_TEKS_HELPER =
@@ -3123,6 +3136,9 @@ static char *read_file(const char *path) {
     size_t read = fread(data, 1, (size_t)size, file);
     if (read != (size_t)size) {
         die("short read on %s", path);
+    }
+    if (memchr(data, '\0', (size_t)size) != NULL) {
+        die("NUL byte in input %s", path);
     }
     data[size] = '\0';
     fclose(file);
@@ -3297,6 +3313,7 @@ int main(int argc, char **argv) {
                "#include <stdlib.h>\n"
                "#include <string.h>\n\n");
     buf_append(&output, IDX_HELPER);
+    buf_append(&output, TEKS_CHECK_HELPER);
     buf_append(&output, BYTE_TEKS_HELPER);
     buf_append(&output, TEKS_EQ_HELPER);
     buf_append(&output, BYTE_EXIT_HELPER);

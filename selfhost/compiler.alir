@@ -45,6 +45,7 @@ state cap_len: int[256];
 state cap_last_base: int;
 state cap_last_len: int;
 state sink: int;
+state expr_depth: int;
 state op_base: int[32768];
 state op_len: int[32768];
 state op_code: int[32768];
@@ -117,6 +118,10 @@ state iv_hi: int;
 # 36 teks 37 bool 38 benar 39 salah 40 struktur 41 . 42 enum
 
 fungsi emit_char(c: int) -> int {
+    jika (out_len >= 2097152) {
+        tulis_galat("compiler: generated program too large\n");
+        keluar(1);
+    }
     out[out_len] = c;
     out_len = out_len + 1;
     kembali 0;
@@ -249,6 +254,10 @@ fungsi read_int() -> int {
                 failed = 1;
             }
             kembali sign * value;
+        }
+        jika (value > (9223372036854775807 - (c - 48)) / 10) {
+            failed = 1;
+            kembali 0;
         }
         value = value * 10 + (c - 48);
         digits = digits + 1;
@@ -512,6 +521,12 @@ fungsi lex_string() -> int {
                 fail("bad string escape\n");
             }
         }
+        jika ((c < 32 && c != 10 && c != 13 && c != 9) || c > 126) {
+            fail("string must use printable ASCII\n");
+        }
+        jika (text_len >= 2097152) {
+            fail("text buffer full\n");
+        }
         txt[text_len] = c;
         text_len = text_len + 1;
     }
@@ -593,6 +608,9 @@ fungsi lex_all() -> int {
         } selain jika (is_letter(c)) {
             off = text_len;
             selama (spos < src_len && (is_letter(src[spos]) || is_digit(src[spos]))) {
+                jika (text_len >= 2097152) {
+                    fail("text buffer full\n");
+                }
                 txt[text_len] = src[spos];
                 text_len = text_len + 1;
                 spos = spos + 1;
@@ -784,6 +802,10 @@ fungsi outn(value: int) -> int {
     state d: int[32];
     state cnt: int;
     state neg: int;
+    jika (value == 0 - 9223372036854775807 - 1) {
+        outs("(-9223372036854775807LL - 1LL)");
+        kembali 0;
+    }
     neg = 0;
     jika (value < 0) {
         neg = 1;
@@ -1193,6 +1215,9 @@ fungsi bind_sym(idx: int, ty: int) -> int {
 }
 
 fungsi enter_scope() -> int {
+    jika (scope_depth >= 128) {
+        fail("block nesting too deep\n");
+    }
     scope_depth = scope_depth + 1;
     kembali 0;
 }
@@ -2002,29 +2027,29 @@ fungsi emit_call(idx: int) -> int {
         kembali 0;
     }
     jika (is_name(idx, "cetak_teks")) {
-        outs("printf(\"%s\\n\", (const char *)(intptr_t)(");
+        outs("printf(\"%s\\n\", alir_teks_check((const char *)(intptr_t)(");
         emit_expr();
         need_teks("cetak_teks expects teks\n");
         expect(19);
-        outs("))");
+        outs("), \"cetak_teks\"))");
         last_type = 1;
         kembali 0;
     }
     jika (is_name(idx, "tulis_teks")) {
-        outs("fputs((const char *)(intptr_t)(");
+        outs("fputs(alir_teks_check((const char *)(intptr_t)(");
         emit_expr();
         need_teks("tulis_teks expects teks\n");
         expect(19);
-        outs("), stdout)");
+        outs("), \"tulis_teks\"), stdout)");
         last_type = 1;
         kembali 0;
     }
     jika (is_name(idx, "tulis_galat")) {
-        outs("fputs((const char *)(intptr_t)(");
+        outs("fputs(alir_teks_check((const char *)(intptr_t)(");
         emit_expr();
         need_teks("tulis_galat expects teks\n");
         expect(19);
-        outs("), stderr)");
+        outs("), \"tulis_galat\"), stderr)");
         last_type = 1;
         kembali 0;
     }
@@ -2047,11 +2072,11 @@ fungsi emit_call(idx: int) -> int {
         kembali 0;
     }
     jika (is_name(idx, "panjang")) {
-        outs("(int64_t)strlen((const char *)(intptr_t)(");
+        outs("(int64_t)strlen(alir_teks_check((const char *)(intptr_t)(");
         emit_expr();
         need_teks("panjang expects teks\n");
         expect(19);
-        outs("))");
+        outs("), \"panjang\"))");
         last_type = 1;
         kembali 0;
     }
@@ -2702,7 +2727,12 @@ fungsi emit_or() -> int {
 }
 
 fungsi emit_expr() -> int {
+    jika (expr_depth >= 256) {
+        fail("expression too deeply nested\n");
+    }
+    expr_depth = expr_depth + 1;
     emit_or();
+    expr_depth = expr_depth - 1;
     jika (cap_depth == 0) {
         cap_top = 0;
     }
@@ -3658,6 +3688,7 @@ fungsi assemble() -> int {
     out_len = 0;
     oadds("#include <inttypes.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n");
     oadds("static inline int64_t alir_idx(int64_t index, int64_t size) {\n    if (index < 0 || index >= size) {\n        fprintf(stderr, \"alir: index out of range\\n\");\n        exit(1);\n    }\n    return index;\n}\n\n");
+    oadds("static inline const char *alir_teks_check(const char *text, const char *who) {\n    if (text == NULL) {\n        fprintf(stderr, \"alir: %s on null text\\n\", who);\n        exit(1);\n    }\n    return text;\n}\n\n");
     oadds("static inline int64_t alir_byte_teks(const char *text, int64_t index) {\n    size_t length;\n    if (text == NULL) {\n        fprintf(stderr, \"alir: byte_teks on null text\\n\");\n        exit(1);\n    }\n    length = strlen(text);\n    if (index < 0 || (uint64_t)index >= (uint64_t)length) {\n        fprintf(stderr, \"alir: byte_teks out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)(unsigned char)text[index];\n}\n\n");
     oadds("static inline int64_t alir_teks_eq(const char *a, const char *b) {\n    if (a == NULL || b == NULL) {\n        fprintf(stderr, \"alir: teks_eq on null text\\n\");\n        exit(1);\n    }\n    return strcmp(a, b) == 0 ? 1 : 0;\n}\n\n");
     oadds("static inline int64_t alir_tulis_byte(int64_t value) {\n    if (value < 0 || value > 255) {\n        fprintf(stderr, \"alir: tulis_byte out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)fputc((int)value, stdout);\n}\n\nstatic inline int64_t alir_keluar(int64_t code) {\n    if (code < 0 || code > 255) {\n        fprintf(stderr, \"alir: keluar out of range\\n\");\n        exit(1);\n    }\n    exit((int)code);\n}\n\n");
@@ -3669,7 +3700,7 @@ fungsi assemble() -> int {
         oadds("static int64_t alir_arg(int64_t index) {\n    if (index < 0 || index >= (int64_t)alir_argc) {\n        return (int64_t)(intptr_t)\"\";\n    }\n    return (int64_t)(intptr_t)alir_argv[index];\n}\n\n");
     }
     jika (uses_baca == 1) {
-        oadds("static int64_t alir_baca_file(int64_t path, int64_t *buffer, int64_t capacity, int64_t array_size) {\n    FILE *file;\n    int64_t count = 0;\n    int value;\n    if (buffer == NULL || capacity < 0 || capacity > array_size) {\n        return -1;\n    }\n    file = fopen((const char *)(intptr_t)path, \"rb\");\n    if (file == NULL) {\n        return -1;\n    }\n    while ((value = fgetc(file)) != EOF) {\n        if (count >= capacity) {\n            fclose(file);\n            return -1;\n        }\n        buffer[count] = (int64_t)(unsigned char)value;\n        count++;\n    }\n    if (ferror(file)) {\n        fclose(file);\n        return -1;\n    }\n    fclose(file);\n    return count;\n}\n\n");
+        oadds("static int64_t alir_baca_file(int64_t path, int64_t *buffer, int64_t capacity, int64_t array_size) {\n    FILE *file;\n    int64_t count = 0;\n    int value;\n    if ((const char *)(intptr_t)path == NULL || buffer == NULL || capacity < 0 || capacity > array_size) {\n        return -1;\n    }\n    file = fopen((const char *)(intptr_t)path, \"rb\");\n    if (file == NULL) {\n        return -1;\n    }\n    while ((value = fgetc(file)) != EOF) {\n        if (count >= capacity) {\n            fclose(file);\n            return -1;\n        }\n        buffer[count] = (int64_t)(unsigned char)value;\n        count++;\n    }\n    if (ferror(file)) {\n        fclose(file);\n        return -1;\n    }\n    fclose(file);\n    return count;\n}\n\n");
     }
     jika (uses_tulis == 1) {
         oadds("static void alir_tulis_arr(const int64_t *buffer, int64_t start, int64_t length, int64_t capacity) {\n    int64_t i;\n    if (buffer == NULL || start < 0 || length < 0 || start > capacity || length > capacity - start) {\n        fprintf(stderr, \"alir: tulis_arr out of range\\n\");\n        exit(1);\n    }\n    for (i = 0; i < length; i++) {\n        fputc((int)(unsigned char)buffer[start + i], stdout);\n    }\n}\n\n");
@@ -3695,6 +3726,14 @@ jika (src_len < 0) {
     tulis_galat("compiler: cannot read input (missing file or larger than 1048576 bytes)\n");
     keluar(1);
 }
+i = 0;
+selama (i < src_len) {
+    jika (src[i] == 0) {
+        tulis_galat("compiler: NUL byte in input\n");
+        keluar(1);
+    }
+    i = i + 1;
+}
 jika (is_pipeline() == 1) {
     compile_pipeline();
     tulis_arr(out, 0, out_len);
@@ -3705,6 +3744,7 @@ uses_baca = 0;
 uses_tulis = 0;
 sym_count = 0;
 scope_depth = 0;
+expr_depth = 0;
 fn_count = 0;
 cur_ret = 1;
 lex_all();

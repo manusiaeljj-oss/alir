@@ -189,6 +189,40 @@ state alirx: int = 5;
 cetak(alirx);
 EOF
 
+# --- null teks safety ---
+check_case null-teks-cetak 1 "" "alir: cetak_teks on null text" <<'EOF'
+state s: teks;
+cetak_teks(s);
+EOF
+
+check_case null-teks-tulis 1 "" "alir: tulis_teks on null text" <<'EOF'
+fungsi f() -> int {
+    state s: teks;
+    tulis_teks(s);
+    kembali 0;
+}
+cetak(f());
+EOF
+
+check_case null-teks-galat 1 "" "alir: tulis_galat on null text" <<'EOF'
+struktur Box {
+    nama: teks;
+}
+state b: Box;
+tulis_galat(b.nama);
+EOF
+
+check_case null-teks-panjang 1 "" "alir: panjang on null text" <<'EOF'
+state s: teks;
+cetak(panjang(s));
+EOF
+
+check_case null-teks-baca-file 0 "-1" "" <<'EOF'
+state s: teks;
+state buf: int[8];
+cetak(baca_file(s, buf, 8));
+EOF
+
 if [ "$failures" -ne 0 ]; then
     echo "$failures of $count builtin/reserved-name runs failed"
     exit 1
