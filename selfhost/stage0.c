@@ -1722,8 +1722,10 @@ static void collect_arrays_stmt(Stmt *statement, Codegen *codegen) {
     if (statement == NULL) {
         return;
     }
-    if (statement->kind == S_STATE && statement->is_array &&
-        codegen->array_count < 256) {
+    if (statement->kind == S_STATE && statement->is_array) {
+        if (codegen->array_count >= 256) {
+            die("too many arrays");
+        }
         codegen->arrays[codegen->array_count].name = statement->name;
         codegen->arrays[codegen->array_count].size = statement->array_size;
         codegen->array_count += 1;
@@ -2005,10 +2007,16 @@ static int index_interval(const Expr *expression, int64_t *lo, int64_t *hi) {
                     *lo = loop_start[i];
                     *hi = loop_le[i] ? loop_limit[i] : loop_limit[i] - 1;
                 }
+                if (*lo < -IV_LIMIT || *hi > IV_LIMIT) {
+                    return 0;
+                }
                 return 1;
             }
         }
         if (range_get(expression->text, &l)) {
+            if (l < -IV_LIMIT || l > IV_LIMIT) {
+                return 0;
+            }
             *lo = l;
             *hi = l;
             return 1;
@@ -2740,13 +2748,12 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
             buf_char(buffer, ' ');
             buf_append(buffer, statement->name);
             if (statement->is_array) {
-                buf_printf(buffer, "[%lld]", (long long)statement->array_size);
-                if (is_struct_type(statement->var_type) ||
-                    statement->expr != NULL) {
-                    buf_append(buffer, " = {0}");
-                }
+                buf_printf(buffer, "[%lld] = {0}",
+                           (long long)statement->array_size);
             } else if (is_struct_type(statement->var_type)) {
                 buf_append(buffer, " = {0}");
+            } else {
+                buf_append(buffer, " = 0");
             }
             buf_append(buffer, ";\n");
             if (statement->expr != NULL) {

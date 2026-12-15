@@ -1610,6 +1610,10 @@ fungsi iv_ident(tok: int) -> int {
                     iv_hi = lp_limit[k] - 1;
                 }
             }
+            iv_edge();
+            jika (iv_ok == 0) {
+                kembali 0;
+            }
             kembali 1;
         }
         k = k - 1;
@@ -1617,6 +1621,10 @@ fungsi iv_ident(tok: int) -> int {
     jika (rng_ok[s] == 1) {
         iv_lo = rng_val[s];
         iv_hi = rng_val[s];
+        iv_edge();
+        jika (iv_ok == 0) {
+            kembali 0;
+        }
         kembali 1;
     }
     kembali 0;
@@ -3110,9 +3118,15 @@ fungsi emit_state_decl(top: int) -> int {
         }
         advance();
         jika (tkind[tpos] == 1) {
+            jika (tmin[tpos] == 1 || tval[tpos] <= 0) {
+                fail("array size must be positive\n");
+            }
             size_val = tval[tpos];
             advance();
-            jika (top == 0 && arr_count < 256) {
+            jika (top == 0) {
+                jika (arr_count >= 256) {
+                    fail("too many arrays\n");
+                }
                 arr_idx[arr_count] = name_idx;
                 arr_size[arr_count] = size_val;
                 arr_count = arr_count + 1;
@@ -3134,12 +3148,11 @@ fungsi emit_state_decl(top: int) -> int {
         jika (is_array_type(ty) == 1) {
             outs("[");
             outn(size_val);
-            outs("]");
-            jika (ty != 3 || has_list == 1) {
-                outs(" = {0}");
-            }
+            outs("] = {0}");
         } selain jika (ty >= 100 && ty < 200) {
             outs(" = {0}");
+        } selain {
+            outs(" = 0");
         }
         outs(";\n");
     }
@@ -3529,6 +3542,9 @@ fungsi prescan_globals() -> int {
                 }
                 advance();
                 jika (tkind[tpos] == 1) {
+                    jika (tmin[tpos] == 1 || tval[tpos] <= 0) {
+                        fail("array size must be positive\n");
+                    }
                     size_val = tval[tpos];
                     advance();
                 } selain {
@@ -3537,7 +3553,10 @@ fungsi prescan_globals() -> int {
                 expect(23);
             }
             bind_sym(name_idx, ty);
-            jika (is_array_type(ty) == 1 && arr_count < 256) {
+            jika (is_array_type(ty) == 1) {
+                jika (arr_count >= 256) {
+                    fail("too many arrays\n");
+                }
                 arr_idx[arr_count] = name_idx;
                 arr_size[arr_count] = size_val;
                 arr_count = arr_count + 1;

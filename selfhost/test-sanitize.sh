@@ -126,8 +126,14 @@ fungsi fib(n: int) -> int {
     }
     kembali fib(n - 1) + fib(n - 2);
 }
+fungsi local_zero() -> int {
+    state x: int;
+    state a: int[4];
+    kembali x + a[0] + a[3];
+}
 cetak(fib(10));
 cetak(0 - 5);
+cetak(local_zero());
 EOF
 
 if [ "$failures" -ne 0 ]; then

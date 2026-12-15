@@ -1641,6 +1641,56 @@ cetak(w[3] + w[6]);
 cetak(w[9 / 3]);
 EOF
 
+check_accept local-zero-init $'0\n0\n1\n0\n0' <<'EOF'
+enum Warna {
+    Merah,
+    Hijau
+}
+fungsi f() -> int {
+    state x: int;
+    state b: bool;
+    state w: Warna;
+    state a: int[3];
+    cetak(x);
+    jika (b) {
+        cetak(1);
+    } selain {
+        cetak(0);
+    }
+    jika (w == Merah) {
+        cetak(1);
+    } selain {
+        cetak(0);
+    }
+    cetak(a[0] + a[2]);
+    kembali x;
+}
+cetak(f());
+EOF
+
+check_accept iv-limit-large-var $'42' <<'EOF'
+state a: int[4];
+state x: int = 5000000000;
+state y: int = -9223372036854775807 - 1;
+jika (x < 0) {
+    cetak(a[x * x]);
+    cetak(a[-y]);
+}
+cetak(42);
+EOF
+
+check_reject zero-array-global <<'EOF'
+state a: int[0];
+EOF
+
+check_reject zero-array-local <<'EOF'
+fungsi f() -> int {
+    state a: int[0];
+    kembali 0;
+}
+cetak(f());
+EOF
+
 count=$((count + 1))
 many="$tmp/many-tokens.flow"
 set +e
@@ -1662,6 +1712,23 @@ elif ! grep -q "too many tokens" "$tmp/many.err"; then
     failures=$((failures + 1))
 else
     echo "PASS token-limit"
+fi
+
+count=$((count + 1))
+many_arr="$tmp/many-arrays.flow"
+awk 'BEGIN { for (i = 0; i < 260; i++) printf "state a%d: int[1];\n", i }' > "$many_arr"
+set +e
+"$limit_compiler" "$many_arr" > "$tmp/many-arr.c" 2> "$tmp/many-arr.err"
+many_arr_exit=$?
+set -e
+if [ "$many_arr_exit" -eq 0 ]; then
+    echo "FAIL array-limit: >256 arrays accepted"
+    failures=$((failures + 1))
+elif ! grep -q "too many arrays" "$tmp/many-arr.err"; then
+    echo "FAIL array-limit: unclear error [$(cat "$tmp/many-arr.err")]"
+    failures=$((failures + 1))
+else
+    echo "PASS array-limit"
 fi
 
 echo "$count checks, $failures failures"
