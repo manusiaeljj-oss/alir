@@ -2616,12 +2616,55 @@ fungsi emit_expr() -> int {
     kembali 0;
 }
 
+# Returns 1 when the expression at tpos is exactly `v + 1` or `v - 1`, v is
+# the induction variable of an active tracked loop, and the update direction
+# matches the loop.  Under those conditions the loop interval proves the
+# update cannot overflow, so the checked runtime helper is unnecessary.
+fungsi counter_step() -> int {
+    state k: int;
+    state s: int;
+    jika (tkind[tpos] != 3) {
+        kembali 0;
+    }
+    jika (tkind[tpos + 1] != 4 && tkind[tpos + 1] != 5) {
+        kembali 0;
+    }
+    jika (tkind[tpos + 2] != 1 || tval[tpos + 2] != 1 || tmin[tpos + 2] == 1) {
+        kembali 0;
+    }
+    jika (tkind[tpos + 3] != 25) {
+        kembali 0;
+    }
+    s = rng_slot(tpos);
+    k = lp_count - 1;
+    selama (k >= 0) {
+        jika (lp_on[k] == 1 && lp_slot[k] == s) {
+            jika (tkind[tpos + 1] == 4) {
+                jika (lp_desc[k] == 1) {
+                    kembali 0;
+                }
+                jika (lp_le[k] == 1 && lp_limit[k] == 9223372036854775807) {
+                    kembali 0;
+                }
+                kembali 1;
+            }
+            jika (lp_desc[k] == 0) {
+                kembali 0;
+            }
+            kembali 1;
+        }
+        k = k - 1;
+    }
+    kembali 0;
+}
 fungsi emit_stmt() -> int {
     state k: int;
     state lhs_type: int;
     state lhs_tok: int;
     state rhs_start: int;
     state plain_lhs: int;
+    state step: int;
+    state saved_fast: int;
     k = tkind[tpos];
     jika (k == 30) {
         emit_state_decl(0);
@@ -2664,7 +2707,18 @@ fungsi emit_stmt() -> int {
         }
         outs(" = ");
         rhs_start = tpos;
-        emit_expr();
+        step = 0;
+        jika (plain_lhs == 1) {
+            step = counter_step();
+        }
+        jika (step == 1) {
+            saved_fast = fast_mode;
+            fast_mode = 1;
+            emit_expr();
+            fast_mode = saved_fast;
+        } selain {
+            emit_expr();
+        }
         jika (last_type != lhs_type) {
             fail("assignment type mismatch\n");
         }

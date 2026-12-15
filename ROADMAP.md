@@ -14,6 +14,10 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 - Elisi cek indeks untuk loop menurun (`i > n`, `i >= n`) di kedua compiler;
   dijaga oleh syarat `0 <= lo` dan `hi < size`, jadi loop menurun yang mulai
   di luar batas tetap memakai `alir_idx`.
+- Elisi cek overflow pada update counter loop (`i = i + 1` / `i = i - 1`) bila
+  interval loop membuktikan hasilnya tetap dalam `int64`; arah update harus
+  cocok dan `i <= INT64_MAX - 1` untuk loop menaik. Langkah selain satu dan
+  variabel non-induksi tetap memakai `alir_addsub`.
 - Batas eksplisit pada buffer internal compiler (token, output, prelude) dan
   pesan galat yang jelas untuk input terlalu besar, tidak lagi `index out of
   range` dari array internal.

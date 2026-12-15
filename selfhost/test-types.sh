@@ -600,6 +600,121 @@ EOF
     fi
 done
 
+for compiler in $compilers; do
+    count=$((count + 1))
+    tag="$(printf '%s' "$compiler" | tr '/' '-')"
+    cat > "$tmp/counter-asc-elide.flow" <<'EOF'
+state buf: int[4];
+state i: int = 0;
+selama (i < 4) {
+    buf[i] = 7;
+    i = i + 1;
+}
+cetak(buf[0]);
+cetak(buf[3]);
+EOF
+    if ! run_compiler "$compiler" "$tmp/counter-asc-elide.flow" \
+        "$tmp/counter-asc-elide.$tag.c" "$tmp/counter-asc-elide.$tag.err"; then
+        echo "FAIL counter-asc-elide/$compiler: rejected"
+        failures=$((failures + 1))
+    elif [ "$(grep 'alir_addsub(' "$tmp/counter-asc-elide.$tag.c" | grep -v 'static inline' | wc -l)" -ne 0 ]; then
+        echo "FAIL counter-asc-elide/$compiler: counter update still checked"
+        failures=$((failures + 1))
+    elif ! "$cc" -std=c11 -O2 -Wall -Wextra -Werror \
+        "$tmp/counter-asc-elide.$tag.c" -o "$tmp/counter-asc-elide.$tag" 2>/dev/null; then
+        echo "FAIL counter-asc-elide/$compiler: gcc rejected output"
+        failures=$((failures + 1))
+    elif [ "$("$tmp/counter-asc-elide.$tag")" != $'7\n7' ]; then
+        echo "FAIL counter-asc-elide/$compiler: wrong output"
+        failures=$((failures + 1))
+    else
+        echo "PASS counter-asc-elide/$compiler"
+    fi
+done
+
+for compiler in $compilers; do
+    count=$((count + 1))
+    tag="$(printf '%s' "$compiler" | tr '/' '-')"
+    cat > "$tmp/counter-desc-elide.flow" <<'EOF'
+state buf: int[4];
+state i: int = 3;
+selama (i >= 0) {
+    buf[i] = 7;
+    i = i - 1;
+}
+cetak(buf[0]);
+cetak(buf[3]);
+EOF
+    if ! run_compiler "$compiler" "$tmp/counter-desc-elide.flow" \
+        "$tmp/counter-desc-elide.$tag.c" "$tmp/counter-desc-elide.$tag.err"; then
+        echo "FAIL counter-desc-elide/$compiler: rejected"
+        failures=$((failures + 1))
+    elif [ "$(grep 'alir_addsub(' "$tmp/counter-desc-elide.$tag.c" | grep -v 'static inline' | wc -l)" -ne 0 ]; then
+        echo "FAIL counter-desc-elide/$compiler: counter update still checked"
+        failures=$((failures + 1))
+    elif ! "$cc" -std=c11 -O2 -Wall -Wextra -Werror \
+        "$tmp/counter-desc-elide.$tag.c" -o "$tmp/counter-desc-elide.$tag" 2>/dev/null; then
+        echo "FAIL counter-desc-elide/$compiler: gcc rejected output"
+        failures=$((failures + 1))
+    elif [ "$("$tmp/counter-desc-elide.$tag")" != $'7\n7' ]; then
+        echo "FAIL counter-desc-elide/$compiler: wrong output"
+        failures=$((failures + 1))
+    else
+        echo "PASS counter-desc-elide/$compiler"
+    fi
+done
+
+for compiler in $compilers; do
+    count=$((count + 1))
+    tag="$(printf '%s' "$compiler" | tr '/' '-')"
+    cat > "$tmp/counter-step2-keep.flow" <<'EOF'
+state buf: int[8];
+state i: int = 0;
+selama (i < 8) {
+    buf[i] = 7;
+    i = i + 2;
+}
+cetak(buf[6]);
+EOF
+    if ! run_compiler "$compiler" "$tmp/counter-step2-keep.flow" \
+        "$tmp/counter-step2-keep.$tag.c" "$tmp/counter-step2-keep.$tag.err"; then
+        echo "FAIL counter-step2-keep/$compiler: rejected"
+        failures=$((failures + 1))
+    elif [ "$(grep 'alir_addsub(' "$tmp/counter-step2-keep.$tag.c" | grep -v 'static inline' | wc -l)" -lt 1 ]; then
+        echo "FAIL counter-step2-keep/$compiler: non-unit step elided"
+        failures=$((failures + 1))
+    else
+        echo "PASS counter-step2-keep/$compiler"
+    fi
+done
+
+for compiler in $compilers; do
+    count=$((count + 1))
+    tag="$(printf '%s' "$compiler" | tr '/' '-')"
+    cat > "$tmp/counter-keep-other.flow" <<'EOF'
+state buf: int[4];
+state i: int = 0;
+state j: int = 0;
+selama (i < 4) {
+    buf[i] = 7;
+    j = j + 1;
+    i = i + 1;
+}
+cetak(buf[3]);
+cetak(j);
+EOF
+    if ! run_compiler "$compiler" "$tmp/counter-keep-other.flow" \
+        "$tmp/counter-keep-other.$tag.c" "$tmp/counter-keep-other.$tag.err"; then
+        echo "FAIL counter-keep-other/$compiler: rejected"
+        failures=$((failures + 1))
+    elif [ "$(grep 'alir_addsub(' "$tmp/counter-keep-other.$tag.c" | grep -v 'static inline' | wc -l)" -ne 1 ]; then
+        echo "FAIL counter-keep-other/$compiler: expected exactly one checked add"
+        failures=$((failures + 1))
+    else
+        echo "PASS counter-keep-other/$compiler"
+    fi
+done
+
 check_accept bool-logic $'1\n2\n3' <<'EOF'
 state b: bool = benar;
 jika (b) {

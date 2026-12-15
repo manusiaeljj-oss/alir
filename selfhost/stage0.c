@@ -2172,6 +2172,44 @@ static int loop_enter(const Stmt *statement) {
     return 1;
 }
 
+static int counter_update(const char *name, const Expr *expression) {
+    int k;
+    if (expression == NULL || expression->kind != E_BIN) {
+        return 0;
+    }
+    if (expression->op != T_PLUS && expression->op != T_MINUS) {
+        return 0;
+    }
+    if (expression->a == NULL || expression->a->kind != E_VAR ||
+        expression->a->text == NULL ||
+        strcmp(expression->a->text, name) != 0) {
+        return 0;
+    }
+    if (expression->b == NULL || expression->b->kind != E_INT ||
+        expression->b->ival != 1) {
+        return 0;
+    }
+    for (k = loop_count - 1; k >= 0; k--) {
+        if (!loop_active[k] || strcmp(loop_name[k], name) != 0) {
+            continue;
+        }
+        if (expression->op == T_PLUS) {
+            if (loop_desc[k]) {
+                return 0;
+            }
+            if (loop_le[k] && loop_limit[k] == INT64_MAX) {
+                return 0;
+            }
+            return 1;
+        }
+        if (!loop_desc[k]) {
+            return 0;
+        }
+        return 1;
+    }
+    return 0;
+}
+
 static int is_builtin_call(const char *name) {
     static const char *builtins[] = {
         "cetak", "cetak_teks", "tulis_teks", "tulis_galat",
@@ -2653,11 +2691,17 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         }
         loop_deactivate(statement->name);
         break;
-    case S_ASSIGN:
+    case S_ASSIGN: {
+        int unchecked = counter_update(statement->name, statement->expr);
+        int saved_fast = codegen->fast_mode;
         emit_indent(buffer, level);
         buf_append(buffer, statement->name);
         buf_append(buffer, " = ");
+        if (unchecked) {
+            codegen->fast_mode = 1;
+        }
         emit_expr(buffer, statement->expr, codegen);
+        codegen->fast_mode = saved_fast;
         buf_append(buffer, ";\n");
         if (const_index_value(statement->expr, &init_value)) {
             range_set(statement->name, init_value);
@@ -2666,6 +2710,7 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         }
         loop_deactivate(statement->name);
         break;
+    }
     case S_FIELD_ASSIGN:
         emit_indent(buffer, level);
         emit_expr(buffer, statement->target, codegen);
