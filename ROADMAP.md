@@ -1,6 +1,6 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v0.2.3** (tag + GitHub Release). Compiler v0.2 sudah
+Status saat ini: rilis **v0.2.4** (tag + GitHub Release). Compiler v0.2 sudah
 self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 
 ## Selesai
@@ -27,6 +27,10 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 - Inisialisasi nol untuk variabel lokal (skalar & `int[N]`), batas `IV_LIMIT`
   pada analisis interval variabel, penolakan ukuran array `<= 0`, dan batas
   eksplisit `256` array di `compiler.alir` & `stage0.c`.
+- Hardening keamanan runtime & compiler: guard pointer `NULL` pada
+  `cetak_teks`/`tulis_teks`/`tulis_galat`/`panjang`/`baca_file`, penolakan
+  NUL byte dan karakter non-printable di literal string, guard `INT64_MIN`
+  di `outn`, serta batas kedalaman nesting blok (`128`) dan ekspresi (`256`).
 
 ## Berikutnya
 

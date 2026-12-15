@@ -27,7 +27,7 @@ sendiri. Build standalone hanya membutuhkan GCC.
 - Parameter dan nilai balik `struktur` didukung dan disalin by value.
 - `enum` C-style dengan varian bernomor nol, parameter/return enum, dan
   equality enum sejenis.
-- Korpus v0.2 saat ini 17 program; suite tipe 292 cek; self-host fixpoint
+- Korpus v0.2 saat ini 17 program; suite tipe 298 cek; self-host fixpoint
   byte-identik.
 - Target masih C/GCC. Belum ada backend native, modules, generics, atau heap.
 
@@ -206,7 +206,7 @@ Suite lengkap dijalankan dari `selfhost/`:
 ./test-arith.sh      # overflow, bagi/modulo nol, INT64_MIN
 ./test-m4.sh         # batas array, byte_teks, tulis_arr, baca_file
 ./test-builtins.sh   # rentang tulis_byte/keluar (0..255), nama reserved
-./test-types.sh      # 292 cek tipe, arity, struct/enum/nested array/initializer
+./test-types.sh      # 298 cek tipe, arity, struct/enum/nested array/initializer
 ./test-standalone.sh # tree tanpa stage0.c/JS: fixpoint + korpus penuh
 ./test-sanitize.sh   # compiler + program di bawah ASan/UBSan
 ```
