@@ -1,6 +1,6 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v0.2.2** (tag + GitHub Release). Compiler v0.2 sudah
+Status saat ini: rilis **v0.2.3** (tag + GitHub Release). Compiler v0.2 sudah
 self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 
 ## Selesai
@@ -24,6 +24,9 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 - Benchmark `make bench` yang benar-benar jalan (Alir checked/fast, C, Rust, Go).
 - Rust oracle (differential test) dan suite M4/arith/types/v0.2.
 - `--fast`, `dist.sh`, paket rilis, CI GitHub Actions, sanitizer ASan+UBSan.
+- Inisialisasi nol untuk variabel lokal (skalar & `int[N]`), batas `IV_LIMIT`
+  pada analisis interval variabel, penolakan ukuran array `<= 0`, dan batas
+  eksplisit `256` array di `compiler.alir` & `stage0.c`.
 
 ## Berikutnya
 

@@ -10,3 +10,6 @@ selfhost/alir-standalone
 
 # Release bundles
 dist/
+
+# Local test logs
+selfhost/test-results/

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Alir</title>
+  <defs>
+    <linearGradient id="flow" x1="128" y1="372" x2="384" y2="140" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#57E6C1"/>
+      <stop offset="1" stop-color="#73A7FF"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(0 420 -420 0 256 64)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#192B49"/>
+      <stop offset="1" stop-color="#0B1020"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#glow)"/>
+  <path d="M142 365c37-70 77-151 114-222 39 76 77 161 114 222" fill="none" stroke="url(#flow)" stroke-linecap="round" stroke-linejoin="round" stroke-width="34"/>
+  <path d="M193 288c39-15 87-15 126 0" fill="none" stroke="#EAF3FF" stroke-linecap="round" stroke-width="25"/>
+</svg>
