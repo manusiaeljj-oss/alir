@@ -1062,9 +1062,100 @@ fungsi lookup_sym(idx: int) -> int {
     kembali 0;
 }
 
+# Names that user code may not declare: builtins, C keywords/libc names that
+# the generated C depends on, and the internal "alir_" prefix.
+# Mirrors is_reserved/is_internal_name in stage0.c.
+fungsi is_builtin_name(idx: int) -> int {
+    jika (is_name(idx, "cetak") == 1 || is_name(idx, "cetak_teks") == 1 || is_name(idx, "tulis_teks") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "tulis_galat") == 1 || is_name(idx, "tulis_galat_int") == 1 || is_name(idx, "tulis_byte") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "tulis_arr") == 1 || is_name(idx, "panjang") == 1 || is_name(idx, "byte_teks") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "teks_eq") == 1 || is_name(idx, "baca_file") == 1 || is_name(idx, "arg") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "argc") == 1 || is_name(idx, "keluar") == 1) {
+        kembali 1;
+    }
+    kembali 0;
+}
+
+fungsi is_c_reserved_name(idx: int) -> int {
+    state k: int;
+    jika (tlen[idx] >= 5) {
+        k = 0;
+        selama (k < 5 && txt[toff[idx] + k] == byte_teks("alir_", k)) {
+            k = k + 1;
+        }
+        jika (k == 5) {
+            kembali 1;
+        }
+    }
+    jika (is_name(idx, "auto") == 1 || is_name(idx, "break") == 1 || is_name(idx, "case") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "char") == 1 || is_name(idx, "const") == 1 || is_name(idx, "continue") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "default") == 1 || is_name(idx, "do") == 1 || is_name(idx, "double") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "else") == 1 || is_name(idx, "enum") == 1 || is_name(idx, "extern") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "float") == 1 || is_name(idx, "for") == 1 || is_name(idx, "goto") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "if") == 1 || is_name(idx, "inline") == 1 || is_name(idx, "int") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "long") == 1 || is_name(idx, "register") == 1 || is_name(idx, "restrict") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "return") == 1 || is_name(idx, "short") == 1 || is_name(idx, "signed") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "sizeof") == 1 || is_name(idx, "static") == 1 || is_name(idx, "struct") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "switch") == 1 || is_name(idx, "typedef") == 1 || is_name(idx, "union") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "unsigned") == 1 || is_name(idx, "void") == 1 || is_name(idx, "volatile") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "while") == 1 || is_name(idx, "_Bool") == 1 || is_name(idx, "_Complex") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "_Imaginary") == 1 || is_name(idx, "main") == 1 || is_name(idx, "printf") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "fprintf") == 1 || is_name(idx, "fopen") == 1 || is_name(idx, "fclose") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "fgetc") == 1 || is_name(idx, "fputc") == 1 || is_name(idx, "fputs") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "strlen") == 1 || is_name(idx, "exit") == 1 || is_name(idx, "malloc") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "free") == 1 || is_name(idx, "NULL") == 1) {
+        kembali 1;
+    }
+    kembali 0;
+}
+
 fungsi bind_sym(idx: int, ty: int) -> int {
     state k: int;
     state done: int;
+    jika (is_c_reserved_name(idx) == 1) {
+        tpos = idx;
+        fail("name is reserved\n");
+    }
     k = sym_count - 1;
     done = 0;
     selama (k >= 0 && done == 0) {
@@ -1115,6 +1206,10 @@ fungsi fn_slot(idx: int) -> int {
 
 fungsi fn_register(name_idx: int, ret: int, np: int) -> int {
     state k: int;
+    jika (is_builtin_name(name_idx) == 1 || is_c_reserved_name(name_idx) == 1) {
+        tpos = name_idx;
+        fail("function name is reserved\n");
+    }
     jika (fn_slot(name_idx) >= 0) {
         fail("function already declared\n");
     }
@@ -1813,11 +1908,11 @@ fungsi emit_call(idx: int) -> int {
         kembali 0;
     }
     jika (is_name(idx, "tulis_byte")) {
-        outs("fputc((int)(");
+        outs("alir_tulis_byte((int64_t)(");
         emit_expr();
         need_int("tulis_byte expects int\n");
         expect(19);
-        outs("), stdout)");
+        outs("))");
         last_type = 1;
         kembali 0;
     }
@@ -1857,7 +1952,7 @@ fungsi emit_call(idx: int) -> int {
         kembali 0;
     }
     jika (is_name(idx, "keluar")) {
-        outs("exit((int)(");
+        outs("alir_keluar((int64_t)(");
         emit_expr();
         need_int("keluar expects int\n");
         expect(19);
@@ -3370,6 +3465,7 @@ fungsi assemble() -> int {
     oadds("static inline int64_t alir_idx(int64_t index, int64_t size) {\n    if (index < 0 || index >= size) {\n        fprintf(stderr, \"alir: index out of range\\n\");\n        exit(1);\n    }\n    return index;\n}\n\n");
     oadds("static inline int64_t alir_byte_teks(const char *text, int64_t index) {\n    size_t length;\n    if (text == NULL) {\n        fprintf(stderr, \"alir: byte_teks on null text\\n\");\n        exit(1);\n    }\n    length = strlen(text);\n    if (index < 0 || (uint64_t)index >= (uint64_t)length) {\n        fprintf(stderr, \"alir: byte_teks out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)(unsigned char)text[index];\n}\n\n");
     oadds("static inline int64_t alir_teks_eq(const char *a, const char *b) {\n    if (a == NULL || b == NULL) {\n        fprintf(stderr, \"alir: teks_eq on null text\\n\");\n        exit(1);\n    }\n    return strcmp(a, b) == 0 ? 1 : 0;\n}\n\n");
+    oadds("static inline int64_t alir_tulis_byte(int64_t value) {\n    if (value < 0 || value > 255) {\n        fprintf(stderr, \"alir: tulis_byte out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)fputc((int)value, stdout);\n}\n\nstatic inline int64_t alir_keluar(int64_t code) {\n    if (code < 0 || code > 255) {\n        fprintf(stderr, \"alir: keluar out of range\\n\");\n        exit(1);\n    }\n    exit((int)code);\n}\n\n");
     oadds("static inline int64_t alir_addsub(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_add_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (__builtin_sub_overflow(a, b, &result)) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    return result;\n}\n\n");
     oadds("static inline int64_t alir_muldivmod(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_mul_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (b == 0) {\n        if (op == 1) {\n            fprintf(stderr, \"alir: division by zero\\n\");\n        } else {\n            fprintf(stderr, \"alir: modulo by zero\\n\");\n        }\n        exit(1);\n    }\n    if (a == INT64_MIN && b == -1) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    if (op == 1) {\n        return a / b;\n    }\n    return a % b;\n}\n\n");
     oadds("static inline int64_t alir_neg(int64_t value) {\n    if (value == INT64_MIN) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    return -value;\n}\n\n");

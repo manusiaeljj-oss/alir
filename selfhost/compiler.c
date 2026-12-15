@@ -34,6 +34,22 @@ static inline int64_t alir_teks_eq(const char *a, const char *b) {
     return strcmp(a, b) == 0 ? 1 : 0;
 }
 
+static inline int64_t alir_tulis_byte(int64_t value) {
+    if (value < 0 || value > 255) {
+        fprintf(stderr, "alir: tulis_byte out of range\n");
+        exit(1);
+    }
+    return (int64_t)fputc((int)value, stdout);
+}
+
+static inline int64_t alir_keluar(int64_t code) {
+    if (code < 0 || code > 255) {
+        fprintf(stderr, "alir: keluar out of range\n");
+        exit(1);
+    }
+    exit((int)code);
+}
+
 static inline int64_t alir_addsub(int64_t a, int64_t op, int64_t b) {
     int64_t result;
     if (op == 0) {
@@ -174,6 +190,8 @@ int64_t u_array_element_type(int64_t u_ty);
 int64_t u_emit_c_type(int64_t u_ty);
 int64_t u_parse_type(void);
 int64_t u_lookup_sym(int64_t u_idx);
+int64_t u_is_builtin_name(int64_t u_idx);
+int64_t u_is_c_reserved_name(int64_t u_idx);
 int64_t u_bind_sym(int64_t u_idx, int64_t u_ty);
 int64_t u_enter_scope(void);
 int64_t u_leave_scope(void);
@@ -567,7 +585,7 @@ int64_t u_compile_pipeline(void) {
 (void)(((((u_status)))) = ((((u_parse_stages())))));
 if (((((u_status) != (0LL))))) {
 (void)(((((fputs((const char *)(intptr_t)(((((((int64_t)(intptr_t)"compiler: invalid pipeline input\n")))))), stderr))))));
-(void)(((((exit((int)(((((1LL)))))))))));
+(void)(((((alir_keluar((int64_t)(((((1LL)))))))))));
 }
 (void)(((((u_emit_text(((((((int64_t)(intptr_t)"#include <stdio.h>\n")))))))))));
 (void)(((((u_emit_text(((((((int64_t)(intptr_t)"int main(void) {\n")))))))))));
@@ -623,7 +641,7 @@ int64_t u_fail(int64_t u_message) {
 (void)(((((fprintf(stderr, "%lld", (long long)(((((u_tline[alir_idx((int64_t)(((((u_tpos))))), (int64_t)(sizeof(u_tline)/sizeof(u_tline[0])))])))))))))));
 (void)(((((fputs((const char *)(intptr_t)(((((((int64_t)(intptr_t)": ")))))), stderr))))));
 (void)(((((fputs((const char *)(intptr_t)(((((u_message))))), stderr))))));
-(void)(((((exit((int)(((((1LL)))))))))));
+(void)(((((alir_keluar((int64_t)(((((1LL)))))))))));
 return ((((0LL))));
     return 0;
 }
@@ -1416,11 +1434,103 @@ return ((((0LL))));
     return 0;
 }
 
+int64_t u_is_builtin_name(int64_t u_idx) {
+    (void)u_idx;
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"cetak"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"cetak_teks"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"tulis_teks"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"tulis_galat"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"tulis_galat_int"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"tulis_byte"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"tulis_arr"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"panjang"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"byte_teks"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"teks_eq"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"baca_file"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"arg"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"argc"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"keluar"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+return ((((0LL))));
+    return 0;
+}
+
+int64_t u_is_c_reserved_name(int64_t u_idx) {
+    (void)u_idx;
+int64_t u_k;
+if (((((u_tlen[alir_idx((int64_t)(((((u_idx))))), (int64_t)(sizeof(u_tlen)/sizeof(u_tlen[0])))] >= 5LL))))) {
+(void)(((((u_k)))) = ((((0LL)))));
+while (((((u_k < 5LL)) && ((u_txt[alir_idx((int64_t)(((((alir_addsub(u_toff[alir_idx((int64_t)(((((u_idx))))), (int64_t)(sizeof(u_toff)/sizeof(u_toff[0])))], (int64_t)0, u_k)))))), (int64_t)(sizeof(u_txt)/sizeof(u_txt[0])))]) == (alir_byte_teks((const char *)(intptr_t)(((((((int64_t)(intptr_t)"alir_")))))), (int64_t)(((((u_k))))))))))) {
+(void)(((((u_k)))) = ((((alir_addsub(u_k, (int64_t)0, 1LL))))));
+}
+if (((((u_k) == (5LL))))) {
+return ((((1LL))));
+}
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"auto"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"break"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"case"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"char"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"const"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"continue"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"default"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"do"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"double"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"else"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"enum"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"extern"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"float"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"for"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"goto"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"if"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"inline"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"int"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"long"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"register"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"restrict"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"return"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"short"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"signed"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"sizeof"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"static"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"struct"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"switch"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"typedef"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"union"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"unsigned"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"void"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"volatile"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"while"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"_Bool"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"_Complex"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"_Imaginary"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"main"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"printf"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"fprintf"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"fopen"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"fclose"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"fgetc"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"fputc"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"fputs"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"strlen"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"exit"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"malloc"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"free"))))))) == (1LL))) || (((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"NULL"))))))) == (1LL))))) {
+return ((((1LL))));
+}
+return ((((0LL))));
+    return 0;
+}
+
 int64_t u_bind_sym(int64_t u_idx, int64_t u_ty) {
     (void)u_idx;
     (void)u_ty;
 int64_t u_k;
 int64_t u_done;
+if (((((u_is_c_reserved_name(((((u_idx)))))) == (1LL))))) {
+(void)(((((u_tpos)))) = ((((u_idx)))));
+(void)(((((u_fail(((((((int64_t)(intptr_t)"name is reserved\n")))))))))));
+}
 (void)(((((u_k)))) = ((((alir_addsub(u_sym_count, (int64_t)1, 1LL))))));
 (void)(((((u_done)))) = ((((0LL)))));
 while (((((u_k >= 0LL)) && ((u_done) == (0LL))))) {
@@ -1479,6 +1589,10 @@ int64_t u_fn_register(int64_t u_name_idx, int64_t u_ret, int64_t u_np) {
     (void)u_ret;
     (void)u_np;
 int64_t u_k;
+if (((((u_is_builtin_name(((((u_name_idx)))))) == (1LL))) || (((u_is_c_reserved_name(((((u_name_idx)))))) == (1LL))))) {
+(void)(((((u_tpos)))) = ((((u_name_idx)))));
+(void)(((((u_fail(((((((int64_t)(intptr_t)"function name is reserved\n")))))))))));
+}
 if (((((u_fn_slot(((((u_name_idx))))) >= 0LL))))) {
 (void)(((((u_fail(((((((int64_t)(intptr_t)"function already declared\n")))))))))));
 }
@@ -2255,11 +2369,11 @@ if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"tulis_galat_int"))))))
 return ((((0LL))));
 }
 if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"tulis_byte"))))))))))) {
-(void)(((((u_outs(((((((int64_t)(intptr_t)"fputc((int)(")))))))))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"alir_tulis_byte((int64_t)(")))))))))));
 (void)(((((u_emit_expr())))));
 (void)(((((u_need_int(((((((int64_t)(intptr_t)"tulis_byte expects int\n")))))))))));
 (void)(((((u_expect(((((19LL))))))))));
-(void)(((((u_outs(((((((int64_t)(intptr_t)"), stdout)")))))))))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"))")))))))))));
 (void)(((((u_last_type)))) = ((((1LL)))));
 return ((((0LL))));
 }
@@ -2299,7 +2413,7 @@ if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"teks_eq"))))))))))) {
 return ((((0LL))));
 }
 if (((((u_is_name(((((u_idx)))), ((((((int64_t)(intptr_t)"keluar"))))))))))) {
-(void)(((((u_outs(((((((int64_t)(intptr_t)"exit((int)(")))))))))));
+(void)(((((u_outs(((((((int64_t)(intptr_t)"alir_keluar((int64_t)(")))))))))));
 (void)(((((u_emit_expr())))));
 (void)(((((u_need_int(((((((int64_t)(intptr_t)"keluar expects int\n")))))))))));
 (void)(((((u_expect(((((19LL))))))))));
@@ -3891,6 +4005,7 @@ int64_t u_assemble(void) {
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_idx(int64_t index, int64_t size) {\n    if (index < 0 || index >= size) {\n        fprintf(stderr, \"alir: index out of range\\n\");\n        exit(1);\n    }\n    return index;\n}\n\n")))))))))));
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_byte_teks(const char *text, int64_t index) {\n    size_t length;\n    if (text == NULL) {\n        fprintf(stderr, \"alir: byte_teks on null text\\n\");\n        exit(1);\n    }\n    length = strlen(text);\n    if (index < 0 || (uint64_t)index >= (uint64_t)length) {\n        fprintf(stderr, \"alir: byte_teks out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)(unsigned char)text[index];\n}\n\n")))))))))));
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_teks_eq(const char *a, const char *b) {\n    if (a == NULL || b == NULL) {\n        fprintf(stderr, \"alir: teks_eq on null text\\n\");\n        exit(1);\n    }\n    return strcmp(a, b) == 0 ? 1 : 0;\n}\n\n")))))))))));
+(void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_tulis_byte(int64_t value) {\n    if (value < 0 || value > 255) {\n        fprintf(stderr, \"alir: tulis_byte out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)fputc((int)value, stdout);\n}\n\nstatic inline int64_t alir_keluar(int64_t code) {\n    if (code < 0 || code > 255) {\n        fprintf(stderr, \"alir: keluar out of range\\n\");\n        exit(1);\n    }\n    exit((int)code);\n}\n\n")))))))))));
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_addsub(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_add_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (__builtin_sub_overflow(a, b, &result)) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    return result;\n}\n\n")))))))))));
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_muldivmod(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_mul_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (b == 0) {\n        if (op == 1) {\n            fprintf(stderr, \"alir: division by zero\\n\");\n        } else {\n            fprintf(stderr, \"alir: modulo by zero\\n\");\n        }\n        exit(1);\n    }\n    if (a == INT64_MIN && b == -1) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    if (op == 1) {\n        return a / b;\n    }\n    return a % b;\n}\n\n")))))))))));
 (void)(((((u_oadds(((((((int64_t)(intptr_t)"static inline int64_t alir_neg(int64_t value) {\n    if (value == INT64_MIN) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    return -value;\n}\n\n")))))))))));
@@ -3929,12 +4044,12 @@ if (((((alir_teks_eq((const char *)(intptr_t)(((((alir_arg((int64_t)(((((1LL))))
 }
 if (((((u_src_len < 0LL))))) {
 (void)(((((fputs((const char *)(intptr_t)(((((((int64_t)(intptr_t)"compiler: cannot read input file\n")))))), stderr))))));
-(void)(((((exit((int)(((((1LL)))))))))));
+(void)(((((alir_keluar((int64_t)(((((1LL)))))))))));
 }
 if (((((u_is_pipeline()) == (1LL))))) {
 (void)(((((u_compile_pipeline())))));
 (void)(((((alir_tulis_arr(((((u_out)))), ((((0LL)))), ((((u_out_len)))), (int64_t)(sizeof(u_out)/sizeof(u_out[0]))))))));
-(void)(((((exit((int)(((((0LL)))))))))));
+(void)(((((alir_keluar((int64_t)(((((0LL)))))))))));
 }
 (void)(((((u_uses_arg)))) = ((((0LL)))));
 (void)(((((u_uses_baca)))) = ((((0LL)))));
@@ -3951,6 +4066,6 @@ if (((((u_is_pipeline()) == (1LL))))) {
 (void)(((((u_emit_program())))));
 (void)(((((u_assemble())))));
 (void)(((((alir_tulis_arr(((((u_out)))), ((((0LL)))), ((((u_out_len)))), (int64_t)(sizeof(u_out)/sizeof(u_out[0]))))))));
-(void)(((((exit((int)(((((0LL)))))))))));
+(void)(((((alir_keluar((int64_t)(((((0LL)))))))))));
     return 0;
 }

@@ -36,6 +36,7 @@ test-all:
 	./selfhost/test-v02.sh
 	./selfhost/test-arith.sh
 	./selfhost/test-m4.sh
+	./selfhost/test-builtins.sh
 	./selfhost/test-types.sh
 	./selfhost/test-standalone.sh
 

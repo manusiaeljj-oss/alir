@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cc="${CC:-gcc}"
+
+"$here/build.sh" >/dev/null
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+failures=0
+count=0
+
+check_case() {
+    name="$1"
+    expected_exit="$2"
+    expected_out="$3"
+    expected_err="$4"
+    src="$tmp/$name.flow"
+    cat > "$src"
+    for compiler in alir-compiler stage0; do
+        count=$((count + 1))
+        if [ "$compiler" = stage0 ]; then
+            "$here/stage0" "$src" "$tmp/$name.$compiler.c" \
+                2>"$tmp/$name.$compiler.cerr" || {
+                echo "FAIL $name/$compiler: compile"
+                failures=$((failures + 1))
+                continue
+            }
+        else
+            "$here/alir-compiler" "$src" >"$tmp/$name.$compiler.c" \
+                2>"$tmp/$name.$compiler.cerr" || {
+                echo "FAIL $name/$compiler: compile"
+                failures=$((failures + 1))
+                continue
+            }
+        fi
+        if ! "$cc" -std=c11 -O2 -Wall -Wextra -Werror \
+            "$tmp/$name.$compiler.c" -o "$tmp/$name.$compiler" \
+            2>"$tmp/$name.$compiler.gcc"; then
+            echo "FAIL $name/$compiler: gcc rejected output"
+            cat "$tmp/$name.$compiler.gcc"
+            failures=$((failures + 1))
+            continue
+        fi
+        set +e
+        "$tmp/$name.$compiler" >"$tmp/$name.$compiler.out" \
+            2>"$tmp/$name.$compiler.err"
+        actual_exit=$?
+        set -e
+        actual_out="$(cat "$tmp/$name.$compiler.out")"
+        actual_err="$(cat "$tmp/$name.$compiler.err")"
+        if [ "$actual_exit" != "$expected_exit" ] ||
+           [ "$actual_out" != "$expected_out" ] ||
+           [ "$actual_err" != "$expected_err" ]; then
+            echo "FAIL $name/$compiler: exit=$actual_exit out=[$actual_out] err=[$actual_err]"
+            echo "     expected exit=$expected_exit out=[$expected_out] err=[$expected_err]"
+            failures=$((failures + 1))
+        else
+            echo "PASS $name/$compiler"
+        fi
+    done
+}
+
+# Compile-time rejection: both compilers must refuse the program and mention
+# the expected phrase on stderr.
+check_reject() {
+    name="$1"
+    phrase="$2"
+    src="$tmp/$name.flow"
+    cat > "$src"
+    for compiler in alir-compiler stage0; do
+        count=$((count + 1))
+        set +e
+        if [ "$compiler" = stage0 ]; then
+            "$here/stage0" "$src" "$tmp/$name.$compiler.c" 2>"$tmp/$name.$compiler.cerr"
+        else
+            "$here/alir-compiler" "$src" >"$tmp/$name.$compiler.c" 2>"$tmp/$name.$compiler.cerr"
+        fi
+        rc=$?
+        set -e
+        if [ "$rc" -eq 0 ]; then
+            echo "FAIL $name/$compiler: program was accepted"
+            failures=$((failures + 1))
+        elif ! grep -q "$phrase" "$tmp/$name.$compiler.cerr"; then
+            echo "FAIL $name/$compiler: stderr missing '$phrase': $(cat "$tmp/$name.$compiler.cerr")"
+            failures=$((failures + 1))
+        else
+            echo "PASS $name/$compiler"
+        fi
+    done
+}
+
+# --- tulis_byte: only 0..255 is a byte ---
+check_case tulis-byte-valid 0 "A" "" <<'EOF'
+tulis_byte(65);
+EOF
+
+check_case tulis-byte-256 1 "" "alir: tulis_byte out of range" <<'EOF'
+tulis_byte(256);
+EOF
+
+check_case tulis-byte-negative 1 "" "alir: tulis_byte out of range" <<'EOF'
+tulis_byte(0 - 1);
+EOF
+
+# 4294967361 = 2^32 + 65: a silent (int) truncation would print "A".
+check_case tulis-byte-truncation 1 "" "alir: tulis_byte out of range" <<'EOF'
+tulis_byte(4294967361);
+EOF
+
+# --- keluar: exit status is 0..255 ---
+check_case keluar-zero 0 "" "" <<'EOF'
+keluar(0);
+EOF
+
+check_case keluar-seven 7 "" "" <<'EOF'
+keluar(7);
+EOF
+
+check_case keluar-255 255 "" "" <<'EOF'
+keluar(255);
+EOF
+
+# 256 would wrap to 0 (success) at the OS level.
+check_case keluar-256 1 "" "alir: keluar out of range" <<'EOF'
+keluar(256);
+EOF
+
+check_case keluar-negative 1 "" "alir: keluar out of range" <<'EOF'
+keluar(0 - 1);
+EOF
+
+# (int)4294967296 is 0: a silent truncation would report success.
+check_case keluar-truncation 1 "" "alir: keluar out of range" <<'EOF'
+keluar(4294967296);
+EOF
+
+# --- reserved names ---
+check_reject reserved-func-builtin "reserved" <<'EOF'
+fungsi cetak(x: int) -> int {
+    kembali x + 100;
+}
+cetak(5);
+EOF
+
+check_reject reserved-func-main "reserved" <<'EOF'
+fungsi main() -> int {
+    kembali 1;
+}
+cetak(main());
+EOF
+
+check_reject reserved-func-libc "reserved" <<'EOF'
+fungsi printf(x: int) -> int {
+    kembali x;
+}
+cetak(printf(1));
+EOF
+
+check_reject reserved-func-alir-prefix "reserved" <<'EOF'
+fungsi alir_helper() -> int {
+    kembali 1;
+}
+cetak(alir_helper());
+EOF
+
+check_reject reserved-var-alir-prefix "reserved" <<'EOF'
+state alir_argc: int = 3;
+cetak(alir_argc);
+EOF
+
+check_reject reserved-var-libc "reserved" <<'EOF'
+state malloc: int = 3;
+cetak(malloc);
+EOF
+
+check_reject reserved-param-libc "reserved" <<'EOF'
+fungsi f(exit: int) -> int {
+    kembali exit;
+}
+cetak(f(1));
+EOF
+
+# Near-misses must stay legal: "alirx" is not the "alir_" prefix.
+check_case reserved-near-miss-ok 0 "5" "" <<'EOF'
+state alirx: int = 5;
+cetak(alirx);
+EOF
+
+if [ "$failures" -ne 0 ]; then
+    echo "$failures of $count builtin/reserved-name runs failed"
+    exit 1
+fi
+echo "all $count builtin/reserved-name runs passed"
