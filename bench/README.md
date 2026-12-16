@@ -31,3 +31,15 @@ memeriksanya dan melaporkan bila ada yang berbeda.
 - `alir-check` memakai cek runtime (indeks, overflow, bagi/modulo nol).
 - `alir-fast` memakai operator C mentah tanpa cek.
 - `c -O2` dan `rust -O` (release) tidak memeriksa overflow bilangan bulat.
+
+## Membaca hasil
+
+- Yang dilaporkan adalah **median** dan `±` (setengah rentang maks-min relatif
+  terhadap median), bukan hanya waktu tercepat. `±` besar berarti pengukuran
+  berisik (runner bersama, CPU boost): ulangi dengan `RUNS` lebih besar.
+- `make bench MD=1` menulis `bench/RESULTS.md` beserta CPU, kernel, dan versi
+  compiler. `OUT=path` mengganti lokasinya.
+- Kolom `Rust -O +overflow-checks` memakai `-C overflow-checks=on`: pembanding
+  yang setara dengan `alir (checked)`.
+- `rev` sekitar 2x C bukan karena cek indeks (itu dielisi), melainkan cek
+  overflow pada penjumlahan akumulator, yang menghalangi vektorisasi loop.

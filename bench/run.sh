@@ -39,26 +39,31 @@ alir="$tmp/alir"
 
 now_ms() { date +%s%N; }
 
-# Prints the minimum runtime in ms over $runs runs; leaves stdout in $tmp/last.out.
-min_ms() {
-    local exe="$1"
-    local best="" n t
-    local out="$tmp/last.out"
+# Times $runs runs of $exe, appends "program<TAB>impl<TAB>microseconds" lines
+# to $tmp/times.tsv and leaves the last run's stdout in $tmp/last.out.
+time_runs() {
+    local name="$1" impl="$2" exe="$3"
+    local out="$tmp/last.out" n start end
     for ((n = 0; n < runs; n++)); do
-        local start end
         start="$(now_ms)"
         "$exe" >"$out"
         end="$(now_ms)"
-        t=$(( (end - start) / 1000000 ))
-        if [ -z "$best" ] || [ "$t" -lt "$best" ]; then
-            best="$t"
-        fi
+        printf '%s\t%s\t%s\n' "$name" "$impl" "$(( (end - start) / 1000 ))" >>"$tmp/times.tsv"
     done
-    echo "$best"
 }
 
-printf '%-8s %12s %10s %8s %8s %8s\n' "program" "alir-check" "alir-fast" "c -O2" "rust -O" "go"
-printf '%-8s %12s %10s %8s %8s %8s\n' "-------" "----------" "---------" "------" "-------" "--"
+# Environment, so a result can be reproduced and compared fairly.
+{
+    echo "date: $(date -u +%Y-%m-%dT%H:%MZ)"
+    echo "alir: $(cat "$root/VERSION" 2>/dev/null || echo unknown) ($(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo no-git))"
+    echo "cpu: $(grep -m1 'model name' /proc/cpuinfo 2>/dev/null | cut -d: -f2- | sed 's/^ //' || true) x$(nproc 2>/dev/null || echo ?)"
+    echo "kernel: $(uname -sr)"
+    echo "cc: $("$cc" --version | head -n1) (-std=c11 -O2)"
+    if [ "$have_rust" = 1 ]; then echo "rust: $("$rustc" --version)"; fi
+    if [ "$have_go" = 1 ]; then echo "go: $(go version)"; fi
+    echo "runs: $runs per program"
+} >"$tmp/env.txt"
+: >"$tmp/times.tsv"
 
 status=0
 for src in "$here"/programs/*.alir; do
@@ -88,16 +93,22 @@ for src in "$here"/programs/*.alir; do
         fi
     fi
 
-    checked="$(min_ms "$dir/checked")"
+    # Rust with integer-overflow checks on is the fair counterpart of alir-check.
+    rustc_bin="-"
+    if [ "$have_rust" = 1 ] && [ -f "$here/programs/$name.rs" ]; then
+        if "$rustc" --edition 2021 -O -C overflow-checks=on "$here/programs/$name.rs" -o "$dir/rust-checked" 2>/dev/null; then
+            rustc_bin="$dir/rust-checked"
+        fi
+    fi
+
+    time_runs "$name" alir-check "$dir/checked"
     checked_out="$(cat "$tmp/last.out")"
-    fast="$(min_ms "$dir/fast")"
+    time_runs "$name" alir-fast "$dir/fast"
     fast_out="$(cat "$tmp/last.out")"
-    c_ms="-"; rust_ms="-"; go_ms="-"
 
     if [ "$c_bin" != "-" ]; then
-        c_ms="$(min_ms "$c_bin")"
-        c_out="$(cat "$tmp/last.out")"
-        if [ "$c_out" != "$checked_out" ]; then
+        time_runs "$name" c-O2 "$c_bin"
+        if [ "$(cat "$tmp/last.out")" != "$checked_out" ]; then
             echo "bench: $name: C output differs from Alir" >&2
             status=1
         fi
@@ -107,24 +118,26 @@ for src in "$here"/programs/*.alir; do
         status=1
     fi
     if [ "$rust_bin" != "-" ]; then
-        rust_ms="$(min_ms "$rust_bin")"
-        r_out="$(cat "$tmp/last.out")"
-        if [ "$r_out" != "$checked_out" ]; then
+        time_runs "$name" rust-O "$rust_bin"
+        if [ "$(cat "$tmp/last.out")" != "$checked_out" ]; then
             echo "bench: $name: Rust output differs from Alir" >&2
             status=1
         fi
     fi
+    if [ "$rustc_bin" != "-" ]; then
+        time_runs "$name" rust-O-overflow-checks "$rustc_bin"
+        if [ "$(cat "$tmp/last.out")" != "$checked_out" ]; then
+            echo "bench: $name: Rust (overflow-checks) output differs from Alir" >&2
+            status=1
+        fi
+    fi
     if [ "$go_bin" != "-" ]; then
-        go_ms="$(min_ms "$go_bin")"
-        g_out="$(cat "$tmp/last.out")"
-        if [ "$g_out" != "$checked_out" ]; then
+        time_runs "$name" go "$go_bin"
+        if [ "$(cat "$tmp/last.out")" != "$checked_out" ]; then
             echo "bench: $name: Go output differs from Alir" >&2
             status=1
         fi
     fi
-
-    printf '%-8s %10s ms %8s ms %6s ms %6s ms %6s ms\n' \
-        "$name" "$checked" "$fast" "$c_ms" "$rust_ms" "$go_ms"
 done
 
 if [ "$have_rust" = 0 ]; then
@@ -133,5 +146,11 @@ fi
 if [ "$have_go" = 0 ]; then
     echo "bench: go not found, Go column skipped" >&2
 fi
+
+report_args=("$tmp/times.tsv" "$tmp/env.txt")
+if [ -n "${MD:-}" ]; then
+    report_args+=(--md "${OUT:-$here/RESULTS.md}")
+fi
+python3 "$here/report.py" "${report_args[@]}" || status=1
 
 exit "$status"

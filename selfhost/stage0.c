@@ -2874,6 +2874,8 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
             } else {
                 emit_body(&dead, statement->body, statement->body_count,
                           codegen, level + 1);
+                /* The dead then-branch must not leak facts into the else. */
+                range_clear();
                 if (statement->else_count > 0) {
                     emit_indent(buffer, level);
                     buf_append(buffer, "{\n");
@@ -2895,6 +2897,8 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
                   level + 1);
         emit_indent(buffer, level);
         buf_char(buffer, '}');
+        /* Facts learned in the then-branch do not hold in the else-branch. */
+        range_clear();
         if (statement->else_count > 0) {
             buf_append(buffer, " else {\n");
             emit_body(buffer, statement->else_body, statement->else_count,
@@ -2910,10 +2914,12 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         int pushed;
         emit_indent(buffer, level);
         buf_append(buffer, "while (");
-        emit_expr(buffer, statement->expr, codegen);
-        buf_append(buffer, ") {\n");
+        /* loop_enter reads the facts at loop entry; afterwards they are stale
+         * because the condition is evaluated again after each iteration. */
         pushed = loop_enter(statement);
         range_clear();
+        emit_expr(buffer, statement->expr, codegen);
+        buf_append(buffer, ") {\n");
         emit_body(buffer, statement->body, statement->body_count, codegen,
                   level + 1);
         if (pushed) {

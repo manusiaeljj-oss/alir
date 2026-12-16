@@ -2906,6 +2906,8 @@ fungsi emit_if() -> int {
             sink = sink + 1;
             emit_block_body();
             sink = sink - 1;
+            # The dead then-branch must not leak facts into the live else.
+            rng_clear();
             jika (tkind[tpos] == 33) {
                 advance();
                 jika (tkind[tpos] == 32) {
@@ -2927,6 +2929,8 @@ fungsi emit_if() -> int {
     outs(") {\n");
     emit_block_body();
     outs("}");
+    # Facts learned in the then-branch do not hold in the else-branch.
+    rng_clear();
     jika (tkind[tpos] == 33) {
         advance();
         jika (tkind[tpos] == 32) {
@@ -2945,6 +2949,9 @@ fungsi emit_if() -> int {
 fungsi emit_while() -> int {
     state pushed: int;
     pushed = lp_enter();
+    # The condition runs again after every iteration, so facts known at loop
+    # entry must not be used while emitting it.
+    rng_clear();
     advance();
     expect(18);
     outs("while (");

@@ -2,7 +2,7 @@ CC = gcc
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Werror
 PROGRAM_CFLAGS = -std=c11 -O3 -Wall -Wextra -Werror
 
-.PHONY: all demo test clean selfhost selfhost-test test-all test-sanitize rust-oracle bench
+.PHONY: all demo test clean selfhost selfhost-test test-all test-sanitize rust-oracle bench fuzz
 
 all: alir-bootstrap
 
@@ -37,6 +37,7 @@ test-all:
 	./selfhost/test-arith.sh
 	./selfhost/test-m4.sh
 	./selfhost/test-builtins.sh
+	./selfhost/test-soundness.sh
 	./selfhost/test-types.sh
 	./selfhost/test-standalone.sh
 
@@ -48,3 +49,11 @@ rust-oracle:
 
 bench:
 	./bench/run.sh
+
+# Differential fuzzing of bounds-check elision (see selfhost/fuzz/dfuzz.py).
+# FUZZ_COUNT / FUZZ_SEED / FUZZ_BUDGET tune the run; exit 1 on any difference.
+FUZZ_COUNT ?= 300
+FUZZ_SEED ?= 1
+FUZZ_BUDGET ?= 240
+fuzz:
+	CC=$(CC) python3 selfhost/fuzz/dfuzz.py --count $(FUZZ_COUNT) --seed $(FUZZ_SEED) --budget $(FUZZ_BUDGET)

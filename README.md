@@ -206,6 +206,7 @@ Suite lengkap dijalankan dari `selfhost/`:
 ./test-arith.sh      # overflow, bagi/modulo nol, INT64_MIN
 ./test-m4.sh         # batas array, byte_teks, tulis_arr, baca_file
 ./test-builtins.sh   # rentang tulis_byte/keluar (0..255), nama reserved
+./test-soundness.sh  # kesehatan analisis interval (else, kondisi selama, loop)
 ./test-types.sh      # 298 cek tipe, arity, struct/enum/nested array/initializer
 ./test-standalone.sh # tree tanpa stage0.c/JS: fixpoint + korpus penuh
 ./test-sanitize.sh   # compiler + program di bawah ASan/UBSan
@@ -213,6 +214,20 @@ Suite lengkap dijalankan dari `selfhost/`:
 
 Jalankan semuanya sekaligus dengan `make test-all` (dan `make test-sanitize`).
 Bandingkan performa dengan C/Rust/Go memakai `make bench`.
+
+## Benchmark
+
+```bash
+make bench              # tabel di terminal (median dan rentang)
+RUNS=11 MD=1 make bench # sekalian tulis bench/RESULTS.md
+```
+
+Angka resmi **tidak ditulis tangan**: workflow *Benchmark* di GitHub Actions
+menjalankan `make bench` (Alir vs C, Rust, dan Go) lalu menyimpan tabelnya
+sebagai artifact `bench-results`, lengkap dengan info mesin dan versi
+compiler. Hasil di mesin lain bisa berbeda. Perbandingan yang adil: `alir
+(checked)` mengecek indeks, overflow, dan bagi nol; C dan Rust release tidak
+mengecek overflow, jadi ada kolom *Rust +overflow-checks* sebagai pembanding.
 
 `test-v02.sh` mengompilasi setiap contoh dengan kedua compiler, membangun
 hasilnya dengan `-Werror`, menjalankan keduanya, lalu membandingkan stdout

@@ -13,3 +13,4 @@ dist/
 
 # Local test logs
 selfhost/test-results/
+fuzz-failures/
