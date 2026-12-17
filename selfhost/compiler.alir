@@ -129,6 +129,10 @@ state lp_count: int;
 state iv_ok: int;
 state iv_lo: int;
 state iv_hi: int;
+state gd_tok: int;
+state gd_lo: int;
+state gd_hi: int;
+state gd_any: int;
 
 
 # Token kinds:
@@ -379,7 +383,7 @@ fungsi compile_pipeline() -> int {
 fungsi is_pipeline() -> int {
     state k: int;
     k = 0;
-    selama (k < src_len && (src[k] == 32 || src[k] == 9 || src[k] == 10 || src[k] == 13)) {
+    selama (k >= 0 && k < 1048576 && k < src_len && (src[k] == 32 || src[k] == 9 || src[k] == 10 || src[k] == 13)) {
         k = k + 1;
     }
     jika (k < src_len && src[k] == 45) {
@@ -388,10 +392,10 @@ fungsi is_pipeline() -> int {
     jika (k >= src_len || !is_digit(src[k])) {
         kembali 0;
     }
-    selama (k < src_len && is_digit(src[k])) {
+    selama (k >= 0 && k < 1048576 && k < src_len && is_digit(src[k])) {
         k = k + 1;
     }
-    selama (k < src_len && (src[k] == 32 || src[k] == 9 || src[k] == 10 || src[k] == 13)) {
+    selama (k >= 0 && k < 1048576 && k < src_len && (src[k] == 32 || src[k] == 9 || src[k] == 10 || src[k] == 13)) {
         k = k + 1;
     }
     jika (k + 1 < src_len && src[k] == 45 && src[k + 1] == 62) {
@@ -2027,6 +2031,90 @@ fungsi lp_enter() -> int {
     kembali 1;
 }
 
+fungsi guard_take(p: int) -> int {
+    state op: int;
+    state val: int;
+    jika (tkind[p] != 3) {
+        kembali 0 - 1;
+    }
+    op = tkind[p + 1];
+    jika (op != 9 && op != 10 && op != 11 && op != 12) {
+        kembali 0 - 1;
+    }
+    jika (tkind[p + 2] != 1) {
+        kembali 0 - 1;
+    }
+    val = tval[p + 2];
+    jika (val < 0 || val > 1000000000) {
+        kembali 0 - 1;
+    }
+    jika (gd_any == 0) {
+        gd_any = 1;
+        gd_tok = p;
+        gd_lo = 0 - 1000000000;
+        gd_hi = 1000000000;
+    } selain jika (token_text_equal(p, gd_tok) == 0) {
+        kembali 0 - 1;
+    }
+    jika (op == 9) {
+        jika (val - 1 < gd_hi) {
+            gd_hi = val - 1;
+        }
+    } selain jika (op == 11) {
+        jika (val < gd_hi) {
+            gd_hi = val;
+        }
+    } selain jika (op == 10) {
+        jika (val + 1 > gd_lo) {
+            gd_lo = val + 1;
+        }
+    } selain jika (val > gd_lo) {
+        gd_lo = val;
+    }
+    kembali p + 3;
+}
+
+fungsi lp_guard_push() -> int {
+    state p: int;
+    state n: int;
+    p = tpos + 2;
+    gd_any = 0;
+    gd_tok = 0 - 1;
+    gd_lo = 0;
+    gd_hi = 0;
+    n = guard_take(p);
+    jika (n >= 0) {
+        p = n;
+        jika (tkind[p] == 15) {
+            n = guard_take(p + 1);
+            jika (n >= 0) {
+                p = n;
+                jika (tkind[p] == 15) {
+                    n = guard_take(p + 1);
+                    jika (n >= 0) {
+                        p = n;
+                        jika (tkind[p] == 15) {
+                            n = guard_take(p + 1);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    jika (gd_any == 1 && gd_lo >= 0 && gd_hi >= gd_lo && gd_hi <= 1000000000 && lp_count < 64) {
+        lp_slot[lp_count] = rng_slot(gd_tok);
+        lp_bound[lp_count] = 0 - 1;
+        lp_start[lp_count] = gd_lo;
+        lp_limit[lp_count] = gd_hi;
+        lp_le[lp_count] = 1;
+        lp_desc[lp_count] = 0;
+        lp_on[lp_count] = 1;
+        lp_count = lp_count + 1;
+        kembali 1;
+    }
+    kembali 0;
+}
+
 fungsi advance() -> int {
     state k: int;
     k = tkind[tpos];
@@ -2176,8 +2264,14 @@ fungsi emit_call(idx: int) -> int {
         kembali 0;
     }
     jika (is_name(idx, "bebas_teks")) {
-        outs("alir_bebas_teks((const char *)(intptr_t)(");
+        jika (tkind[tpos] != 3) {
+            fail("bebas_teks needs a text variable\n");
+        }
+        outs("alir_bebas_teks(&(");
         emit_expr();
+        jika (last_expr_name < 0) {
+            fail("bebas_teks needs a text variable\n");
+        }
         need_teks("bebas_teks expects teks\n");
         expect(19);
         outs("))");
@@ -3000,6 +3094,8 @@ fungsi emit_if() -> int {
             sink = sink + 1;
             emit_block_body();
             sink = sink - 1;
+            # The dead then-branch must not leak facts into the live else.
+            rng_clear();
             jika (tkind[tpos] == 33) {
                 advance();
                 jika (tkind[tpos] == 32) {
@@ -3021,6 +3117,8 @@ fungsi emit_if() -> int {
     outs(") {\n");
     emit_block_body();
     outs("}");
+    # Facts learned in the then-branch do not hold in the else-branch.
+    rng_clear();
     jika (tkind[tpos] == 33) {
         advance();
         jika (tkind[tpos] == 32) {
@@ -3038,7 +3136,12 @@ fungsi emit_if() -> int {
 }
 fungsi emit_while() -> int {
     state pushed: int;
+    state guarded: int;
     pushed = lp_enter();
+    guarded = lp_guard_push();
+    # The condition runs again after every iteration, so facts known at loop
+    # entry must not be used while emitting it.
+    rng_clear();
     advance();
     expect(18);
     outs("while (");
@@ -3046,6 +3149,9 @@ fungsi emit_while() -> int {
     need_cond("while condition must be int or bool\n");
     expect(19);
     outs(") {\n");
+    jika (guarded == 1 && lp_count > 0) {
+        lp_count = lp_count - 1;
+    }
     rng_clear();
     emit_block_body();
     outs("}\n");
@@ -3476,7 +3582,7 @@ fungsi scan_enums() -> int {
     target = 0;
     tpos = 0;
     depth = 0;
-    selama (tkind[tpos] != 0) {
+    selama (tpos >= 0 && tpos < 262144 && tkind[tpos] != 0) {
         jika (depth == 0 && tkind[tpos] == 42) {
             advance();
             name_idx = tpos;
@@ -3548,7 +3654,7 @@ fungsi scan_structs() -> int {
     target = 0;
     tpos = 0;
     depth = 0;
-    selama (tkind[tpos] != 0) {
+    selama (tpos >= 0 && tpos < 262144 && tkind[tpos] != 0) {
         jika (depth == 0 && tkind[tpos] == 40) {
             advance();
             name_idx = tpos;
@@ -3622,7 +3728,7 @@ fungsi scan_prototypes() -> int {
     target = 0;
     tpos = 0;
     scan_depth = 0;
-    selama (tkind[tpos] != 0) {
+    selama (tpos >= 0 && tpos < 262144 && tkind[tpos] != 0) {
         jika (scan_depth == 0 && tkind[tpos] == 29) {
             parse_signature(1);
         } selain jika (tkind[tpos] == 20) {
@@ -3647,7 +3753,7 @@ fungsi prescan_globals() -> int {
     target = 0;
     tpos = 0;
     depth = 0;
-    selama (tkind[tpos] != 0) {
+    selama (tpos >= 0 && tpos < 262144 && tkind[tpos] != 0) {
         jika (depth == 0 && tkind[tpos] == 30) {
             advance();
             name_idx = tpos;
@@ -3718,7 +3824,7 @@ fungsi prescan_globals() -> int {
 fungsi skip_struct() -> int {
     state depth: int;
     depth = 0;
-    selama (tkind[tpos] != 0) {
+    selama (tpos >= 0 && tpos < 262144 && tkind[tpos] != 0) {
         jika (tkind[tpos] == 20) {
             depth = depth + 1;
             tpos = tpos + 1;
@@ -3741,7 +3847,7 @@ fungsi skip_struct() -> int {
 
 fungsi emit_program() -> int {
     tpos = 0;
-    selama (tkind[tpos] != 0) {
+    selama (tpos >= 0 && tpos < 262144 && tkind[tpos] != 0) {
         jika (tkind[tpos] == 29) {
             emit_function();
         } selain jika (tkind[tpos] == 30) {
@@ -3788,7 +3894,7 @@ fungsi assemble() -> int {
     oadds("static inline int64_t alir_alokasi_teks(int64_t n) {\n    char *memory;\n    if (n < 0) {\n        fprintf(stderr, \"alir: alokasi_teks ukuran negatif\\n\");\n        exit(1);\n    }\n    if ((uint64_t)n > (uint64_t)SIZE_MAX - 1u) {\n        fprintf(stderr, \"alir: alokasi_teks gagal\\n\");\n        exit(1);\n    }\n    memory = (char *)malloc((size_t)n + 1u);\n    if (memory == NULL) {\n        fprintf(stderr, \"alir: alokasi_teks gagal\\n\");\n        exit(1);\n    }\n    memset(memory, 0, (size_t)n + 1u);\n    return (int64_t)(intptr_t)memory;\n}\n\n");
     oadds("static inline const char *alir_teks_salin(const char *text) {\n    size_t length;\n    char *copy;\n    if (text == NULL) {\n        fprintf(stderr, \"alir: teks_salin null\\n\");\n        exit(1);\n    }\n    length = strlen(text);\n    copy = (char *)malloc(length + 1u);\n    if (copy == NULL) {\n        fprintf(stderr, \"alir: teks_salin gagal\\n\");\n        exit(1);\n    }\n    memcpy(copy, text, length + 1u);\n    return copy;\n}\n\n");
     oadds("static inline const char *alir_teks_gabung(const char *a, const char *b) {\n    size_t la;\n    size_t lb;\n    char *joined;\n    if (a == NULL || b == NULL) {\n        fprintf(stderr, \"alir: teks_gabung null\\n\");\n        exit(1);\n    }\n    la = strlen(a);\n    lb = strlen(b);\n    if (la > SIZE_MAX - lb - 1u) {\n        fprintf(stderr, \"alir: teks_gabung gagal\\n\");\n        exit(1);\n    }\n    joined = (char *)malloc(la + lb + 1u);\n    if (joined == NULL) {\n        fprintf(stderr, \"alir: teks_gabung gagal\\n\");\n        exit(1);\n    }\n    memcpy(joined, a, la);\n    memcpy(joined + la, b, lb + 1u);\n    return joined;\n}\n\n");
-    oadds("static inline int64_t alir_bebas_teks(const char *text) {\n    free((void *)(intptr_t)text);\n    return 0;\n}\n\n");
+    oadds("static inline int64_t alir_bebas_teks(int64_t *slot) {\n    if (slot == NULL || *slot == 0) {\n        fprintf(stderr, \"alir: bebas_teks on null text\\n\");\n        exit(1);\n    }\n    free((void *)(intptr_t)(*slot));\n    *slot = 0;\n    return 0;\n}\n\n");
     oadds("static inline const char *alir_teks_dari_arr(const int64_t *buffer, int64_t start, int64_t length, int64_t array_size) {\n    char *memory;\n    int64_t i;\n    if (buffer == NULL || start < 0 || length < 0 || start > array_size || length > array_size - start) {\n        fprintf(stderr, \"alir: teks_dari_arr di luar batas\\n\");\n        exit(1);\n    }\n    if ((uint64_t)length > (uint64_t)SIZE_MAX - 1u) {\n        fprintf(stderr, \"alir: teks_dari_arr gagal\\n\");\n        exit(1);\n    }\n    memory = (char *)malloc((size_t)length + 1u);\n    if (memory == NULL) {\n        fprintf(stderr, \"alir: teks_dari_arr gagal\\n\");\n        exit(1);\n    }\n    for (i = 0; i < length; i++) {\n        int64_t value = buffer[start + i];\n        if (value < 0 || value > 255) {\n            fprintf(stderr, \"alir: teks_dari_arr bukan byte\\n\");\n            exit(1);\n        }\n        memory[i] = (char)value;\n    }\n    memory[length] = '\\0';\n    return memory;\n}\n\n");
     oadds("static inline int64_t alir_tulis_byte(int64_t value) {\n    if (value < 0 || value > 255) {\n        fprintf(stderr, \"alir: tulis_byte out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)fputc((int)value, stdout);\n}\n\nstatic inline int64_t alir_keluar(int64_t code) {\n    if (code < 0 || code > 255) {\n        fprintf(stderr, \"alir: keluar out of range\\n\");\n        exit(1);\n    }\n    exit((int)code);\n}\n\n");
     oadds("static inline int64_t alir_addsub(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_add_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (__builtin_sub_overflow(a, b, &result)) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    return result;\n}\n\n");

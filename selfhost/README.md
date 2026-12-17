@@ -247,7 +247,11 @@ checks with no `stage0.c` or JavaScript present.
 - Heap strings (`alokasi_teks`, `teks_salin`, `teks_gabung`, `bebas_teks`,
   `teks_dari_arr`) and top-level modules (`impor "lib.flow";`, relative to the
   importing file, transitive, once per path, cycle and duplicate-name errors)
-  are supported; `test-modules.sh` covers them.
+  are supported; `test-modules.sh` covers them. `bebas_teks` accepts only a
+  text variable, clears that variable after freeing, and rejects string
+  literals or call results at compile time; `test-builtins.sh` covers it.
+  `test-soundness.sh` covers interval-analysis soundness and guarded
+  bounds-check elision for both compilers.
 - No generics yet; arrays hold `int` or struct values and are not first-class
   values.
 

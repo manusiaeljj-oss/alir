@@ -32,7 +32,9 @@ sendiri. Build standalone hanya membutuhkan GCC.
 - Target masih C/GCC. Belum ada backend native atau generics. Heap string
   tersedia lewat builtin `alokasi_teks`, `teks_salin`, `teks_gabung`, dan
   `bebas_teks`; `teks_dari_arr(arr, mulai, panjang)` membangun `teks` dari
-  potongan array `int`.
+  potongan array `int`. `bebas_teks` hanya menerima variabel `teks` dan
+  mengosongkannya setelah `free`, sehingga double free/use-after-free menjadi
+  galat runtime yang jelas.
 - Modul: `impor "lib.flow";` di tingkat atas, sebelum deklarasi apa pun.
   Path relatif terhadap file pengimpor, impor bersifat transitif dan hanya
   diterapkan sekali per path; siklus (`impor siklus`) dan nama fungsi ganda
@@ -62,6 +64,8 @@ dieliminasi saat kompilasi:
 - indeks array yang terbukti aman lewat analisis konstanta/interval
   (`buf[i]`, `buf[i + 1]`, `buf[i * 2]`);
 - loop menurun (`i > n`, `i >= n`) selama `0 <= lo` dan `hi < size`;
+- akses array dalam kondisi loop yang didahului guard kapasitas short-circuit
+  (`i >= 0 && i < 10 && buf[i] ...`) hanya selama kondisi dievaluasi;
 - update counter loop `i = i + 1` / `i = i - 1` bila interval loop membuktikan
   hasilnya muat di `int64` (arah harus cocok, dan `i <= INT64_MAX - 1` untuk
   loop menaik).
@@ -214,7 +218,8 @@ Suite lengkap dijalankan dari `selfhost/`:
 ./test-modules.sh    # impor: basic, nested, siklus, nama ganda
 ./test-arith.sh      # overflow, bagi/modulo nol, INT64_MIN
 ./test-m4.sh         # batas array, byte_teks, tulis_arr, baca_file
-./test-builtins.sh   # rentang tulis_byte/keluar (0..255), nama reserved
+./test-builtins.sh   # rentang tulis_byte/keluar (0..255), nama reserved, keamanan teks
+./test-soundness.sh  # 32 uji soundness interval/bounds-check elision, kedua compiler
 ./test-types.sh      # 298 cek tipe, arity, struct/enum/nested array/initializer
 ./test-standalone.sh # tree tanpa stage0.c/JS: fixpoint + korpus penuh
 ./test-sanitize.sh   # compiler + program di bawah ASan/UBSan

@@ -1415,6 +1415,9 @@ static int check_builtin(Checker *checker, Expr *call, Type *result) {
     }
     if (strcmp(name, "bebas_teks") == 0) {
         checker_arity(call, 1, name);
+        if (call->args[0]->kind != E_VAR) {
+            die("bebas_teks needs a text variable");
+        }
         checker_expect(check_expr(checker, call->args[0]), TY_TEKS, name);
         *result = TY_INT;
         return 1;
@@ -2323,6 +2326,94 @@ static int loop_enter(const Stmt *statement) {
     return 1;
 }
 
+static int guard_bound(const Expr *comparison, const char **name,
+                       int64_t *lo, int64_t *hi, int *any) {
+    int op;
+    const Expr *variable;
+    int64_t value;
+    if (comparison == NULL || comparison->kind != E_BIN) {
+        return 0;
+    }
+    op = comparison->op;
+    if (op != T_LT && op != T_LE && op != T_GT && op != T_GE) {
+        return 0;
+    }
+    if (comparison->a != NULL && comparison->a->kind == E_VAR &&
+        comparison->a->type == TY_INT && comparison->a->text != NULL &&
+        comparison->b != NULL && comparison->b->kind == E_INT) {
+        variable = comparison->a;
+        value = comparison->b->ival;
+    } else if (comparison->b != NULL && comparison->b->kind == E_VAR &&
+               comparison->b->type == TY_INT && comparison->b->text != NULL &&
+               comparison->a != NULL && comparison->a->kind == E_INT) {
+        variable = comparison->b;
+        value = comparison->a->ival;
+        if (op == T_LT) op = T_GT;
+        else if (op == T_LE) op = T_GE;
+        else if (op == T_GT) op = T_LT;
+        else op = T_LE;
+    } else {
+        return 0;
+    }
+    if (value < -IV_LIMIT || value > IV_LIMIT) {
+        return 0;
+    }
+    if (*any && strcmp(*name, variable->text) != 0) {
+        return 0;
+    }
+    if (!*any) {
+        *name = variable->text;
+        *lo = -IV_LIMIT;
+        *hi = IV_LIMIT;
+        *any = 1;
+    }
+    if (op == T_LT) {
+        if (value - 1 < *hi) *hi = value - 1;
+    } else if (op == T_LE) {
+        if (value < *hi) *hi = value;
+    } else if (op == T_GT) {
+        if (value + 1 > *lo) *lo = value + 1;
+    } else if (value > *lo) {
+        *lo = value;
+    }
+    return 1;
+}
+
+static int guard_scan(const Expr *current, const char **name,
+                      int64_t *lo, int64_t *hi, int *any) {
+    if (current == NULL) {
+        return 0;
+    }
+    if (current->kind == E_BIN && current->op == T_AND) {
+        if (!guard_scan(current->a, name, lo, hi, any)) {
+            return 0;
+        }
+        return guard_scan(current->b, name, lo, hi, any);
+    }
+    return guard_bound(current, name, lo, hi, any);
+}
+
+static int guard_enter(const Expr *condition) {
+    const char *name = NULL;
+    int64_t lo = -IV_LIMIT;
+    int64_t hi = IV_LIMIT;
+    int any = 0;
+    guard_scan(condition, &name, &lo, &hi, &any);
+    if (!any || loop_count >= LOOP_MAX || lo < 0 || hi > IV_LIMIT || lo > hi) {
+        return 0;
+    }
+    loop_name[loop_count] = name;
+    loop_bound[loop_count] = NULL;
+    loop_start[loop_count] = lo;
+    loop_limit[loop_count] = hi;
+    loop_le[loop_count] = 1;
+    loop_desc[loop_count] = 0;
+    loop_active[loop_count] = 1;
+    loop_step[loop_count] = 1;
+    loop_count++;
+    return 1;
+}
+
 static int counter_update(const char *name, const Expr *expression) {
     int k;
     if (expression == NULL || expression->kind != E_BIN) {
@@ -2561,7 +2652,10 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
     }
     if (strcmp(name, "bebas_teks") == 0) {
         need_args(call, 1, name);
-        buf_append(buffer, "alir_bebas_teks((const char *)(intptr_t)(");
+        if (call->args[0]->kind != E_VAR) {
+            die("bebas_teks needs a text variable");
+        }
+        buf_append(buffer, "alir_bebas_teks(&(");
         emit_expr(buffer, call->args[0], codegen);
         buf_append(buffer, "))");
         return;
@@ -2977,6 +3071,8 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
             } else {
                 emit_body(&dead, statement->body, statement->body_count,
                           codegen, level + 1);
+                /* The dead then-branch must not leak facts into the else. */
+                range_clear();
                 if (statement->else_count > 0) {
                     emit_indent(buffer, level);
                     buf_append(buffer, "{\n");
@@ -2998,6 +3094,8 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
                   level + 1);
         emit_indent(buffer, level);
         buf_char(buffer, '}');
+        /* Facts learned in the then-branch do not hold in the else-branch. */
+        range_clear();
         if (statement->else_count > 0) {
             buf_append(buffer, " else {\n");
             emit_body(buffer, statement->else_body, statement->else_count,
@@ -3011,12 +3109,19 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
     }
     case S_WHILE: {
         int pushed;
+        int guarded;
         emit_indent(buffer, level);
         buf_append(buffer, "while (");
-        emit_expr(buffer, statement->expr, codegen);
-        buf_append(buffer, ") {\n");
+        /* loop_enter reads the facts at loop entry; afterwards they are stale
+         * because the condition is evaluated again after each iteration. */
         pushed = loop_enter(statement);
+        guarded = guard_enter(statement->expr);
         range_clear();
+        emit_expr(buffer, statement->expr, codegen);
+        if (guarded && loop_count > 0) {
+            loop_count--;
+        }
+        buf_append(buffer, ") {\n");
         emit_body(buffer, statement->body, statement->body_count, codegen,
                   level + 1);
         if (pushed) {
@@ -3257,8 +3362,13 @@ static const char *HEAP_HELPER =
     "    return joined;\n"
     "}\n"
     "\n"
-    "static inline int64_t alir_bebas_teks(const char *text) {\n"
-    "    free((void *)(intptr_t)text);\n"
+    "static inline int64_t alir_bebas_teks(int64_t *slot) {\n"
+    "    if (slot == NULL || *slot == 0) {\n"
+    "        fprintf(stderr, \"alir: bebas_teks on null text\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    free((void *)(intptr_t)(*slot));\n"
+    "    *slot = 0;\n"
     "    return 0;\n"
     "}\n\n";
 

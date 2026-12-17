@@ -223,6 +223,35 @@ state buf: int[8];
 cetak(baca_file(s, buf, 8));
 EOF
 
+# --- bebas_teks hardening ---
+check_reject bebas-teks-literal "bebas_teks needs a text variable" <<'EOF'
+bebas_teks("halo");
+EOF
+
+check_reject bebas-teks-call-result "bebas_teks needs a text variable" <<'EOF'
+bebas_teks(teks_salin("halo"));
+EOF
+
+check_case bebas-teks-double-free 1 "" "alir: bebas_teks on null text" <<'EOF'
+state a: teks = teks_salin("halo");
+bebas_teks(a);
+bebas_teks(a);
+EOF
+
+check_case bebas-teks-use-after-free 1 "" "alir: cetak_teks on null text" <<'EOF'
+state a: teks = teks_salin("halo");
+bebas_teks(a);
+cetak_teks(a);
+EOF
+
+check_case bebas-teks-reassign 0 "halo lagi" "" <<'EOF'
+state a: teks = teks_salin("halo");
+bebas_teks(a);
+a = teks_salin("halo lagi");
+cetak_teks(a);
+bebas_teks(a);
+EOF
+
 if [ "$failures" -ne 0 ]; then
     echo "$failures of $count builtin/reserved-name runs failed"
     exit 1
