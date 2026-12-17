@@ -1873,6 +1873,7 @@ static int64_t loop_limit[LOOP_MAX];
 static int loop_le[LOOP_MAX];
 static int loop_desc[LOOP_MAX];
 static int loop_active[LOOP_MAX];
+static int loop_step[LOOP_MAX];
 static int loop_count;
 
 #define IV_LIMIT 1000000000LL
@@ -2265,6 +2266,24 @@ static int loop_enter(const Stmt *statement) {
     loop_le[loop_count] = le;
     loop_desc[loop_count] = desc;
     loop_active[loop_count] = 1;
+    loop_step[loop_count] = 1;
+    for (int s = 0; s < statement->body_count; s++) {
+        const Expr *e = statement->body[s]->expr;
+        if (e != NULL && e->kind == E_BIN && e->op == T_PLUS &&
+            e->a != NULL && e->a->kind == E_VAR &&
+            e->a->text != NULL && strcmp(e->a->text, name) == 0 &&
+            e->b != NULL && e->b->kind == E_INT) {
+            loop_step[loop_count] = e->b->ival;
+            break;
+        }
+        if (e != NULL && e->kind == E_BIN && e->op == T_MINUS &&
+            e->a != NULL && e->a->kind == E_VAR &&
+            e->a->text != NULL && strcmp(e->a->text, name) == 0 &&
+            e->b != NULL && e->b->kind == E_INT) {
+            loop_step[loop_count] = -e->b->ival;
+            break;
+        }
+    }
     loop_count++;
     return 1;
 }
@@ -2282,14 +2301,14 @@ static int counter_update(const char *name, const Expr *expression) {
         strcmp(expression->a->text, name) != 0) {
         return 0;
     }
-    if (expression->b == NULL || expression->b->kind != E_INT ||
-        expression->b->ival != 1) {
+    if (expression->b == NULL || expression->b->kind != E_INT) {
         return 0;
     }
     for (k = loop_count - 1; k >= 0; k--) {
         if (!loop_active[k] || strcmp(loop_name[k], name) != 0) {
             continue;
         }
+        loop_step[k] = expression->b->ival;
         if (expression->op == T_PLUS) {
             if (loop_desc[k]) {
                 return 0;
