@@ -4104,10 +4104,14 @@ fungsi imp_expand(path: teks, depth: int, from_line: int) -> int {
                 relteks = teks_dari_arr(imp_tmp, 0, rlen);
                 jika (byte_teks(relteks, 0) == 47) {
                     child = relteks;
+                    imp_expand(child, depth + 1, line);
+                    bebas_teks(child);
                 } selain {
                     child = teks_gabung(dirteks, relteks);
+                    bebas_teks(relteks);
+                    imp_expand(child, depth + 1, line);
+                    bebas_teks(child);
                 }
-                imp_expand(child, depth + 1, line);
             } selain {
                 seen = 1;
                 k = start;
@@ -4124,6 +4128,7 @@ fungsi imp_expand(path: teks, depth: int, from_line: int) -> int {
             i = i + 1;
         }
     }
+    bebas_teks(dirteks);
     imp_depth = imp_depth - 1;
     imp_hv_off[imp_hv_count] = imp_st_off[depth];
     imp_hv_len[imp_hv_count] = imp_st_len[depth];
