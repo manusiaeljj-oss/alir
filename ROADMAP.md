@@ -1,6 +1,6 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v0.2.5** (tag + GitHub Release). Compiler v0.2 sudah
+Status saat ini: rilis **v0.2.6** (tag + GitHub Release). Compiler v0.2 sudah
 self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 
 ## Selesai
@@ -39,6 +39,18 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
   relatif terhadap file pengimpor, transitif, sekali per path, dengan galat
   `impor siklus` dan `nama ganda`; diuji `selfhost/test-modules.sh` (4 kasus)
   dan masuk `make test-all`.
+- Perbaikan soundness analisis interval: fakta dari cabang `jika` tidak lagi
+  bocor ke `selain`, dan fakta lokasi loop tidak dipakai saat mengompilasi
+  kondisi `selama`; `selfhost/test-soundness.sh` (32 uji untuk kedua compiler)
+  masuk `make test-all`. Rilis v0.2.4 dan v0.2.5 memiliki celah elisi cek
+  indeks ini; pengguna wajib naik ke v0.2.6.
+- Elisi cek indeks pada kondisi loop scanner `compiler.alir` dipulihkan dengan
+  guard kapasitas short-circuit (`var >= 0 && var < kapasitas && arr[var]...`)
+  yang hanya berlaku selama kondisi dievaluasi; akses di body loop tetap
+  memakai pemeriksaan ketat.
+- Hardening `bebas_teks`: hanya menerima variabel `teks`, menolak literal atau
+  hasil panggilan saat compile, dan mengosongkan variabel setelah `free`
+  sehingga double free/use-after-free menjadi galat runtime yang jelas.
 
 ## Berikutnya
 
