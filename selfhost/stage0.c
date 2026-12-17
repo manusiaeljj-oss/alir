@@ -85,7 +85,8 @@ typedef enum {
     T_COMMA, T_SEMI, T_COLON, T_ASSIGN, T_ARROW,
     T_KW_FUNGSI, T_KW_STATE, T_KW_INT, T_KW_JIKA, T_KW_SELAIN,
     T_KW_SELAMA, T_KW_KEMBALI, T_KW_TEKS, T_KW_BOOL, T_KW_BENAR, T_KW_SALAH,
-    T_KW_STRUKTUR, T_KW_ENUM, T_DOT
+    T_KW_STRUKTUR, T_KW_ENUM, T_DOT,
+    T_KW_SERTAKAN, T_KW_EKSTERN, T_KW_PTR
 } TokenKind;
 
 typedef struct {
@@ -280,6 +281,9 @@ static Token *lex_all(const char *source, int *token_count) {
             else if (strcmp(name, "salah") == 0) token.kind = T_KW_SALAH;
             else if (strcmp(name, "struktur") == 0) token.kind = T_KW_STRUKTUR;
             else if (strcmp(name, "enum") == 0) token.kind = T_KW_ENUM;
+            else if (strcmp(name, "sertakan") == 0) token.kind = T_KW_SERTAKAN;
+            else if (strcmp(name, "ekstern") == 0) token.kind = T_KW_EKSTERN;
+            else if (strcmp(name, "ptr") == 0) token.kind = T_KW_PTR;
             else {
                 token.kind = T_IDENT;
                 token.text = name;
@@ -395,7 +399,7 @@ typedef enum {
     E_INIT
 } ExprKind;
 enum {
-    TY_INT = 1, TY_TEKS = 2, TY_ARRAY = 3, TY_BOOL = 4,
+    TY_INT = 1, TY_TEKS = 2, TY_ARRAY = 3, TY_BOOL = 4, TY_PTR = 5,
     TY_STRUCT = 100, TY_ENUM = 200
 };
 typedef int Type;
@@ -418,6 +422,8 @@ typedef struct {
     char *variant_names[MAX_VARIANTS];
 } EnumDef;
 
+static char *include_names[64];
+static int include_count = 0;
 static StructDef struct_table[MAX_STRUCTS];
 static int struct_table_count = 0;
 static EnumDef enum_table[MAX_ENUMS];
@@ -437,6 +443,7 @@ struct Expr {
     Expr *b;
     Expr **args;
     int argc;
+    int is_extern;
 };
 
 typedef enum {
@@ -478,6 +485,7 @@ typedef struct {
     Type param_types[16];
     Type ret_type;
     int param_count;
+    int is_extern;
     Stmt **body;
     int body_count;
 } Func;
@@ -898,11 +906,18 @@ static Type parse_type(Parser *parser, const char *context) {
     if (match(parser, T_KW_INT)) {
         return TY_INT;
     }
+    if (match(parser, T_KW_PTR)) {
+        return TY_PTR;
+    }
     if (match(parser, T_KW_TEKS)) {
         return TY_TEKS;
     }
     if (match(parser, T_KW_BOOL)) {
         return TY_BOOL;
+    }
+    if (check(parser, T_IDENT) && strcmp(peek(parser)->text, "daftar_int") == 0) {
+        advance(parser);
+        return TY_PTR;
     }
     if (check(parser, T_IDENT)) {
         StructDef *structure = struct_lookup(peek(parser)->text);
@@ -1110,7 +1125,7 @@ static int is_reserved(const char *name) {
         "tulis_byte",
         "tulis_arr", "panjang", "byte_teks", "teks_eq", "baca_file", "arg",
         "argc", "keluar", "alokasi_teks", "teks_salin", "teks_gabung",
-        "bebas_teks", "teks_dari_arr"
+        "bebas_teks", "teks_dari_arr", "alok", "bebas", "ptr_set", "ptr_byte"
     };
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         if (strcmp(name, names[i]) == 0) {
@@ -1142,7 +1157,7 @@ static int is_internal_name(const char *name) {
     return 0;
 }
 
-static void parse_function(Parser *parser) {
+static void parse_function_ex(Parser *parser, int is_extern) {
     Token *name = expect(parser, T_IDENT, "function name");
     if (is_reserved(name->text) || is_internal_name(name->text)) {
         die("line %d: function name '%s' is reserved", name->line, name->text);
@@ -1157,6 +1172,7 @@ static void parse_function(Parser *parser) {
     function.name = name->text;
     function.param_count = 0;
     function.ret_type = TY_INT;
+    function.is_extern = is_extern;
     function.body = NULL;
     function.body_count = 0;
     if (!check(parser, T_RPAREN)) {
@@ -1182,6 +1198,11 @@ static void parse_function(Parser *parser) {
     if (match(parser, T_ARROW)) {
         function.ret_type = parse_type(parser, "return type");
     }
+    if (is_extern) {
+        expect(parser, T_SEMI, ";");
+        func_list_push(&parser->funcs, function);
+        return;
+    }
     StmtList body;
     body.items = NULL;
     body.count = 0;
@@ -1192,9 +1213,27 @@ static void parse_function(Parser *parser) {
     func_list_push(&parser->funcs, function);
 }
 
+static void parse_function(Parser *parser) {
+    parse_function_ex(parser, 0);
+}
+
 static void parse_program(Parser *parser, StmtList *main_body) {
     while (!check(parser, T_EOF)) {
-        if (match(parser, T_KW_FUNGSI)) {
+        if (match(parser, T_KW_SERTAKAN)) {
+            Token *header = expect(parser, T_STR, "header name string");
+            expect(parser, T_SEMI, ";");
+            if (include_count >= 64) {
+                die("line %d: too many include headers", header->line);
+            }
+            if (header->text[0] == '\0' || strchr(header->text, '\n') != NULL ||
+                strchr(header->text, '>') != NULL) {
+                die("line %d: invalid include header", header->line);
+            }
+            include_names[include_count++] = header->text;
+        } else if (match(parser, T_KW_EKSTERN)) {
+            expect(parser, T_KW_FUNGSI, "fungsi");
+            parse_function_ex(parser, 1);
+        } else if (match(parser, T_KW_FUNGSI)) {
             parse_function(parser);
         } else if (match(parser, T_KW_STRUKTUR)) {
             parse_struct_decl(parser);
@@ -1228,6 +1267,9 @@ static const char *type_name(Type type) {
     }
     if (type == TY_BOOL) {
         return "bool";
+    }
+    if (type == TY_PTR) {
+        return "ptr";
     }
     if (is_struct_type(type)) {
         return "struct";
@@ -1430,6 +1472,63 @@ static int check_builtin(Checker *checker, Expr *call, Type *result) {
         *result = TY_TEKS;
         return 1;
     }
+    if (strcmp(name, "alok") == 0) {
+        checker_arity(call, 1, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_INT, name);
+        *result = TY_PTR;
+        return 1;
+    }
+    if (strcmp(name, "bebas") == 0) {
+        checker_arity(call, 1, name);
+        if (call->args[0]->kind != E_VAR) {
+            die("bebas needs a pointer variable");
+        }
+        checker_expect(check_expr(checker, call->args[0]), TY_PTR, name);
+        *result = TY_INT;
+        return 1;
+    }
+    if (strcmp(name, "ptr_set") == 0) {
+        checker_arity(call, 3, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_PTR, name);
+        checker_expect(check_expr(checker, call->args[1]), TY_INT, name);
+        checker_expect(check_expr(checker, call->args[2]), TY_INT, name);
+        *result = TY_INT;
+        return 1;
+    }
+    if (strcmp(name, "daftar_baru") == 0) {
+        checker_arity(call, 0, name);
+        *result = TY_PTR;
+        return 1;
+    }
+    if (strcmp(name, "daftar_ubah") == 0) {
+        checker_arity(call, 3, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_PTR, name);
+        checker_expect(check_expr(checker, call->args[1]), TY_INT, name);
+        checker_expect(check_expr(checker, call->args[2]), TY_INT, name);
+        *result = TY_INT;
+        return 1;
+    }
+    if (strcmp(name, "daftar_panjang") == 0 || strcmp(name, "daftar_ambil") == 0 || strcmp(name, "daftar_dorong") == 0) {
+        checker_arity(call, strcmp(name, "daftar_panjang") == 0 ? 1 : 2, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_PTR, name);
+        if (call->argc == 2) checker_expect(check_expr(checker, call->args[1]), TY_INT, name);
+        *result = TY_INT;
+        return 1;
+    }
+    if (strcmp(name, "daftar_bebas") == 0) {
+        checker_arity(call, 1, name);
+        if (call->args[0]->kind != E_VAR) die("daftar_bebas needs a daftar_int variable");
+        checker_expect(check_expr(checker, call->args[0]), TY_PTR, name);
+        *result = TY_INT;
+        return 1;
+    }
+    if (strcmp(name, "ptr_byte") == 0) {
+        checker_arity(call, 2, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_PTR, name);
+        checker_expect(check_expr(checker, call->args[1]), TY_INT, name);
+        *result = TY_INT;
+        return 1;
+    }
     return 0;
 }
 
@@ -1443,6 +1542,7 @@ static Type check_call(Checker *checker, Expr *call) {
     if (function == NULL) {
         die("unknown function '%s'", call->text);
     }
+    call->is_extern = function->is_extern;
     if (call->argc != function->param_count) {
         die("function '%s' expects %d argument(s), got %d", call->text,
             function->param_count, call->argc);
@@ -1537,8 +1637,8 @@ static Type check_expr_impl(Checker *checker, Expr *expression) {
         if (left == TY_TEKS) {
             return TY_BOOL;
         }
-        if (left != TY_INT && left != TY_BOOL && left < TY_ENUM) {
-            die("equality needs int, bool, or enum operands");
+        if (left != TY_INT && left != TY_BOOL && left != TY_PTR && left < TY_ENUM) {
+            die("equality needs int, bool, ptr, or enum operands");
         }
         return TY_BOOL;
     }
@@ -2458,6 +2558,8 @@ static int is_builtin_call(const char *name) {
         "tulis_galat_int", "tulis_byte", "panjang", "byte_teks",
         "teks_eq", "keluar", "argc", "arg", "baca_file", "tulis_arr",
         "alokasi_teks", "teks_salin", "teks_gabung", "bebas_teks",
+        "daftar_baru", "daftar_dorong", "daftar_ambil", "daftar_ubah",
+        "daftar_panjang", "daftar_bebas",
         NULL
     };
     for (int i = 0; builtins[i] != NULL; i++) {
@@ -2532,6 +2634,8 @@ static void emit_c_type(Buf *buffer, Type type) {
     if (definition != NULL) {
         buf_append(buffer, "alir_st_");
         buf_append(buffer, definition->name);
+    } else if (type == TY_PTR) {
+        buf_append(buffer, "void *");
     } else {
         buf_append(buffer, "int64_t");
     }
@@ -2660,6 +2764,43 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
         buf_append(buffer, "))");
         return;
     }
+    if (strcmp(name, "alok") == 0) {
+        need_args(call, 1, name);
+        buf_append(buffer, "alir_alok((int64_t)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
+    if (strcmp(name, "bebas") == 0) {
+        need_args(call, 1, name);
+        if (call->args[0]->kind != E_VAR) {
+            die("bebas needs a pointer variable");
+        }
+        buf_append(buffer, "alir_bebas(&(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
+    if (strcmp(name, "ptr_set") == 0) {
+        need_args(call, 3, name);
+        buf_append(buffer, "alir_ptr_set(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, ", (int64_t)(");
+        emit_expr(buffer, call->args[1], codegen);
+        buf_append(buffer, "), (int64_t)(");
+        emit_expr(buffer, call->args[2], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
+    if (strcmp(name, "ptr_byte") == 0) {
+        need_args(call, 2, name);
+        buf_append(buffer, "alir_ptr_byte(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, ", (int64_t)(");
+        emit_expr(buffer, call->args[1], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
     if (strcmp(name, "teks_dari_arr") == 0) {
         need_args(call, 3, name);
         if (call->args[0]->kind != E_VAR) {
@@ -2676,6 +2817,51 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
         buf_append(buffer, ")/sizeof(");
         buf_append(buffer, call->args[0]->text);
         buf_append(buffer, "[0])))");
+        return;
+    }
+    if (strcmp(name, "daftar_baru") == 0) {
+        need_args(call, 0, name);
+        buf_append(buffer, "alir_daftar_baru()");
+        return;
+    }
+    if (strcmp(name, "daftar_dorong") == 0) {
+        need_args(call, 2, name);
+        buf_append(buffer, "alir_daftar_dorong(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, ", (int64_t)(");
+        emit_expr(buffer, call->args[1], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
+    if (strcmp(name, "daftar_ubah") == 0) {
+        need_args(call, 3, name);
+        buf_append(buffer, "alir_daftar_ubah(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, ", (int64_t)(");
+        emit_expr(buffer, call->args[1], codegen);
+        buf_append(buffer, "), (int64_t)(");
+        emit_expr(buffer, call->args[2], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
+    if (strcmp(name, "daftar_ambil") == 0 || strcmp(name, "daftar_panjang") == 0) {
+        need_args(call, strcmp(name, "daftar_ambil") == 0 ? 2 : 1, name);
+        buf_append(buffer, strcmp(name, "daftar_ambil") == 0 ? "alir_daftar_ambil(" : "alir_daftar_panjang(");
+        emit_expr(buffer, call->args[0], codegen);
+        if (call->argc == 2) {
+            buf_append(buffer, ", (int64_t)(");
+            emit_expr(buffer, call->args[1], codegen);
+            buf_append(buffer, ")");
+        }
+        buf_append(buffer, ")");
+        return;
+    }
+    if (strcmp(name, "daftar_bebas") == 0) {
+        need_args(call, 1, name);
+        if (call->args[0]->kind != E_VAR) die("daftar_bebas needs a daftar_int variable");
+        buf_append(buffer, "alir_daftar_bebas(&(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "))");
         return;
     }
     if (strcmp(name, "baca_file") == 0) {
@@ -2719,6 +2905,9 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
     if (!is_builtin_call(name)) {
         range_clear();
         loop_count = 0;
+    }
+    if (call->is_extern) {
+        buf_append(buffer, "alir_ext_");
     }
     buf_append(buffer, name);
     buf_char(buffer, '(');
@@ -3372,6 +3561,85 @@ static const char *HEAP_HELPER =
     "    return 0;\n"
     "}\n\n";
 
+static const char *PTR_HELPER =
+    "static inline void *alir_alok(int64_t n) {\n"
+    "    void *p;\n"
+    "    if (n < 0 || (uint64_t)n > (uint64_t)SIZE_MAX) {\n"
+    "        fprintf(stderr, \"alir: alok ukuran tidak valid\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    p = calloc(1u, n == 0 ? 1u : (size_t)n);\n"
+    "    if (p == NULL) {\n"
+    "        fprintf(stderr, \"alir: alok gagal\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    return p;\n"
+    "}\n\n"
+    "static inline int64_t alir_bebas(void **slot) {\n"
+    "    if (slot == NULL || *slot == NULL) {\n"
+    "        fprintf(stderr, \"alir: bebas pada pointer kosong\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    free(*slot);\n"
+    "    *slot = NULL;\n"
+    "    return 0;\n"
+    "}\n\n"
+    "static inline int64_t alir_ptr_set(void *p, int64_t off, int64_t value) {\n"
+    "    if (p == NULL || off < 0 || value < 0 || value > 255) {\n"
+    "        fprintf(stderr, \"alir: ptr_set di luar batas\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    ((unsigned char *)p)[off] = (unsigned char)value;\n"
+    "    return value;\n"
+    "}\n\n"
+    "static inline int64_t alir_ptr_byte(void *p, int64_t off) {\n"
+    "    if (p == NULL || off < 0) {\n"
+    "        fprintf(stderr, \"alir: ptr_byte di luar batas\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    return (int64_t)((unsigned char *)p)[off];\n"
+    "}\n\n"    "typedef struct { int64_t *data; int64_t len; int64_t cap; } alir_daftar;\n"
+    "static inline void *alir_daftar_baru(void) {\n"
+    "    alir_daftar *d = (alir_daftar *)calloc(1u, sizeof(alir_daftar));\n"
+    "    if (d == NULL) { fprintf(stderr, \"alir: daftar_baru gagal\\n\"); exit(1); }\n"
+    "    return (void *)d;\n"
+    "}\n"
+    "static inline int64_t alir_daftar_dorong(void *h, int64_t v) {\n"
+    "    alir_daftar *d = (alir_daftar *)h;\n"
+    "    if (d == NULL) { fprintf(stderr, \"alir: daftar kosong\\n\"); exit(1); }\n"
+    "    if (d->len == d->cap) {\n"
+    "        int64_t nc = d->cap == 0 ? 4 : d->cap * 2;\n"
+    "        int64_t *nd;\n"
+    "        if (nc < d->cap || (uint64_t)nc > SIZE_MAX / sizeof(int64_t)) { fprintf(stderr, \"alir: daftar terlalu besar\\n\"); exit(1); }\n"
+    "        nd = (int64_t *)realloc(d->data, (size_t)nc * sizeof(int64_t));\n"
+    "        if (nd == NULL) { fprintf(stderr, \"alir: daftar gagal tumbuh\\n\"); exit(1); }\n"
+    "        d->data = nd; d->cap = nc;\n"
+    "    }\n"
+    "    d->data[d->len++] = v; return v;\n"
+    "}\n"
+    "static inline int64_t alir_daftar_panjang(void *h) {\n"
+    "    alir_daftar *d = (alir_daftar *)h;\n"
+    "    if (d == NULL) { fprintf(stderr, \"alir: daftar kosong\\n\"); exit(1); }\n"
+    "    return d->len;\n"
+    "}\n"
+    "static inline int64_t alir_daftar_ambil(void *h, int64_t i) {\n"
+    "    alir_daftar *d = (alir_daftar *)h;\n"
+    "    if (d == NULL) { fprintf(stderr, \"alir: daftar kosong\\n\"); exit(1); }\n"
+    "    if (i < 0 || i >= d->len) { fprintf(stderr, \"alir: indeks daftar di luar batas\\n\"); exit(1); }\n"
+    "    return d->data[i];\n"
+    "}\n"
+    "static inline int64_t alir_daftar_ubah(void *h, int64_t i, int64_t v) {\n"
+    "    alir_daftar *d = (alir_daftar *)h;\n"
+    "    if (d == NULL) { fprintf(stderr, \"alir: daftar kosong\\n\"); exit(1); }\n"
+    "    if (i < 0 || i >= d->len) { fprintf(stderr, \"alir: indeks daftar di luar batas\\n\"); exit(1); }\n"
+    "    d->data[i] = v; return v;\n"
+    "}\n"
+    "static inline int64_t alir_daftar_bebas(void **slot) {\n"
+    "    alir_daftar *d;\n"
+    "    if (slot == NULL || *slot == NULL) { fprintf(stderr, \"alir: daftar_bebas pada daftar kosong\\n\"); exit(1); }\n"
+    "    d = (alir_daftar *)(*slot); free(d->data); free(d); *slot = NULL; return 0;\n"
+    "}\n\n";
+
 static const char *ARITH_HELPER =
     "static inline int64_t alir_addsub(int64_t a, int64_t op, int64_t b) {\n"
     "    int64_t result;\n"
@@ -3862,8 +4130,14 @@ int main(int argc, char **argv) {
     buf_init(&prototypes);
     for (int i = 0; i < parser.funcs.count; i++) {
         Func *function = &parser.funcs.items[i];
-        emit_c_type(&prototypes, function->ret_type);
-        buf_printf(&prototypes, " %s(", function->name);
+        if (function->is_extern) {
+            buf_append(&prototypes, "extern ");
+            emit_c_type(&prototypes, function->ret_type);
+            buf_printf(&prototypes, " alir_ext_%s(", function->name);
+        } else {
+            emit_c_type(&prototypes, function->ret_type);
+            buf_printf(&prototypes, " %s(", function->name);
+        }
         if (function->param_count == 0) {
             buf_append(&prototypes, "void");
         } else {
@@ -3872,10 +4146,16 @@ int main(int argc, char **argv) {
                     buf_append(&prototypes, ", ");
                 }
                 emit_c_type(&prototypes, function->param_types[j]);
-                buf_printf(&prototypes, " %s", function->params[j]);
+                if (!function->is_extern) {
+                    buf_printf(&prototypes, " %s", function->params[j]);
+                }
             }
         }
-        buf_append(&prototypes, ");\n");
+        if (function->is_extern) {
+            buf_printf(&prototypes, ") __asm__(\"%s\");\n", function->name);
+        } else {
+            buf_append(&prototypes, ");\n");
+        }
     }
     if (prototypes.len > 0) {
         buf_append(&prototypes, "\n");
@@ -3885,6 +4165,9 @@ int main(int argc, char **argv) {
     buf_init(&definitions);
     for (int i = 0; i < parser.funcs.count; i++) {
         Func *function = &parser.funcs.items[i];
+        if (function->is_extern) {
+            continue;
+        }
         emit_c_type(&definitions, function->ret_type);
         buf_printf(&definitions, " %s(", function->name);
         if (function->param_count == 0) {
@@ -3930,7 +4213,12 @@ int main(int argc, char **argv) {
                "#include <stdint.h>\n"
                "#include <stdio.h>\n"
                "#include <stdlib.h>\n"
-               "#include <string.h>\n\n");
+               "#include <string.h>\n");
+    for (int i = 0; i < include_count; i++) {
+        buf_printf(&output, "#include <%s>\n", include_names[i]);
+    }
+    buf_append(&output, "\n");
+    buf_append(&output, PTR_HELPER);
     buf_append(&output, IDX_HELPER);
     buf_append(&output, TEKS_CHECK_HELPER);
     buf_append(&output, BYTE_TEKS_HELPER);
