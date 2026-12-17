@@ -1,0 +1,9 @@
+impor "dup-lib.flow";
+
+fungsi nilai() -> int {
+    kembali 2;
+}
+
+fungsi utama() -> int {
+    kembali 0;
+}

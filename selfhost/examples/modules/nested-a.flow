@@ -1,0 +1,5 @@
+impor "nested-b.flow";
+
+fungsi tambah_satu(x: int) -> int {
+    kembali x + 1;
+}

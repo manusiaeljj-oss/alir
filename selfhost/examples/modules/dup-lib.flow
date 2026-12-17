@@ -1,0 +1,3 @@
+fungsi nilai() -> int {
+    kembali 1;
+}

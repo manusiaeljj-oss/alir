@@ -16,6 +16,26 @@ state src_len: int;
 state text_len: int;
 state spos: int;
 
+state ex: int[1048576];
+state ex_len: int;
+state imp_depth: int;
+state imp_pb: int[131072];
+state imp_pb_len: int;
+state imp_st_off: int[16];
+state imp_st_len: int[16];
+state imp_hv_off: int[256];
+state imp_hv_len: int[256];
+state imp_hv_count: int;
+state imp_tmp: int[4096];
+state imp_s0: int[1048576];
+state imp_s1: int[1048576];
+state imp_s2: int[1048576];
+state imp_s3: int[1048576];
+state imp_s4: int[1048576];
+state imp_s5: int[1048576];
+state imp_s6: int[1048576];
+state imp_s7: int[1048576];
+
 state pre: int[1048576];
 state pre_len: int;
 state mb: int[1048576];
@@ -1116,6 +1136,15 @@ fungsi is_builtin_name(idx: int) -> int {
     jika (is_name(idx, "argc") == 1 || is_name(idx, "keluar") == 1) {
         kembali 1;
     }
+    jika (is_name(idx, "alokasi_teks") == 1 || is_name(idx, "teks_salin") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "teks_gabung") == 1 || is_name(idx, "bebas_teks") == 1) {
+        kembali 1;
+    }
+    jika (is_name(idx, "teks_dari_arr") == 1) {
+        kembali 1;
+    }
     kembali 0;
 }
 
@@ -1249,7 +1278,7 @@ fungsi fn_register(name_idx: int, ret: int, np: int) -> int {
         fail("function name is reserved\n");
     }
     jika (fn_slot(name_idx) >= 0) {
-        fail("function already declared\n");
+        fail("nama ganda: function already declared\n");
     }
     jika (fn_count >= 512) {
         fail("too many functions\n");
@@ -2113,6 +2142,71 @@ fungsi emit_call(idx: int) -> int {
         expect(19);
         outs("))");
         last_type = 1;
+        kembali 0;
+    }
+    jika (is_name(idx, "alokasi_teks")) {
+        outs("alir_alokasi_teks((int64_t)(");
+        emit_expr();
+        need_int("alokasi_teks expects int\n");
+        expect(19);
+        outs("))");
+        last_type = 2;
+        kembali 0;
+    }
+    jika (is_name(idx, "teks_salin")) {
+        outs("(int64_t)(intptr_t)alir_teks_salin((const char *)(intptr_t)(");
+        emit_expr();
+        need_teks("teks_salin expects teks\n");
+        expect(19);
+        outs("))");
+        last_type = 2;
+        kembali 0;
+    }
+    jika (is_name(idx, "teks_gabung")) {
+        outs("(int64_t)(intptr_t)alir_teks_gabung((const char *)(intptr_t)(");
+        emit_expr();
+        need_teks("teks_gabung expects teks\n");
+        expect(24);
+        outs("), (const char *)(intptr_t)(");
+        emit_expr();
+        need_teks("teks_gabung expects teks\n");
+        expect(19);
+        outs("))");
+        last_type = 2;
+        kembali 0;
+    }
+    jika (is_name(idx, "bebas_teks")) {
+        outs("alir_bebas_teks((const char *)(intptr_t)(");
+        emit_expr();
+        need_teks("bebas_teks expects teks\n");
+        expect(19);
+        outs("))");
+        last_type = 1;
+        kembali 0;
+    }
+    jika (is_name(idx, "teks_dari_arr")) {
+        outs("(int64_t)(intptr_t)alir_teks_dari_arr(");
+        emit_expr();
+        need_array("teks_dari_arr needs an array variable\n");
+        arr_name = last_expr_name;
+        jika (arr_name < 0) {
+            fail("teks_dari_arr needs an array name\n");
+        }
+        expect(24);
+        outs(", ");
+        emit_expr();
+        need_int("teks_dari_arr start must be int\n");
+        expect(24);
+        outs(", ");
+        emit_expr();
+        need_int("teks_dari_arr length must be int\n");
+        outs(", (int64_t)(sizeof(");
+        outtok(arr_name);
+        outs(")/sizeof(");
+        outtok(arr_name);
+        outs("[0])))");
+        expect(19);
+        last_type = 2;
         kembali 0;
     }
     jika (is_name(idx, "argc")) {
@@ -3691,6 +3785,11 @@ fungsi assemble() -> int {
     oadds("static inline const char *alir_teks_check(const char *text, const char *who) {\n    if (text == NULL) {\n        fprintf(stderr, \"alir: %s on null text\\n\", who);\n        exit(1);\n    }\n    return text;\n}\n\n");
     oadds("static inline int64_t alir_byte_teks(const char *text, int64_t index) {\n    size_t length;\n    if (text == NULL) {\n        fprintf(stderr, \"alir: byte_teks on null text\\n\");\n        exit(1);\n    }\n    length = strlen(text);\n    if (index < 0 || (uint64_t)index >= (uint64_t)length) {\n        fprintf(stderr, \"alir: byte_teks out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)(unsigned char)text[index];\n}\n\n");
     oadds("static inline int64_t alir_teks_eq(const char *a, const char *b) {\n    if (a == NULL || b == NULL) {\n        fprintf(stderr, \"alir: teks_eq on null text\\n\");\n        exit(1);\n    }\n    return strcmp(a, b) == 0 ? 1 : 0;\n}\n\n");
+    oadds("static inline int64_t alir_alokasi_teks(int64_t n) {\n    char *memory;\n    if (n < 0) {\n        fprintf(stderr, \"alir: alokasi_teks ukuran negatif\\n\");\n        exit(1);\n    }\n    if ((uint64_t)n > (uint64_t)SIZE_MAX - 1u) {\n        fprintf(stderr, \"alir: alokasi_teks gagal\\n\");\n        exit(1);\n    }\n    memory = (char *)malloc((size_t)n + 1u);\n    if (memory == NULL) {\n        fprintf(stderr, \"alir: alokasi_teks gagal\\n\");\n        exit(1);\n    }\n    memset(memory, 0, (size_t)n + 1u);\n    return (int64_t)(intptr_t)memory;\n}\n\n");
+    oadds("static inline const char *alir_teks_salin(const char *text) {\n    size_t length;\n    char *copy;\n    if (text == NULL) {\n        fprintf(stderr, \"alir: teks_salin null\\n\");\n        exit(1);\n    }\n    length = strlen(text);\n    copy = (char *)malloc(length + 1u);\n    if (copy == NULL) {\n        fprintf(stderr, \"alir: teks_salin gagal\\n\");\n        exit(1);\n    }\n    memcpy(copy, text, length + 1u);\n    return copy;\n}\n\n");
+    oadds("static inline const char *alir_teks_gabung(const char *a, const char *b) {\n    size_t la;\n    size_t lb;\n    char *joined;\n    if (a == NULL || b == NULL) {\n        fprintf(stderr, \"alir: teks_gabung null\\n\");\n        exit(1);\n    }\n    la = strlen(a);\n    lb = strlen(b);\n    if (la > SIZE_MAX - lb - 1u) {\n        fprintf(stderr, \"alir: teks_gabung gagal\\n\");\n        exit(1);\n    }\n    joined = (char *)malloc(la + lb + 1u);\n    if (joined == NULL) {\n        fprintf(stderr, \"alir: teks_gabung gagal\\n\");\n        exit(1);\n    }\n    memcpy(joined, a, la);\n    memcpy(joined + la, b, lb + 1u);\n    return joined;\n}\n\n");
+    oadds("static inline int64_t alir_bebas_teks(const char *text) {\n    free((void *)(intptr_t)text);\n    return 0;\n}\n\n");
+    oadds("static inline const char *alir_teks_dari_arr(const int64_t *buffer, int64_t start, int64_t length, int64_t array_size) {\n    char *memory;\n    int64_t i;\n    if (buffer == NULL || start < 0 || length < 0 || start > array_size || length > array_size - start) {\n        fprintf(stderr, \"alir: teks_dari_arr di luar batas\\n\");\n        exit(1);\n    }\n    if ((uint64_t)length > (uint64_t)SIZE_MAX - 1u) {\n        fprintf(stderr, \"alir: teks_dari_arr gagal\\n\");\n        exit(1);\n    }\n    memory = (char *)malloc((size_t)length + 1u);\n    if (memory == NULL) {\n        fprintf(stderr, \"alir: teks_dari_arr gagal\\n\");\n        exit(1);\n    }\n    for (i = 0; i < length; i++) {\n        int64_t value = buffer[start + i];\n        if (value < 0 || value > 255) {\n            fprintf(stderr, \"alir: teks_dari_arr bukan byte\\n\");\n            exit(1);\n        }\n        memory[i] = (char)value;\n    }\n    memory[length] = '\\0';\n    return memory;\n}\n\n");
     oadds("static inline int64_t alir_tulis_byte(int64_t value) {\n    if (value < 0 || value > 255) {\n        fprintf(stderr, \"alir: tulis_byte out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)fputc((int)value, stdout);\n}\n\nstatic inline int64_t alir_keluar(int64_t code) {\n    if (code < 0 || code > 255) {\n        fprintf(stderr, \"alir: keluar out of range\\n\");\n        exit(1);\n    }\n    exit((int)code);\n}\n\n");
     oadds("static inline int64_t alir_addsub(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_add_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (__builtin_sub_overflow(a, b, &result)) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    return result;\n}\n\n");
     oadds("static inline int64_t alir_muldivmod(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_mul_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (b == 0) {\n        if (op == 1) {\n            fprintf(stderr, \"alir: division by zero\\n\");\n        } else {\n            fprintf(stderr, \"alir: modulo by zero\\n\");\n        }\n        exit(1);\n    }\n    if (a == INT64_MIN && b == -1) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    if (op == 1) {\n        return a / b;\n    }\n    return a % b;\n}\n\n");
@@ -3712,6 +3811,343 @@ fungsi assemble() -> int {
     }
     copy_mb();
     oadds("    return 0;\n}\n");
+    kembali 0;
+}
+
+fungsi imp_fail(message: teks, ln: int) -> int {
+    tulis_galat("compiler: line ");
+    tulis_galat_int(ln);
+    tulis_galat(": ");
+    tulis_galat(message);
+    tulis_galat("\n");
+    keluar(1);
+    kembali 0;
+}
+
+fungsi imp_read(d: int, path: teks) -> int {
+    jika (d == 0) {
+        kembali baca_file(path, imp_s0, 1048576);
+    }
+    jika (d == 1) {
+        kembali baca_file(path, imp_s1, 1048576);
+    }
+    jika (d == 2) {
+        kembali baca_file(path, imp_s2, 1048576);
+    }
+    jika (d == 3) {
+        kembali baca_file(path, imp_s3, 1048576);
+    }
+    jika (d == 4) {
+        kembali baca_file(path, imp_s4, 1048576);
+    }
+    jika (d == 5) {
+        kembali baca_file(path, imp_s5, 1048576);
+    }
+    jika (d == 6) {
+        kembali baca_file(path, imp_s6, 1048576);
+    }
+    jika (d == 7) {
+        kembali baca_file(path, imp_s7, 1048576);
+    }
+    kembali -1;
+}
+
+fungsi imp_at(d: int, idx: int) -> int {
+    jika (d == 0) {
+        kembali imp_s0[idx];
+    }
+    jika (d == 1) {
+        kembali imp_s1[idx];
+    }
+    jika (d == 2) {
+        kembali imp_s2[idx];
+    }
+    jika (d == 3) {
+        kembali imp_s3[idx];
+    }
+    jika (d == 4) {
+        kembali imp_s4[idx];
+    }
+    jika (d == 5) {
+        kembali imp_s5[idx];
+    }
+    jika (d == 6) {
+        kembali imp_s6[idx];
+    }
+    kembali imp_s7[idx];
+}
+
+fungsi imp_remember(path: teks) -> int {
+    state off: int;
+    state n: int;
+    state i: int;
+    off = imp_pb_len;
+    n = panjang(path);
+    jika (imp_pb_len + n > 131072) {
+        imp_fail("impor: path terlalu panjang", 0);
+    }
+    i = 0;
+    selama (i < n) {
+        imp_pb[imp_pb_len] = byte_teks(path, i);
+        imp_pb_len = imp_pb_len + 1;
+        i = i + 1;
+    }
+    kembali off;
+}
+
+fungsi imp_same(off: int, len: int, path: teks) -> int {
+    state i: int;
+    state n: int;
+    n = panjang(path);
+    jika (n != len) {
+        kembali 0;
+    }
+    i = 0;
+    selama (i < n) {
+        jika (imp_pb[off + i] != byte_teks(path, i)) {
+            kembali 0;
+        }
+        i = i + 1;
+    }
+    kembali 1;
+}
+
+fungsi imp_expand(path: teks, depth: int, from_line: int) -> int {
+    state n: int;
+    state plen: int;
+    state i: int;
+    state k: int;
+    state c: int;
+    state rc: int;
+    state line: int;
+    state seen: int;
+    state start: int;
+    state wlen: int;
+    state slash: int;
+    state dlen: int;
+    state rlen: int;
+    state q: int;
+    state is_word: int;
+    state child: teks;
+    state dirteks: teks;
+    state relteks: teks;
+
+    i = 0;
+    selama (i < imp_depth) {
+        jika (imp_same(imp_st_off[i], imp_st_len[i], path) == 1) {
+            imp_fail("impor siklus", from_line);
+        }
+        i = i + 1;
+    }
+    i = 0;
+    selama (i < imp_hv_count) {
+        jika (imp_same(imp_hv_off[i], imp_hv_len[i], path) == 1) {
+            kembali 0;
+        }
+        i = i + 1;
+    }
+    jika (depth >= 8) {
+        imp_fail("impor terlalu dalam", from_line);
+    }
+    plen = panjang(path);
+    imp_st_off[depth] = imp_remember(path);
+    imp_st_len[depth] = plen;
+    imp_depth = imp_depth + 1;
+    n = imp_read(depth, path);
+    jika (n < 0) {
+        imp_fail("impor tidak bisa membaca file", from_line);
+    }
+
+    slash = -1;
+    i = 0;
+    selama (i < plen) {
+        jika (byte_teks(path, i) == 47) {
+            slash = i;
+        }
+        i = i + 1;
+    }
+    dlen = slash + 1;
+    jika (dlen > 4096) {
+        imp_fail("impor: path terlalu panjang", from_line);
+    }
+    i = 0;
+    selama (i < dlen) {
+        imp_tmp[i] = byte_teks(path, i);
+        i = i + 1;
+    }
+    dirteks = teks_dari_arr(imp_tmp, 0, dlen);
+
+    line = 1;
+    seen = 0;
+    i = 0;
+    selama (i < n) {
+        jika (ex_len >= 1048560) {
+            imp_fail("impor: hasil ekspansi terlalu besar", line);
+        }
+        c = imp_at(depth, i);
+        jika (c == 10) {
+            ex[ex_len] = 10;
+            ex_len = ex_len + 1;
+            i = i + 1;
+            line = line + 1;
+        } selain jika (c == 32 || c == 9 || c == 13) {
+            ex[ex_len] = c;
+            ex_len = ex_len + 1;
+            i = i + 1;
+        } selain jika (c == 35) {
+            selama (i < n && imp_at(depth, i) != 10) {
+                ex[ex_len] = imp_at(depth, i);
+                ex_len = ex_len + 1;
+                i = i + 1;
+            }
+        } selain jika (c == 34) {
+            seen = 1;
+            ex[ex_len] = c;
+            ex_len = ex_len + 1;
+            i = i + 1;
+            q = 0;
+            selama (i < n && q == 0) {
+                rc = imp_at(depth, i);
+                ex[ex_len] = rc;
+                ex_len = ex_len + 1;
+                i = i + 1;
+                jika (rc == 92 && i < n) {
+                    rc = imp_at(depth, i);
+                    jika (rc == 10) {
+                        line = line + 1;
+                    }
+                    ex[ex_len] = rc;
+                    ex_len = ex_len + 1;
+                    i = i + 1;
+                } selain jika (rc == 34) {
+                    q = 1;
+                } selain jika (rc == 10) {
+                    line = line + 1;
+                }
+            }
+        } selain jika (is_letter(c) || is_digit(c)) {
+            start = i;
+            selama (i < n && (is_letter(imp_at(depth, i)) || is_digit(imp_at(depth, i)))) {
+                i = i + 1;
+            }
+            wlen = i - start;
+            is_word = 0;
+            jika (wlen == 5 && imp_at(depth, start) == 105 && imp_at(depth, start + 1) == 109 && imp_at(depth, start + 2) == 112 && imp_at(depth, start + 3) == 111 && imp_at(depth, start + 4) == 114) {
+                is_word = 1;
+            }
+            jika (is_word == 1) {
+                jika (seen == 1) {
+                    imp_fail("impor harus sebelum deklarasi", line);
+                }
+                q = 0;
+                selama (q == 0) {
+                    jika (i < n && (imp_at(depth, i) == 32 || imp_at(depth, i) == 9 || imp_at(depth, i) == 13)) {
+                        i = i + 1;
+                    } selain jika (i < n && imp_at(depth, i) == 10) {
+                        i = i + 1;
+                        line = line + 1;
+                    } selain jika (i < n && imp_at(depth, i) == 35) {
+                        selama (i < n && imp_at(depth, i) != 10) {
+                            i = i + 1;
+                        }
+                    } selain {
+                        q = 1;
+                    }
+                }
+                jika (i >= n || imp_at(depth, i) != 34) {
+                    imp_fail("impor butuh path string", line);
+                }
+                i = i + 1;
+                rlen = 0;
+                selama (i < n && imp_at(depth, i) != 34) {
+                    rc = imp_at(depth, i);
+                    jika (rc == 10) {
+                        imp_fail("path impor tidak ditutup", line);
+                    }
+                    jika (rc == 92 && i + 1 < n) {
+                        i = i + 1;
+                        rc = imp_at(depth, i);
+                    }
+                    jika (rlen >= 4096) {
+                        imp_fail("path impor terlalu panjang", line);
+                    }
+                    imp_tmp[rlen] = rc;
+                    rlen = rlen + 1;
+                    i = i + 1;
+                }
+                jika (i >= n) {
+                    imp_fail("path impor tidak ditutup", line);
+                }
+                i = i + 1;
+                jika (rlen == 0) {
+                    imp_fail("path impor kosong", line);
+                }
+                q = 0;
+                selama (q == 0) {
+                    jika (i < n && (imp_at(depth, i) == 32 || imp_at(depth, i) == 9 || imp_at(depth, i) == 13)) {
+                        i = i + 1;
+                    } selain jika (i < n && imp_at(depth, i) == 10) {
+                        i = i + 1;
+                        line = line + 1;
+                    } selain jika (i < n && imp_at(depth, i) == 35) {
+                        selama (i < n && imp_at(depth, i) != 10) {
+                            i = i + 1;
+                        }
+                    } selain {
+                        q = 1;
+                    }
+                }
+                jika (i >= n || imp_at(depth, i) != 59) {
+                    imp_fail("impor butuh ';'", line);
+                }
+                i = i + 1;
+                relteks = teks_dari_arr(imp_tmp, 0, rlen);
+                jika (byte_teks(relteks, 0) == 47) {
+                    child = relteks;
+                } selain {
+                    child = teks_gabung(dirteks, relteks);
+                }
+                imp_expand(child, depth + 1, line);
+            } selain {
+                seen = 1;
+                k = start;
+                selama (k < i) {
+                    ex[ex_len] = imp_at(depth, k);
+                    ex_len = ex_len + 1;
+                    k = k + 1;
+                }
+            }
+        } selain {
+            seen = 1;
+            ex[ex_len] = c;
+            ex_len = ex_len + 1;
+            i = i + 1;
+        }
+    }
+    imp_depth = imp_depth - 1;
+    imp_hv_off[imp_hv_count] = imp_st_off[depth];
+    imp_hv_len[imp_hv_count] = imp_st_len[depth];
+    imp_hv_count = imp_hv_count + 1;
+    kembali 0;
+}
+
+fungsi imp_run() -> int {
+    state i: int;
+    imp_depth = 0;
+    imp_pb_len = 0;
+    imp_hv_count = 0;
+    ex_len = 0;
+    jika (fast_mode == 1) {
+        imp_expand(arg(2), 0, 0);
+    } selain {
+        imp_expand(arg(1), 0, 0);
+    }
+    i = 0;
+    selama (i < ex_len) {
+        src[i] = ex[i];
+        i = i + 1;
+    }
+    src_len = ex_len;
     kembali 0;
 }
 
@@ -3739,6 +4175,7 @@ jika (is_pipeline() == 1) {
     tulis_arr(out, 0, out_len);
     keluar(0);
 }
+imp_run();
 uses_arg = 0;
 uses_baca = 0;
 uses_tulis = 0;

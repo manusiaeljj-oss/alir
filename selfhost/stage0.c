@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1108,7 +1109,8 @@ static int is_reserved(const char *name) {
         "cetak", "cetak_teks", "tulis_teks", "tulis_galat", "tulis_galat_int",
         "tulis_byte",
         "tulis_arr", "panjang", "byte_teks", "teks_eq", "baca_file", "arg",
-        "argc", "keluar"
+        "argc", "keluar", "alokasi_teks", "teks_salin", "teks_gabung",
+        "bebas_teks", "teks_dari_arr"
     };
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         if (strcmp(name, names[i]) == 0) {
@@ -1147,7 +1149,7 @@ static void parse_function(Parser *parser) {
     }
     for (int i = 0; i < parser->funcs.count; i++) {
         if (strcmp(parser->funcs.items[i].name, name->text) == 0) {
-            die("line %d: function '%s' already declared", name->line, name->text);
+            die("line %d: nama ganda: function '%s' already declared", name->line, name->text);
         }
     }
     expect(parser, T_LPAREN, "(");
@@ -1390,6 +1392,39 @@ static int check_builtin(Checker *checker, Expr *call, Type *result) {
         checker_array_arg(checker, call->args[1], name);
         checker_expect(check_expr(checker, call->args[2]), TY_INT, name);
         *result = TY_INT;
+        return 1;
+    }
+    if (strcmp(name, "alokasi_teks") == 0) {
+        checker_arity(call, 1, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_INT, name);
+        *result = TY_TEKS;
+        return 1;
+    }
+    if (strcmp(name, "teks_salin") == 0) {
+        checker_arity(call, 1, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_TEKS, name);
+        *result = TY_TEKS;
+        return 1;
+    }
+    if (strcmp(name, "teks_gabung") == 0) {
+        checker_arity(call, 2, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_TEKS, name);
+        checker_expect(check_expr(checker, call->args[1]), TY_TEKS, name);
+        *result = TY_TEKS;
+        return 1;
+    }
+    if (strcmp(name, "bebas_teks") == 0) {
+        checker_arity(call, 1, name);
+        checker_expect(check_expr(checker, call->args[0]), TY_TEKS, name);
+        *result = TY_INT;
+        return 1;
+    }
+    if (strcmp(name, "teks_dari_arr") == 0) {
+        checker_arity(call, 3, name);
+        checker_array_arg(checker, call->args[0], name);
+        checker_expect(check_expr(checker, call->args[1]), TY_INT, name);
+        checker_expect(check_expr(checker, call->args[2]), TY_INT, name);
+        *result = TY_TEKS;
         return 1;
     }
     return 0;
@@ -2331,6 +2366,7 @@ static int is_builtin_call(const char *name) {
         "cetak", "cetak_teks", "tulis_teks", "tulis_galat",
         "tulis_galat_int", "tulis_byte", "panjang", "byte_teks",
         "teks_eq", "keluar", "argc", "arg", "baca_file", "tulis_arr",
+        "alokasi_teks", "teks_salin", "teks_gabung", "bebas_teks",
         NULL
     };
     for (int i = 0; builtins[i] != NULL; i++) {
@@ -2498,6 +2534,54 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
         buf_append(buffer, "alir_arg((int64_t)(");
         emit_expr(buffer, call->args[0], codegen);
         buf_append(buffer, "))");
+        return;
+    }
+    if (strcmp(name, "alokasi_teks") == 0) {
+        need_args(call, 1, name);
+        buf_append(buffer, "alir_alokasi_teks((int64_t)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
+    if (strcmp(name, "teks_salin") == 0) {
+        need_args(call, 1, name);
+        buf_append(buffer, "(int64_t)(intptr_t)alir_teks_salin((const char *)(intptr_t)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
+    if (strcmp(name, "teks_gabung") == 0) {
+        need_args(call, 2, name);
+        buf_append(buffer, "(int64_t)(intptr_t)alir_teks_gabung((const char *)(intptr_t)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "), (const char *)(intptr_t)(");
+        emit_expr(buffer, call->args[1], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
+    if (strcmp(name, "bebas_teks") == 0) {
+        need_args(call, 1, name);
+        buf_append(buffer, "alir_bebas_teks((const char *)(intptr_t)(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, "))");
+        return;
+    }
+    if (strcmp(name, "teks_dari_arr") == 0) {
+        need_args(call, 3, name);
+        if (call->args[0]->kind != E_VAR) {
+            die("teks_dari_arr: first argument must be an array name");
+        }
+        buf_append(buffer, "(int64_t)(intptr_t)alir_teks_dari_arr(");
+        emit_expr(buffer, call->args[0], codegen);
+        buf_append(buffer, ", ");
+        emit_expr(buffer, call->args[1], codegen);
+        buf_append(buffer, ", ");
+        emit_expr(buffer, call->args[2], codegen);
+        buf_append(buffer, ", (int64_t)(sizeof(");
+        buf_append(buffer, call->args[0]->text);
+        buf_append(buffer, ")/sizeof(");
+        buf_append(buffer, call->args[0]->text);
+        buf_append(buffer, "[0])))");
         return;
     }
     if (strcmp(name, "baca_file") == 0) {
@@ -3082,6 +3166,102 @@ static const char *TEKS_EQ_HELPER =
     "    return strcmp(a, b) == 0 ? 1 : 0;\n"
     "}\n\n";
 
+static const char *ARR_TEKS_HELPER =
+    "static inline const char *alir_teks_dari_arr(const int64_t *buffer, int64_t start, int64_t length, int64_t array_size) {\n"
+    "    char *memory;\n"
+    "    int64_t i;\n"
+    "    if (buffer == NULL || start < 0 || length < 0 || start > array_size || length > array_size - start) {\n"
+    "        fprintf(stderr, \"alir: teks_dari_arr di luar batas\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    if ((uint64_t)length > (uint64_t)SIZE_MAX - 1u) {\n"
+    "        fprintf(stderr, \"alir: teks_dari_arr gagal\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    memory = (char *)malloc((size_t)length + 1u);\n"
+    "    if (memory == NULL) {\n"
+    "        fprintf(stderr, \"alir: teks_dari_arr gagal\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    for (i = 0; i < length; i++) {\n"
+    "        int64_t value = buffer[start + i];\n"
+    "        if (value < 0 || value > 255) {\n"
+    "            fprintf(stderr, \"alir: teks_dari_arr bukan byte\\n\");\n"
+    "            exit(1);\n"
+    "        }\n"
+    "        memory[i] = (char)value;\n"
+    "    }\n"
+    "    memory[length] = '\\0';\n"
+    "    return memory;\n"
+    "}\n"
+    "\n";
+
+static const char *HEAP_HELPER =
+    "static inline int64_t alir_alokasi_teks(int64_t n) {\n"
+    "    char *memory;\n"
+    "    if (n < 0) {\n"
+    "        fprintf(stderr, \"alir: alokasi_teks ukuran negatif\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    if ((uint64_t)n > (uint64_t)SIZE_MAX - 1u) {\n"
+    "        fprintf(stderr, \"alir: alokasi_teks gagal\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    memory = (char *)malloc((size_t)n + 1u);\n"
+    "    if (memory == NULL) {\n"
+    "        fprintf(stderr, \"alir: alokasi_teks gagal\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    memset(memory, 0, (size_t)n + 1u);\n"
+    "    return (int64_t)(intptr_t)memory;\n"
+    "}\n"
+    "\n"
+    "static inline const char *alir_teks_salin(const char *text) {\n"
+    "    size_t length;\n"
+    "    char *copy;\n"
+    "    if (text == NULL) {\n"
+    "        fprintf(stderr, \"alir: teks_salin null\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    length = strlen(text);\n"
+    "    copy = (char *)malloc(length + 1u);\n"
+    "    if (copy == NULL) {\n"
+    "        fprintf(stderr, \"alir: teks_salin gagal\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    memcpy(copy, text, length + 1u);\n"
+    "    return copy;\n"
+    "}\n"
+    "\n"
+    "static inline const char *alir_teks_gabung(const char *a, const char *b) {\n"
+    "    size_t la;\n"
+    "    size_t lb;\n"
+    "    char *joined;\n"
+    "    if (a == NULL || b == NULL) {\n"
+    "        fprintf(stderr, \"alir: teks_gabung null\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    la = strlen(a);\n"
+    "    lb = strlen(b);\n"
+    "    if (la > SIZE_MAX - lb - 1u) {\n"
+    "        fprintf(stderr, \"alir: teks_gabung gagal\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    joined = (char *)malloc(la + lb + 1u);\n"
+    "    if (joined == NULL) {\n"
+    "        fprintf(stderr, \"alir: teks_gabung gagal\\n\");\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    memcpy(joined, a, la);\n"
+    "    memcpy(joined + la, b, lb + 1u);\n"
+    "    return joined;\n"
+    "}\n"
+    "\n"
+    "static inline int64_t alir_bebas_teks(const char *text) {\n"
+    "    free((void *)(intptr_t)text);\n"
+    "    return 0;\n"
+    "}\n\n";
+
 static const char *ARITH_HELPER =
     "static inline int64_t alir_addsub(int64_t a, int64_t op, int64_t b) {\n"
     "    int64_t result;\n"
@@ -3132,36 +3312,346 @@ static const char *ARITH_HELPER =
     "    return -value;\n"
     "}\n\n";
 
-static char *read_file(const char *path) {
+/* ---- modul: ekspansi impor tingkat sumber ---- */
+
+typedef struct {
+    char **items;
+    int count;
+    int cap;
+} PathList;
+
+static char *dup_text(const char *text) {
+    size_t length = strlen(text) + 1;
+    char *copy = malloc(length);
+    if (copy != NULL) {
+        memcpy(copy, text, length);
+    }
+    return copy;
+}
+
+static void path_list_push(PathList *list, const char *path) {
+    if (list->count == list->cap) {
+        list->cap = list->cap == 0 ? 8 : list->cap * 2;
+        list->items = realloc(list->items, sizeof(char *) * (size_t)list->cap);
+        if (list->items == NULL) {
+            die("out of memory");
+        }
+    }
+    list->items[list->count] = dup_text(path);
+    if (list->items[list->count] == NULL) {
+        die("out of memory");
+    }
+    list->count++;
+}
+
+static int path_list_contains(const PathList *list, const char *path) {
+    for (int i = 0; i < list->count; i++) {
+        if (strcmp(list->items[i], path) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void path_list_pop(PathList *list) {
+    if (list->count > 0) {
+        list->count--;
+        free(list->items[list->count]);
+    }
+}
+
+static char *normalize_path(const char *path) {
+    size_t n = strlen(path);
+    char *out = malloc(n + 2);
+    size_t olen = 0;
+    size_t i = 0;
+    size_t rootlen;
+    if (out == NULL) {
+        die("out of memory");
+    }
+    if (n > 0 && path[0] == '/') {
+        out[olen++] = '/';
+        i = 1;
+    }
+    rootlen = olen;
+    while (i < n) {
+        size_t start;
+        size_t slen;
+        while (i < n && path[i] == '/') {
+            i++;
+        }
+        start = i;
+        while (i < n && path[i] != '/') {
+            i++;
+        }
+        slen = i - start;
+        if (slen == 0) {
+            break;
+        }
+        if (slen == 1 && path[start] == '.') {
+            continue;
+        }
+        if (slen == 2 && path[start] == '.' && path[start + 1] == '.') {
+            if (olen > rootlen) {
+                while (olen > rootlen && out[olen - 1] != '/') {
+                    olen--;
+                }
+                if (olen > rootlen && out[olen - 1] == '/') {
+                    olen--;
+                }
+            }
+            continue;
+        }
+        if (olen > 0 && out[olen - 1] != '/') {
+            out[olen++] = '/';
+        }
+        memcpy(out + olen, path + start, slen);
+        olen += slen;
+    }
+    out[olen] = '\0';
+    if (olen == 0) {
+        out[0] = '.';
+        out[1] = '\0';
+    }
+    return out;
+}
+
+static char *read_import_file(const char *path, int from_line) {
     FILE *file = fopen(path, "rb");
+    long size;
+    char *data;
+    size_t got;
     if (file == NULL) {
-        perror(path);
-        exit(1);
+        die("line %d: impor tidak bisa membaca '%s'", from_line, path);
     }
-    if (fseek(file, 0, SEEK_END) != 0) {
-        die("cannot seek %s", path);
+    if (fseek(file, 0, SEEK_END) != 0 || (size = ftell(file)) < 0 ||
+        fseek(file, 0, SEEK_SET) != 0) {
+        fclose(file);
+        die("line %d: impor tidak bisa membaca '%s'", from_line, path);
     }
-    long size = ftell(file);
-    if (size < 0) {
-        die("cannot size %s", path);
-    }
-    if (fseek(file, 0, SEEK_SET) != 0) {
-        die("cannot rewind %s", path);
-    }
-    char *data = malloc((size_t)size + 1);
+    data = malloc((size_t)size + 1);
     if (data == NULL) {
         die("out of memory");
     }
-    size_t read = fread(data, 1, (size_t)size, file);
-    if (read != (size_t)size) {
-        die("short read on %s", path);
+    got = fread(data, 1, (size_t)size, file);
+    fclose(file);
+    if (got != (size_t)size) {
+        die("line %d: impor gagal membaca '%s'", from_line, path);
     }
     if (memchr(data, '\0', (size_t)size) != NULL) {
-        die("NUL byte in input %s", path);
+        die("line %d: NUL byte di '%s'", from_line, path);
     }
     data[size] = '\0';
-    fclose(file);
     return data;
+}
+
+static void skip_space_comments(const char *source, size_t n, size_t *pos,
+                                int *line) {
+    for (;;) {
+        while (*pos < n && (source[*pos] == ' ' || source[*pos] == '\t' ||
+                            source[*pos] == '\r' || source[*pos] == '\n')) {
+            if (source[*pos] == '\n') {
+                (*line)++;
+            }
+            (*pos)++;
+        }
+        if (*pos < n && source[*pos] == '#') {
+            while (*pos < n && source[*pos] != '\n') {
+                (*pos)++;
+            }
+            continue;
+        }
+        break;
+    }
+}
+
+static void expand_file(const char *path, Buf *out, PathList *active,
+                        PathList *done, int from_line) {
+    char *canonical = normalize_path(path);
+    char *source;
+    char *dir;
+    const char *slash;
+    size_t n;
+    size_t i = 0;
+    int line = 1;
+    int seen_decl = 0;
+    if (path_list_contains(active, canonical)) {
+        die("line %d: impor siklus: %s", from_line, path);
+    }
+    if (path_list_contains(done, canonical)) {
+        free(canonical);
+        return;
+    }
+    source = read_import_file(path, from_line);
+    path_list_push(active, canonical);
+    dir = malloc(strlen(path) + 1);
+    if (dir == NULL) {
+        die("out of memory");
+    }
+    slash = strrchr(path, '/');
+    if (slash == NULL) {
+        dir[0] = '\0';
+    } else {
+        size_t dl = (size_t)(slash - path) + 1;
+        memcpy(dir, path, dl);
+        dir[dl] = '\0';
+    }
+    n = strlen(source);
+    while (i < n) {
+        unsigned char c = (unsigned char)source[i];
+        if (c == '\n') {
+            buf_char(out, (char)c);
+            line++;
+            i++;
+            continue;
+        }
+        if (c == ' ' || c == '\t' || c == '\r') {
+            buf_char(out, (char)c);
+            i++;
+            continue;
+        }
+        if (c == '#') {
+            while (i < n && source[i] != '\n') {
+                buf_char(out, source[i]);
+                i++;
+            }
+            continue;
+        }
+        if (c == '"') {
+            seen_decl = 1;
+            buf_char(out, source[i]);
+            i++;
+            while (i < n) {
+                char sc = source[i];
+                buf_char(out, sc);
+                i++;
+                if (sc == '\\' && i < n) {
+                    if (source[i] == '\n') {
+                        line++;
+                    }
+                    buf_char(out, source[i]);
+                    i++;
+                    continue;
+                }
+                if (sc == '"') {
+                    break;
+                }
+                if (sc == '\n') {
+                    line++;
+                }
+            }
+            continue;
+        }
+        if (c == '_' || isalpha(c)) {
+            size_t start = i;
+            size_t len;
+            while (i < n && (isalnum((unsigned char)source[i]) || source[i] == '_')) {
+                i++;
+            }
+            len = i - start;
+            if (len == 5 && memcmp(source + start, "impor", 5) == 0) {
+                size_t cap = 64;
+                size_t rlen = 0;
+                char *rel;
+                char *child;
+                if (seen_decl) {
+                    die("line %d: impor harus sebelum deklarasi", line);
+                }
+                skip_space_comments(source, n, &i, &line);
+                if (i >= n || source[i] != '"') {
+                    die("line %d: impor butuh path string", line);
+                }
+                i++;
+                rel = malloc(cap);
+                if (rel == NULL) {
+                    die("out of memory");
+                }
+                while (i < n && source[i] != '"') {
+                    char rc = source[i];
+                    if (rc == '\n') {
+                        die("line %d: path impor tidak ditutup", line);
+                    }
+                    if (rc == '\\' && i + 1 < n) {
+                        i++;
+                        rc = source[i];
+                    }
+                    if (rlen + 1 >= cap) {
+                        char *grown;
+                        cap *= 2;
+                        grown = realloc(rel, cap);
+                        if (grown == NULL) {
+                            die("out of memory");
+                        }
+                        rel = grown;
+                    }
+                    rel[rlen++] = rc;
+                    i++;
+                }
+                if (i >= n) {
+                    die("line %d: path impor tidak ditutup", line);
+                }
+                i++;
+                rel[rlen] = '\0';
+                if (rlen == 0) {
+                    die("line %d: path impor kosong", line);
+                }
+                skip_space_comments(source, n, &i, &line);
+                if (i >= n || source[i] != ';') {
+                    die("line %d: impor butuh ';'", line);
+                }
+                i++;
+                if (rel[0] == '/') {
+                    child = dup_text(rel);
+                    if (child == NULL) {
+                        die("out of memory");
+                    }
+                } else {
+                    size_t dl = strlen(dir);
+                    child = malloc(dl + rlen + 1);
+                    if (child == NULL) {
+                        die("out of memory");
+                    }
+                    memcpy(child, dir, dl);
+                    memcpy(child + dl, rel, rlen + 1);
+                }
+                expand_file(child, out, active, done, line);
+                free(child);
+                free(rel);
+                continue;
+            }
+            seen_decl = 1;
+            for (size_t k = start; k < i; k++) {
+                buf_char(out, source[k]);
+            }
+            continue;
+        }
+        seen_decl = 1;
+        buf_char(out, (char)c);
+        i++;
+    }
+    free(dir);
+    free(source);
+    path_list_pop(active);
+    path_list_push(done, canonical);
+    free(canonical);
+}
+
+static char *expand_imports(const char *path) {
+    Buf out;
+    PathList active;
+    PathList done;
+    buf_init(&out);
+    active.items = NULL;
+    active.count = 0;
+    active.cap = 0;
+    done.items = NULL;
+    done.count = 0;
+    done.cap = 0;
+    expand_file(path, &out, &active, &done, 0);
+    if (out.data == NULL) {
+        return dup_text("");
+    }
+    return out.data;
 }
 
 int main(int argc, char **argv) {
@@ -3180,7 +3670,7 @@ int main(int argc, char **argv) {
                 argv[0]);
         return 2;
     }
-    char *source = read_file(input_path);
+    char *source = expand_imports(input_path);
     int token_count = 0;
     Token *tokens = lex_all(source, &token_count);
 
@@ -3335,6 +3825,8 @@ int main(int argc, char **argv) {
     buf_append(&output, TEKS_CHECK_HELPER);
     buf_append(&output, BYTE_TEKS_HELPER);
     buf_append(&output, TEKS_EQ_HELPER);
+    buf_append(&output, HEAP_HELPER);
+    buf_append(&output, ARR_TEKS_HELPER);
     buf_append(&output, BYTE_EXIT_HELPER);
     buf_append(&output, ARITH_HELPER);
     if (codegen.uses_arg) {

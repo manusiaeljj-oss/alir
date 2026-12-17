@@ -34,6 +34,7 @@ selfhost-test:
 test-all:
 	./selfhost/test.sh
 	./selfhost/test-v02.sh
+	./selfhost/test-modules.sh
 	./selfhost/test-arith.sh
 	./selfhost/test-m4.sh
 	./selfhost/test-builtins.sh

@@ -1,0 +1,12 @@
+state a: teks = teks_salin("halo");
+cetak_teks(a);
+state b: teks = teks_gabung(a, " dunia");
+cetak_teks(b);
+state c: teks = alokasi_teks(3);
+state d: teks = teks_gabung(c, "ok");
+cetak_teks(d);
+bebas_teks(a);
+bebas_teks(b);
+bebas_teks(c);
+bebas_teks(d);
+cetak(0);

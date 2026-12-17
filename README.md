@@ -27,9 +27,17 @@ sendiri. Build standalone hanya membutuhkan GCC.
 - Parameter dan nilai balik `struktur` didukung dan disalin by value.
 - `enum` C-style dengan varian bernomor nol, parameter/return enum, dan
   equality enum sejenis.
-- Korpus v0.2 saat ini 17 program; suite tipe 298 cek; self-host fixpoint
-  byte-identik.
-- Target masih C/GCC. Belum ada backend native, modules, generics, atau heap.
+- Korpus v0.2 saat ini 18 program (termasuk `18-heap.flow`); suite tipe 298
+  cek; self-host fixpoint byte-identik.
+- Target masih C/GCC. Belum ada backend native atau generics. Heap string
+  tersedia lewat builtin `alokasi_teks`, `teks_salin`, `teks_gabung`, dan
+  `bebas_teks`; `teks_dari_arr(arr, mulai, panjang)` membangun `teks` dari
+  potongan array `int`.
+- Modul: `impor "lib.flow";` di tingkat atas, sebelum deklarasi apa pun.
+  Path relatif terhadap file pengimpor, impor bersifat transitif dan hanya
+  diterapkan sekali per path; siklus (`impor siklus`) dan nama fungsi ganda
+  (`nama ganda`) ditolak saat compile. Tidak ada namespace: isi file yang
+  diimpor menyatu ke ruang nama yang sama.
 
 ## Coba cepat
 
@@ -202,7 +210,8 @@ Suite lengkap dijalankan dari `selfhost/`:
 
 ```bash
 ./test.sh            # v0.1 + fixpoint compiler.c byte-identik
-./test-v02.sh        # 17 program v0.2, stage0 vs alir-compiler vs expected
+./test-v02.sh        # 18 program v0.2, stage0 vs alir-compiler vs expected
+./test-modules.sh    # impor: basic, nested, siklus, nama ganda
 ./test-arith.sh      # overflow, bagi/modulo nol, INT64_MIN
 ./test-m4.sh         # batas array, byte_teks, tulis_arr, baca_file
 ./test-builtins.sh   # rentang tulis_byte/keluar (0..255), nama reserved
@@ -240,7 +249,7 @@ dibuat dengan:
 | `selfhost/stage0.c` | bootstrap C untuk membangun compiler v0.2 |
 | `selfhost/compiler.alir` | compiler v0.2 yang ditulis dalam Alir |
 | `selfhost/compiler.c` | artefak bootstrap mandiri, dihasilkan compiler sendiri |
-| `selfhost/examples/v02/` | 17 program uji v0.2 + expected |
+| `selfhost/examples/v02/` | 18 program uji v0.2 + expected |
 | `selfhost/DESIGN.md` | desain tipe, codegen, dan milestone |
 | `selfhost/README.md` | detail compiler, tes, dan batasan |
 
@@ -251,8 +260,9 @@ dibuat dengan:
 - Array hanya `int[N]` dan `Struct[N]`; belum ada slice atau array
   multidimensi.
 - Belum ada pattern matching atau payload enum.
-- Belum ada modules/imports, generics, trait, closure, heap string, atau
-  standard library.
+- Modul hanya berupa `impor` tingkat atas (tanpa namespace, alias, atau
+  impor bersyarat); belum ada generics, trait, closure, atau standard library
+  di atas heap string.
 - Pemeriksaan indeks array dan overflow aritmetika dilakukan saat runtime;
   indeks konstan di luar batas ditolak saat compile. Rekursi tetap dibatasi
   stack proses, bukan sandbox. Mode `--fast` mematikan pemeriksaan runtime

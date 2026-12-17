@@ -1,0 +1,3 @@
+impor "lib.flow";
+
+cetak(tambah(base, 2));

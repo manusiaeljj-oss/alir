@@ -31,6 +31,14 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
   `cetak_teks`/`tulis_teks`/`tulis_galat`/`panjang`/`baca_file`, penolakan
   NUL byte dan karakter non-printable di literal string, guard `INT64_MIN`
   di `outn`, serta batas kedalaman nesting blok (`128`) dan ekspresi (`256`).
+- Heap string: builtin `alokasi_teks`, `teks_salin`, `teks_gabung`, dan
+  `bebas_teks` (malloc/free dengan cek null, ukuran negatif, dan OOM) di
+  kedua compiler, plus `teks_dari_arr` untuk membangun `teks` dari potongan
+  array `int`.
+- Modules/imports: `impor "lib.flow";` tingkat atas sebelum deklarasi, path
+  relatif terhadap file pengimpor, transitif, sekali per path, dengan galat
+  `impor siklus` dan `nama ganda`; diuji `selfhost/test-modules.sh` (4 kasus)
+  dan masuk `make test-all`.
 
 ## Berikutnya
 
@@ -43,9 +51,8 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 
 ## Nanti
 
-- Modules/imports.
 - Generics, trait, closure.
-- Heap string dan standard library.
+- Standard library di atas heap string.
 - Slice dan array multidimensi.
 - Pattern matching dan enum ber-payload.
 - Backend native (bukan hanya C).

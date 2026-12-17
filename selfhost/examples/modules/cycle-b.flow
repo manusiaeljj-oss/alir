@@ -1,0 +1,5 @@
+impor "cycle-a.flow";
+
+fungsi b() -> int {
+    kembali 2;
+}

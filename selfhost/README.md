@@ -12,7 +12,7 @@ self-hosting Alir compiler.
 - `compiler.c` — the checked-in bootstrap C produced by `compiler.alir` itself.
   A standalone build needs only this file plus GCC: no `stage0.c`, no Node.js.
 - `examples/` — v0.1 pipeline examples (valid + invalid).
-- `examples/v02/` — the v0.2 test corpus (17 programs with expected output).
+- `examples/v02/` — the v0.2 test corpus (18 programs with expected output).
 
 ## Alir v0.2 (native input)
 
@@ -244,8 +244,12 @@ checks with no `stage0.c` or JavaScript present.
   `teks` pointer, not the string contents.
 - Enums are flat C-style variants: no explicit discriminant values, pattern
   matching, or payloads yet; enum fields in structs are supported.
-- No generics, modules, or heap strings yet; arrays hold `int` or struct values
-  and are not first-class values.
+- Heap strings (`alokasi_teks`, `teks_salin`, `teks_gabung`, `bebas_teks`,
+  `teks_dari_arr`) and top-level modules (`impor "lib.flow";`, relative to the
+  importing file, transitive, once per path, cycle and duplicate-name errors)
+  are supported; `test-modules.sh` covers them.
+- No generics yet; arrays hold `int` or struct values and are not first-class
+  values.
 
 ## Rust oracle (optional)
 

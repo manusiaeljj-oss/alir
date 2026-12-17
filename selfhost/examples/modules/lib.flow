@@ -1,0 +1,5 @@
+state base: int = 40;
+
+fungsi tambah(a: int, b: int) -> int {
+    kembali a + b;
+}
