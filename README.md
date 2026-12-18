@@ -209,7 +209,11 @@ Heap string tersedia lewat `alokasi_teks(n)`, `teks_salin(t)`,
 `teks_gabung(a, b)`, `teks_dari_arr(arr, mulai, panjang)`, dan `bebas_teks(v)`.
 `bebas_teks` hanya menerima variabel `teks`; runtime melacak alokasi sehingga
 double-free, use-after-free lewat alias, dan pembebasan teks non-heap menjadi
-galat runtime yang jelas.
+galat runtime yang jelas. Metadata runtime dikunci oleh alamat mentah: jika
+alamat yang sudah dibebaskan dipakai ulang oleh alokator untuk objek baru,
+alias dangling tidak dapat dibedakan dari referensi sah ke objek baru itu.
+Pencegahan penuh memerlukan alamat yang tidak pernah dipakai ulang (karantina),
+dengan biaya memori dan performa.
 
 Pointer mentah dan daftar integer tersedia lewat `alok(n)`, `bebas(p)`,
 `ptr_set(p, offset, nilai)`, `ptr_byte(p, offset)`, `daftar_baru()`,

@@ -274,6 +274,41 @@ bebas_teks(a);
 cetak(baca_file(b, buf, 8));
 EOF
 
+check_case heap-teks-panjang-byte 0 $'4\n10\n0\n104\n3\n67' "" <<'EOF'
+state a: teks = teks_salin("halo");
+state b: teks = teks_gabung(a, " dunia");
+state c: teks = alokasi_teks(4);
+state arr: int[3];
+state d: teks;
+arr[0] = 65;
+arr[1] = 66;
+arr[2] = 67;
+d = teks_dari_arr(arr, 0, 3);
+cetak(panjang(a));
+cetak(panjang(b));
+cetak(panjang(c));
+cetak(byte_teks(b, 0));
+cetak(panjang(d));
+cetak(byte_teks(d, 2));
+bebas_teks(a);
+bebas_teks(b);
+bebas_teks(c);
+bebas_teks(d);
+EOF
+
+check_case heap-byte-teks-oob 1 "" "alir: byte_teks out of range" <<'EOF'
+state a: teks = teks_salin("A");
+cetak(byte_teks(a, 1));
+EOF
+
+check_case heap-panjang-freed 1 "" "alir: panjang on freed text" <<'EOF'
+state a: teks = teks_salin("halo");
+state b: teks;
+b = a;
+bebas_teks(a);
+cetak(panjang(b));
+EOF
+
 check_case bebas-teks-reassign 0 "halo lagi" "" <<'EOF'
 state a: teks = teks_salin("halo");
 bebas_teks(a);

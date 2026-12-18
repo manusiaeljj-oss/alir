@@ -253,6 +253,11 @@ checks with no `stage0.c` or JavaScript present.
   freed-text aliases and non-heap frees. `alok` records the allocation size so
   `ptr_set`/`ptr_byte` reject out-of-bounds offsets and stale pointers;
   `test-builtins.sh` and `test-ffi.sh` cover them.
+  Runtime metadata is keyed by raw addresses: if the allocator reuses a freed
+  address for a new object, a dangling alias cannot be distinguished from a
+  valid reference to that new object. Preventing that window entirely requires
+  never reusing freed addresses (quarantine), which has a memory/performance
+  cost.
   `test-soundness.sh` covers interval-analysis soundness and guarded
   bounds-check elision for both compilers.
 - No generics yet; arrays hold `int` or struct values and are not first-class
