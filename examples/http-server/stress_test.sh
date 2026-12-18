@@ -34,7 +34,14 @@ echo "=== Build Tahap 1 (Echo) & Tahap 2-4 (HTTP Server) ==="
 "$compiler" "$here/tahap1_echo.alir" > "$tmp/echo.c"
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror $san -I"$here" "$tmp/echo.c" -o "$tmp/echo_san"
 
-"$compiler" "$here/http_server.alir" > "$tmp/http_default.c"
+# Pastikan impor relatif "../../stdlib/teks.alir" konsisten dari root repo maupun dari folder examples/http-server/.
+(cd "$root" && "$compiler" "examples/http-server/http_server.alir" > "$tmp/http_from_root.c")
+(cd "$here" && "$compiler" "http_server.alir" > "$tmp/http_from_sub.c")
+if ! cmp -s "$tmp/http_from_root.c" "$tmp/http_from_sub.c"; then
+    echo "FAIL: relative import output differs between root and examples/http-server"
+    exit 1
+fi
+cp "$tmp/http_from_root.c" "$tmp/http_default.c"
 "$compiler" --fast "$here/http_server.alir" > "$tmp/http_fast.c"
 
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -I"$here" "$tmp/http_default.c" -o "$tmp/http_default"
@@ -93,7 +100,7 @@ fi
 echo "PASS Tahap 1 TCP Echo (port=$echo_port)"
 
 echo "=== Test Tahap 2-4: Parser, Static File, Traversal Guard, REST API ==="
-"$tmp/http_san" 0 13 "$here/public" >"$tmp/http_func.out" 2>"$tmp/http_func.err" &
+"$tmp/http_san" 0 15 "$here/public" >"$tmp/http_func.out" 2>"$tmp/http_func.err" &
 func_pid=$!
 func_port="$(wait_ready "$tmp/http_func.err" "HTTP_READY" "$func_pid")"
 
@@ -158,7 +165,15 @@ assert "HTTP/1.1 200 OK" in r8 and '"jumlah_item":3' in r8 and '"nilai_terakhir"
 r9 = raw_req(b"GET /api/stats HTTP/1.1\r\nHost: localhost\r\n\r\n")
 assert "HTTP/1.1 200 OK" in r9 and '"total_request":12' in r9 and '"jumlah_item":3' in r9 and '"total_nilai":47' in r9, r9
 
-print("PASS functional assertions (9/9 HTTP cases)")
+# 8. Negative Content-Length -> 400 Bad Request
+r10 = raw_req(b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Length: -5\r\n\r\n")
+assert "HTTP/1.1 400 Bad Request" in r10, r10
+
+# 9. Oversized Content-Length -> 413 Payload Too Large
+r11 = raw_req(b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Length: 99999\r\n\r\n")
+assert "HTTP/1.1 413 Payload Too Large" in r11, r11
+
+print("PASS functional assertions (11/11 HTTP cases)")
 PY
 
 wait "$func_pid"

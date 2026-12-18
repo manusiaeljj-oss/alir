@@ -89,6 +89,11 @@ fungsi huruf_kecil_ascii(c: int) -> int {
     kembali c;
 }
 
+# Kembalikan:
+#   >= 0 : panjang Content-Length valid
+#   -1   : header Content-Length tidak ada
+#   -2   : nilai Content-Length tidak valid / negatif (400 Bad Request)
+#   -3   : nilai Content-Length melebihi batas maksimal (413 Payload Too Large)
 fungsi cek_content_length_hdr(hdr_end: int) -> int {
     state kunci: teks = "content-length:";
     state klen: int = panjang(kunci);
@@ -97,7 +102,12 @@ fungsi cek_content_length_hdr(hdr_end: int) -> int {
     state cocok: bool;
     state val: int = 0;
     state ada_digit: bool = salah;
+    state terlalu_besar: bool = salah;
     state d: int;
+    state max_body: int = 4096;
+    jika (8192 - hdr_end < max_body) {
+        max_body = 8192 - hdr_end;
+    }
     selama (i + klen < hdr_end) {
         jika (i == 0 || req_arr[i - 1] == 10) {
             cocok = benar;
@@ -113,31 +123,48 @@ fungsi cek_content_length_hdr(hdr_end: int) -> int {
                 selama (j < hdr_end && (req_arr[j] == 32 || req_arr[j] == 9)) {
                     j = j + 1;
                 }
-                selama (j < hdr_end && req_arr[j] >= 48 && req_arr[j] <= 57) {
-                    d = req_arr[j] - 48;
-                    ada_digit = benar;
-                    jika (val < 1000000) {
-                        val = val * 10 + d;
+                selama (j < hdr_end && req_arr[j] != 13 && req_arr[j] != 10) {
+                    jika (req_arr[j] == 32 || req_arr[j] == 9) {
+                        selama (j < hdr_end && (req_arr[j] == 32 || req_arr[j] == 9)) {
+                            j = j + 1;
+                        }
+                        jika (j < hdr_end && req_arr[j] != 13 && req_arr[j] != 10) {
+                            kembali 0 - 2;
+                        }
+                    } selain jika (req_arr[j] >= 48 && req_arr[j] <= 57) {
+                        d = req_arr[j] - 48;
+                        ada_digit = benar;
+                        jika (val > (max_body - d) / 10) {
+                            terlalu_besar = benar;
+                        } selain {
+                            val = val * 10 + d;
+                        }
+                        j = j + 1;
+                    } selain {
+                        kembali 0 - 2;
                     }
-                    j = j + 1;
                 }
-                jika (ada_digit) {
-                    kembali val;
+                jika (ada_digit == salah) {
+                    kembali 0 - 2;
                 }
-                kembali 0;
+                jika (terlalu_besar || val > max_body) {
+                    kembali 0 - 3;
+                }
+                kembali val;
             }
         }
         i = i + 1;
     }
-    kembali 0;
+    kembali 0 - 1;
 }
 
+# Kembalikan panjang request (>= 0), atau -2 (400), -3 (413).
 fungsi baca_http_request(client_fd: int, raw_buf: ptr) -> int {
     state total: int = 0;
     state n: int;
     state k: int;
     state hdr_end: int = 0 - 1;
-    state clen: int = 0;
+    state clen: int = 0 - 1;
     state selesai: bool = salah;
 
     selama (selesai == salah && total < 8192) {
@@ -154,11 +181,20 @@ fungsi baca_http_request(client_fd: int, raw_buf: ptr) -> int {
             hdr_end = cari_akhir_header_arr(total);
             jika (hdr_end >= 0) {
                 clen = cek_content_length_hdr(hdr_end);
+                jika (clen == 0 - 2) {
+                    kembali 0 - 2;
+                }
+                jika (clen == 0 - 3) {
+                    kembali 0 - 3;
+                }
                 jika (clen <= 0 || total >= hdr_end + clen) {
                     selesai = benar;
                 }
             }
         }
+    }
+    jika (hdr_end < 0 && total >= 8192) {
+        kembali 0 - 3;
     }
     kembali total;
 }
@@ -387,6 +423,16 @@ fungsi tangani_file_statis(client_fd: int, docroot: teks, path: teks) -> int {
 
 fungsi layani_klien(client_fd: int, raw_buf: ptr, docroot: teks) -> int {
     state n: int = baca_http_request(client_fd, raw_buf);
+    jika (n == 0 - 2) {
+        state r400: teks = "HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 16\r\nConnection: close\r\n\r\n400 Bad Request\n";
+        net_write_teks(client_fd, r400, panjang(r400));
+        kembali 0;
+    }
+    jika (n == 0 - 3) {
+        state r413: teks = "HTTP/1.1 413 Payload Too Large\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 22\r\nConnection: close\r\n\r\n413 Payload Too Large\n";
+        net_write_teks(client_fd, r413, panjang(r413));
+        kembali 0;
+    }
     jika (n <= 0) {
         kembali 0;
     }

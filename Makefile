@@ -2,7 +2,7 @@ CC = gcc
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Werror
 PROGRAM_CFLAGS = -std=c11 -O3 -Wall -Wextra -Werror
 
-.PHONY: all demo test clean selfhost selfhost-test test-all test-sanitize rust-oracle bench
+.PHONY: all demo test clean selfhost selfhost-test test-all test-sanitize test-stdlib test-http rust-oracle bench
 
 all: alir-bootstrap
 
@@ -46,6 +46,12 @@ test-all:
 
 test-sanitize:
 	./selfhost/test-sanitize.sh
+
+test-stdlib:
+	./stdlib/test_teks.sh
+
+test-http:
+	./examples/http-server/stress_test.sh
 
 rust-oracle:
 	./selfhost/rust-oracle/run.sh

@@ -7,6 +7,7 @@
 #include <signal.h>
 #include <stdint.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 int net_ignore_sigpipe(void);
@@ -73,12 +74,18 @@ int net_bind_port(int64_t sockfd) {
 
 int net_accept(int64_t listenfd) {
     int cfd;
+    struct timeval tv;
     if (listenfd < 0) {
         return -1;
     }
     do {
         cfd = accept((int)listenfd, NULL, NULL);
     } while (cfd < 0 && errno == EINTR);
+    if (cfd >= 0) {
+        tv.tv_sec = 5;
+        tv.tv_usec = 0;
+        (void)setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    }
     return cfd;
 }
 

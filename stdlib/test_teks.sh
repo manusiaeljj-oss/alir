@@ -29,7 +29,7 @@ bebas_teks(s1);
 bebas_teks(s2);
 bebas_teks(s3);
 
-jika (teks_valid_int("42") && teks_valid_int("-9223372036854775808") && teks_valid_int("9223372036854775808") == salah && teks_valid_int("12a") == salah) {
+jika (teks_valid_int("42") && teks_valid_int("-9223372036854775808") && teks_valid_int("9223372036854775808") == salah && teks_valid_int("12a") == salah && teks_valid_int("00000000000000000001") == salah && teks_valid_int("-00000000000000000001") == salah) {
     cetak(1);
 } selain {
     cetak(0);
@@ -63,9 +63,25 @@ cetak_teks(tr);
 bebas_teks(tr);
 ALIR
 
+asan_ok=0
+printf 'int main(void){return 0;}\n' > "$tmp/probe.c"
+if "$cc" -fsanitize=address "$tmp/probe.c" -o "$tmp/probe" 2>/dev/null &&
+   "$tmp/probe" >/dev/null 2>&1; then
+    asan_ok=1
+fi
+if [ "$asan_ok" -eq 1 ]; then
+    san="-fsanitize=address,undefined -fno-omit-frame-pointer -g"
+else
+    san="-fsanitize=undefined -fno-omit-frame-pointer -g"
+fi
+
 "$compiler" "$tmp/test_stdlib.alir" > "$tmp/test_stdlib.c"
-"$cc" -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined "$tmp/test_stdlib.c" -o "$tmp/test_stdlib"
-out="$("$tmp/test_stdlib")"
+"$cc" -std=c11 -O2 -Wall -Wextra -Werror $san "$tmp/test_stdlib.c" -o "$tmp/test_stdlib"
+out="$("$tmp/test_stdlib" 2>"$tmp/test_stdlib.err")"
+if grep -qE "AddressSanitizer|LeakSanitizer|runtime error" "$tmp/test_stdlib.err"; then
+    cat "$tmp/test_stdlib.err"
+    exit 1
+fi
 expected=$'0\n123456\n-42\n-9223372036854775808\n1\n-42\n-9223372036854775808\ndunia\nbc\n1\n4\n1\n3\n/index.html\n77'
 
 if [ "$out" != "$expected" ]; then

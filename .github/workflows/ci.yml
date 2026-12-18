@@ -14,6 +14,10 @@ jobs:
         run: make test-all
       - name: Sanitizers (ASan + UBSan)
         run: make test-sanitize
+      - name: Stdlib tests
+        run: ./stdlib/test_teks.sh
+      - name: HTTP server & stress test (ASan + UBSan)
+        run: ./examples/http-server/stress_test.sh
 
   rust-oracle:
     runs-on: ubuntu-latest

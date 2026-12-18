@@ -49,7 +49,7 @@ fungsi teks_valid_int(s: teks) -> bool {
     } selain jika (byte_teks(s, 0) == 43) {
         i = 1;
     }
-    jika (i >= n) {
+    jika (i >= n || n - i > 19) {
         kembali salah;
     }
     selama (i < n) {
