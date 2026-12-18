@@ -262,7 +262,7 @@ compiler v0.2.
 
 ## Rilis
 
-Rilis terbaru: **v0.2.7**. Versi ada di `VERSION`. Paket rilis (compiler +
+Rilis terbaru: **v0.2.8**. Versi ada di `VERSION`. Paket rilis (compiler +
 `Makefile` + contoh + lisensi) dibuat dengan:
 
 ```bash

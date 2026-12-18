@@ -1,6 +1,6 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v0.2.7** (tag + GitHub Release). Compiler v0.2 sudah
+Status saat ini: rilis **v0.2.8** (tag + GitHub Release). Compiler v0.2 sudah
 self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 
 ## Selesai
@@ -63,6 +63,12 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
   injeksi header, sign-extension FFI, alias `bebas_teks`, dan batas pointer
   masuk `test-soundness.sh`, `test-daftar.sh`, `test-builtins.sh`, dan
   `test-ffi.sh`; `make test-all` lulus 100%.
+- Optimasi performa v0.2.8: cache `panjang` di loop scanner/emitter compiler,
+  I/O runtime `baca_file`/`tulis_arr` ber-buffer 4096 byte, dan metadata
+  panjang teks heap untuk `panjang`/`byte_teks`/salin/gabung tanpa `strlen`
+  berulang. Self-compile turun dari min ~49 ms ke ~27 ms dan program teks
+  berat dari min ~84 ms ke ~37 ms; fixpoint tetap byte-identik. Batasan
+  residual risk metadata berbasis alamat mentah didokumentasikan di README.
 
 ## Berikutnya
 
