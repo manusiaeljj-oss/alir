@@ -1144,6 +1144,9 @@ fungsi parse_type() -> int {
 
 fungsi lookup_sym(idx: int) -> int {
     state k: int;
+    jika (scope_depth == 0 && fn_slot(idx) >= 0) {
+        fail("nama ganda: name already declared\n");
+    }
     k = sym_count - 1;
     selama (k >= 0) {
         jika (token_text_equal(sym_tok[k], idx)) {
@@ -1268,6 +1271,9 @@ fungsi bind_sym(idx: int, ty: int) -> int {
     jika (is_c_reserved_name(idx) == 1) {
         tpos = idx;
         fail("name is reserved\n");
+    }
+    jika (scope_depth == 0 && fn_slot(idx) >= 0) {
+        fail("nama ganda: name already declared\n");
     }
     k = sym_count - 1;
     done = 0;
@@ -1539,6 +1545,9 @@ fungsi check_static_index(name_idx: int, size: int) -> int {
 
 fungsi rng_slot(idx: int) -> int {
     state k: int;
+    jika (scope_depth == 0 && fn_slot(idx) >= 0) {
+        fail("nama ganda: name already declared\n");
+    }
     k = sym_count - 1;
     selama (k >= 0) {
         jika (token_text_equal(sym_tok[k], idx)) {
@@ -1950,6 +1959,7 @@ fungsi body_open_after(p: int) -> int {
 # bound variable is never assigned.
 fungsi body_safe_for_tracking(open: int, v: int, b: int, desc: int) -> int {
     state p: int;
+    state q: int;
     state depth: int;
     jika (open < 0) {
         kembali 0;
@@ -1968,9 +1978,13 @@ fungsi body_safe_for_tracking(open: int, v: int, b: int, desc: int) -> int {
                 jika (tkind[p + 1] == 18) {
                     kembali 0;
                 }
-                jika (tkind[p + 1] == 27) {
+                q = p + 1;
+                selama (q < tcount && tkind[q] == 19) {
+                    q = q + 1;
+                }
+                jika (tkind[q] == 27) {
                     jika (token_text_equal(p, v) == 1) {
-                        jika (depth != 1) {
+                        jika (q != p + 1 || depth != 1) {
                             kembali 0;
                         }
                         jika (tkind[p + 2] != 3 || token_text_equal(p + 2, v) == 0) {
@@ -2108,6 +2122,9 @@ fungsi guard_take(p: int) -> int {
     jika (val < 0 || val > 1000000000) {
         kembali 0 - 1;
     }
+    jika (tkind[p + 3] != 15 && tkind[p + 3] != 19) {
+        kembali 0 - 1;
+    }
     jika (gd_any == 0) {
         gd_any = 1;
         gd_tok = p;
@@ -2132,6 +2149,27 @@ fungsi guard_take(p: int) -> int {
         gd_lo = val;
     }
     kembali p + 3;
+}
+
+fungsi cond_has_top_or(start: int) -> int {
+    state q: int;
+    state depth: int;
+    q = start;
+    depth = 1;
+    selama (q < tcount && depth > 0) {
+        jika (tkind[q] == 18) {
+            depth = depth + 1;
+        } selain jika (tkind[q] == 19) {
+            depth = depth - 1;
+            jika (depth == 0) {
+                kembali 0;
+            }
+        } selain jika (depth == 1 && tkind[q] == 16) {
+            kembali 1;
+        }
+        q = q + 1;
+    }
+    kembali 1;
 }
 
 fungsi lp_guard_push() -> int {
@@ -2160,6 +2198,9 @@ fungsi lp_guard_push() -> int {
                 }
             }
         }
+    }
+    jika (cond_has_top_or(tpos + 2) == 1) {
+        kembali 0;
     }
     jika (gd_any == 1 && gd_lo >= 0 && gd_hi >= gd_lo && gd_hi <= 1000000000 && lp_count < 64) {
         lp_slot[lp_count] = rng_slot(gd_tok);
@@ -2974,10 +3015,8 @@ fungsi emit_rel() -> int {
     had = 0;
     outc(40);
     emit_add();
-    selama (tkind[tpos] == 9 || tkind[tpos] == 10 || tkind[tpos] == 11 || tkind[tpos] == 12) {
-        jika (had == 0) {
-            need_int("comparison expects int\n");
-        }
+    jika (tkind[tpos] == 9 || tkind[tpos] == 10 || tkind[tpos] == 11 || tkind[tpos] == 12) {
+        need_int("comparison expects int\n");
         had = 1;
         jika (tkind[tpos] == 9) {
             advance();
@@ -2994,6 +3033,9 @@ fungsi emit_rel() -> int {
         }
         emit_add();
         need_int("comparison expects int\n");
+        jika (tkind[tpos] == 9 || tkind[tpos] == 10 || tkind[tpos] == 11 || tkind[tpos] == 12) {
+            fail("comparison expects int\n");
+        }
     }
     outc(41);
     jika (had == 1) {
@@ -4181,10 +4223,10 @@ fungsi assemble() -> int {
     oadds("#define ALIR_META_INIT_CAP 256u\ntypedef struct {\n    uintptr_t key;\n    int64_t size;\n    unsigned char kind;\n} alir_meta_entry;\nstatic alir_meta_entry *alir_meta_slots;\nstatic size_t alir_meta_cap;\nstatic size_t alir_meta_used;\n\nstatic inline size_t alir_meta_hash(uintptr_t key) {\n    uint64_t value = (uint64_t)key;\n    value ^= value >> 33;\n    value *= UINT64_C(0xff51afd7ed558ccd);\n    value ^= value >> 33;\n    value *= UINT64_C(0xc4ceb9fe1a85ec53);\n    value ^= value >> 33;\n    return (size_t)value;\n}\n\nstatic inline size_t alir_meta_find(alir_meta_entry *slots, size_t cap, uintptr_t key) {\n    size_t index = alir_meta_hash(key) & (cap - 1u);\n    while (slots[index].kind != 0 && slots[index].key != key) {\n        index = (index + 1u) & (cap - 1u);\n    }\n    return index;\n}\n\nstatic inline void alir_meta_grow(void) {\n    alir_meta_entry *slots;\n    size_t cap;\n    size_t i;\n    if (alir_meta_cap > SIZE_MAX / 2u) {\n        fprintf(stderr, \"alir: tabel alokasi terlalu besar\\n\");\n        exit(1);\n    }\n    cap = alir_meta_cap == 0 ? ALIR_META_INIT_CAP : alir_meta_cap * 2u;\n    slots = (alir_meta_entry *)calloc(cap, sizeof(alir_meta_entry));\n    if (slots == NULL) {\n        fprintf(stderr, \"alir: tabel alokasi gagal tumbuh\\n\");\n        exit(1);\n    }\n    for (i = 0; i < alir_meta_cap; i++) {\n        if (alir_meta_slots[i].kind != 0) {\n            size_t target = alir_meta_find(slots, cap, alir_meta_slots[i].key);\n            slots[target] = alir_meta_slots[i];\n        }\n    }\n    free(alir_meta_slots);\n    alir_meta_slots = slots;\n    alir_meta_cap = cap;\n}\n\nstatic inline void alir_meta_set(uintptr_t key, int64_t size, unsigned char kind) {\n    size_t index;\n    if (alir_meta_cap == 0 || alir_meta_used + 1u > (alir_meta_cap / 4u) * 3u) {\n        alir_meta_grow();\n    }\n    index = alir_meta_find(alir_meta_slots, alir_meta_cap, key);\n    if (alir_meta_slots[index].kind == 0) {\n        alir_meta_slots[index].key = key;\n        alir_meta_used += 1u;\n    }\n    alir_meta_slots[index].size = size;\n    alir_meta_slots[index].kind = kind;\n}\n\nstatic inline alir_meta_entry *alir_meta_lookup(uintptr_t key) {\n    size_t index;\n    if (alir_meta_cap == 0) {\n        return NULL;\n    }\n    index = alir_meta_find(alir_meta_slots, alir_meta_cap, key);\n    if (alir_meta_slots[index].kind == 0) {\n        return NULL;\n    }\n    return &alir_meta_slots[index];\n}\n\nstatic inline int64_t alir_idx(int64_t index, int64_t size) {\n    if (index < 0 || index >= size) {\n        fprintf(stderr, \"alir: index out of range\\n\");\n        exit(1);\n    }\n    return index;\n}\n\n");
     oadds("static inline __attribute__((always_inline)) const char *alir_teks_check_len(const char *text, const char *who, size_t *length) {\n    alir_meta_entry *entry;\n    if (text == NULL) {\n        fprintf(stderr, \"alir: %s on null text\\n\", who);\n        exit(1);\n    }\n    entry = alir_meta_lookup((uintptr_t)text);\n    if (entry != NULL) {\n        if (entry->kind == 4) {\n            fprintf(stderr, \"alir: %s on freed text\\n\", who);\n            exit(1);\n        }\n        if (entry->kind != 3) {\n            fprintf(stderr, \"alir: %s on invalid text\\n\", who);\n            exit(1);\n        }\n        *length = (size_t)entry->size;\n    } else {\n        *length = strlen(text);\n    }\n    return text;\n}\n\nstatic inline const char *alir_teks_check(const char *text, const char *who) {\n    alir_meta_entry *entry;\n    if (text == NULL) {\n        fprintf(stderr, \"alir: %s on null text\\n\", who);\n        exit(1);\n    }\n    entry = alir_meta_lookup((uintptr_t)text);\n    if (entry != NULL) {\n        if (entry->kind == 4) {\n            fprintf(stderr, \"alir: %s on freed text\\n\", who);\n            exit(1);\n        }\n        if (entry->kind != 3) {\n            fprintf(stderr, \"alir: %s on invalid text\\n\", who);\n            exit(1);\n        }\n    }\n    return text;\n}\n\nstatic inline int64_t alir_teks_panjang(const char *text) {\n    size_t length;\n    (void)alir_teks_check_len(text, \"panjang\", &length);\n    return (int64_t)length;\n}\n\n");
     oadds("static inline int64_t alir_byte_teks(const char *text, int64_t index) {\n    size_t length;\n    text = alir_teks_check_len(text, \"byte_teks\", &length);\n    if (index < 0 || (uint64_t)index >= (uint64_t)length) {\n        fprintf(stderr, \"alir: byte_teks out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)(unsigned char)text[index];\n}\n\n");
-    oadds("static inline int64_t alir_teks_eq(const char *a, const char *b) {\n    a = alir_teks_check(a, \"teks_eq\");\n    b = alir_teks_check(b, \"teks_eq\");\n    return strcmp(a, b) == 0 ? 1 : 0;\n}\n\n");
+    oadds("static inline int64_t alir_teks_eq(const char *a, const char *b) {\n    size_t la;\n    size_t lb;\n    a = alir_teks_check_len(a, \"teks_eq\", &la);\n    b = alir_teks_check_len(b, \"teks_eq\", &lb);\n    if (la != lb) {\n        return 0;\n    }\n    return (la == 0 || memcmp(a, b, la) == 0) ? 1 : 0;\n}\n\n");
     oadds("static inline int64_t alir_alokasi_teks(int64_t n) {\n    char *memory;\n    if (n < 0) {\n        fprintf(stderr, \"alir: alokasi_teks ukuran negatif\\n\");\n        exit(1);\n    }\n    if ((uint64_t)n > (uint64_t)SIZE_MAX - 1u) {\n        fprintf(stderr, \"alir: alokasi_teks gagal\\n\");\n        exit(1);\n    }\n    memory = (char *)malloc((size_t)n + 1u);\n    if (memory == NULL) {\n        fprintf(stderr, \"alir: alokasi_teks gagal\\n\");\n        exit(1);\n    }\n    memset(memory, 0, (size_t)n + 1u);\n    alir_meta_set((uintptr_t)memory, 0, 3);\n    return (int64_t)(intptr_t)memory;\n}\n\nstatic inline const char *alir_teks_salin(const char *text) {\n    size_t length;\n    char *copy;\n    text = alir_teks_check_len(text, \"teks_salin\", &length);\n    copy = (char *)malloc(length + 1u);\n    if (copy == NULL) {\n        fprintf(stderr, \"alir: teks_salin gagal\\n\");\n        exit(1);\n    }\n    memcpy(copy, text, length + 1u);\n    alir_meta_set((uintptr_t)copy, (int64_t)length, 3);\n    return copy;\n}\n\nstatic inline const char *alir_teks_gabung(const char *a, const char *b) {\n    size_t la;\n    size_t lb;\n    char *joined;\n    a = alir_teks_check_len(a, \"teks_gabung\", &la);\n    b = alir_teks_check_len(b, \"teks_gabung\", &lb);\n    if (la > SIZE_MAX - lb - 1u) {\n        fprintf(stderr, \"alir: teks_gabung gagal\\n\");\n        exit(1);\n    }\n    joined = (char *)malloc(la + lb + 1u);\n    if (joined == NULL) {\n        fprintf(stderr, \"alir: teks_gabung gagal\\n\");\n        exit(1);\n    }\n    memcpy(joined, a, la);\n    memcpy(joined + la, b, lb + 1u);\n    alir_meta_set((uintptr_t)joined, (int64_t)(la + lb), 3);\n    return joined;\n}\n\nstatic inline int64_t alir_bebas_teks(int64_t *slot) {\n    const char *text;\n    alir_meta_entry *entry;\n    if (slot == NULL || *slot == 0) {\n        fprintf(stderr, \"alir: bebas_teks on null text\\n\");\n        exit(1);\n    }\n    text = (const char *)(intptr_t)(*slot);\n    entry = alir_meta_lookup((uintptr_t)text);\n    if (entry == NULL) {\n        fprintf(stderr, \"alir: bebas_teks on non-heap text\\n\");\n        exit(1);\n    }\n    if (entry->kind == 4) {\n        fprintf(stderr, \"alir: bebas_teks on freed text\\n\");\n        exit(1);\n    }\n    if (entry->kind != 3) {\n        fprintf(stderr, \"alir: bebas_teks on invalid text\\n\");\n        exit(1);\n    }\n    free((void *)text);\n    entry->kind = 4;\n    entry->size = 0;\n    *slot = 0;\n    return 0;\n}\n\n");
     oadds("static inline void *alir_alok(int64_t n) {\n    void *p;\n    if (n < 0 || (uint64_t)n > (uint64_t)SIZE_MAX) {\n        fprintf(stderr, \"alir: alok ukuran tidak valid\\n\");\n        exit(1);\n    }\n    p = calloc(1u, n == 0 ? 1u : (size_t)n);\n    if (p == NULL) {\n        fprintf(stderr, \"alir: alok gagal\\n\");\n        exit(1);\n    }\n    alir_meta_set((uintptr_t)p, n, 1);\n    return p;\n}\n\nstatic inline int64_t alir_bebas(void **slot) {\n    alir_meta_entry *entry;\n    if (slot == NULL || *slot == NULL) {\n        fprintf(stderr, \"alir: bebas pada pointer kosong\\n\");\n        exit(1);\n    }\n    entry = alir_meta_lookup((uintptr_t)(*slot));\n    if (entry == NULL) {\n        fprintf(stderr, \"alir: bebas pada pointer tidak dikenal\\n\");\n        exit(1);\n    }\n    if (entry->kind == 2) {\n        fprintf(stderr, \"alir: bebas pada pointer yang sudah dibebaskan\\n\");\n        exit(1);\n    }\n    if (entry->kind != 1) {\n        fprintf(stderr, \"alir: bebas pada pointer tidak dikenal\\n\");\n        exit(1);\n    }\n    free(*slot);\n    entry->kind = 2;\n    entry->size = 0;\n    *slot = NULL;\n    return 0;\n}\n\nstatic __attribute__((noinline, unused)) int64_t alir_ptr_set(void *p, int64_t off, int64_t value) {\n    alir_meta_entry *entry;\n    if (p == NULL || off < 0 || value < 0 || value > 255) {\n        fprintf(stderr, \"alir: ptr_set di luar batas\\n\");\n        exit(1);\n    }\n    entry = alir_meta_lookup((uintptr_t)p);\n    if (entry == NULL || entry->kind != 1) {\n        if (entry != NULL && entry->kind == 2) {\n            fprintf(stderr, \"alir: ptr_set pada pointer yang sudah dibebaskan\\n\");\n        } else {\n            fprintf(stderr, \"alir: ptr_set pada pointer tidak dikenal\\n\");\n        }\n        exit(1);\n    }\n    if (off >= entry->size) {\n        fprintf(stderr, \"alir: ptr_set di luar batas\\n\");\n        exit(1);\n    }\n    ((unsigned char *)p)[off] = (unsigned char)value;\n    return value;\n}\n\nstatic __attribute__((noinline, unused)) int64_t alir_ptr_byte(void *p, int64_t off) {\n    alir_meta_entry *entry;\n    if (p == NULL || off < 0) {\n        fprintf(stderr, \"alir: ptr_byte di luar batas\\n\");\n        exit(1);\n    }\n    entry = alir_meta_lookup((uintptr_t)p);\n    if (entry == NULL || entry->kind != 1) {\n        if (entry != NULL && entry->kind == 2) {\n            fprintf(stderr, \"alir: ptr_byte pada pointer yang sudah dibebaskan\\n\");\n        } else {\n            fprintf(stderr, \"alir: ptr_byte pada pointer tidak dikenal\\n\");\n        }\n        exit(1);\n    }\n    if (off >= entry->size) {\n        fprintf(stderr, \"alir: ptr_byte di luar batas\\n\");\n        exit(1);\n    }\n    return (int64_t)((unsigned char *)p)[off];\n}\n\n");
-    oadds("typedef struct { int64_t *data; int64_t len; int64_t cap; } alir_daftar;\nstatic inline void *alir_daftar_baru(void) {\n    alir_daftar *d = (alir_daftar *)calloc(1u, sizeof(alir_daftar));\n    if (d == NULL) { fprintf(stderr, \"alir: daftar_baru gagal\\n\"); exit(1); }\n    return (void *)d;\n}\nstatic inline int64_t alir_daftar_dorong(void *h, int64_t v) {\n    alir_daftar *d = (alir_daftar *)h;\n    if (d == NULL) { fprintf(stderr, \"alir: daftar kosong\\n\"); exit(1); }\n    if (d->len == d->cap) {\n        int64_t nc = d->cap == 0 ? 4 : d->cap * 2;\n        int64_t *nd;\n        if (nc < d->cap || (uint64_t)nc > SIZE_MAX / sizeof(int64_t)) { fprintf(stderr, \"alir: daftar terlalu besar\\n\"); exit(1); }\n        nd = (int64_t *)realloc(d->data, (size_t)nc * sizeof(int64_t));\n        if (nd == NULL) { fprintf(stderr, \"alir: daftar gagal tumbuh\\n\"); exit(1); }\n        d->data = nd; d->cap = nc;\n    }\n    d->data[d->len++] = v; return v;\n}\nstatic inline int64_t alir_daftar_panjang(void *h) {\n    alir_daftar *d = (alir_daftar *)h;\n    if (d == NULL) { fprintf(stderr, \"alir: daftar kosong\\n\"); exit(1); }\n    return d->len;\n}\nstatic inline int64_t alir_daftar_ambil(void *h, int64_t i) {\n    alir_daftar *d = (alir_daftar *)h;\n    if (d == NULL) { fprintf(stderr, \"alir: daftar kosong\\n\"); exit(1); }\n    if (i < 0 || i >= d->len) { fprintf(stderr, \"alir: indeks daftar di luar batas\\n\"); exit(1); }\n    return d->data[i];\n}\nstatic inline int64_t alir_daftar_ubah(void *h, int64_t i, int64_t v) {\n    alir_daftar *d = (alir_daftar *)h;\n    if (d == NULL) { fprintf(stderr, \"alir: daftar kosong\\n\"); exit(1); }\n    if (i < 0 || i >= d->len) { fprintf(stderr, \"alir: indeks daftar di luar batas\\n\"); exit(1); }\n    d->data[i] = v; return v;\n}\nstatic inline int64_t alir_daftar_bebas(void **slot) {\n    alir_daftar *d;\n    if (slot == NULL || *slot == NULL) { fprintf(stderr, \"alir: daftar_bebas pada daftar kosong\\n\"); exit(1); }\n    d = (alir_daftar *)(*slot); free(d->data); free(d); *slot = NULL; return 0;\n}\n\n");
+    oadds("typedef struct { int64_t *data; int64_t len; int64_t cap; } alir_daftar;\nstatic inline void *alir_daftar_baru(void) {\n    alir_daftar *d = (alir_daftar *)calloc(1u, sizeof(alir_daftar));\n    if (d == NULL) { fprintf(stderr, \"alir: daftar_baru gagal\\n\"); exit(1); }\n    alir_meta_set((uintptr_t)d, 0, 5);\n    return (void *)d;\n}\nstatic inline alir_daftar *alir_daftar_check(void *h) {\n    alir_meta_entry *entry;\n    if (h == NULL) { fprintf(stderr, \"alir: daftar kosong\\n\"); exit(1); }\n    entry = alir_meta_lookup((uintptr_t)h);\n    if (entry == NULL || entry->kind != 5) {\n        if (entry != NULL && entry->kind == 6) {\n            fprintf(stderr, \"alir: daftar sudah dibebaskan\\n\");\n        } else {\n            fprintf(stderr, \"alir: daftar tidak dikenal\\n\");\n        }\n        exit(1);\n    }\n    return (alir_daftar *)h;\n}\nstatic inline int64_t alir_daftar_dorong(void *h, int64_t v) {\n    alir_daftar *d = alir_daftar_check(h);\n    if (d->len == d->cap) {\n        int64_t nc = d->cap == 0 ? 4 : d->cap * 2;\n        int64_t *nd;\n        if (nc < d->cap || (uint64_t)nc > SIZE_MAX / sizeof(int64_t)) { fprintf(stderr, \"alir: daftar terlalu besar\\n\"); exit(1); }\n        nd = (int64_t *)realloc(d->data, (size_t)nc * sizeof(int64_t));\n        if (nd == NULL) { fprintf(stderr, \"alir: daftar gagal tumbuh\\n\"); exit(1); }\n        d->data = nd; d->cap = nc;\n    }\n    d->data[d->len++] = v; return v;\n}\nstatic inline int64_t alir_daftar_panjang(void *h) {\n    alir_daftar *d = alir_daftar_check(h);\n    return d->len;\n}\nstatic inline int64_t alir_daftar_ambil(void *h, int64_t i) {\n    alir_daftar *d = alir_daftar_check(h);\n    if (i < 0 || i >= d->len) { fprintf(stderr, \"alir: indeks daftar di luar batas\\n\"); exit(1); }\n    return d->data[i];\n}\nstatic inline int64_t alir_daftar_ubah(void *h, int64_t i, int64_t v) {\n    alir_daftar *d = alir_daftar_check(h);\n    if (i < 0 || i >= d->len) { fprintf(stderr, \"alir: indeks daftar di luar batas\\n\"); exit(1); }\n    d->data[i] = v; return v;\n}\nstatic inline int64_t alir_daftar_bebas(void **slot) {\n    alir_daftar *d;\n    alir_meta_entry *entry;\n    if (slot == NULL || *slot == NULL) { fprintf(stderr, \"alir: daftar_bebas pada daftar kosong\\n\"); exit(1); }\n    entry = alir_meta_lookup((uintptr_t)(*slot));\n    if (entry == NULL || entry->kind != 5) {\n        if (entry != NULL && entry->kind == 6) {\n            fprintf(stderr, \"alir: daftar_bebas pada daftar yang sudah dibebaskan\\n\");\n        } else {\n            fprintf(stderr, \"alir: daftar_bebas pada daftar tidak dikenal\\n\");\n        }\n        exit(1);\n    }\n    d = (alir_daftar *)(*slot); free(d->data); free(d); entry->kind = 6; entry->size = 0; *slot = NULL; return 0;\n}\n\n");
     oadds("static inline const char *alir_teks_dari_arr(const int64_t *buffer, int64_t start, int64_t length, int64_t array_size) {\n    char *memory;\n    int64_t i;\n    if (buffer == NULL || start < 0 || length < 0 || start > array_size || length > array_size - start) {\n        fprintf(stderr, \"alir: teks_dari_arr di luar batas\\n\");\n        exit(1);\n    }\n    if ((uint64_t)length > (uint64_t)SIZE_MAX - 1u) {\n        fprintf(stderr, \"alir: teks_dari_arr gagal\\n\");\n        exit(1);\n    }\n    memory = (char *)malloc((size_t)length + 1u);\n    if (memory == NULL) {\n        fprintf(stderr, \"alir: teks_dari_arr gagal\\n\");\n        exit(1);\n    }\n    for (i = 0; i < length; i++) {\n        int64_t value = buffer[start + i];\n        if (value < 0 || value > 255) {\n            fprintf(stderr, \"alir: teks_dari_arr bukan byte\\n\");\n            exit(1);\n        }\n        memory[i] = (char)value;\n    }\n    memory[length] = '\\0';\n    alir_meta_set((uintptr_t)memory, length, 3);\n    return memory;\n}\n\n");
     oadds("static inline int64_t alir_tulis_byte(int64_t value) {\n    if (value < 0 || value > 255) {\n        fprintf(stderr, \"alir: tulis_byte out of range\\n\");\n        exit(1);\n    }\n    return (int64_t)fputc((int)value, stdout);\n}\n\nstatic inline int64_t alir_keluar(int64_t code) {\n    if (code < 0 || code > 255) {\n        fprintf(stderr, \"alir: keluar out of range\\n\");\n        exit(1);\n    }\n    exit((int)code);\n}\n\n");
     oadds("static inline int64_t alir_addsub(int64_t a, int64_t op, int64_t b) {\n    int64_t result;\n    if (op == 0) {\n        if (__builtin_add_overflow(a, b, &result)) {\n            fprintf(stderr, \"alir: integer overflow\\n\");\n            exit(1);\n        }\n        return result;\n    }\n    if (__builtin_sub_overflow(a, b, &result)) {\n        fprintf(stderr, \"alir: integer overflow\\n\");\n        exit(1);\n    }\n    return result;\n}\n\n");
@@ -4195,7 +4237,7 @@ fungsi assemble() -> int {
         oadds("static int64_t alir_arg(int64_t index) {\n    if (index < 0 || index >= (int64_t)alir_argc) {\n        return (int64_t)(intptr_t)\"\";\n    }\n    return (int64_t)(intptr_t)alir_argv[index];\n}\n\n");
     }
     jika (uses_baca == 1) {
-        oadds("static int64_t alir_baca_file(int64_t path, int64_t *buffer, int64_t capacity, int64_t array_size) {\n    FILE *file;\n    const char *path_text;\n    unsigned char chunk[4096];\n    int64_t count = 0;\n    size_t got;\n    size_t k;\n    if ((const char *)(intptr_t)path == NULL || buffer == NULL || capacity < 0 || capacity > array_size) {\n        return -1;\n    }\n    path_text = alir_teks_check((const char *)(intptr_t)path, \"baca_file\");\n    file = fopen(path_text, \"rb\");\n    if (file == NULL) {\n        return -1;\n    }\n    while ((got = fread(chunk, 1u, sizeof(chunk), file)) > 0) {\n        if ((uint64_t)got > (uint64_t)(capacity - count)) {\n            fclose(file);\n            return -1;\n        }\n        for (k = 0; k < got; k++) {\n            buffer[count] = (int64_t)chunk[k];\n            count++;\n        }\n    }\n    if (ferror(file)) {\n        fclose(file);\n        return -1;\n    }\n    fclose(file);\n    return count;\n}\n\n");
+        oadds("static int64_t alir_baca_file(int64_t path, int64_t *buffer, int64_t capacity, int64_t array_size) {\n    FILE *file;\n    const char *path_text;\n    size_t path_len;\n    unsigned char chunk[4096];\n    int64_t count = 0;\n    size_t got;\n    size_t k;\n    if ((const char *)(intptr_t)path == NULL || buffer == NULL || capacity < 0 || capacity > array_size) {\n        return -1;\n    }\n    path_text = alir_teks_check_len((const char *)(intptr_t)path, \"baca_file\", &path_len);\n    if (strlen(path_text) != path_len) {\n        return -1;\n    }\n    file = fopen(path_text, \"rb\");\n    if (file == NULL) {\n        return -1;\n    }\n    while ((got = fread(chunk, 1u, sizeof(chunk), file)) > 0) {\n        if ((uint64_t)got > (uint64_t)(capacity - count)) {\n            fclose(file);\n            return -1;\n        }\n        for (k = 0; k < got; k++) {\n            buffer[count] = (int64_t)chunk[k];\n            count++;\n        }\n    }\n    if (ferror(file)) {\n        fclose(file);\n        return -1;\n    }\n    fclose(file);\n    return count;\n}\n\n");
     }
     jika (uses_tulis == 1) {
         oadds("static void alir_tulis_arr(const int64_t *buffer, int64_t start, int64_t length, int64_t capacity) {\n    unsigned char chunk[4096];\n    int64_t i;\n    int64_t n;\n    int64_t k;\n    if (buffer == NULL || start < 0 || length < 0 || start > capacity || length > capacity - start) {\n        fprintf(stderr, \"alir: tulis_arr out of range\\n\");\n        exit(1);\n    }\n    i = 0;\n    while (i < length) {\n        n = length - i;\n        if (n > 4096) {\n            n = 4096;\n        }\n        for (k = 0; k < n; k++) {\n            chunk[k] = (unsigned char)buffer[start + i + k];\n        }\n        (void)fwrite(chunk, 1u, (size_t)n, stdout);\n        i = i + n;\n    }\n}\n\n");
@@ -4308,6 +4350,15 @@ fungsi imp_same(off: int, len: int, path: teks) -> int {
     kembali 1;
 }
 
+fungsi imp_push_ex(c: int, ln: int) -> int {
+    jika (ex_len >= 1048576) {
+        imp_fail("impor: hasil ekspansi terlalu besar", ln);
+    }
+    ex[ex_len] = c;
+    ex_len = ex_len + 1;
+    kembali 0;
+}
+
 fungsi imp_expand(path: teks, depth: int, from_line: int) -> int {
     state n: int;
     state plen: int;
@@ -4377,43 +4428,34 @@ fungsi imp_expand(path: teks, depth: int, from_line: int) -> int {
     seen = 0;
     i = 0;
     selama (i < n) {
-        jika (ex_len >= 1048560) {
-            imp_fail("impor: hasil ekspansi terlalu besar", line);
-        }
         c = imp_at(depth, i);
         jika (c == 10) {
-            ex[ex_len] = 10;
-            ex_len = ex_len + 1;
+            imp_push_ex(10, line);
             i = i + 1;
             line = line + 1;
         } selain jika (c == 32 || c == 9 || c == 13) {
-            ex[ex_len] = c;
-            ex_len = ex_len + 1;
+            imp_push_ex(c, line);
             i = i + 1;
         } selain jika (c == 35) {
             selama (i < n && imp_at(depth, i) != 10) {
-                ex[ex_len] = imp_at(depth, i);
-                ex_len = ex_len + 1;
+                imp_push_ex(imp_at(depth, i), line);
                 i = i + 1;
             }
         } selain jika (c == 34) {
             seen = 1;
-            ex[ex_len] = c;
-            ex_len = ex_len + 1;
+            imp_push_ex(c, line);
             i = i + 1;
             q = 0;
             selama (i < n && q == 0) {
                 rc = imp_at(depth, i);
-                ex[ex_len] = rc;
-                ex_len = ex_len + 1;
+                imp_push_ex(rc, line);
                 i = i + 1;
                 jika (rc == 92 && i < n) {
                     rc = imp_at(depth, i);
                     jika (rc == 10) {
                         line = line + 1;
                     }
-                    ex[ex_len] = rc;
-                    ex_len = ex_len + 1;
+                    imp_push_ex(rc, line);
                     i = i + 1;
                 } selain jika (rc == 34) {
                     q = 1;
@@ -4512,20 +4554,21 @@ fungsi imp_expand(path: teks, depth: int, from_line: int) -> int {
                 seen = 1;
                 k = start;
                 selama (k < i) {
-                    ex[ex_len] = imp_at(depth, k);
-                    ex_len = ex_len + 1;
+                    imp_push_ex(imp_at(depth, k), line);
                     k = k + 1;
                 }
             }
         } selain {
             seen = 1;
-            ex[ex_len] = c;
-            ex_len = ex_len + 1;
+            imp_push_ex(c, line);
             i = i + 1;
         }
     }
     bebas_teks(dirteks);
     imp_depth = imp_depth - 1;
+    jika (imp_hv_count >= 256) {
+        imp_fail("impor terlalu banyak", from_line);
+    }
     imp_hv_off[imp_hv_count] = imp_st_off[depth];
     imp_hv_len[imp_hv_count] = imp_st_len[depth];
     imp_hv_count = imp_hv_count + 1;

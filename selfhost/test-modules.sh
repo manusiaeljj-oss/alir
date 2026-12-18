@@ -112,6 +112,26 @@ run_ok "nested" "$here/examples/modules/nested-main.flow" $'14\n'
 run_err "cycle" "$here/examples/modules/cycle-main.flow" "impor siklus"
 run_err "duplicate" "$here/examples/modules/dup-main.flow" "nama ganda"
 
+mkdir -p "$tmp/many-imports"
+: > "$tmp/many-imports/main.flow"
+k=0
+while [ "$k" -lt 257 ]; do
+    printf 'state m_%d: int = %d;\n' "$k" "$k" > "$tmp/many-imports/m_$k.flow"
+    printf 'impor "m_%d.flow";\n' "$k" >> "$tmp/many-imports/main.flow"
+    k=$((k + 1))
+done
+printf 'cetak(m_0);\n' >> "$tmp/many-imports/main.flow"
+count=$((count + 1))
+rc_many=0
+"$here/alir-compiler" "$tmp/many-imports/main.flow" > "$tmp/many.c" 2> "$tmp/many.err" || rc_many=$?
+if [ "$rc_many" -eq 0 ] || ! grep -Fq "impor terlalu banyak" "$tmp/many.err"; then
+    echo "FAIL many-imports: expected 'impor terlalu banyak', rc=$rc_many"
+    cat "$tmp/many.err"
+    failures=$((failures + 1))
+else
+    echo "PASS many-imports"
+fi
+
 if [ "$failures" -ne 0 ]; then
     echo "$failures of $count module tests failed"
     exit 1

@@ -1691,6 +1691,20 @@ fungsi f() -> int {
 cetak(f());
 EOF
 
+check_reject chained-relational <<'EOF'
+jika (5 < 3 < 2) {
+    cetak(1);
+}
+EOF
+
+check_reject global-var-func-collision <<'EOF'
+state f: int = 1;
+fungsi f() -> int {
+    kembali 2;
+}
+cetak(f);
+EOF
+
 count=$((count + 1))
 many="$tmp/many-tokens.flow"
 set +e

@@ -287,6 +287,53 @@ selama (k >= 0 && k < 10 && a[k] == 0) {
 cetak(a[0]);
 EOF
 
+# Disjunction or equality on guard comparison must not let the guard elide
+# subsequent array accesses in the condition.
+check_case guard-or-does-not-elide 1 "" "$OOB" <<'EOF'
+state a: int[4];
+state i: int = 100;
+selama (i >= 0 && i < 4 || a[i] == 999) {
+    cetak(1);
+    i = 0 - 1;
+}
+cetak(0);
+EOF
+
+check_case guard-eq-does-not-elide 1 "" "$OOB" <<'EOF'
+state a: int[4];
+state i: int = 10;
+selama (i >= 0 && i < 4 == salah && a[i] == 999) {
+    cetak(1);
+    i = 0 - 1;
+}
+cetak(0);
+EOF
+
+# Parenthesized assignment to induction or bound variables inside a loop body
+# must disable loop-interval tracking.
+check_case paren-assign-in-loop 1 "" "$OOB" <<'EOF'
+state a: int[4];
+state i: int = 0;
+state x: int = 0;
+selama (i < 4) {
+    x = a[i];
+    (i) = 0 - 1;
+}
+cetak(x);
+EOF
+
+check_case paren-bound-in-loop 1 "" "$OOB" <<'EOF'
+state a: int[4];
+state n: int = 2;
+state i: int = 0;
+selama (i < n) {
+    a[i] = 1;
+    (n) = 10;
+    i = i + 1;
+}
+cetak(a[0]);
+EOF
+
 if [ "$failures" -ne 0 ]; then
     echo "$failures of $count soundness runs failed"
     exit 1

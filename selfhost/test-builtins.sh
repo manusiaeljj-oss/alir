@@ -145,6 +145,13 @@ fungsi cetak(x: int) -> int {
 cetak(5);
 EOF
 
+check_reject reserved-func-daftar "reserved" <<'EOF'
+fungsi daftar_baru() -> int {
+    kembali 1;
+}
+cetak(daftar_baru());
+EOF
+
 check_reject reserved-func-main "reserved" <<'EOF'
 fungsi main() -> int {
     kembali 1;
@@ -315,6 +322,24 @@ bebas_teks(a);
 a = teks_salin("halo lagi");
 cetak_teks(a);
 bebas_teks(a);
+EOF
+
+check_case teks-dari-arr-nul-safety 0 $'3\n0\n0\n-1' "" <<'EOF'
+state arr: int[3] = {65, 0, 66};
+state t: teks = teks_dari_arr(arr, 0, 3);
+cetak(panjang(t));
+jika (teks_eq(t, "A")) {
+    cetak(1);
+} selain {
+    cetak(0);
+}
+jika (t == "A") {
+    cetak(1);
+} selain {
+    cetak(0);
+}
+cetak(baca_file(t, arr, 3));
+bebas_teks(t);
 EOF
 
 if [ "$failures" -ne 0 ]; then

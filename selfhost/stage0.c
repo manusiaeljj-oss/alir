@@ -1125,7 +1125,9 @@ static int is_reserved(const char *name) {
         "tulis_byte",
         "tulis_arr", "panjang", "byte_teks", "teks_eq", "baca_file", "arg",
         "argc", "keluar", "alokasi_teks", "teks_salin", "teks_gabung",
-        "bebas_teks", "teks_dari_arr", "alok", "bebas", "ptr_set", "ptr_byte"
+        "bebas_teks", "teks_dari_arr", "alok", "bebas", "ptr_set", "ptr_byte",
+        "daftar_baru", "daftar_dorong", "daftar_ambil", "daftar_ubah",
+        "daftar_panjang", "daftar_bebas"
     };
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         if (strcmp(name, names[i]) == 0) {
@@ -1297,8 +1299,13 @@ static Binding *checker_lookup(Checker *checker, const char *name) {
     return NULL;
 }
 
+static Func *checker_function(Checker *checker, const char *name);
+
 static void checker_bind(Checker *checker, char *name, Type type,
                          int is_array) {
+    if (checker->depth == 0 && checker_function(checker, name) != NULL) {
+        die("nama ganda: '%s' is already declared as a function", name);
+    }
     for (int i = checker->var_count - 1; i >= 0; i--) {
         if (checker->vars[i].depth < checker->depth) {
             break;
@@ -2507,6 +2514,9 @@ static int guard_enter(const Expr *condition) {
     int64_t lo = -IV_LIMIT;
     int64_t hi = IV_LIMIT;
     int any = 0;
+    if (expr_contains_call(condition)) {
+        return 0;
+    }
     guard_scan(condition, &name, &lo, &hi, &any);
     if (!any || loop_count >= LOOP_MAX || lo < 0 || hi > IV_LIMIT || lo > hi) {
         return 0;
@@ -3367,6 +3377,7 @@ static const char *BACA_HELPER =
     "static int64_t alir_baca_file(int64_t path, int64_t *buffer, int64_t capacity, int64_t array_size) {\n"
     "    FILE *file;\n"
     "    const char *path_text;\n"
+    "    size_t path_len;\n"
     "    unsigned char chunk[4096];\n"
     "    int64_t count = 0;\n"
     "    size_t got;\n"
@@ -3374,7 +3385,10 @@ static const char *BACA_HELPER =
     "    if ((const char *)(intptr_t)path == NULL || buffer == NULL || capacity < 0 || capacity > array_size) {\n"
     "        return -1;\n"
     "    }\n"
-    "    path_text = alir_teks_check((const char *)(intptr_t)path, \"baca_file\");\n"
+    "    path_text = alir_teks_check_len((const char *)(intptr_t)path, \"baca_file\", &path_len);\n"
+    "    if (strlen(path_text) != path_len) {\n"
+    "        return -1;\n"
+    "    }\n"
     "    file = fopen(path_text, \"rb\");\n"
     "    if (file == NULL) {\n"
     "        return -1;\n"
@@ -3516,9 +3530,14 @@ static const char *BYTE_EXIT_HELPER =
 
 static const char *TEKS_EQ_HELPER =
     "static inline int64_t alir_teks_eq(const char *a, const char *b) {\n"
-    "    a = alir_teks_check(a, \"teks_eq\");\n"
-    "    b = alir_teks_check(b, \"teks_eq\");\n"
-    "    return strcmp(a, b) == 0 ? 1 : 0;\n"
+    "    size_t la;\n"
+    "    size_t lb;\n"
+    "    a = alir_teks_check_len(a, \"teks_eq\", &la);\n"
+    "    b = alir_teks_check_len(b, \"teks_eq\", &lb);\n"
+    "    if (la != lb) {\n"
+    "        return 0;\n"
+    "    }\n"
+    "    return (la == 0 || memcmp(a, b, la) == 0) ? 1 : 0;\n"
     "}\n"
     "\n";
 
@@ -3808,11 +3827,25 @@ static const char *PTR_HELPER =
     "static inline void *alir_daftar_baru(void) {\n"
     "    alir_daftar *d = (alir_daftar *)calloc(1u, sizeof(alir_daftar));\n"
     "    if (d == NULL) { fprintf(stderr, \"alir: daftar_baru gagal\\n\"); exit(1); }\n"
+    "    alir_meta_set((uintptr_t)d, 0, 5);\n"
     "    return (void *)d;\n"
     "}\n"
+    "static inline alir_daftar *alir_daftar_check(void *h) {\n"
+    "    alir_meta_entry *entry;\n"
+    "    if (h == NULL) { fprintf(stderr, \"alir: daftar kosong\\n\"); exit(1); }\n"
+    "    entry = alir_meta_lookup((uintptr_t)h);\n"
+    "    if (entry == NULL || entry->kind != 5) {\n"
+    "        if (entry != NULL && entry->kind == 6) {\n"
+    "            fprintf(stderr, \"alir: daftar sudah dibebaskan\\n\");\n"
+    "        } else {\n"
+    "            fprintf(stderr, \"alir: daftar tidak dikenal\\n\");\n"
+    "        }\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    return (alir_daftar *)h;\n"
+    "}\n"
     "static inline int64_t alir_daftar_dorong(void *h, int64_t v) {\n"
-    "    alir_daftar *d = (alir_daftar *)h;\n"
-    "    if (d == NULL) { fprintf(stderr, \"alir: daftar kosong\\n\"); exit(1); }\n"
+    "    alir_daftar *d = alir_daftar_check(h);\n"
     "    if (d->len == d->cap) {\n"
     "        int64_t nc = d->cap == 0 ? 4 : d->cap * 2;\n"
     "        int64_t *nd;\n"
@@ -3824,26 +3857,33 @@ static const char *PTR_HELPER =
     "    d->data[d->len++] = v; return v;\n"
     "}\n"
     "static inline int64_t alir_daftar_panjang(void *h) {\n"
-    "    alir_daftar *d = (alir_daftar *)h;\n"
-    "    if (d == NULL) { fprintf(stderr, \"alir: daftar kosong\\n\"); exit(1); }\n"
+    "    alir_daftar *d = alir_daftar_check(h);\n"
     "    return d->len;\n"
     "}\n"
     "static inline int64_t alir_daftar_ambil(void *h, int64_t i) {\n"
-    "    alir_daftar *d = (alir_daftar *)h;\n"
-    "    if (d == NULL) { fprintf(stderr, \"alir: daftar kosong\\n\"); exit(1); }\n"
+    "    alir_daftar *d = alir_daftar_check(h);\n"
     "    if (i < 0 || i >= d->len) { fprintf(stderr, \"alir: indeks daftar di luar batas\\n\"); exit(1); }\n"
     "    return d->data[i];\n"
     "}\n"
     "static inline int64_t alir_daftar_ubah(void *h, int64_t i, int64_t v) {\n"
-    "    alir_daftar *d = (alir_daftar *)h;\n"
-    "    if (d == NULL) { fprintf(stderr, \"alir: daftar kosong\\n\"); exit(1); }\n"
+    "    alir_daftar *d = alir_daftar_check(h);\n"
     "    if (i < 0 || i >= d->len) { fprintf(stderr, \"alir: indeks daftar di luar batas\\n\"); exit(1); }\n"
     "    d->data[i] = v; return v;\n"
     "}\n"
     "static inline int64_t alir_daftar_bebas(void **slot) {\n"
     "    alir_daftar *d;\n"
+    "    alir_meta_entry *entry;\n"
     "    if (slot == NULL || *slot == NULL) { fprintf(stderr, \"alir: daftar_bebas pada daftar kosong\\n\"); exit(1); }\n"
-    "    d = (alir_daftar *)(*slot); free(d->data); free(d); *slot = NULL; return 0;\n"
+    "    entry = alir_meta_lookup((uintptr_t)(*slot));\n"
+    "    if (entry == NULL || entry->kind != 5) {\n"
+    "        if (entry != NULL && entry->kind == 6) {\n"
+    "            fprintf(stderr, \"alir: daftar_bebas pada daftar yang sudah dibebaskan\\n\");\n"
+    "        } else {\n"
+    "            fprintf(stderr, \"alir: daftar_bebas pada daftar tidak dikenal\\n\");\n"
+    "        }\n"
+    "        exit(1);\n"
+    "    }\n"
+    "    d = (alir_daftar *)(*slot); free(d->data); free(d); entry->kind = 6; entry->size = 0; *slot = NULL; return 0;\n"
     "}\n"
     "\n";
 

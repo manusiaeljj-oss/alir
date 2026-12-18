@@ -159,5 +159,33 @@ daftar_bebas(d);
 daftar_bebas(d);
 ALIR
 
+check_runtime_reject "daftar-alias-use-after-free" 'daftar sudah dibebaskan' <<'ALIR'
+state d1: daftar_int;
+state d2: daftar_int;
+d1 = daftar_baru();
+d2 = d1;
+daftar_dorong(d1, 42);
+daftar_bebas(d1);
+cetak(daftar_panjang(d2));
+ALIR
+
+check_runtime_reject "daftar-alias-double-free" 'daftar_bebas pada daftar yang sudah dibebaskan' <<'ALIR'
+state d1: daftar_int;
+state d2: daftar_int;
+d1 = daftar_baru();
+d2 = d1;
+daftar_bebas(d1);
+daftar_bebas(d2);
+ALIR
+
+check_runtime_reject "daftar-alias-dorong-freed" 'daftar sudah dibebaskan' <<'ALIR'
+state d1: daftar_int;
+state d2: daftar_int;
+d1 = daftar_baru();
+d2 = d1;
+daftar_bebas(d1);
+daftar_dorong(d2, 7);
+ALIR
+
 echo "$count checks, $failures failures"
 [ "$failures" -eq 0 ]
