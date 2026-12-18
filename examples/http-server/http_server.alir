@@ -1,0 +1,478 @@
+# HTTP/1.1 Server dasar dengan Alir v0.2.8
+# Mencakup:
+# - Tahap 2: HTTP/1.1 Request Parser (enum MetodeHttp, struktur PermintaanHttp, manajemen heap)
+# - Tahap 3: Router & Static File Server (baca_file, Content-Length, proteksi path traversal)
+# - Tahap 4: REST API In-Memory State (GET /api/stats, POST /api/tambah dengan daftar_int)
+#
+# Argumen opsional:
+#   arg(1) = port (default 8080)
+#   arg(2) = maks koneksi sebelum berhenti rapi (default 0 = tak terbatas)
+#   arg(3) = direktori root file statis (default "public")
+
+impor "../../stdlib/teks.alir";
+
+sertakan "net_helper.h";
+
+ekstern fungsi net_ignore_sigpipe() -> int;
+ekstern fungsi net_socket() -> int;
+ekstern fungsi net_bind_listen(sockfd: int, port: int, backlog: int) -> int;
+ekstern fungsi net_bind_port(sockfd: int) -> int;
+ekstern fungsi net_accept(listenfd: int) -> int;
+ekstern fungsi net_read(fd: int, buf: ptr, cap: int) -> int;
+ekstern fungsi net_write_teks(fd: int, data: teks, len: int) -> int;
+ekstern fungsi net_close(fd: int) -> int;
+
+enum MetodeHttp {
+    MetodeTidakDikenal,
+    MetodeGet,
+    MetodePost
+}
+
+struktur PermintaanHttp {
+    metode: MetodeHttp;
+    path: teks;
+    body: teks;
+    valid: bool;
+}
+
+state total_request: int = 0;
+state daftar_nilai: daftar_int;
+state file_buf: int[65536];
+state req_arr: int[8192];
+
+fungsi kirim_respon(client_fd: int, status_line: teks, content_type: teks, body: teks) -> int {
+    state len_str: teks = int_ke_teks(panjang(body));
+    state h1: teks = teks_gabung("HTTP/1.1 ", status_line);
+    state h2: teks = teks_gabung(h1, "\r\nContent-Type: ");
+    state h3: teks = teks_gabung(h2, content_type);
+    state h4: teks = teks_gabung(h3, "\r\nContent-Length: ");
+    state h5: teks = teks_gabung(h4, len_str);
+    state hdr: teks = teks_gabung(h5, "\r\nConnection: close\r\n\r\n");
+
+    bebas_teks(len_str);
+    bebas_teks(h1);
+    bebas_teks(h2);
+    bebas_teks(h3);
+    bebas_teks(h4);
+    bebas_teks(h5);
+
+    net_write_teks(client_fd, hdr, panjang(hdr));
+    jika (panjang(body) > 0) {
+        net_write_teks(client_fd, body, panjang(body));
+    }
+    bebas_teks(hdr);
+    kembali 0;
+}
+
+fungsi cari_akhir_header_arr(len: int) -> int {
+    state i: int = 0;
+    selama (i + 3 < len) {
+        jika (req_arr[i] == 13 && req_arr[i + 1] == 10 && req_arr[i + 2] == 13 && req_arr[i + 3] == 10) {
+            kembali i + 4;
+        }
+        i = i + 1;
+    }
+    i = 0;
+    selama (i + 1 < len) {
+        jika (req_arr[i] == 10 && req_arr[i + 1] == 10) {
+            kembali i + 2;
+        }
+        i = i + 1;
+    }
+    kembali 0 - 1;
+}
+
+fungsi huruf_kecil_ascii(c: int) -> int {
+    jika (c >= 65 && c <= 90) {
+        kembali c + 32;
+    }
+    kembali c;
+}
+
+fungsi cek_content_length_hdr(hdr_end: int) -> int {
+    state kunci: teks = "content-length:";
+    state klen: int = panjang(kunci);
+    state i: int = 0;
+    state j: int;
+    state cocok: bool;
+    state val: int = 0;
+    state ada_digit: bool = salah;
+    state d: int;
+    selama (i + klen < hdr_end) {
+        jika (i == 0 || req_arr[i - 1] == 10) {
+            cocok = benar;
+            j = 0;
+            selama (j < klen && cocok) {
+                jika (huruf_kecil_ascii(req_arr[i + j]) != byte_teks(kunci, j)) {
+                    cocok = salah;
+                }
+                j = j + 1;
+            }
+            jika (cocok) {
+                j = i + klen;
+                selama (j < hdr_end && (req_arr[j] == 32 || req_arr[j] == 9)) {
+                    j = j + 1;
+                }
+                selama (j < hdr_end && req_arr[j] >= 48 && req_arr[j] <= 57) {
+                    d = req_arr[j] - 48;
+                    ada_digit = benar;
+                    jika (val < 1000000) {
+                        val = val * 10 + d;
+                    }
+                    j = j + 1;
+                }
+                jika (ada_digit) {
+                    kembali val;
+                }
+                kembali 0;
+            }
+        }
+        i = i + 1;
+    }
+    kembali 0;
+}
+
+fungsi baca_http_request(client_fd: int, raw_buf: ptr) -> int {
+    state total: int = 0;
+    state n: int;
+    state k: int;
+    state hdr_end: int = 0 - 1;
+    state clen: int = 0;
+    state selesai: bool = salah;
+
+    selama (selesai == salah && total < 8192) {
+        n = net_read(client_fd, raw_buf, 8192 - total);
+        jika (n <= 0) {
+            selesai = benar;
+        } selain {
+            k = 0;
+            selama (k < n) {
+                req_arr[total] = ptr_byte(raw_buf, k);
+                total = total + 1;
+                k = k + 1;
+            }
+            hdr_end = cari_akhir_header_arr(total);
+            jika (hdr_end >= 0) {
+                clen = cek_content_length_hdr(hdr_end);
+                jika (clen <= 0 || total >= hdr_end + clen) {
+                    selesai = benar;
+                }
+            }
+        }
+    }
+    kembali total;
+}
+
+fungsi parse_permintaan(raw: teks) -> PermintaanHttp {
+    state hasil: PermintaanHttp;
+    state eol: int;
+    state line_len: int;
+    state line0: teks;
+    state nbagian: int;
+    state metode_str: teks;
+    state target: teks;
+    state versi: teks;
+    state qpos: int;
+    state hdr_end: int;
+    state body_off: int;
+    state raw_len: int = panjang(raw);
+
+    hasil.metode = MetodeTidakDikenal;
+    hasil.path = teks_salin("");
+    hasil.body = teks_salin("");
+    hasil.valid = salah;
+
+    eol = teks_cari_byte(raw, 10, 0);
+    jika (eol <= 0) {
+        kembali hasil;
+    }
+    line_len = eol;
+    jika (line_len > 0 && byte_teks(raw, line_len - 1) == 13) {
+        line_len = line_len - 1;
+    }
+    line0 = teks_potong(raw, 0, line_len);
+    nbagian = teks_hitung_bagian(line0, 32);
+    jika (nbagian != 3) {
+        bebas_teks(line0);
+        kembali hasil;
+    }
+
+    metode_str = teks_pecah_bagian(line0, 32, 0);
+    target = teks_pecah_bagian(line0, 32, 1);
+    versi = teks_pecah_bagian(line0, 32, 2);
+    bebas_teks(line0);
+
+    jika (teks_diawali(versi, "HTTP/1.") == salah || panjang(target) == 0 || byte_teks(target, 0) != 47) {
+        bebas_teks(metode_str);
+        bebas_teks(target);
+        bebas_teks(versi);
+        kembali hasil;
+    }
+    bebas_teks(versi);
+
+    jika (teks_eq(metode_str, "GET")) {
+        hasil.metode = MetodeGet;
+    } selain jika (teks_eq(metode_str, "POST")) {
+        hasil.metode = MetodePost;
+    } selain {
+        hasil.metode = MetodeTidakDikenal;
+    }
+    bebas_teks(metode_str);
+
+    qpos = teks_cari_byte(target, 63, 0);
+    state old_path: teks = hasil.path;
+    bebas_teks(old_path);
+    jika (qpos >= 0) {
+        hasil.path = teks_potong(target, 0, qpos);
+        bebas_teks(target);
+    } selain {
+        hasil.path = target;
+    }
+
+    hdr_end = teks_cari_sub(raw, "\r\n\r\n", 0);
+    body_off = 0 - 1;
+    jika (hdr_end >= 0) {
+        body_off = hdr_end + 4;
+    } selain {
+        hdr_end = teks_cari_sub(raw, "\n\n", 0);
+        jika (hdr_end >= 0) {
+            body_off = hdr_end + 2;
+        }
+    }
+    jika (body_off >= 0 && body_off <= raw_len) {
+        state old_body: teks = hasil.body;
+        bebas_teks(old_body);
+        hasil.body = teks_potong(raw, body_off, raw_len - body_off);
+    }
+
+    hasil.valid = benar;
+    kembali hasil;
+}
+
+fungsi char_path_aman(c: int) -> bool {
+    jika (c >= 97 && c <= 122) {
+        kembali benar;
+    }
+    jika (c >= 65 && c <= 90) {
+        kembali benar;
+    }
+    jika (c >= 48 && c <= 57) {
+        kembali benar;
+    }
+    jika (c == 47 || c == 46 || c == 95 || c == 45) {
+        kembali benar;
+    }
+    kembali salah;
+}
+
+fungsi path_aman(path: teks) -> bool {
+    state n: int = panjang(path);
+    state i: int = 0;
+    jika (n == 0 || byte_teks(path, 0) != 47) {
+        kembali salah;
+    }
+    jika (teks_mengandung(path, "..")) {
+        kembali salah;
+    }
+    selama (i < n) {
+        jika (char_path_aman(byte_teks(path, i)) == salah) {
+            kembali salah;
+        }
+        i = i + 1;
+    }
+    kembali benar;
+}
+
+fungsi hitung_total_nilai() -> int {
+    state n: int = daftar_panjang(daftar_nilai);
+    state i: int = 0;
+    state total: int = 0;
+    selama (i < n) {
+        total = total + daftar_ambil(daftar_nilai, i);
+        i = i + 1;
+    }
+    kembali total;
+}
+
+fungsi tangani_api_stats(client_fd: int) -> int {
+    state t_req: teks = int_ke_teks(total_request);
+    state t_cnt: teks = int_ke_teks(daftar_panjang(daftar_nilai));
+    state t_sum: teks = int_ke_teks(hitung_total_nilai());
+    state s1: teks = teks_gabung("{\"total_request\":", t_req);
+    state s2: teks = teks_gabung(s1, ",\"jumlah_item\":");
+    state s3: teks = teks_gabung(s2, t_cnt);
+    state s4: teks = teks_gabung(s3, ",\"total_nilai\":");
+    state s5: teks = teks_gabung(s4, t_sum);
+    state json: teks = teks_gabung(s5, "}\n");
+
+    bebas_teks(t_req);
+    bebas_teks(t_cnt);
+    bebas_teks(t_sum);
+    bebas_teks(s1);
+    bebas_teks(s2);
+    bebas_teks(s3);
+    bebas_teks(s4);
+    bebas_teks(s5);
+
+    kirim_respon(client_fd, "200 OK", "application/json", json);
+    bebas_teks(json);
+    kembali 0;
+}
+
+fungsi tangani_api_tambah(client_fd: int, body: teks) -> int {
+    state trimmed: teks = teks_trim(body);
+    state val_str: teks;
+    jika (teks_diawali(trimmed, "nilai=")) {
+        val_str = teks_potong(trimmed, 6, panjang(trimmed) - 6);
+        bebas_teks(trimmed);
+    } selain {
+        val_str = trimmed;
+    }
+    jika (teks_valid_int(val_str) == salah) {
+        bebas_teks(val_str);
+        kirim_respon(client_fd, "400 Bad Request", "application/json", "{\"ok\":false,\"error\":\"nilai harus integer\"}\n");
+        kembali 0;
+    }
+    state nilai: int = teks_ke_int(val_str);
+    bebas_teks(val_str);
+    daftar_dorong(daftar_nilai, nilai);
+
+    state t_cnt: teks = int_ke_teks(daftar_panjang(daftar_nilai));
+    state t_val: teks = int_ke_teks(nilai);
+    state s1: teks = teks_gabung("{\"ok\":true,\"jumlah_item\":", t_cnt);
+    state s2: teks = teks_gabung(s1, ",\"nilai_terakhir\":");
+    state s3: teks = teks_gabung(s2, t_val);
+    state json: teks = teks_gabung(s3, "}\n");
+
+    bebas_teks(t_cnt);
+    bebas_teks(t_val);
+    bebas_teks(s1);
+    bebas_teks(s2);
+    bebas_teks(s3);
+
+    kirim_respon(client_fd, "200 OK", "application/json", json);
+    bebas_teks(json);
+    kembali 0;
+}
+
+fungsi tangani_file_statis(client_fd: int, docroot: teks, path: teks) -> int {
+    state full_path: teks;
+    state nbytes: int;
+    state isi: teks;
+    state ctype: teks = "text/plain; charset=utf-8";
+    jika (path_aman(path) == salah) {
+        kirim_respon(client_fd, "403 Forbidden", "text/plain; charset=utf-8", "403 Forbidden\n");
+        kembali 0;
+    }
+    jika (teks_eq(path, "/")) {
+        full_path = teks_gabung(docroot, "/index.html");
+        ctype = "text/html; charset=utf-8";
+    } selain {
+        full_path = teks_gabung(docroot, path);
+        jika (teks_mengandung(path, ".html")) {
+            ctype = "text/html; charset=utf-8";
+        }
+    }
+    nbytes = baca_file(full_path, file_buf, 65536);
+    bebas_teks(full_path);
+    jika (nbytes < 0) {
+        kirim_respon(client_fd, "404 Not Found", "text/plain; charset=utf-8", "404 Not Found\n");
+        kembali 0;
+    }
+    isi = teks_dari_arr(file_buf, 0, nbytes);
+    kirim_respon(client_fd, "200 OK", ctype, isi);
+    bebas_teks(isi);
+    kembali 0;
+}
+
+fungsi layani_klien(client_fd: int, raw_buf: ptr, docroot: teks) -> int {
+    state n: int = baca_http_request(client_fd, raw_buf);
+    jika (n <= 0) {
+        kembali 0;
+    }
+    state raw: teks = teks_dari_arr(req_arr, 0, n);
+    state req: PermintaanHttp = parse_permintaan(raw);
+    bebas_teks(raw);
+
+    state r_path: teks = req.path;
+    state r_body: teks = req.body;
+
+    jika (req.valid == salah) {
+        kirim_respon(client_fd, "400 Bad Request", "text/plain; charset=utf-8", "400 Bad Request\n");
+        bebas_teks(r_path);
+        bebas_teks(r_body);
+        kembali 0;
+    }
+
+    total_request = total_request + 1;
+
+    jika (req.metode == MetodeTidakDikenal) {
+        kirim_respon(client_fd, "405 Method Not Allowed", "text/plain; charset=utf-8", "405 Method Not Allowed\n");
+    } selain jika (req.metode == MetodeGet && teks_eq(r_path, "/api/stats")) {
+        tangani_api_stats(client_fd);
+    } selain jika (req.metode == MetodePost && teks_eq(r_path, "/api/tambah")) {
+        tangani_api_tambah(client_fd, r_body);
+    } selain jika (req.metode == MetodeGet) {
+        tangani_file_statis(client_fd, docroot, r_path);
+    } selain {
+        kirim_respon(client_fd, "404 Not Found", "text/plain; charset=utf-8", "404 Not Found\n");
+    }
+
+    bebas_teks(r_path);
+    bebas_teks(r_body);
+    kembali 0;
+}
+
+state port: int = 8080;
+state maks_koneksi: int = 0;
+state docroot: teks = "public";
+
+jika (argc() >= 2) {
+    state a1: teks = arg(1);
+    jika (teks_valid_int(a1)) {
+        port = teks_ke_int(a1);
+    }
+}
+jika (argc() >= 3) {
+    state a2: teks = arg(2);
+    jika (teks_valid_int(a2)) {
+        maks_koneksi = teks_ke_int(a2);
+    }
+}
+jika (argc() >= 4) {
+    docroot = arg(3);
+}
+
+daftar_nilai = daftar_baru();
+net_ignore_sigpipe();
+state server_fd: int = net_socket();
+jika (server_fd < 0) {
+    tulis_galat("http: gagal membuat socket\n");
+    keluar(1);
+}
+jika (net_bind_listen(server_fd, port, 128) < 0) {
+    tulis_galat("http: gagal bind/listen\n");
+    net_close(server_fd);
+    keluar(1);
+}
+
+state actual_port: int = net_bind_port(server_fd);
+tulis_galat("HTTP_READY ");
+tulis_galat_int(actual_port);
+tulis_galat("\n");
+
+state raw_buf: ptr = alok(8192);
+state dilayani: int = 0;
+
+selama (maks_koneksi == 0 || dilayani < maks_koneksi) {
+    state client_fd: int = net_accept(server_fd);
+    jika (client_fd >= 0) {
+        layani_klien(client_fd, raw_buf, docroot);
+        net_close(client_fd);
+        dilayani = dilayani + 1;
+    }
+}
+
+bebas(raw_buf);
+daftar_bebas(daftar_nilai);
+net_close(server_fd);

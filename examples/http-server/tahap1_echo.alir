@@ -1,0 +1,67 @@
+# Tahap 1 — TCP Echo Server (Fondasi FFI)
+# Mendengarkan di localhost:<port> (default 8080) dan membalas pesan klien.
+# Argumen opsional: arg(1) = port, arg(2) = maks koneksi (0 = tanpa batas).
+
+impor "../../stdlib/teks.alir";
+
+sertakan "net_helper.h";
+
+ekstern fungsi net_ignore_sigpipe() -> int;
+ekstern fungsi net_socket() -> int;
+ekstern fungsi net_bind_listen(sockfd: int, port: int, backlog: int) -> int;
+ekstern fungsi net_bind_port(sockfd: int) -> int;
+ekstern fungsi net_accept(listenfd: int) -> int;
+ekstern fungsi net_read(fd: int, buf: ptr, cap: int) -> int;
+ekstern fungsi net_write(fd: int, buf: ptr, len: int) -> int;
+ekstern fungsi net_close(fd: int) -> int;
+
+state port: int = 8080;
+state maks_koneksi: int = 0;
+
+jika (argc() >= 2) {
+    state a1: teks = arg(1);
+    jika (teks_valid_int(a1)) {
+        port = teks_ke_int(a1);
+    }
+}
+jika (argc() >= 3) {
+    state a2: teks = arg(2);
+    jika (teks_valid_int(a2)) {
+        maks_koneksi = teks_ke_int(a2);
+    }
+}
+
+net_ignore_sigpipe();
+state server_fd: int = net_socket();
+jika (server_fd < 0) {
+    tulis_galat("echo: gagal membuat socket\n");
+    keluar(1);
+}
+jika (net_bind_listen(server_fd, port, 16) < 0) {
+    tulis_galat("echo: gagal bind/listen\n");
+    net_close(server_fd);
+    keluar(1);
+}
+
+state actual_port: int = net_bind_port(server_fd);
+tulis_galat("ECHO_READY ");
+tulis_galat_int(actual_port);
+tulis_galat("\n");
+
+state buf: ptr = alok(4096);
+state dilayani: int = 0;
+
+selama (maks_koneksi == 0 || dilayani < maks_koneksi) {
+    state client_fd: int = net_accept(server_fd);
+    jika (client_fd >= 0) {
+        state n: int = net_read(client_fd, buf, 4096);
+        jika (n > 0) {
+            net_write(client_fd, buf, n);
+        }
+        net_close(client_fd);
+        dilayani = dilayani + 1;
+    }
+}
+
+bebas(buf);
+net_close(server_fd);

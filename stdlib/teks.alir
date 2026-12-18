@@ -1,0 +1,275 @@
+# Pustaka standar awal Alir: utilitas string & konversi integer.
+# Setiap fungsi yang mengembalikan `teks` mengembalikan string heap baru
+# yang wajib dibebaskan pemanggil dengan `bebas_teks(...)`.
+
+fungsi int_ke_teks(n: int) -> teks {
+    state buf: int[32];
+    state rev: int[32];
+    state cnt: int = 0;
+    state pos: int = 0;
+    state k: int = 0;
+    jika (n == 0 - 9223372036854775807 - 1) {
+        kembali teks_salin("-9223372036854775808");
+    }
+    jika (n == 0) {
+        kembali teks_salin("0");
+    }
+    jika (n < 0) {
+        buf[pos] = 45;
+        pos = pos + 1;
+        n = 0 - n;
+    }
+    selama (n > 0) {
+        rev[cnt] = 48 + (n % 10);
+        cnt = cnt + 1;
+        n = n / 10;
+    }
+    k = cnt - 1;
+    selama (k >= 0) {
+        buf[pos] = rev[k];
+        pos = pos + 1;
+        k = k - 1;
+    }
+    kembali teks_dari_arr(buf, 0, pos);
+}
+
+fungsi teks_valid_int(s: teks) -> bool {
+    state n: int = panjang(s);
+    state i: int = 0;
+    state neg: bool = salah;
+    state acc: int = 0;
+    state d: int = 0;
+    state limit: int = 922337203685477580;
+    jika (n == 0) {
+        kembali salah;
+    }
+    jika (byte_teks(s, 0) == 45) {
+        neg = benar;
+        i = 1;
+    } selain jika (byte_teks(s, 0) == 43) {
+        i = 1;
+    }
+    jika (i >= n) {
+        kembali salah;
+    }
+    selama (i < n) {
+        d = byte_teks(s, i) - 48;
+        jika (d < 0 || d > 9) {
+            kembali salah;
+        }
+        jika (acc > limit) {
+            kembali salah;
+        }
+        jika (acc == limit) {
+            jika (neg) {
+                jika (d > 8) {
+                    kembali salah;
+                }
+            } selain jika (d > 7) {
+                kembali salah;
+            }
+        }
+        jika (neg && acc == limit && d == 8) {
+            jika (i + 1 < n) {
+                kembali salah;
+            }
+            kembali benar;
+        }
+        acc = acc * 10 + d;
+        i = i + 1;
+    }
+    kembali benar;
+}
+
+fungsi teks_ke_int(s: teks) -> int {
+    state n: int = panjang(s);
+    state i: int = 0;
+    state neg: bool = salah;
+    state acc: int = 0;
+    state d: int = 0;
+    state limit: int = 922337203685477580;
+    jika (teks_valid_int(s) == salah) {
+        kembali 0;
+    }
+    jika (byte_teks(s, 0) == 45) {
+        neg = benar;
+        i = 1;
+    } selain jika (byte_teks(s, 0) == 43) {
+        i = 1;
+    }
+    selama (i < n) {
+        d = byte_teks(s, i) - 48;
+        jika (neg && acc == limit && d == 8) {
+            kembali 0 - 9223372036854775807 - 1;
+        }
+        acc = acc * 10 + d;
+        i = i + 1;
+    }
+    jika (neg) {
+        kembali 0 - acc;
+    }
+    kembali acc;
+}
+
+fungsi teks_potong(s: teks, mulai: int, panjang_ambil: int) -> teks {
+    state n: int = panjang(s);
+    state chunk: int[256];
+    state res: teks = teks_salin("");
+    state next_res: teks;
+    state seg: teks;
+    state akhir: int;
+    state i: int;
+    state k: int;
+    jika (mulai < 0) {
+        mulai = 0;
+    }
+    jika (mulai >= n || panjang_ambil <= 0) {
+        kembali res;
+    }
+    jika (panjang_ambil > n - mulai) {
+        akhir = n;
+    } selain {
+        akhir = mulai + panjang_ambil;
+    }
+    i = mulai;
+    selama (i < akhir) {
+        k = 0;
+        selama (i < akhir && k < 256) {
+            chunk[k] = byte_teks(s, i);
+            k = k + 1;
+            i = i + 1;
+        }
+        seg = teks_dari_arr(chunk, 0, k);
+        next_res = teks_gabung(res, seg);
+        bebas_teks(res);
+        bebas_teks(seg);
+        res = next_res;
+    }
+    kembali res;
+}
+
+fungsi teks_cari_byte(s: teks, target_byte: int, mulai: int) -> int {
+    state n: int = panjang(s);
+    state i: int;
+    jika (mulai < 0) {
+        mulai = 0;
+    }
+    i = mulai;
+    selama (i < n) {
+        jika (byte_teks(s, i) == target_byte) {
+            kembali i;
+        }
+        i = i + 1;
+    }
+    kembali 0 - 1;
+}
+
+fungsi teks_cari_sub(s: teks, sub: teks, mulai: int) -> int {
+    state ns: int = panjang(s);
+    state nsub: int = panjang(sub);
+    state i: int;
+    state j: int;
+    state cocok: bool;
+    jika (mulai < 0) {
+        mulai = 0;
+    }
+    jika (nsub == 0) {
+        jika (mulai <= ns) {
+            kembali mulai;
+        }
+        kembali 0 - 1;
+    }
+    jika (nsub > ns) {
+        kembali 0 - 1;
+    }
+    i = mulai;
+    selama (i <= ns - nsub) {
+        cocok = benar;
+        j = 0;
+        selama (j < nsub && cocok) {
+            jika (byte_teks(s, i + j) != byte_teks(sub, j)) {
+                cocok = salah;
+            }
+            j = j + 1;
+        }
+        jika (cocok) {
+            kembali i;
+        }
+        i = i + 1;
+    }
+    kembali 0 - 1;
+}
+
+fungsi teks_diawali(s: teks, awalan: teks) -> bool {
+    state ns: int = panjang(s);
+    state na: int = panjang(awalan);
+    state i: int = 0;
+    jika (na > ns) {
+        kembali salah;
+    }
+    selama (i < na) {
+        jika (byte_teks(s, i) != byte_teks(awalan, i)) {
+            kembali salah;
+        }
+        i = i + 1;
+    }
+    kembali benar;
+}
+
+fungsi teks_mengandung(s: teks, sub: teks) -> bool {
+    kembali teks_cari_sub(s, sub, 0) >= 0;
+}
+
+fungsi teks_hitung_bagian(s: teks, pemisah: int) -> int {
+    state n: int = panjang(s);
+    state jumlah: int = 1;
+    state i: int = 0;
+    jika (n == 0) {
+        kembali 0;
+    }
+    selama (i < n) {
+        jika (byte_teks(s, i) == pemisah) {
+            jumlah = jumlah + 1;
+        }
+        i = i + 1;
+    }
+    kembali jumlah;
+}
+
+fungsi teks_pecah_bagian(s: teks, pemisah: int, indeks: int) -> teks {
+    state n: int = panjang(s);
+    state awal: int = 0;
+    state bagian: int = 0;
+    state i: int = 0;
+    jika (indeks < 0 || n == 0) {
+        kembali teks_salin("");
+    }
+    selama (i <= n) {
+        jika (i == n || byte_teks(s, i) == pemisah) {
+            jika (bagian == indeks) {
+                kembali teks_potong(s, awal, i - awal);
+            }
+            bagian = bagian + 1;
+            awal = i + 1;
+        }
+        i = i + 1;
+    }
+    kembali teks_salin("");
+}
+
+fungsi is_spasi_ascii(c: int) -> bool {
+    kembali c == 32 || c == 9 || c == 13 || c == 10;
+}
+
+fungsi teks_trim(s: teks) -> teks {
+    state n: int = panjang(s);
+    state kiri: int = 0;
+    state kanan: int = n;
+    selama (kiri < kanan && is_spasi_ascii(byte_teks(s, kiri))) {
+        kiri = kiri + 1;
+    }
+    selama (kanan > kiri && is_spasi_ascii(byte_teks(s, kanan - 1))) {
+        kanan = kanan - 1;
+    }
+    kembali teks_potong(s, kiri, kanan - kiri);
+}
