@@ -1,6 +1,6 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v0.2.6** (tag + GitHub Release). Compiler v0.2 sudah
+Status saat ini: rilis **v0.2.7** (tag + GitHub Release). Compiler v0.2 sudah
 self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 
 ## Selesai
@@ -51,6 +51,18 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 - Hardening `bebas_teks`: hanya menerima variabel `teks`, menolak literal atau
   hasil panggilan saat compile, dan mengosongkan variabel setelah `free`
   sehingga double free/use-after-free menjadi galat runtime yang jelas.
+- Dukungan FFI pointer mentah (`ptr`, `alok`, `bebas`, `ptr_set`, `ptr_byte`)
+  dan `daftar_int` di kedua compiler; `ptr` dan `daftar_int` dipisah sebagai
+  tipe berbeda sehingga tidak bisa dicampur.
+- Perbaikan keamanan v0.2.7: assignment ber-kurung `(x) = ...` menginvalidasi
+  bukti range; header `sertakan` menolak newline/kontrol/injeksi; return FFI
+  `int` di-sign-extend; alias `bebas_teks` dan teks non-heap ditolak; ukuran
+  `alok` dilacak sehingga `ptr_set`/`ptr_byte` menolak offset di luar batas dan
+  pointer yang sudah dibebaskan. Semua pengguna disarankan naik ke v0.2.7.
+- Regression test baru untuk soundness range, type confusion `ptr`/`daftar_int`,
+  injeksi header, sign-extension FFI, alias `bebas_teks`, dan batas pointer
+  masuk `test-soundness.sh`, `test-daftar.sh`, `test-builtins.sh`, dan
+  `test-ffi.sh`; `make test-all` lulus 100%.
 
 ## Berikutnya
 
