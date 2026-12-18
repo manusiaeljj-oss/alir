@@ -1,7 +1,9 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v0.2.8** (tag + GitHub Release). Compiler v0.2 sudah
-self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
+Status saat ini: rilis **v0.2.8** (tag + GitHub Release); `main` sudah memuat
+perubahan setelah v0.2.8 yang belum dirilis (lihat "Selesai, belum dirilis").
+Compiler v0.2 sudah self-hosting dan mandiri (tidak butuh `stage0.c` atau
+JavaScript).
 
 ## Selesai
 
@@ -70,6 +72,19 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
   berat dari min ~84 ms ke ~37 ms; fixpoint tetap byte-identik. Batasan
   residual risk metadata berbasis alamat mentah didokumentasikan di README.
 
+## Selesai, belum dirilis (ada di `main`, setelah v0.2.8)
+
+- Perbaikan soundness elisi cek indeks: guard dengan `||` atau `==` pada
+  kondisi loop tidak lagi menghilangkan cek akses array berikutnya, dan
+  assignment ber-kurung `(i) = ...` / `(n) = ...` di body loop mematikan
+  pelacakan interval loop. Regression test ada di `test-soundness.sh`
+  (46 uji: 23 kasus x 2 compiler). Pengguna v0.2.8 disarankan memakai `main`
+  atau rilis berikutnya.
+- Pustaka standar awal: `stdlib/teks.alir` dan `stdlib/json.alir` beserta
+  `test_teks.sh` / `test_json.sh`.
+- Contoh HTTP/1.1 server dengan FFI C dan stress test (`examples/http-server/`),
+  terintegrasi ke Makefile dan CI.
+
 ## Berikutnya
 
 - Diagnostik runtime menyertakan nomor baris sumber (mis. `(baris N)`).
@@ -82,7 +97,8 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 ## Nanti
 
 - Generics, trait, closure.
-- Standard library di atas heap string.
+- Perluasan standard library (sudah ada `teks` dan `json`; belum ada koleksi,
+  I/O berkas tingkat tinggi, atau namespace modul).
 - Slice dan array multidimensi.
 - Pattern matching dan enum ber-payload.
 - Backend native (bukan hanya C).

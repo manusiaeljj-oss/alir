@@ -243,7 +243,7 @@ Suite lengkap dijalankan dari `selfhost/`:
 ./test-builtins.sh   # rentang tulis_byte/keluar (0..255), nama reserved, keamanan teks
 ./test-ffi.sh        # FFI pointer, sign-extension, validasi header sertakan
 ./test-daftar.sh     # daftar_int, pertumbuhan, batas, double-free, type confusion
-./test-soundness.sh  # 34 uji soundness interval/bounds-check elision, kedua compiler
+./test-soundness.sh  # 46 uji soundness interval/bounds-check elision (23 kasus x 2 compiler)
 ./test-types.sh      # 298 cek tipe, arity, struct/enum/nested array/initializer
 ./test-standalone.sh # tree tanpa stage0.c/JS: fixpoint + korpus penuh
 ./test-sanitize.sh   # compiler + program di bawah ASan/UBSan
@@ -262,7 +262,15 @@ compiler v0.2.
 
 ## Rilis
 
-Rilis terbaru: **v0.2.8**. Versi ada di `VERSION`. Paket rilis (compiler +
+Rilis terbaru: **v0.2.8**. Versi ada di `VERSION`.
+
+> `main` memuat perbaikan soundness elisi cek indeks yang dibuat setelah
+> v0.2.8 dan belum masuk rilis mana pun (guard dengan `||`/`==` pada kondisi
+> loop, assignment ber-kurung pada variabel induksi/batas loop), serta
+> `stdlib/` dan contoh HTTP server. Sampai rilis berikutnya terbit, gunakan
+> `main` bila Anda bergantung pada elisi cek indeks.
+
+Paket rilis (compiler +
 `Makefile` + contoh + lisensi) dibuat dengan:
 
 ```bash
