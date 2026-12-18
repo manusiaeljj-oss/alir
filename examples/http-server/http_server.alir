@@ -10,6 +10,7 @@
 #   arg(3) = direktori root file statis (default "public")
 
 impor "../../stdlib/teks.alir";
+impor "../../stdlib/json.alir";
 
 sertakan "net_helper.h";
 
@@ -331,26 +332,28 @@ fungsi hitung_total_nilai() -> int {
 }
 
 fungsi tangani_api_stats(client_fd: int) -> int {
-    state t_req: teks = int_ke_teks(total_request);
-    state t_cnt: teks = int_ke_teks(daftar_panjang(daftar_nilai));
-    state t_sum: teks = int_ke_teks(hitung_total_nilai());
-    state s1: teks = teks_gabung("{\"total_request\":", t_req);
-    state s2: teks = teks_gabung(s1, ",\"jumlah_item\":");
-    state s3: teks = teks_gabung(s2, t_cnt);
-    state s4: teks = teks_gabung(s3, ",\"total_nilai\":");
-    state s5: teks = teks_gabung(s4, t_sum);
-    state json: teks = teks_gabung(s5, "}\n");
-
-    bebas_teks(t_req);
-    bebas_teks(t_cnt);
-    bebas_teks(t_sum);
-    bebas_teks(s1);
-    bebas_teks(s2);
-    bebas_teks(s3);
-    bebas_teks(s4);
-    bebas_teks(s5);
+    state jb: teks = json_objek_awal();
+    jb = json_tambah_int(jb, "total_request", total_request);
+    jb = json_tambah_int(jb, "jumlah_item", daftar_panjang(daftar_nilai));
+    jb = json_tambah_int(jb, "total_nilai", hitung_total_nilai());
+    jb = json_objek_tutup(jb);
+    state json: teks = teks_gabung(jb, "\n");
+    bebas_teks(jb);
 
     kirim_respon(client_fd, "200 OK", "application/json", json);
+    bebas_teks(json);
+    kembali 0;
+}
+
+fungsi kirim_json_galat(client_fd: int, pesan: teks) -> int {
+    state jb: teks = json_objek_awal();
+    jb = json_tambah_bool(jb, "ok", salah);
+    jb = json_tambah_teks(jb, "error", pesan);
+    jb = json_objek_tutup(jb);
+    state json: teks = teks_gabung(jb, "\n");
+    bebas_teks(jb);
+
+    kirim_respon(client_fd, "400 Bad Request", "application/json", json);
     bebas_teks(json);
     kembali 0;
 }
@@ -358,33 +361,41 @@ fungsi tangani_api_stats(client_fd: int) -> int {
 fungsi tangani_api_tambah(client_fd: int, body: teks) -> int {
     state trimmed: teks = teks_trim(body);
     state val_str: teks;
-    jika (teks_diawali(trimmed, "nilai=")) {
-        val_str = teks_potong(trimmed, 6, panjang(trimmed) - 6);
+    state nilai: int = 0;
+
+    jika (panjang(trimmed) > 0 && byte_teks(trimmed, 0) == 123) {
+        state rjson: HasilJsonInt = json_ambil_int(trimmed, "nilai");
         bebas_teks(trimmed);
+        jika (rjson.ditemukan == salah) {
+            kirim_json_galat(client_fd, "json tidak valid atau kunci nilai bukan integer");
+            kembali 0;
+        }
+        nilai = rjson.nilai;
     } selain {
-        val_str = trimmed;
-    }
-    jika (teks_valid_int(val_str) == salah) {
+        jika (teks_diawali(trimmed, "nilai=")) {
+            val_str = teks_potong(trimmed, 6, panjang(trimmed) - 6);
+            bebas_teks(trimmed);
+        } selain {
+            val_str = trimmed;
+        }
+        jika (teks_valid_int(val_str) == salah) {
+            bebas_teks(val_str);
+            kirim_json_galat(client_fd, "nilai harus integer");
+            kembali 0;
+        }
+        nilai = teks_ke_int(val_str);
         bebas_teks(val_str);
-        kirim_respon(client_fd, "400 Bad Request", "application/json", "{\"ok\":false,\"error\":\"nilai harus integer\"}\n");
-        kembali 0;
     }
-    state nilai: int = teks_ke_int(val_str);
-    bebas_teks(val_str);
+
     daftar_dorong(daftar_nilai, nilai);
 
-    state t_cnt: teks = int_ke_teks(daftar_panjang(daftar_nilai));
-    state t_val: teks = int_ke_teks(nilai);
-    state s1: teks = teks_gabung("{\"ok\":true,\"jumlah_item\":", t_cnt);
-    state s2: teks = teks_gabung(s1, ",\"nilai_terakhir\":");
-    state s3: teks = teks_gabung(s2, t_val);
-    state json: teks = teks_gabung(s3, "}\n");
-
-    bebas_teks(t_cnt);
-    bebas_teks(t_val);
-    bebas_teks(s1);
-    bebas_teks(s2);
-    bebas_teks(s3);
+    state jb: teks = json_objek_awal();
+    jb = json_tambah_bool(jb, "ok", benar);
+    jb = json_tambah_int(jb, "jumlah_item", daftar_panjang(daftar_nilai));
+    jb = json_tambah_int(jb, "nilai_terakhir", nilai);
+    jb = json_objek_tutup(jb);
+    state json: teks = teks_gabung(jb, "\n");
+    bebas_teks(jb);
 
     kirim_respon(client_fd, "200 OK", "application/json", json);
     bebas_teks(json);

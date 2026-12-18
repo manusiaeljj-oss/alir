@@ -281,6 +281,8 @@ Rilis terbaru: **v0.2.8**. Versi ada di `VERSION`. Paket rilis (compiler +
 | `selfhost/examples/v02/` | 18 program uji v0.2 + expected |
 | `selfhost/DESIGN.md` | desain tipe, codegen, dan milestone |
 | `selfhost/README.md` | detail compiler, tes, dan batasan |
+| `stdlib/` | cikal bakal pustaka standar (`teks.alir`, `json.alir`) dan suite uji |
+| `examples/http-server/` | contoh HTTP/1.1 server & REST API dengan FFI C + stress test |
 
 ## Batasan
 
@@ -290,8 +292,9 @@ Rilis terbaru: **v0.2.8**. Versi ada di `VERSION`. Paket rilis (compiler +
   multidimensi.
 - Belum ada pattern matching atau payload enum.
 - Modul hanya berupa `impor` tingkat atas (tanpa namespace, alias, atau
-  impor bersyarat); belum ada generics, trait, closure, atau standard library
-  di atas heap string.
+  impor bersyarat); belum ada generics, trait, atau closure. Pustaka standar
+  baru mencakup `stdlib/teks.alir` dan `stdlib/json.alir` di atas heap string
+  (`bebas_teks` masih dikelola manual oleh pemanggil).
 - Pemeriksaan indeks array dan overflow aritmetika dilakukan saat runtime;
   indeks konstan di luar batas ditolak saat compile. Rekursi tetap dibatasi
   stack proses, bukan sandbox. Mode `--fast` mematikan pemeriksaan runtime

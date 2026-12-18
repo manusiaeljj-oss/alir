@@ -6,7 +6,7 @@ Implementasi bertahap HTTP/1.1 server nyata di Linux memakai **Alir v0.2.8**, FF
 
 - [`net_helper.h`](net_helper.h) — wrapper C tipis untuk syscall socket Linux (`socket`, `bind`, `listen`, `accept`, `read`, `write`, `close`).
 - [`tahap1_echo.alir`](tahap1_echo.alir) — **Tahap 1**: TCP Echo Server di `127.0.0.1:8080`.
-- [`http_server.alir`](http_server.alir) — **Tahap 2–4**: Parser HTTP/1.1 (`enum MetodeHttp`, `struktur PermintaanHttp`), Static File Server (`baca_file` + proteksi path traversal `..`), dan REST API in-memory (`GET /api/stats`, `POST /api/tambah` memakai `daftar_int`).
+- [`http_server.alir`](http_server.alir) — **Tahap 2–4**: Parser HTTP/1.1 (`enum MetodeHttp`, `struktur PermintaanHttp`), Static File Server (`baca_file` + proteksi path traversal `..`), dan REST API in-memory (`GET /api/stats`, `POST /api/tambah` mendukung JSON `{"nilai": 42}` maupun format angka biasa memakai `stdlib/json.alir` dan `daftar_int`).
 - [`public/index.html`](public/index.html) — file statis uji untuk `GET /` dan `GET /index.html`.
 - [`stress_test.sh`](stress_test.sh) — **Tahap 5**: uji fungsional lengkap + 1.000 request beruntun di bawah sanitizer dan perbandingan mode default vs `--fast`.
 
@@ -35,14 +35,15 @@ Uji cepat dengan `curl`:
 ```bash
 curl -i http://127.0.0.1:8080/index.html
 curl -i --path-as-is http://127.0.0.1:8080/../README.md
-curl -i -X POST -d "42" http://127.0.0.1:8080/api/tambah
+curl -i -X POST -H "Content-Type: application/json" -d '{"nilai":42}' http://127.0.0.1:8080/api/tambah
 curl -i http://127.0.0.1:8080/api/stats
 ```
 
 ## Menjalankan Uji & Stress Test (Tahap 5)
 
 ```bash
-chmod +x stdlib/test_teks.sh examples/http-server/stress_test.sh
+chmod +x stdlib/test_teks.sh stdlib/test_json.sh examples/http-server/stress_test.sh
 ./stdlib/test_teks.sh
+./stdlib/test_json.sh
 ./examples/http-server/stress_test.sh
 ```

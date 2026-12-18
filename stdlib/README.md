@@ -22,12 +22,36 @@ Semua fungsi yang mengembalikan `teks` mengembalikan alokasi heap baru (dibangun
 | `teks_pecah_bagian(s: teks, pemisah: int, indeks: int) -> teks` | Mengambil segmen ke-`indeks` (berbasis 0) yang dipisahkan `pemisah`. |
 | `teks_trim(s: teks) -> teks` | Membuang whitespace ASCII di awal dan akhir string. |
 
+### `stdlib/json.alir`
+
+Pustaka builder dan parser objek JSON murni di atas `stdlib/teks.alir`. Fungsi pembangun mengambil alih kepemilikan `buf` (membebaskan buffer lama) dan mengembalikan string heap baru; `HasilJsonTeks.nilai` selalu berupa string heap yang harus dibebaskan pemanggil.
+
+| Fungsi / Tipe | Deskripsi |
+|---|---|
+| `enum JenisTokenJson` | Token JSON (`KurungBuka`, `KurungTutup`, `SikuBuka`, `SikuTutup`, `TitikDua`, `Koma`, `Teks`, `Angka`, `Boolean`, `Null`, `TidakValid`, `Akhir`). |
+| `struktur HasilJsonTeks` / `HasilJsonInt` | Hasil ekstraksi kunci dengan flag `ditemukan: bool`. |
+| `json_escape(s)` | Meng-escape `\"`, `\\`, `\n`, `\r`, dan `\t`. |
+| `json_objek_awal()` / `json_objek_tutup(buf)` | Membuka dan menutup objek JSON `{...}`. |
+| `json_tambah_teks(buf, kunci, nilai)` | Menambah field string JSON ter-escape dan membebaskan `buf` lama. |
+| `json_tambah_int(buf, kunci, nilai)` | Menambah field integer JSON dan membebaskan `buf` lama. |
+| `json_tambah_bool(buf, kunci, nilai)` | Menambah field boolean JSON (`true`/`false`) dan membebaskan `buf` lama. |
+| `json_ambil_teks(json, kunci)` | Memvalidasi objek JSON (melewati nested `{}`/`[]`) dan mengekstrak nilai `teks`. |
+| `json_ambil_int(json, kunci)` | Memvalidasi objek JSON dan mengekstrak nilai `int` aman overflow (`INT64_MIN..INT64_MAX`). |
+
 ## Contoh Pemakaian
 
 ```alir
 impor "stdlib/teks.alir";
+impor "stdlib/json.alir";
 
 state s: teks = int_ke_teks(-42);
 cetak_teks(s);
 bebas_teks(s);
+
+state jb: teks = json_objek_awal();
+jb = json_tambah_teks(jb, "status", "ok");
+jb = json_tambah_int(jb, "total", 12);
+jb = json_objek_tutup(jb);
+cetak_teks(jb);
+bebas_teks(jb);
 ```

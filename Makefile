@@ -49,6 +49,7 @@ test-sanitize:
 
 test-stdlib:
 	./stdlib/test_teks.sh
+	./stdlib/test_json.sh
 
 test-http:
 	./examples/http-server/stress_test.sh

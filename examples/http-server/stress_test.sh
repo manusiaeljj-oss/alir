@@ -100,7 +100,7 @@ fi
 echo "PASS Tahap 1 TCP Echo (port=$echo_port)"
 
 echo "=== Test Tahap 2-4: Parser, Static File, Traversal Guard, REST API ==="
-"$tmp/http_san" 0 15 "$here/public" >"$tmp/http_func.out" 2>"$tmp/http_func.err" &
+"$tmp/http_san" 0 18 "$here/public" >"$tmp/http_func.out" 2>"$tmp/http_func.err" &
 func_pid=$!
 func_port="$(wait_ready "$tmp/http_func.err" "HTTP_READY" "$func_pid")"
 
@@ -155,15 +155,24 @@ assert "HTTP/1.1 400 Bad Request" in r5, r5
 r6 = raw_req(b"DELETE /index.html HTTP/1.1\r\nHost: localhost\r\n\r\n")
 assert "HTTP/1.1 405 Method Not Allowed" in r6, r6
 
-# 7. POST /api/tambah (two requests) + GET /api/stats
+# 7. POST /api/tambah (format lama + JSON valid + JSON rusak) + GET /api/stats
 r7 = raw_req(b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Length: 2\r\n\r\n15")
 assert "HTTP/1.1 200 OK" in r7 and '"jumlah_item":2' in r7 and '"nilai_terakhir":15' in r7, r7
 
 r8 = raw_req(b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Length: 8\r\n\r\nnilai=27")
 assert "HTTP/1.1 200 OK" in r8 and '"jumlah_item":3' in r8 and '"nilai_terakhir":27' in r8, r8
 
+r_json1 = raw_req(b'POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 13\r\n\r\n{"nilai": 42}')
+assert "HTTP/1.1 200 OK" in r_json1 and '"ok":true' in r_json1 and '"jumlah_item":4' in r_json1 and '"nilai_terakhir":42' in r_json1, r_json1
+
+r_json_bad1 = raw_req(b'POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 15\r\n\r\n{"nilai":"abc"}')
+assert "HTTP/1.1 400 Bad Request" in r_json_bad1 and '"ok":false' in r_json_bad1, r_json_bad1
+
+r_json_bad2 = raw_req(b'POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 6\r\n\r\n{rusak')
+assert "HTTP/1.1 400 Bad Request" in r_json_bad2 and '"ok":false' in r_json_bad2, r_json_bad2
+
 r9 = raw_req(b"GET /api/stats HTTP/1.1\r\nHost: localhost\r\n\r\n")
-assert "HTTP/1.1 200 OK" in r9 and '"total_request":12' in r9 and '"jumlah_item":3' in r9 and '"total_nilai":47' in r9, r9
+assert "HTTP/1.1 200 OK" in r9 and '"total_request":15' in r9 and '"jumlah_item":4' in r9 and '"total_nilai":89' in r9, r9
 
 # 8. Negative Content-Length -> 400 Bad Request
 r10 = raw_req(b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Length: -5\r\n\r\n")
@@ -173,7 +182,7 @@ assert "HTTP/1.1 400 Bad Request" in r10, r10
 r11 = raw_req(b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Length: 99999\r\n\r\n")
 assert "HTTP/1.1 413 Payload Too Large" in r11, r11
 
-print("PASS functional assertions (11/11 HTTP cases)")
+print("PASS functional assertions (14/14 HTTP cases)")
 PY
 
 wait "$func_pid"
@@ -228,7 +237,7 @@ for i in range(nreq):
     if i % 3 == 0:
         req = b"GET /api/stats HTTP/1.1\r\nHost: localhost\r\n\r\n"
     elif i % 3 == 1:
-        req = b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Length: 2\r\n\r\n10"
+        req = b'POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 12\r\n\r\n{"nilai":10}'
     else:
         req = b"GET /index.html HTTP/1.1\r\nHost: localhost\r\n\r\n"
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
