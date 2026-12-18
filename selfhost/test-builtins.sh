@@ -244,6 +244,36 @@ bebas_teks(a);
 cetak_teks(a);
 EOF
 
+check_case bebas-teks-alias-use-after-free 1 "" "alir: cetak_teks on freed text" <<'EOF'
+state a: teks = teks_salin("halo");
+state b: teks;
+b = a;
+bebas_teks(a);
+cetak_teks(b);
+EOF
+
+check_case bebas-teks-alias-double-free 1 "" "alir: bebas_teks on freed text" <<'EOF'
+state a: teks = teks_salin("halo");
+state b: teks;
+b = a;
+bebas_teks(a);
+bebas_teks(b);
+EOF
+
+check_case bebas-teks-nonheap 1 "" "alir: bebas_teks on non-heap text" <<'EOF'
+state a: teks = "halo";
+bebas_teks(a);
+EOF
+
+check_case bebas-teks-baca-file-freed 1 "" "alir: baca_file on freed text" <<'EOF'
+state a: teks = teks_salin("halo");
+state b: teks;
+state buf: int[8];
+b = a;
+bebas_teks(a);
+cetak(baca_file(b, buf, 8));
+EOF
+
 check_case bebas-teks-reassign 0 "halo lagi" "" <<'EOF'
 state a: teks = teks_salin("halo");
 bebas_teks(a);

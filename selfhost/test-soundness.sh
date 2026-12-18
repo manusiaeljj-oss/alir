@@ -101,6 +101,15 @@ jika (c == 0) {
 cetak(a[0]);
 EOF
 
+# Parenthesized assignment must still invalidate the stale range proof.
+check_case paren-assign-stale-range 1 "" "$OOB" <<'EOF'
+state a: int[10];
+state x: int = 5;
+(x) = 1000000000;
+a[x] = 123;
+cetak(a[0]);
+EOF
+
 check_case elseif-chain 1 "" "$OOB" <<'EOF'
 state a: int[10];
 state x: int = 20;

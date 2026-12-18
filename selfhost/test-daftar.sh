@@ -72,6 +72,42 @@ check_runtime_reject() {
     done
 }
 
+check_compile_reject() {
+    name="$1"
+    src="$tmp/$name.flow"
+    cat > "$src"
+    for compiler in $compilers; do
+        count=$((count + 1))
+        tag="$(printf '%s' "$compiler" | tr '/' '-')"
+        set +e
+        run_compiler "$compiler" "$src" "$tmp/$name.$tag.c" "$tmp/$name.$tag.cerr"
+        rc=$?
+        set -e
+        if [ "$rc" -eq 0 ]; then
+            echo "FAIL $name/$compiler: invalid program accepted"; failures=$((failures + 1))
+        elif ! grep -Eqi "expect|type|ptr|daftar|assignment" "$tmp/$name.$tag.cerr"; then
+            echo "FAIL $name/$compiler: unclear error"; cat "$tmp/$name.$tag.cerr"; failures=$((failures + 1))
+        else
+            echo "PASS $name/$compiler"
+        fi
+    done
+}
+
+check_compile_reject "daftar-ptr-confusion" <<'ALIR'
+state p: ptr;
+p = alok(8);
+daftar_dorong(p, 42);
+bebas(p);
+ALIR
+
+check_compile_reject "ptr-daftar-confusion" <<'ALIR'
+state d: daftar_int;
+d = daftar_baru();
+daftar_dorong(d, 42);
+ptr_set(d, 0, 1);
+daftar_bebas(d);
+ALIR
+
 check_accept "daftar-grow" '10
 99
 9' <<'ALIR'

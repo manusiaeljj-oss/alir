@@ -249,7 +249,10 @@ checks with no `stage0.c` or JavaScript present.
   importing file, transitive, once per path, cycle and duplicate-name errors)
   are supported; `test-modules.sh` covers them. `bebas_teks` accepts only a
   text variable, clears that variable after freeing, and rejects string
-  literals or call results at compile time; `test-builtins.sh` covers it.
+  literals or call results at compile time; runtime metadata also rejects
+  freed-text aliases and non-heap frees. `alok` records the allocation size so
+  `ptr_set`/`ptr_byte` reject out-of-bounds offsets and stale pointers;
+  `test-builtins.sh` and `test-ffi.sh` cover them.
   `test-soundness.sh` covers interval-analysis soundness and guarded
   bounds-check elision for both compilers.
 - No generics yet; arrays hold `int` or struct values and are not first-class

@@ -34,7 +34,9 @@ sendiri. Build standalone hanya membutuhkan GCC.
   `bebas_teks`; `teks_dari_arr(arr, mulai, panjang)` membangun `teks` dari
   potongan array `int`. `bebas_teks` hanya menerima variabel `teks` dan
   mengosongkannya setelah `free`, sehingga double free/use-after-free menjadi
-  galat runtime yang jelas.
+  galat runtime yang jelas, termasuk lewat alias `teks` atau teks non-heap.
+  Pointer hasil `alok` dilacak ukurannya: `ptr_set`/`ptr_byte` menolak offset
+  di luar ukuran alokasi dan pointer yang sudah dibebaskan.
 - Modul: `impor "lib.flow";` di tingkat atas, sebelum deklarasi apa pun.
   Path relatif terhadap file pengimpor, impor bersifat transitif dan hanya
   diterapkan sekali per path; siklus (`impor siklus`) dan nama fungsi ganda
@@ -203,6 +205,22 @@ Enum ditolak di aritmetika, kondisi, indeks, `cetak`, dan array; field struct be
 `teks_eq` membandingkan dua `teks` dengan `strcmp` dan mengembalikan `bool`.
 Perbandingan `==` langsung pada `teks` masih ditolak.
 
+Heap string tersedia lewat `alokasi_teks(n)`, `teks_salin(t)`,
+`teks_gabung(a, b)`, `teks_dari_arr(arr, mulai, panjang)`, dan `bebas_teks(v)`.
+`bebas_teks` hanya menerima variabel `teks`; runtime melacak alokasi sehingga
+double-free, use-after-free lewat alias, dan pembebasan teks non-heap menjadi
+galat runtime yang jelas.
+
+Pointer mentah dan daftar integer tersedia lewat `alok(n)`, `bebas(p)`,
+`ptr_set(p, offset, nilai)`, `ptr_byte(p, offset)`, `daftar_baru()`,
+`daftar_panjang(d)`, `daftar_dorong(d, nilai)`, `daftar_ambil(d, indeks)`,
+`daftar_ubah(d, indeks, nilai)`, dan `daftar_bebas(d)`. Ukuran alokasi `alok`
+dilacak runtime: `ptr_set`/`ptr_byte` menolak offset di luar batas dan pointer
+yang sudah dibebaskan.
+
+FFI: `sertakan "header.h";` menambahkan include C dan `ekstern fungsi`
+mendeklarasikan fungsi C dengan tipe Alir (misalnya `ptr` untuk buffer mentah).
+
 ## Build dan tes
 
 ```bash
@@ -219,7 +237,9 @@ Suite lengkap dijalankan dari `selfhost/`:
 ./test-arith.sh      # overflow, bagi/modulo nol, INT64_MIN
 ./test-m4.sh         # batas array, byte_teks, tulis_arr, baca_file
 ./test-builtins.sh   # rentang tulis_byte/keluar (0..255), nama reserved, keamanan teks
-./test-soundness.sh  # 32 uji soundness interval/bounds-check elision, kedua compiler
+./test-ffi.sh        # FFI pointer, sign-extension, validasi header sertakan
+./test-daftar.sh     # daftar_int, pertumbuhan, batas, double-free, type confusion
+./test-soundness.sh  # 34 uji soundness interval/bounds-check elision, kedua compiler
 ./test-types.sh      # 298 cek tipe, arity, struct/enum/nested array/initializer
 ./test-standalone.sh # tree tanpa stage0.c/JS: fixpoint + korpus penuh
 ./test-sanitize.sh   # compiler + program di bawah ASan/UBSan
@@ -238,8 +258,8 @@ compiler v0.2.
 
 ## Rilis
 
-Versi ada di `VERSION`. Paket rilis (compiler + `Makefile` + contoh + lisensi)
-dibuat dengan:
+Rilis terbaru: **v0.2.7**. Versi ada di `VERSION`. Paket rilis (compiler +
+`Makefile` + contoh + lisensi) dibuat dengan:
 
 ```bash
 ./dist.sh      # -> dist/alir-<versi>.tar.gz

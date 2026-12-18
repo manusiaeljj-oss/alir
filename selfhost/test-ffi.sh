@@ -89,6 +89,43 @@ check_reject() {
     done
 }
 
+check_runtime_reject() {
+    name="$1"
+    needle="$2"
+    src="$tmp/$name.flow"
+    cat > "$src"
+    for compiler in $compilers; do
+        count=$((count + 1))
+        tag="$(printf '%s' "$compiler" | tr '/' '-')"
+        if ! run_compiler "$compiler" "$src" "$tmp/$name.$tag.c" \
+            "$tmp/$name.$tag.cerr"; then
+            echo "FAIL $name/$compiler: rejected at compile time"
+            cat "$tmp/$name.$tag.cerr"
+            failures=$((failures + 1))
+            continue
+        fi
+        if ! "$cc" -std=c11 -O2 -Wall -Wextra -Werror \
+            "$tmp/$name.$tag.c" -o "$tmp/$name.$tag" \
+            >/dev/null 2>"$tmp/$name.$tag.gcc"; then
+            echo "FAIL $name/$compiler: gcc rejected output"
+            cat "$tmp/$name.$tag.gcc"
+            failures=$((failures + 1))
+            continue
+        fi
+        set +e
+        "$tmp/$name.$tag" >"$tmp/$name.$tag.out" 2>"$tmp/$name.$tag.err"
+        rc=$?
+        set -e
+        if [ "$rc" -eq 0 ] || ! grep -q "$needle" "$tmp/$name.$tag.err"; then
+            echo "FAIL $name/$compiler: rc=$rc expected error [$needle]"
+            cat "$tmp/$name.$tag.err"
+            failures=$((failures + 1))
+        else
+            echo "PASS $name/$compiler"
+        fi
+    done
+}
+
 check_accept "ffi-hello" 'Hi
 6' <<'ALIR'
 sertakan "unistd.h";
@@ -164,6 +201,69 @@ bebas(fds);
 bebas(event);
 bebas(ready);
 bebas(buffer);
+ALIR
+
+check_accept "ptr-boundary-ok" '255' <<'ALIR'
+state p: ptr;
+p = alok(4);
+ptr_set(p, 3, 255);
+cetak(ptr_byte(p, 3));
+bebas(p);
+ALIR
+
+check_runtime_reject "ptr-set-oob" "alir: ptr_set di luar batas" <<'ALIR'
+state p: ptr;
+p = alok(4);
+ptr_set(p, 4, 1);
+ALIR
+
+check_runtime_reject "ptr-byte-oob" "alir: ptr_byte di luar batas" <<'ALIR'
+state p: ptr;
+p = alok(4);
+cetak(ptr_byte(p, 4));
+ALIR
+
+check_runtime_reject "ptr-zero-size-oob" "alir: ptr_byte di luar batas" <<'ALIR'
+state p: ptr;
+p = alok(0);
+cetak(ptr_byte(p, 0));
+ALIR
+
+check_runtime_reject "ptr-use-after-free" "alir: ptr_byte pada pointer yang sudah dibebaskan" <<'ALIR'
+state p: ptr;
+state q: ptr;
+p = alok(4);
+q = p;
+bebas(p);
+cetak(ptr_byte(q, 0));
+ALIR
+
+check_runtime_reject "ptr-double-free" "alir: bebas pada pointer yang sudah dibebaskan" <<'ALIR'
+state p: ptr;
+state q: ptr;
+p = alok(4);
+q = p;
+bebas(p);
+bebas(q);
+ALIR
+
+check_accept "ffi-int-signext" '-1
+1' <<'ALIR'
+sertakan "unistd.h";
+ekstern fungsi close(fd: int) -> int;
+state r: int;
+r = close(-1);
+cetak(r);
+jika (r < 0) {
+    cetak(1);
+} selain {
+    cetak(0);
+}
+ALIR
+
+check_reject "ffi-include-injection" <<'ALIR'
+sertakan "stdio.h>\n#include <stdlib.h>\n__attribute__((constructor)) static void pwn(void){ puts(\"PWNED\"); }\n//";
+cetak(1);
 ALIR
 
 check_reject "ffi-bad-arg" <<'ALIR'
