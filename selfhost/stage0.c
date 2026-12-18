@@ -3341,14 +3341,9 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         break;
     case S_EXPR:
         emit_indent(buffer, level);
-        if (statement->expr->kind == E_CALL) {
-            emit_expr(buffer, statement->expr, codegen);
-            buf_append(buffer, ";\n");
-        } else {
-            buf_append(buffer, "(void)(");
-            emit_expr(buffer, statement->expr, codegen);
-            buf_append(buffer, ");\n");
-        }
+        buf_append(buffer, "(void)(");
+        emit_expr(buffer, statement->expr, codegen);
+        buf_append(buffer, ");\n");
         break;
     }
 }
@@ -3724,7 +3719,7 @@ static const char *PTR_HELPER =
     "    return 0;\n"
     "}\n"
     "\n"
-    "static inline int64_t alir_ptr_set(void *p, int64_t off, int64_t value) {\n"
+    "static __attribute__((noinline, unused)) int64_t alir_ptr_set(void *p, int64_t off, int64_t value) {\n"
     "    alir_meta_entry *entry;\n"
     "    if (p == NULL || off < 0 || value < 0 || value > 255) {\n"
     "        fprintf(stderr, \"alir: ptr_set di luar batas\\n\");\n"
@@ -3747,7 +3742,7 @@ static const char *PTR_HELPER =
     "    return value;\n"
     "}\n"
     "\n"
-    "static inline int64_t alir_ptr_byte(void *p, int64_t off) {\n"
+    "static __attribute__((noinline, unused)) int64_t alir_ptr_byte(void *p, int64_t off) {\n"
     "    alir_meta_entry *entry;\n"
     "    if (p == NULL || off < 0) {\n"
     "        fprintf(stderr, \"alir: ptr_byte di luar batas\\n\");\n"
