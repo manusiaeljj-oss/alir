@@ -106,7 +106,9 @@ for flow in "$tmp"/cases/*/*.flow; do
     rust_code="$(<"$tmp/$tag.rust.code")"
     alir_out="$(<"$tmp/$tag.alir.out")"
     rust_out="$(<"$tmp/$tag.rust.out")"
-    alir_err="$(<"$tmp/$tag.alir.err")"
+    # Diagnostik runtime Alir menambah " (baris N)"; runtime Rust tidak punya
+    # pelacakan baris, jadi suffix itu dibuang sebelum dibandingkan.
+    alir_err="$(sed -E 's/ \(baris [0-9]+\)$//' "$tmp/$tag.alir.err")"
     rust_err="$(<"$tmp/$tag.rust.err")"
 
     if [ "$alir_code" != "$rust_code" ] ||
