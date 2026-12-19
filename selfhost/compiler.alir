@@ -3548,8 +3548,6 @@ fungsi emit_rel() -> int {
 fungsi emit_eq() -> int {
     state had: int;
     state cur: int;
-    state start: int;
-    state rstart: int;
     state neg: int;
     state id: int;
     state ty: int;
@@ -3627,7 +3625,6 @@ fungsi emit_eq() -> int {
         kembali 0;
     }
     entry_top = cap_top;
-    start = tpos;
     cap_push();
     emit_rel();
     cap_pop();
@@ -3640,7 +3637,6 @@ fungsi emit_eq() -> int {
             neg = 1;
         }
         advance();
-        rstart = tpos;
         cap_push();
         emit_rel();
         cap_pop();
@@ -3710,7 +3706,6 @@ fungsi emit_eq() -> int {
         }
         advance();
         cap_top = entry_top;
-        rstart = tpos;
         cap_push();
         emit_rel();
         cap_pop();
