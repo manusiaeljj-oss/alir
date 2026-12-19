@@ -92,14 +92,14 @@ check_reject() {
     done
 }
 
-check_case oob-runtime 1 "" "alir: index out of range" <<'EOF'
+check_case oob-runtime 1 "" "alir: index out of range (baris 3)" <<'EOF'
 state buf: int[4];
 state i: int = 4;
 buf[i] = 7;
 cetak(buf[i]);
 EOF
 
-check_case oob-runtime-struct 1 "" "alir: index out of range" <<'EOF'
+check_case oob-runtime-struct 1 "" "alir: index out of range (baris 6)" <<'EOF'
 struktur Titik {
     x: int;
 }
@@ -204,21 +204,21 @@ cetak(buf[0]);
 cetak(buf[3]);
 EOF
 
-check_case oob-negative 1 "" "alir: index out of range" <<'EOF'
+check_case oob-negative 1 "" "alir: index out of range (baris 3)" <<'EOF'
 state buf: int[4];
 state i: int = 0 - 1;
 cetak(buf[i]);
 EOF
 
-check_case byte-teks-oob 1 "" "alir: byte_teks out of range" <<'EOF'
+check_case byte-teks-oob 1 "" "alir: byte_teks out of range (baris 1)" <<'EOF'
 cetak(byte_teks("A", 5));
 EOF
 
-check_case byte-teks-equal-length-oob 1 "" "alir: byte_teks out of range" <<'EOF'
+check_case byte-teks-equal-length-oob 1 "" "alir: byte_teks out of range (baris 1)" <<'EOF'
 cetak(byte_teks("A", 1));
 EOF
 
-check_case tulis-arr-oob 1 "" "alir: tulis_arr out of range" <<'EOF'
+check_case tulis-arr-oob 1 "" "alir: tulis_arr out of range (baris 2)" <<'EOF'
 state buf: int[4];
 tulis_arr(buf, 2, 4);
 EOF
@@ -311,7 +311,7 @@ selama (i < 4) {
 cetak(total);
 EOF
 
-check_case range-loop-assign-invalidates 1 "" "alir: index out of range" <<'EOF'
+check_case range-loop-assign-invalidates 1 "" "alir: index out of range (baris 5)" <<'EOF'
 state buf: int[4];
 state i: int = 0;
 selama (i < 4) {
@@ -320,7 +320,7 @@ selama (i < 4) {
 }
 EOF
 
-check_case range-loop-bound-change 1 "" "alir: index out of range" <<'EOF'
+check_case range-loop-bound-change 1 "" "alir: index out of range (baris 8)" <<'EOF'
 state buf: int[4];
 state i: int = 0;
 state n: int = 4;
@@ -333,7 +333,7 @@ selama (i < n) {
 }
 EOF
 
-check_case range-loop-call-invalidates 1 "" "alir: index out of range" <<'EOF'
+check_case range-loop-call-invalidates 1 "" "alir: index out of range (baris 9)" <<'EOF'
 state buf: int[4];
 state i: int = 0;
 fungsi naik() -> int {
@@ -395,7 +395,7 @@ selama (i < 4) {
 cetak(total);
 EOF
 
-check_case range-expr-keep 1 "" "alir: index out of range" <<'EOF'
+check_case range-expr-keep 1 "" "alir: index out of range (baris 4)" <<'EOF'
 state buf: int[4];
 state i: int = 0;
 selama (i < 4) {

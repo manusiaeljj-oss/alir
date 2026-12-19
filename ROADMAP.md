@@ -69,10 +69,13 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
   berulang. Self-compile turun dari min ~49 ms ke ~27 ms dan program teks
   berat dari min ~84 ms ke ~37 ms; fixpoint tetap byte-identik. Batasan
   residual risk metadata berbasis alamat mentah didokumentasikan di README.
+- Diagnostik runtime menyertakan nomor baris sumber `(baris N)` di mode default
+  (statement awal yang gagal, kondisi `jika`/`selama` tiap evaluasi, baris
+  callee, dan init `state` global); `--fast` tidak meng-emit pelacakan baris.
+  Dikunci `selfhost/test-diagnostics.sh` dan ekspektasi galat suite runtime.
 
 ## Berikutnya
 
-- Diagnostik runtime menyertakan nomor baris sumber (mis. `(baris N)`).
 - Error yang bisa dipulihkan (recoverable), bukan langsung `exit`.
 - Elisi indeks untuk stride konstan bukan satu (`i = i + 2`) dengan pelacakan
   langkah.

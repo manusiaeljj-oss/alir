@@ -367,6 +367,17 @@ Perbaikan lanjutan setelah P1–P8:
   lagi menghasilkan C yang gagal dikompilasi. Dikunci oleh kasus
   `user-prefix-c-collision` di `selfhost/test-builtins.sh`; `compiler.c` tetap
   byte-identik fixpoint.
+- **Diagnostik runtime dengan nomor baris.** Pada mode default, pesan galat
+  runtime kini diakhiri `(baris N)`, mis. `alir: index out of range
+  (baris 3)` atau `alir: integer overflow (baris 2)`. Nomor baris adalah baris
+  awal statement yang gagal; kondisi `jika`/`selama` memperbarui baris pada
+  setiap evaluasi (termasuk iterasi loop berikutnya), pemanggilan fungsi
+  melaporkan baris di fungsi yang dipanggil, dan inisialisasi `state` global
+  melaporkan baris deklarasinya. Disimpan di variabel `_Thread_local
+  alir_baris`; mode `--fast` tidak meng-emit pembaruan baris sama sekali.
+  Dikunci oleh `selfhost/test-diagnostics.sh` dan ekspektasi galat di
+  `test-arith.sh`, `test-builtins.sh`, `test-m4.sh`, `test-standalone.sh`,
+  serta `test-soundness.sh`.
 
 ## Batasan
 

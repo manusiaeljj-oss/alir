@@ -89,7 +89,7 @@ check_elided() {
 OOB='alir: index out of range'
 
 # --- facts from the then-branch must not leak into the else-branch ---
-check_case else-inherits-then 1 "" "$OOB" <<'EOF'
+check_case else-inherits-then 1 "" "alir: index out of range (baris 7)" <<'EOF'
 state a: int[10];
 state x: int = 20;
 state c: int = 1;
@@ -102,7 +102,7 @@ cetak(a[0]);
 EOF
 
 # Parenthesized assignment must still invalidate the stale range proof.
-check_case paren-assign-stale-range 1 "" "$OOB" <<'EOF'
+check_case paren-assign-stale-range 1 "" "alir: index out of range (baris 4)" <<'EOF'
 state a: int[10];
 state x: int = 5;
 (x) = 1000000000;
@@ -110,7 +110,7 @@ a[x] = 123;
 cetak(a[0]);
 EOF
 
-check_case elseif-chain 1 "" "$OOB" <<'EOF'
+check_case elseif-chain 1 "" "alir: index out of range (baris 9)" <<'EOF'
 state a: int[10];
 state x: int = 20;
 state c: int = 2;
@@ -125,7 +125,7 @@ cetak(a[0]);
 EOF
 
 # A constant-false condition still parses (and analyses) the dead then-branch.
-check_case const-false-dead-then 1 "" "$OOB" <<'EOF'
+check_case const-false-dead-then 1 "" "alir: index out of range (baris 6)" <<'EOF'
 state a: int[10];
 state x: int = 20;
 jika (0) {
@@ -136,7 +136,7 @@ jika (0) {
 cetak(a[0]);
 EOF
 
-check_case loop-inside-else 1 "" "$OOB" <<'EOF'
+check_case loop-inside-else 1 "" "alir: index out of range (baris 9)" <<'EOF'
 state a: int[10];
 state n: int = 20;
 state i: int = 0;
@@ -153,7 +153,7 @@ cetak(a[0]);
 EOF
 
 # --- the loop condition runs again after every iteration ---
-check_case while-condition-stale 1 "" "$OOB" <<'EOF'
+check_case while-condition-stale 1 "" "alir: index out of range (baris 3)" <<'EOF'
 state a: int[10];
 state x: int = 0;
 selama (a[x] == 0) {
@@ -164,7 +164,7 @@ cetak(a[0]);
 EOF
 
 # --- loop-interval tracking must stay sound ---
-check_case step-then-access 1 "" "$OOB" <<'EOF'
+check_case step-then-access 1 "" "alir: index out of range (baris 5)" <<'EOF'
 state a: int[10];
 state i: int = 0;
 selama (i < 10) {
@@ -174,7 +174,7 @@ selama (i < 10) {
 cetak(a[0]);
 EOF
 
-check_case descending-step-then-access 1 "" "$OOB" <<'EOF'
+check_case descending-step-then-access 1 "" "alir: index out of range (baris 5)" <<'EOF'
 state a: int[10];
 state i: int = 9;
 selama (i >= 0) {
@@ -184,7 +184,7 @@ selama (i >= 0) {
 cetak(a[0]);
 EOF
 
-check_case double-step 1 "" "$OOB" <<'EOF'
+check_case double-step 1 "" "alir: index out of range (baris 6)" <<'EOF'
 state a: int[10];
 state i: int = 0;
 selama (i < 10) {
@@ -195,7 +195,7 @@ selama (i < 10) {
 cetak(a[0]);
 EOF
 
-check_case bound-assigned-in-body 1 "" "$OOB" <<'EOF'
+check_case bound-assigned-in-body 1 "" "alir: index out of range (baris 5)" <<'EOF'
 state a: int[10];
 state n: int = 5;
 state i: int = 0;
@@ -207,7 +207,7 @@ selama (i < n) {
 cetak(a[0]);
 EOF
 
-check_case function-changes-bound 1 "" "$OOB" <<'EOF'
+check_case function-changes-bound 1 "" "alir: index out of range (baris 10)" <<'EOF'
 state a: int[10];
 state n: int = 5;
 state i: int = 0;
@@ -289,7 +289,7 @@ EOF
 
 # Disjunction or equality on guard comparison must not let the guard elide
 # subsequent array accesses in the condition.
-check_case guard-or-does-not-elide 1 "" "$OOB" <<'EOF'
+check_case guard-or-does-not-elide 1 "" "alir: index out of range (baris 3)" <<'EOF'
 state a: int[4];
 state i: int = 100;
 selama (i >= 0 && i < 4 || a[i] == 999) {
@@ -299,7 +299,7 @@ selama (i >= 0 && i < 4 || a[i] == 999) {
 cetak(0);
 EOF
 
-check_case guard-eq-does-not-elide 1 "" "$OOB" <<'EOF'
+check_case guard-eq-does-not-elide 1 "" "alir: index out of range (baris 3)" <<'EOF'
 state a: int[4];
 state i: int = 10;
 selama (i >= 0 && i < 4 == salah && a[i] == 999) {
@@ -311,7 +311,7 @@ EOF
 
 # Parenthesized assignment to induction or bound variables inside a loop body
 # must disable loop-interval tracking.
-check_case paren-assign-in-loop 1 "" "$OOB" <<'EOF'
+check_case paren-assign-in-loop 1 "" "alir: index out of range (baris 5)" <<'EOF'
 state a: int[4];
 state i: int = 0;
 state x: int = 0;
@@ -322,7 +322,7 @@ selama (i < 4) {
 cetak(x);
 EOF
 
-check_case paren-bound-in-loop 1 "" "$OOB" <<'EOF'
+check_case paren-bound-in-loop 1 "" "alir: index out of range (baris 5)" <<'EOF'
 state a: int[4];
 state n: int = 2;
 state i: int = 0;

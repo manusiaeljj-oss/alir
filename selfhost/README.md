@@ -118,6 +118,7 @@ stages and `cetak`:
 ./test.sh            # v0.1 pipeline + compiler.c fixpoint
 ./test-v02.sh        # v0.2 corpus, compared against stage0
 ./test-m4.sh         # runtime bounds/byte_teks/tulis_arr/baca_file checks
+./test-diagnostics.sh # runtime errors report source line `(baris N)`
 ./test-builtins.sh   # tulis_byte/keluar range (0..255) and reserved names
 ./test-types.sh      # static int/teks/bool/struct/array type and arity checks
 ./test-arith.sh      # checked add/sub/mul/div/mod and negation
@@ -136,6 +137,10 @@ their stdout matches and equals the `.expected` file. `test-m4.sh` checks
 runtime bounds failures, compile-time rejection of constant out-of-range
 indices, and valid programs with both compilers (exit status, stdout, stderr). `test-arith.sh` does the same for integer overflow,
 division/modulo by zero, `INT64_MIN`, and valid arithmetic.
+`test-diagnostics.sh` checks that runtime failures in default mode report the
+source statement line as `(baris N)` (including `jika`/`selama` conditions,
+callee lines, and global initializers), and that `--fast` emits no line
+tracking.
 `test-types.sh` accepts valid `int`/`teks`/`bool`/struct/enum/array programs
 and rejects mixed types, wrong arity, wrong argument/return types,
 array-as-value, invalid indexing, unknown names, duplicate declarations,

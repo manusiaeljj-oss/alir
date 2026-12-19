@@ -63,7 +63,7 @@ check_case() {
     done
 }
 
-check_case add-overflow 1 "" "alir: integer overflow" <<'EOF'
+check_case add-overflow 1 "" "alir: integer overflow (baris 1)" <<'EOF'
 cetak(9223372036854775807 + 1);
 EOF
 
@@ -71,34 +71,34 @@ check_case valid-min 0 "-9223372036854775808" "" <<'EOF'
 cetak(-9223372036854775808);
 EOF
 
-check_case sub-overflow 1 "" "alir: integer overflow" <<'EOF'
+check_case sub-overflow 1 "" "alir: integer overflow (baris 2)" <<'EOF'
 state m: int = 0 - 9223372036854775807 - 1;
 cetak(m - 1);
 EOF
 
-check_case mul-overflow 1 "" "alir: integer overflow" <<'EOF'
+check_case mul-overflow 1 "" "alir: integer overflow (baris 1)" <<'EOF'
 cetak(9223372036854775807 * 2);
 EOF
 
-check_case div-zero 1 "" "alir: division by zero" <<'EOF'
+check_case div-zero 1 "" "alir: division by zero (baris 1)" <<'EOF'
 cetak(1 / 0);
 EOF
 
-check_case mod-zero 1 "" "alir: modulo by zero" <<'EOF'
+check_case mod-zero 1 "" "alir: modulo by zero (baris 1)" <<'EOF'
 cetak(1 % 0);
 EOF
 
-check_case min-div-neg1 1 "" "alir: integer overflow" <<'EOF'
+check_case min-div-neg1 1 "" "alir: integer overflow (baris 2)" <<'EOF'
 state m: int = 0 - 9223372036854775807 - 1;
 cetak(m / (0 - 1));
 EOF
 
-check_case min-mod-neg1 1 "" "alir: integer overflow" <<'EOF'
+check_case min-mod-neg1 1 "" "alir: integer overflow (baris 2)" <<'EOF'
 state m: int = 0 - 9223372036854775807 - 1;
 cetak(m % (0 - 1));
 EOF
 
-check_case neg-min 1 "" "alir: integer overflow" <<'EOF'
+check_case neg-min 1 "" "alir: integer overflow (baris 2)" <<'EOF'
 state m: int = 0 - 9223372036854775807 - 1;
 cetak(0 - m);
 EOF
@@ -140,7 +140,7 @@ state x: int = 5;
 cetak(-x);
 EOF
 
-check_case unary-neg-min 1 "" "alir: integer overflow" <<'EOF'
+check_case unary-neg-min 1 "" "alir: integer overflow (baris 2)" <<'EOF'
 state m: int = 0 - 9223372036854775807 - 1;
 cetak(-m);
 EOF

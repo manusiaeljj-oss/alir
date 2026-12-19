@@ -508,8 +508,10 @@ contoh.flow --alir-standalone--> hasil.c --gcc--> program
    sekarang C masih target. `stage0.c` tidak lagi dipakai oleh build normal
    (M5), hanya sebagai jalur regenerasi/bootstrap awal.
 3. **Pesan galat sudah menyertakan nomor baris** di kedua compiler
-   (`compiler: line N: ...`). Arity dan tipe builtin diperiksa di kedua
-   compiler, begitu juga arity/tipe fungsi pengguna.
+   (`compiler: line N: ...`), dan diagnostik runtime mode default juga
+   diakhiri `(baris N)` lewat `_Thread_local alir_baris` (tanpa biaya di
+   `--fast`). Arity dan tipe builtin diperiksa di kedua compiler, begitu juga
+   arity/tipe fungsi pengguna.
 4. **Deteksi mode input heuristik.** Program v0.2 yang diawali digit bisa
    disalahartikan sebagai pipeline v0.1.
 

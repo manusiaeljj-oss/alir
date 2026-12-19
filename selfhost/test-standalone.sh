@@ -202,24 +202,24 @@ else
     failures=$((failures + 1))
 fi
 
-check_case oob-runtime 1 "" "alir: index out of range" <<'EOF'
+check_case oob-runtime 1 "" "alir: index out of range (baris 3)" <<'EOF'
 state buf: int[4];
 state i: int = 4;
 buf[i] = 7;
 cetak(buf[i]);
 EOF
 
-check_case oob-negative 1 "" "alir: index out of range" <<'EOF'
+check_case oob-negative 1 "" "alir: index out of range (baris 3)" <<'EOF'
 state buf: int[4];
 state i: int = 0 - 1;
 cetak(buf[i]);
 EOF
 
-check_case byte-teks-oob 1 "" "alir: byte_teks out of range" <<'EOF'
+check_case byte-teks-oob 1 "" "alir: byte_teks out of range (baris 1)" <<'EOF'
 cetak(byte_teks("A", 5));
 EOF
 
-check_case tulis-arr-oob 1 "" "alir: tulis_arr out of range" <<'EOF'
+check_case tulis-arr-oob 1 "" "alir: tulis_arr out of range (baris 2)" <<'EOF'
 state buf: int[4];
 tulis_arr(buf, 2, 4);
 EOF
@@ -230,19 +230,19 @@ state n: int = baca_file("x", buf, 100);
 cetak(n);
 EOF
 
-check_case add-overflow 1 "" "alir: integer overflow" <<'EOF'
+check_case add-overflow 1 "" "alir: integer overflow (baris 1)" <<'EOF'
 cetak(9223372036854775807 + 1);
 EOF
 
-check_case div-zero 1 "" "alir: division by zero" <<'EOF'
+check_case div-zero 1 "" "alir: division by zero (baris 1)" <<'EOF'
 cetak(1 / 0);
 EOF
 
-check_case mod-zero 1 "" "alir: modulo by zero" <<'EOF'
+check_case mod-zero 1 "" "alir: modulo by zero (baris 1)" <<'EOF'
 cetak(1 % 0);
 EOF
 
-check_case min-div-neg1 1 "" "alir: integer overflow" <<'EOF'
+check_case min-div-neg1 1 "" "alir: integer overflow (baris 2)" <<'EOF'
 state m: int = 0 - 9223372036854775807 - 1;
 cetak(m / (0 - 1));
 EOF

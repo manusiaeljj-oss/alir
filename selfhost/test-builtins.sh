@@ -97,16 +97,16 @@ check_case tulis-byte-valid 0 "A" "" <<'EOF'
 tulis_byte(65);
 EOF
 
-check_case tulis-byte-256 1 "" "alir: tulis_byte out of range" <<'EOF'
+check_case tulis-byte-256 1 "" "alir: tulis_byte out of range (baris 1)" <<'EOF'
 tulis_byte(256);
 EOF
 
-check_case tulis-byte-negative 1 "" "alir: tulis_byte out of range" <<'EOF'
+check_case tulis-byte-negative 1 "" "alir: tulis_byte out of range (baris 1)" <<'EOF'
 tulis_byte(0 - 1);
 EOF
 
 # 4294967361 = 2^32 + 65: a silent (int) truncation would print "A".
-check_case tulis-byte-truncation 1 "" "alir: tulis_byte out of range" <<'EOF'
+check_case tulis-byte-truncation 1 "" "alir: tulis_byte out of range (baris 1)" <<'EOF'
 tulis_byte(4294967361);
 EOF
 
@@ -124,16 +124,16 @@ keluar(255);
 EOF
 
 # 256 would wrap to 0 (success) at the OS level.
-check_case keluar-256 1 "" "alir: keluar out of range" <<'EOF'
+check_case keluar-256 1 "" "alir: keluar out of range (baris 1)" <<'EOF'
 keluar(256);
 EOF
 
-check_case keluar-negative 1 "" "alir: keluar out of range" <<'EOF'
+check_case keluar-negative 1 "" "alir: keluar out of range (baris 1)" <<'EOF'
 keluar(0 - 1);
 EOF
 
 # (int)4294967296 is 0: a silent truncation would report success.
-check_case keluar-truncation 1 "" "alir: keluar out of range" <<'EOF'
+check_case keluar-truncation 1 "" "alir: keluar out of range (baris 1)" <<'EOF'
 keluar(4294967296);
 EOF
 
@@ -214,12 +214,12 @@ bebas_teks(s);
 EOF
 
 # --- null teks safety ---
-check_case null-teks-cetak 1 "" "alir: cetak_teks on null text" <<'EOF'
+check_case null-teks-cetak 1 "" "alir: cetak_teks on null text (baris 2)" <<'EOF'
 state s: teks;
 cetak_teks(s);
 EOF
 
-check_case null-teks-tulis 1 "" "alir: tulis_teks on null text" <<'EOF'
+check_case null-teks-tulis 1 "" "alir: tulis_teks on null text (baris 3)" <<'EOF'
 fungsi f() -> int {
     state s: teks;
     tulis_teks(s);
@@ -228,7 +228,7 @@ fungsi f() -> int {
 cetak(f());
 EOF
 
-check_case null-teks-galat 1 "" "alir: tulis_galat on null text" <<'EOF'
+check_case null-teks-galat 1 "" "alir: tulis_galat on null text (baris 5)" <<'EOF'
 struktur Box {
     nama: teks;
 }
@@ -236,7 +236,7 @@ state b: Box;
 tulis_galat(b.nama);
 EOF
 
-check_case null-teks-panjang 1 "" "alir: panjang on null text" <<'EOF'
+check_case null-teks-panjang 1 "" "alir: panjang on null text (baris 2)" <<'EOF'
 state s: teks;
 cetak(panjang(s));
 EOF
@@ -256,19 +256,19 @@ check_reject bebas-teks-call-result "bebas_teks needs a text variable" <<'EOF'
 bebas_teks(teks_salin("halo"));
 EOF
 
-check_case bebas-teks-double-free 1 "" "alir: bebas_teks on null text" <<'EOF'
+check_case bebas-teks-double-free 1 "" "alir: bebas_teks on null text (baris 3)" <<'EOF'
 state a: teks = teks_salin("halo");
 bebas_teks(a);
 bebas_teks(a);
 EOF
 
-check_case bebas-teks-use-after-free 1 "" "alir: cetak_teks on null text" <<'EOF'
+check_case bebas-teks-use-after-free 1 "" "alir: cetak_teks on null text (baris 3)" <<'EOF'
 state a: teks = teks_salin("halo");
 bebas_teks(a);
 cetak_teks(a);
 EOF
 
-check_case bebas-teks-alias-use-after-free 1 "" "alir: cetak_teks on freed text" <<'EOF'
+check_case bebas-teks-alias-use-after-free 1 "" "alir: cetak_teks on freed text (baris 5)" <<'EOF'
 state a: teks = teks_salin("halo");
 state b: teks;
 b = a;
@@ -276,7 +276,7 @@ bebas_teks(a);
 cetak_teks(b);
 EOF
 
-check_case bebas-teks-alias-double-free 1 "" "alir: bebas_teks on freed text" <<'EOF'
+check_case bebas-teks-alias-double-free 1 "" "alir: bebas_teks on freed text (baris 5)" <<'EOF'
 state a: teks = teks_salin("halo");
 state b: teks;
 b = a;
@@ -284,12 +284,12 @@ bebas_teks(a);
 bebas_teks(b);
 EOF
 
-check_case bebas-teks-nonheap 1 "" "alir: bebas_teks on non-heap text" <<'EOF'
+check_case bebas-teks-nonheap 1 "" "alir: bebas_teks on non-heap text (baris 2)" <<'EOF'
 state a: teks = "halo";
 bebas_teks(a);
 EOF
 
-check_case bebas-teks-baca-file-freed 1 "" "alir: baca_file on freed text" <<'EOF'
+check_case bebas-teks-baca-file-freed 1 "" "alir: baca_file on freed text (baris 6)" <<'EOF'
 state a: teks = teks_salin("halo");
 state b: teks;
 state buf: int[8];
@@ -320,12 +320,12 @@ bebas_teks(c);
 bebas_teks(d);
 EOF
 
-check_case heap-byte-teks-oob 1 "" "alir: byte_teks out of range" <<'EOF'
+check_case heap-byte-teks-oob 1 "" "alir: byte_teks out of range (baris 2)" <<'EOF'
 state a: teks = teks_salin("A");
 cetak(byte_teks(a, 1));
 EOF
 
-check_case heap-panjang-freed 1 "" "alir: panjang on freed text" <<'EOF'
+check_case heap-panjang-freed 1 "" "alir: panjang on freed text (baris 5)" <<'EOF'
 state a: teks = teks_salin("halo");
 state b: teks;
 b = a;

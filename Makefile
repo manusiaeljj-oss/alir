@@ -38,6 +38,7 @@ test-all:
 	./selfhost/test-arith.sh
 	./selfhost/test-eval-order.sh
 	./selfhost/test-m4.sh
+	./selfhost/test-diagnostics.sh
 	./selfhost/test-builtins.sh
 	./selfhost/test-ffi.sh
 	./selfhost/test-daftar.sh

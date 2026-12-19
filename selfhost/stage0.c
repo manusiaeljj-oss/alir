@@ -465,6 +465,7 @@ struct Stmt {
     Stmt **else_body;
     int else_count;
     int is_global;
+    int line;
 };
 
 typedef struct {
@@ -812,7 +813,7 @@ static Stmt *parse_stmt(Parser *parser);
 static void parse_block(Parser *parser, StmtList *out);
 static int is_internal_name(const char *name);
 
-static Stmt *parse_if_after_jika(Parser *parser) {
+static Stmt *parse_if_after_jika(Parser *parser, int line) {
     expect(parser, T_LPAREN, "(");
     Expr *condition = parse_expr(parser);
     expect(parser, T_RPAREN, ")");
@@ -822,12 +823,15 @@ static Stmt *parse_if_after_jika(Parser *parser) {
     body.cap = 0;
     parse_block(parser, &body);
     Stmt *statement = new_stmt(S_IF);
+    statement->line = line;
     statement->expr = condition;
     statement->body = body.items;
     statement->body_count = body.count;
     if (match(parser, T_KW_SELAIN)) {
-        if (match(parser, T_KW_JIKA)) {
-            Stmt *inner = parse_if_after_jika(parser);
+        if (check(parser, T_KW_JIKA)) {
+            int inner_line = peek(parser)->line;
+            match(parser, T_KW_JIKA);
+            Stmt *inner = parse_if_after_jika(parser, inner_line);
             statement->else_body = xcalloc(1, sizeof(Stmt *));
             statement->else_body[0] = inner;
             statement->else_count = 1;
@@ -1020,6 +1024,7 @@ static void parse_enum_decl(Parser *parser) {
 }
 
 static Stmt *parse_stmt(Parser *parser) {
+    int stmt_line = peek(parser)->line;
     if (match(parser, T_KW_STATE)) {
         Token *name = expect(parser, T_IDENT, "variable name");
         if (is_internal_name(name->text)) {
@@ -1048,6 +1053,7 @@ static Stmt *parse_stmt(Parser *parser) {
         }
         expect(parser, T_SEMI, ";");
         Stmt *statement = new_stmt(S_STATE);
+        statement->line = stmt_line;
         statement->name = name->text;
         statement->var_type = var_type;
         statement->is_array = is_array;
@@ -1056,7 +1062,7 @@ static Stmt *parse_stmt(Parser *parser) {
         return statement;
     }
     if (match(parser, T_KW_JIKA)) {
-        return parse_if_after_jika(parser);
+        return parse_if_after_jika(parser, stmt_line);
     }
     if (match(parser, T_KW_SELAMA)) {
         expect(parser, T_LPAREN, "(");
@@ -1068,6 +1074,7 @@ static Stmt *parse_stmt(Parser *parser) {
         body.cap = 0;
         parse_block(parser, &body);
         Stmt *statement = new_stmt(S_WHILE);
+        statement->line = stmt_line;
         statement->expr = condition;
         statement->body = body.items;
         statement->body_count = body.count;
@@ -1077,6 +1084,7 @@ static Stmt *parse_stmt(Parser *parser) {
         Expr *value = parse_expr(parser);
         expect(parser, T_SEMI, ";");
         Stmt *statement = new_stmt(S_RETURN);
+        statement->line = stmt_line;
         statement->expr = value;
         return statement;
     }
@@ -1087,6 +1095,7 @@ static Stmt *parse_stmt(Parser *parser) {
         expect(parser, T_SEMI, ";");
         if (expression->kind == E_VAR) {
             Stmt *statement = new_stmt(S_ASSIGN);
+            statement->line = stmt_line;
             statement->name = expression->text;
             statement->expr = value;
             free(expression);
@@ -1094,6 +1103,7 @@ static Stmt *parse_stmt(Parser *parser) {
         }
         if (expression->kind == E_INDEX) {
             Stmt *statement = new_stmt(S_INDEX_ASSIGN);
+            statement->line = stmt_line;
             statement->name = expression->text;
             statement->index = expression->a;
             statement->expr = value;
@@ -1102,6 +1112,7 @@ static Stmt *parse_stmt(Parser *parser) {
         }
         if (expression->kind == E_FIELD) {
             Stmt *statement = new_stmt(S_FIELD_ASSIGN);
+            statement->line = stmt_line;
             statement->target = expression;
             statement->expr = value;
             return statement;
@@ -1110,6 +1121,7 @@ static Stmt *parse_stmt(Parser *parser) {
     }
     expect(parser, T_SEMI, ";");
     Stmt *statement = new_stmt(S_EXPR);
+    statement->line = stmt_line;
     statement->expr = expression;
     return statement;
 }
@@ -3319,6 +3331,10 @@ static void emit_body(Buf *buffer, Stmt **body, int count, Codegen *codegen,
 static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
                       int level) {
     int64_t init_value;
+    if (!codegen->fast_mode && statement->line > 0) {
+        emit_indent(buffer, level);
+        buf_printf(buffer, "alir_baris = %d;\n", statement->line);
+    }
     switch (statement->kind) {
     case S_STATE:
         if (statement->is_global) {
@@ -3487,7 +3503,13 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         }
         emit_indent(buffer, level);
         buf_append(buffer, "if (");
+        if (!codegen->fast_mode && statement->line > 0) {
+            buf_printf(buffer, "(alir_baris = %d, ", statement->line);
+        }
         emit_expr(buffer, statement->expr, codegen);
+        if (!codegen->fast_mode && statement->line > 0) {
+            buf_char(buffer, ')');
+        }
         buf_append(buffer, ") {\n");
         emit_body(buffer, statement->body, statement->body_count, codegen,
                   level + 1);
@@ -3511,6 +3533,9 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         int guarded;
         emit_indent(buffer, level);
         buf_append(buffer, "while (");
+        if (!codegen->fast_mode && statement->line > 0) {
+            buf_printf(buffer, "(alir_baris = %d, ", statement->line);
+        }
         /* loop_enter reads the facts at loop entry; afterwards they are stale
          * because the condition is evaluated again after each iteration. */
         pushed = loop_enter(statement);
@@ -3519,6 +3544,9 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         emit_expr(buffer, statement->expr, codegen);
         if (guarded && loop_count > 0) {
             loop_count--;
+        }
+        if (!codegen->fast_mode && statement->line > 0) {
+            buf_char(buffer, ')');
         }
         buf_append(buffer, ") {\n");
         emit_body(buffer, statement->body, statement->body_count, codegen,
@@ -3552,6 +3580,17 @@ static void emit_body(Buf *buffer, Stmt **body, int count, Codegen *codegen,
         emit_stmt(buffer, body[i], codegen, level);
     }
 }
+
+static const char *BARIS_HELPER =
+    "static _Thread_local int64_t alir_baris __attribute__((unused)) = 0;\n"
+    "static inline void alir_gagal(void) {\n"
+    "    if (alir_baris > 0) {\n"
+    "        fprintf(stderr, \" (baris %lld)\", (long long)alir_baris);\n"
+    "    }\n"
+    "    fprintf(stderr, \"\\n\");\n"
+    "    exit(1);\n"
+    "}\n"
+    "\n";
 
 static const char *ARG_HELPER =
     "static int64_t alir_arg(int64_t index) {\n"
@@ -3607,8 +3646,8 @@ static const char *TULIS_ARR_HELPER =
     "    int64_t n;\n"
     "    int64_t k;\n"
     "    if (buffer == NULL || start < 0 || length < 0 || start > capacity || length > capacity - start) {\n"
-    "        fprintf(stderr, \"alir: tulis_arr out of range\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: tulis_arr out of range\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    i = 0;\n"
     "    while (i < length) {\n"
@@ -3628,8 +3667,8 @@ static const char *TULIS_ARR_HELPER =
 static const char *IDX_HELPER =
     "static inline int64_t alir_idx(int64_t index, int64_t size) {\n"
     "    if (index < 0 || index >= size) {\n"
-    "        fprintf(stderr, \"alir: index out of range\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: index out of range\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    return index;\n"
     "}\n"
@@ -3639,18 +3678,18 @@ static const char *TEKS_CHECK_HELPER =
     "static inline __attribute__((always_inline)) const char *alir_teks_check_len(const char *text, const char *who, size_t *length) {\n"
     "    alir_meta_entry *entry;\n"
     "    if (text == NULL) {\n"
-    "        fprintf(stderr, \"alir: %s on null text\\n\", who);\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: %s on null text\", who);\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    entry = alir_meta_lookup((uintptr_t)text);\n"
     "    if (entry != NULL) {\n"
     "        if (entry->kind == 4) {\n"
-    "            fprintf(stderr, \"alir: %s on freed text\\n\", who);\n"
-    "            exit(1);\n"
+    "            fprintf(stderr, \"alir: %s on freed text\", who);\n"
+    "            alir_gagal();\n"
     "        }\n"
     "        if (entry->kind != 3) {\n"
-    "            fprintf(stderr, \"alir: %s on invalid text\\n\", who);\n"
-    "            exit(1);\n"
+    "            fprintf(stderr, \"alir: %s on invalid text\", who);\n"
+    "            alir_gagal();\n"
     "        }\n"
     "        *length = (size_t)entry->size;\n"
     "    } else {\n"
@@ -3662,18 +3701,18 @@ static const char *TEKS_CHECK_HELPER =
     "static inline const char *alir_teks_check(const char *text, const char *who) {\n"
     "    alir_meta_entry *entry;\n"
     "    if (text == NULL) {\n"
-    "        fprintf(stderr, \"alir: %s on null text\\n\", who);\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: %s on null text\", who);\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    entry = alir_meta_lookup((uintptr_t)text);\n"
     "    if (entry != NULL) {\n"
     "        if (entry->kind == 4) {\n"
-    "            fprintf(stderr, \"alir: %s on freed text\\n\", who);\n"
-    "            exit(1);\n"
+    "            fprintf(stderr, \"alir: %s on freed text\", who);\n"
+    "            alir_gagal();\n"
     "        }\n"
     "        if (entry->kind != 3) {\n"
-    "            fprintf(stderr, \"alir: %s on invalid text\\n\", who);\n"
-    "            exit(1);\n"
+    "            fprintf(stderr, \"alir: %s on invalid text\", who);\n"
+    "            alir_gagal();\n"
     "        }\n"
     "    }\n"
     "    return text;\n"
@@ -3691,8 +3730,8 @@ static const char *BYTE_TEKS_HELPER =
     "    size_t length;\n"
     "    text = alir_teks_check_len(text, \"byte_teks\", &length);\n"
     "    if (index < 0 || (uint64_t)index >= (uint64_t)length) {\n"
-    "        fprintf(stderr, \"alir: byte_teks out of range\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: byte_teks out of range\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    return (int64_t)(unsigned char)text[index];\n"
     "}\n"
@@ -3701,16 +3740,16 @@ static const char *BYTE_TEKS_HELPER =
 static const char *BYTE_EXIT_HELPER =
     "static inline int64_t alir_tulis_byte(int64_t value) {\n"
     "    if (value < 0 || value > 255) {\n"
-    "        fprintf(stderr, \"alir: tulis_byte out of range\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: tulis_byte out of range\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    return (int64_t)fputc((int)value, stdout);\n"
     "}\n"
     "\n"
     "static inline int64_t alir_keluar(int64_t code) {\n"
     "    if (code < 0 || code > 255) {\n"
-    "        fprintf(stderr, \"alir: keluar out of range\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: keluar out of range\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    exit((int)code);\n"
     "}\n"
@@ -3734,23 +3773,23 @@ static const char *ARR_TEKS_HELPER =
     "    char *memory;\n"
     "    int64_t i;\n"
     "    if (buffer == NULL || start < 0 || length < 0 || start > array_size || length > array_size - start) {\n"
-    "        fprintf(stderr, \"alir: teks_dari_arr di luar batas\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: teks_dari_arr di luar batas\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    if ((uint64_t)length > (uint64_t)SIZE_MAX - 1u) {\n"
-    "        fprintf(stderr, \"alir: teks_dari_arr gagal\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: teks_dari_arr gagal\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    memory = (char *)malloc((size_t)length + 1u);\n"
     "    if (memory == NULL) {\n"
-    "        fprintf(stderr, \"alir: teks_dari_arr gagal\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: teks_dari_arr gagal\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    for (i = 0; i < length; i++) {\n"
     "        int64_t value = buffer[start + i];\n"
     "        if (value < 0 || value > 255) {\n"
-    "            fprintf(stderr, \"alir: teks_dari_arr bukan byte\\n\");\n"
-    "            exit(1);\n"
+    "            fprintf(stderr, \"alir: teks_dari_arr bukan byte\");\n"
+    "            alir_gagal();\n"
     "        }\n"
     "        memory[i] = (char)value;\n"
     "    }\n"
@@ -3764,17 +3803,17 @@ static const char *HEAP_HELPER =
     "static inline int64_t alir_alokasi_teks(int64_t n) {\n"
     "    char *memory;\n"
     "    if (n < 0) {\n"
-    "        fprintf(stderr, \"alir: alokasi_teks ukuran negatif\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: alokasi_teks ukuran negatif\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    if ((uint64_t)n > (uint64_t)SIZE_MAX - 1u) {\n"
-    "        fprintf(stderr, \"alir: alokasi_teks gagal\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: alokasi_teks gagal\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    memory = (char *)malloc((size_t)n + 1u);\n"
     "    if (memory == NULL) {\n"
-    "        fprintf(stderr, \"alir: alokasi_teks gagal\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: alokasi_teks gagal\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    memset(memory, 0, (size_t)n + 1u);\n"
     "    alir_meta_set((uintptr_t)memory, 0, 3);\n"
@@ -3787,8 +3826,8 @@ static const char *HEAP_HELPER =
     "    text = alir_teks_check_len(text, \"teks_salin\", &length);\n"
     "    copy = (char *)malloc(length + 1u);\n"
     "    if (copy == NULL) {\n"
-    "        fprintf(stderr, \"alir: teks_salin gagal\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: teks_salin gagal\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    memcpy(copy, text, length + 1u);\n"
     "    alir_meta_set((uintptr_t)copy, (int64_t)length, 3);\n"
@@ -3802,13 +3841,13 @@ static const char *HEAP_HELPER =
     "    a = alir_teks_check_len(a, \"teks_gabung\", &la);\n"
     "    b = alir_teks_check_len(b, \"teks_gabung\", &lb);\n"
     "    if (la > SIZE_MAX - lb - 1u) {\n"
-    "        fprintf(stderr, \"alir: teks_gabung gagal\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: teks_gabung gagal\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    joined = (char *)malloc(la + lb + 1u);\n"
     "    if (joined == NULL) {\n"
-    "        fprintf(stderr, \"alir: teks_gabung gagal\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: teks_gabung gagal\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    memcpy(joined, a, la);\n"
     "    memcpy(joined + la, b, lb + 1u);\n"
@@ -3820,22 +3859,22 @@ static const char *HEAP_HELPER =
     "    const char *text;\n"
     "    alir_meta_entry *entry;\n"
     "    if (slot == NULL || *slot == 0) {\n"
-    "        fprintf(stderr, \"alir: bebas_teks on null text\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: bebas_teks on null text\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    text = (const char *)(intptr_t)(*slot);\n"
     "    entry = alir_meta_lookup((uintptr_t)text);\n"
     "    if (entry == NULL) {\n"
-    "        fprintf(stderr, \"alir: bebas_teks on non-heap text\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: bebas_teks on non-heap text\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    if (entry->kind == 4) {\n"
-    "        fprintf(stderr, \"alir: bebas_teks on freed text\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: bebas_teks on freed text\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    if (entry->kind != 3) {\n"
-    "        fprintf(stderr, \"alir: bebas_teks on invalid text\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: bebas_teks on invalid text\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    free((void *)text);\n"
     "    entry->kind = 4;\n"
@@ -3879,14 +3918,14 @@ static const char *PTR_HELPER =
     "    size_t cap;\n"
     "    size_t i;\n"
     "    if (alir_meta_cap > SIZE_MAX / 2u) {\n"
-    "        fprintf(stderr, \"alir: tabel alokasi terlalu besar\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: tabel alokasi terlalu besar\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    cap = alir_meta_cap == 0 ? ALIR_META_INIT_CAP : alir_meta_cap * 2u;\n"
     "    slots = (alir_meta_entry *)calloc(cap, sizeof(alir_meta_entry));\n"
     "    if (slots == NULL) {\n"
-    "        fprintf(stderr, \"alir: tabel alokasi gagal tumbuh\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: tabel alokasi gagal tumbuh\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    for (i = 0; i < alir_meta_cap; i++) {\n"
     "        if (alir_meta_slots[i].kind != 0) {\n"
@@ -3928,13 +3967,13 @@ static const char *PTR_HELPER =
     "static inline void *alir_alok(int64_t n) {\n"
     "    void *p;\n"
     "    if (n < 0 || (uint64_t)n > (uint64_t)SIZE_MAX) {\n"
-    "        fprintf(stderr, \"alir: alok ukuran tidak valid\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: alok ukuran tidak valid\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    p = calloc(1u, n == 0 ? 1u : (size_t)n);\n"
     "    if (p == NULL) {\n"
-    "        fprintf(stderr, \"alir: alok gagal\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: alok gagal\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    alir_meta_set((uintptr_t)p, n, 1);\n"
     "    return p;\n"
@@ -3943,21 +3982,21 @@ static const char *PTR_HELPER =
     "static inline int64_t alir_bebas(void **slot) {\n"
     "    alir_meta_entry *entry;\n"
     "    if (slot == NULL || *slot == NULL) {\n"
-    "        fprintf(stderr, \"alir: bebas pada pointer kosong\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: bebas pada pointer kosong\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    entry = alir_meta_lookup((uintptr_t)(*slot));\n"
     "    if (entry == NULL) {\n"
-    "        fprintf(stderr, \"alir: bebas pada pointer tidak dikenal\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: bebas pada pointer tidak dikenal\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    if (entry->kind == 2) {\n"
-    "        fprintf(stderr, \"alir: bebas pada pointer yang sudah dibebaskan\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: bebas pada pointer yang sudah dibebaskan\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    if (entry->kind != 1) {\n"
-    "        fprintf(stderr, \"alir: bebas pada pointer tidak dikenal\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: bebas pada pointer tidak dikenal\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    free(*slot);\n"
     "    entry->kind = 2;\n"
@@ -3969,21 +4008,21 @@ static const char *PTR_HELPER =
     "static __attribute__((noinline, unused)) int64_t alir_ptr_set(void *p, int64_t off, int64_t value) {\n"
     "    alir_meta_entry *entry;\n"
     "    if (p == NULL || off < 0 || value < 0 || value > 255) {\n"
-    "        fprintf(stderr, \"alir: ptr_set di luar batas\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: ptr_set di luar batas\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    entry = alir_meta_lookup((uintptr_t)p);\n"
     "    if (entry == NULL || entry->kind != 1) {\n"
     "        if (entry != NULL && entry->kind == 2) {\n"
-    "            fprintf(stderr, \"alir: ptr_set pada pointer yang sudah dibebaskan\\n\");\n"
+    "            fprintf(stderr, \"alir: ptr_set pada pointer yang sudah dibebaskan\");\n"
     "        } else {\n"
-    "            fprintf(stderr, \"alir: ptr_set pada pointer tidak dikenal\\n\");\n"
+    "            fprintf(stderr, \"alir: ptr_set pada pointer tidak dikenal\");\n"
     "        }\n"
-    "        exit(1);\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    if (off >= entry->size) {\n"
-    "        fprintf(stderr, \"alir: ptr_set di luar batas\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: ptr_set di luar batas\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    ((unsigned char *)p)[off] = (unsigned char)value;\n"
     "    return value;\n"
@@ -3992,21 +4031,21 @@ static const char *PTR_HELPER =
     "static __attribute__((noinline, unused)) int64_t alir_ptr_byte(void *p, int64_t off) {\n"
     "    alir_meta_entry *entry;\n"
     "    if (p == NULL || off < 0) {\n"
-    "        fprintf(stderr, \"alir: ptr_byte di luar batas\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: ptr_byte di luar batas\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    entry = alir_meta_lookup((uintptr_t)p);\n"
     "    if (entry == NULL || entry->kind != 1) {\n"
     "        if (entry != NULL && entry->kind == 2) {\n"
-    "            fprintf(stderr, \"alir: ptr_byte pada pointer yang sudah dibebaskan\\n\");\n"
+    "            fprintf(stderr, \"alir: ptr_byte pada pointer yang sudah dibebaskan\");\n"
     "        } else {\n"
-    "            fprintf(stderr, \"alir: ptr_byte pada pointer tidak dikenal\\n\");\n"
+    "            fprintf(stderr, \"alir: ptr_byte pada pointer tidak dikenal\");\n"
     "        }\n"
-    "        exit(1);\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    if (off >= entry->size) {\n"
-    "        fprintf(stderr, \"alir: ptr_byte di luar batas\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: ptr_byte di luar batas\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    return (int64_t)((unsigned char *)p)[off];\n"
     "}\n"
@@ -4014,21 +4053,21 @@ static const char *PTR_HELPER =
     "typedef struct { int64_t *data; int64_t len; int64_t cap; } alir_daftar;\n"
     "static inline void *alir_daftar_baru(void) {\n"
     "    alir_daftar *d = (alir_daftar *)calloc(1u, sizeof(alir_daftar));\n"
-    "    if (d == NULL) { fprintf(stderr, \"alir: daftar_baru gagal\\n\"); exit(1); }\n"
+    "    if (d == NULL) { fprintf(stderr, \"alir: daftar_baru gagal\"); alir_gagal(); }\n"
     "    alir_meta_set((uintptr_t)d, 0, 5);\n"
     "    return (void *)d;\n"
     "}\n"
     "static inline alir_daftar *alir_daftar_check(void *h) {\n"
     "    alir_meta_entry *entry;\n"
-    "    if (h == NULL) { fprintf(stderr, \"alir: daftar kosong\\n\"); exit(1); }\n"
+    "    if (h == NULL) { fprintf(stderr, \"alir: daftar kosong\"); alir_gagal(); }\n"
     "    entry = alir_meta_lookup((uintptr_t)h);\n"
     "    if (entry == NULL || entry->kind != 5) {\n"
     "        if (entry != NULL && entry->kind == 6) {\n"
-    "            fprintf(stderr, \"alir: daftar sudah dibebaskan\\n\");\n"
+    "            fprintf(stderr, \"alir: daftar sudah dibebaskan\");\n"
     "        } else {\n"
-    "            fprintf(stderr, \"alir: daftar tidak dikenal\\n\");\n"
+    "            fprintf(stderr, \"alir: daftar tidak dikenal\");\n"
     "        }\n"
-    "        exit(1);\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    return (alir_daftar *)h;\n"
     "}\n"
@@ -4037,9 +4076,9 @@ static const char *PTR_HELPER =
     "    if (d->len == d->cap) {\n"
     "        int64_t nc = d->cap == 0 ? 4 : d->cap * 2;\n"
     "        int64_t *nd;\n"
-    "        if (nc < d->cap || (uint64_t)nc > SIZE_MAX / sizeof(int64_t)) { fprintf(stderr, \"alir: daftar terlalu besar\\n\"); exit(1); }\n"
+    "        if (nc < d->cap || (uint64_t)nc > SIZE_MAX / sizeof(int64_t)) { fprintf(stderr, \"alir: daftar terlalu besar\"); alir_gagal(); }\n"
     "        nd = (int64_t *)realloc(d->data, (size_t)nc * sizeof(int64_t));\n"
-    "        if (nd == NULL) { fprintf(stderr, \"alir: daftar gagal tumbuh\\n\"); exit(1); }\n"
+    "        if (nd == NULL) { fprintf(stderr, \"alir: daftar gagal tumbuh\"); alir_gagal(); }\n"
     "        d->data = nd; d->cap = nc;\n"
     "    }\n"
     "    d->data[d->len++] = v; return v;\n"
@@ -4050,26 +4089,26 @@ static const char *PTR_HELPER =
     "}\n"
     "static inline int64_t alir_daftar_ambil(void *h, int64_t i) {\n"
     "    alir_daftar *d = alir_daftar_check(h);\n"
-    "    if (i < 0 || i >= d->len) { fprintf(stderr, \"alir: indeks daftar di luar batas\\n\"); exit(1); }\n"
+    "    if (i < 0 || i >= d->len) { fprintf(stderr, \"alir: indeks daftar di luar batas\"); alir_gagal(); }\n"
     "    return d->data[i];\n"
     "}\n"
     "static inline int64_t alir_daftar_ubah(void *h, int64_t i, int64_t v) {\n"
     "    alir_daftar *d = alir_daftar_check(h);\n"
-    "    if (i < 0 || i >= d->len) { fprintf(stderr, \"alir: indeks daftar di luar batas\\n\"); exit(1); }\n"
+    "    if (i < 0 || i >= d->len) { fprintf(stderr, \"alir: indeks daftar di luar batas\"); alir_gagal(); }\n"
     "    d->data[i] = v; return v;\n"
     "}\n"
     "static inline int64_t alir_daftar_bebas(void **slot) {\n"
     "    alir_daftar *d;\n"
     "    alir_meta_entry *entry;\n"
-    "    if (slot == NULL || *slot == NULL) { fprintf(stderr, \"alir: daftar_bebas pada daftar kosong\\n\"); exit(1); }\n"
+    "    if (slot == NULL || *slot == NULL) { fprintf(stderr, \"alir: daftar_bebas pada daftar kosong\"); alir_gagal(); }\n"
     "    entry = alir_meta_lookup((uintptr_t)(*slot));\n"
     "    if (entry == NULL || entry->kind != 5) {\n"
     "        if (entry != NULL && entry->kind == 6) {\n"
-    "            fprintf(stderr, \"alir: daftar_bebas pada daftar yang sudah dibebaskan\\n\");\n"
+    "            fprintf(stderr, \"alir: daftar_bebas pada daftar yang sudah dibebaskan\");\n"
     "        } else {\n"
-    "            fprintf(stderr, \"alir: daftar_bebas pada daftar tidak dikenal\\n\");\n"
+    "            fprintf(stderr, \"alir: daftar_bebas pada daftar tidak dikenal\");\n"
     "        }\n"
-    "        exit(1);\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    d = (alir_daftar *)(*slot); free(d->data); free(d); entry->kind = 6; entry->size = 0; *slot = NULL; return 0;\n"
     "}\n"
@@ -4080,14 +4119,14 @@ static const char *ARITH_HELPER =
     "    int64_t result;\n"
     "    if (op == 0) {\n"
     "        if (__builtin_add_overflow(a, b, &result)) {\n"
-    "            fprintf(stderr, \"alir: integer overflow\\n\");\n"
-    "            exit(1);\n"
+    "            fprintf(stderr, \"alir: integer overflow\");\n"
+    "            alir_gagal();\n"
     "        }\n"
     "        return result;\n"
     "    }\n"
     "    if (__builtin_sub_overflow(a, b, &result)) {\n"
-    "        fprintf(stderr, \"alir: integer overflow\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: integer overflow\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    return result;\n"
     "}\n\n"
@@ -4095,22 +4134,22 @@ static const char *ARITH_HELPER =
     "    int64_t result;\n"
     "    if (op == 0) {\n"
     "        if (__builtin_mul_overflow(a, b, &result)) {\n"
-    "            fprintf(stderr, \"alir: integer overflow\\n\");\n"
-    "            exit(1);\n"
+    "            fprintf(stderr, \"alir: integer overflow\");\n"
+    "            alir_gagal();\n"
     "        }\n"
     "        return result;\n"
     "    }\n"
     "    if (b == 0) {\n"
     "        if (op == 1) {\n"
-    "            fprintf(stderr, \"alir: division by zero\\n\");\n"
+    "            fprintf(stderr, \"alir: division by zero\");\n"
     "        } else {\n"
-    "            fprintf(stderr, \"alir: modulo by zero\\n\");\n"
+    "            fprintf(stderr, \"alir: modulo by zero\");\n"
     "        }\n"
-    "        exit(1);\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    if (a == INT64_MIN && b == -1) {\n"
-    "        fprintf(stderr, \"alir: integer overflow\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: integer overflow\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    if (op == 1) {\n"
     "        return a / b;\n"
@@ -4119,8 +4158,8 @@ static const char *ARITH_HELPER =
     "}\n\n"
     "static inline int64_t alir_neg(int64_t value) {\n"
     "    if (value == INT64_MIN) {\n"
-    "        fprintf(stderr, \"alir: integer overflow\\n\");\n"
-    "        exit(1);\n"
+    "        fprintf(stderr, \"alir: integer overflow\");\n"
+    "        alir_gagal();\n"
     "    }\n"
     "    return -value;\n"
     "}\n\n";
@@ -4716,6 +4755,7 @@ int main(int argc, char **argv) {
         buf_printf(&output, "#include <%s>\n", include_names[i]);
     }
     buf_append(&output, "\n");
+    buf_append(&output, BARIS_HELPER);
     buf_append(&output, PTR_HELPER);
     buf_append(&output, IDX_HELPER);
     buf_append(&output, TEKS_CHECK_HELPER);
