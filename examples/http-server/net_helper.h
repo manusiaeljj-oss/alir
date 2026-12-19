@@ -11,6 +11,15 @@
 #include <time.h>
 #include <unistd.h>
 
+/* Dengan -std=c11 (mode ketat) glibc menyembunyikan clock_gettime dan
+ * CLOCK_MONOTONIC, dan makro fitur tidak bisa diaktifkan dari sini karena
+ * header sistem sudah di-include oleh kode hasil generate.  Deklarasikan
+ * keduanya bila belum ada; nilai 1 adalah CLOCK_MONOTONIC di Linux. */
+#ifndef CLOCK_MONOTONIC
+#define CLOCK_MONOTONIC 1
+#endif
+extern int clock_gettime(int clock_id, struct timespec *tp);
+
 int net_ignore_sigpipe(void);
 int net_socket(void);
 int net_bind_listen(int64_t sockfd, int64_t port, int64_t backlog);
