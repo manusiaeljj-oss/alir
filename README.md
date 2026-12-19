@@ -254,13 +254,15 @@ Suite lengkap dijalankan dari `selfhost/`:
 ./test.sh            # v0.1 + fixpoint compiler.c byte-identik
 ./test-v02.sh        # 18 program v0.2, stage0 vs alir-compiler vs expected
 ./test-modules.sh    # impor: basic, nested, siklus, nama ganda
-./test-arith.sh      # overflow, bagi/modulo nol, INT64_MIN
+./test-arith.sh      # overflow, bagi/modulo nol, INT64_MIN, urutan aritmetika
+./test-eval-order.sh # urutan evaluasi operand/argumen (kedua compiler, O0..O3)
 ./test-m4.sh         # batas array, byte_teks, tulis_arr, baca_file
 ./test-builtins.sh   # rentang tulis_byte/keluar (0..255), nama reserved, keamanan teks
 ./test-ffi.sh        # FFI pointer, sign-extension, validasi header sertakan
 ./test-daftar.sh     # daftar_int, pertumbuhan, batas, double-free, type confusion
 ./test-soundness.sh  # 34 uji soundness interval/bounds-check elision, kedua compiler
 ./test-types.sh      # 298 cek tipe, arity, struct/enum/nested array/initializer
+./test-capacity.sh   # batas kapasitas kedua compiler yang berbeda
 ./test-standalone.sh # tree tanpa stage0.c/JS: fixpoint + korpus penuh
 ./test-sanitize.sh   # compiler + program di bawah ASan/UBSan
 ```
@@ -300,9 +302,57 @@ Rilis terbaru: **v0.2.8**. Versi ada di `VERSION`. Paket rilis (compiler +
 | `stdlib/` | cikal bakal pustaka standar (`teks.alir`, `json.alir`) dan suite uji |
 | `examples/http-server/` | contoh HTTP/1.1 server & REST API dengan FFI C + stress test |
 
+## Tindak lanjut review (P1–P8)
+
+Dua putaran review setelah rilis v0.2.8 ditindaklanjuti di commit `940fb53`
+(P1–P5) dan `3b684d7` (P6–P8):
+
+- **P1 — Hardening API HTTP.** `POST /api/tambah` membatasi `nilai` ke
+  rentang `-10^12..10^12` dan jumlah item ke 10000; `GET /api/stats`
+  mendeteksi overflow saat menjumlahkan nilai dan mengembalikan galat JSON
+  alih-alih overflow terperiksa. Diuji di `examples/http-server/stress_test.sh`.
+- **P2 — Urutan evaluasi operand dan argumen.** Operand aritmetika,
+  perbandingan/equality, dan argumen pemanggilan dievaluasi kiri-ke-kanan.
+  Kedua compiler memakai GNU statement expression dengan variabel sementara
+  untuk memaksa urutan tersebut di C. Regresi ada di `selfhost/test-arith.sh`
+  dan `selfhost/test-eval-order.sh`.
+- **P3 — Indeks statis konstanta besar.** Pemeriksaan batas statis menolak
+  indeks literal di atas batas fold, `INT64_MAX`, dan `INT64_MIN` tanpa
+  meluap, sambil tetap menerima aritmetika indeks valid yang saling meniadakan.
+  Diuji di `selfhost/test-m4.sh`.
+- **P4 — Dokumentasi model memori dan klaim M4.** README/DESIGN membedakan
+  `state`/array statis dari heap yang dipakai builtin teks/daftar/pointer dan
+  menegaskan bahwa jaminan checked M4 bukan jaminan memori umum (`--fast`,
+  pointer mentah/FFI, dan handle berbasis alamat dapat melewatinya).
+- **P5 — Dokumentasi batas kapasitas.** Empat perbedaan batas antara
+  `compiler.alir` dan `stage0` dicatat eksplisit beserta biaya perawatan dua
+  implementasi; perilakunya dikunci `selfhost/test-capacity.sh` dan dirinci di
+  bagian Batasan serta `selfhost/README.md`.
+- **P6 — Deadline koneksi HTTP dan `Content-Length` ganda.** Setiap koneksi
+  memiliki deadline absolut `CLOCK_MONOTONIC` yang dipakai untuk read dan write
+  (arg(4) server, default 5000 ms, rentang 1..600000 ms), sehingga klien
+  slowloris tidak bisa mereset anggaran; `Content-Length` ganda ditolak 400.
+  State deadline berupa `_Thread_local` dan kontrak multi-thread dicatat di
+  `examples/http-server/README.md`; stress test mencakup kedua kasus.
+- **P7 — Cleanup `stage0` dan diagnostik impor.** Jalur sukses `stage0`
+  membebaskan seluruh alokasi lexer/parser/AST/output; jalur error keluar lewat
+  `die()` dan diserahkan ke OS. Pesan error impor tidak mengutip path. Diuji
+  di `selfhost/test-modules.sh` dan `selfhost/test-sanitize.sh`.
+- **P8 — Keputusan ABA.** Handle `teks`/`ptr`/`daftar_int` dipertahankan
+  sebagai alamat mentah demi ABI FFI dan literal string; runtime menolak
+  use-after-free/double-free selama alamat belum didaur ulang, sedangkan
+  perilaku ABA setelah reuse didokumentasikan dan dikunci tes non-sanitizer
+  (`test-ffi.sh`, `test-builtins.sh`, `test-daftar.sh`).
+
 ## Batasan
 
 - Target keluaran C; GCC tetap diperlukan untuk membangun program hasil.
+- Keluaran C memakai ekstensi GNU: GNU statement expression `({ ... })` untuk
+  variabel sementara urutan evaluasi (dihasilkan kedua compiler) dan
+  `__attribute__((...))` di runtime hasil generate. Target kompilasi
+  memerlukan frontend yang kompatibel GCC/Clang (GCC/Clang dengan `-std=c11`
+  masih menerima ekstensi ini); compiler C strict ISO tanpa ekstensi GNU belum
+  didukung.
 - `stage0.c` hanya jalur development/regenerasi dan bootstrap awal, bukan
   syarat build normal, dan tidak ditujukan untuk mengompilasi kode tak
   tepercaya (sebagian diagnostik masih dapat mengutip token input; pesan error
@@ -322,12 +372,17 @@ Rilis terbaru: **v0.2.8**. Versi ada di `VERSION`. Paket rilis (compiler +
   tersebut secara eksplisit; jaminan checked hanya berlaku pada mode default.
 - Batas kapasitas kedua compiler belum seragam: `compiler.alir` menolak fungsi
   ke-513 (`too many functions`, maksimum 512) sedangkan `stage0` menerimanya;
-  `stage0` menolak program dengan 3000 variabel lokal (tabel `Checker` 2048
-  entri, `too many variables`) sedangkan `compiler.alir` menerimanya hingga
-  batas tabel simbol 8192; `compiler.alir` menolak ekspresi datar 300 suku
-  (`expression too large`), sedangkan `stage0` menerimanya; dan `stage0`
-  menolak rantai `selain jika` 300 cabang (`block nesting too deep`, batas
-  kedalaman checker 128) sedangkan `compiler.alir` menerimanya. Perbedaan ini
-  didokumentasikan secara eksplisit di `selfhost/README.md`; keduanya tetap
-  membatasi kedalaman ekspresi bersarang 256.
+  `stage0` menolak 2048 variabel lokal (tabel `Checker` 2048 entri,
+  `too many variables`; 2047 diterima) sedangkan `compiler.alir` menerimanya
+  hingga tabel simbol 8192 entri; `compiler.alir` menolak ekspresi datar 128
+  suku dan seterusnya (`expression too complex`, maksimum 127 suku; batas
+  kapasitas buffer per-level juga ada) sedangkan `stage0` menerimanya; dan
+  `stage0` menolak rantai `selain jika` 300 cabang (`block nesting too deep`,
+  batas kedalaman checker 128) sedangkan `compiler.alir` menerimanya. Keduanya
+  tetap membatasi kedalaman ekspresi bersarang 256. Perbedaan ini berasal dari
+  dua implementasi parser/checker/codegen terpisah dengan tabel statis
+  berbeda; setiap perubahan kapasitas atau semantik harus diterapkan dan diuji
+  di kedua compiler (biaya perawatan ganda). Perbedaan dan batasnya
+  didokumentasikan di `selfhost/README.md`/`selfhost/DESIGN.md` dan dikunci
+  oleh `selfhost/test-capacity.sh`.
 - Baru diuji di Linux/GCC; platform dan compiler C lain belum diverifikasi.

@@ -25,9 +25,16 @@ int net_bind_port(int64_t sockfd);
 /* The example server is single-threaded: at most one accepted connection is
  * active at a time.  Track its absolute monotonic deadline and apply the
  * remaining budget to both reads and writes, so a slowloris client cannot
- * reset the budget by dripping bytes just before each per-read timeout. */
-static int net_deadline_fd = -1;
-static int64_t net_deadline_ms = 0;
+ * reset the budget by dripping bytes just before each per-read timeout.
+ *
+ * The deadline fields are thread-local so a future multi-threaded server does
+ * not share one connection's deadline across threads.  A connection's deadline
+ * does not migrate between threads: a worker that receives an already-accepted
+ * fd from another thread must call net_set_deadline(fd, timeout_ms) on that
+ * worker thread before net_read/net_write.  Closing a socket from another
+ * thread also cannot clear this thread's deadline entry. */
+static _Thread_local int net_deadline_fd = -1;
+static _Thread_local int64_t net_deadline_ms = 0;
 
 static int64_t net_now_ms(void) {
     struct timespec ts;

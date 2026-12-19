@@ -73,6 +73,24 @@ state op_code: int[32768];
 state op_call: int[32768];
 state seq_id: int;
 
+# Deferred call-argument evaluation: capture argument expressions and replay
+# the call with temporaries so arguments evaluate left-to-right.
+state arg_sp: int;
+state arg_base: int[8192];
+state arg_len: int[8192];
+state arg_ty: int[8192];
+state arg_name: int[8192];
+state arg_spos: int[8192];
+state arg_epos: int[8192];
+state scan_argc: int;
+state scan_any: int;
+state scan_s: int[64];
+state scan_e: int[64];
+state replay_active: int;
+state replay_base: int;
+state replay_count: int;
+state replay_id: int;
+
 state arr_idx: int[256];
 state arr_size: int[256];
 state arr_count: int;
@@ -912,6 +930,38 @@ fungsi span_has_call(start: int, end: int) -> int {
             kembali 1;
         }
         k = k + 1;
+    }
+    kembali 0;
+}
+
+# True when the expression starting at tpos, up to its enclosing
+# delimiter, contains any call token.  Used to keep the non-call codegen path
+# free of capture allocations.
+fungsi expr_has_call_here() -> int {
+    state p: int;
+    state depth: int;
+    state done: int;
+    state k: int;
+    p = tpos;
+    depth = 0;
+    done = 0;
+    selama (done == 0 && tkind[p] != 0) {
+        k = tkind[p];
+        jika (k == 18 || k == 22) {
+            depth = depth + 1;
+        } selain jika (k == 19 || k == 23) {
+            jika (depth > 0) {
+                depth = depth - 1;
+            } selain {
+                done = 1;
+            }
+        } selain jika (depth == 0 && (k == 15 || k == 16 || k == 20 || k == 21 || k == 24 || k == 25 || k == 26 || k == 27 || k == 28 || (k >= 29 && k != 38 && k != 39 && k != 41))) {
+            done = 1;
+        }
+        jika (done == 0 && k == 3 && tkind[p + 1] == 18) {
+            kembali 1;
+        }
+        p = p + 1;
     }
     kembali 0;
 }
@@ -2402,7 +2452,149 @@ fungsi expect(kind: int) -> int {
     kembali 0;
 }
 
+fungsi scan_call(start: int) -> int {
+    state p: int;
+    state depth: int;
+    state argc: int;
+    state arg_start: int;
+    state k: int;
+    state done: int;
+    scan_argc = 0;
+    scan_any = 0;
+    jika (tkind[start] == 19) {
+        kembali 0;
+    }
+    p = start;
+    depth = 0;
+    argc = 0;
+    arg_start = start;
+    done = 0;
+    selama (done == 0 && tkind[p] != 0) {
+        k = tkind[p];
+        jika (k == 18 || k == 22 || k == 20) {
+            depth = depth + 1;
+        } selain jika (k == 23 || k == 21) {
+            jika (depth > 0) {
+                depth = depth - 1;
+            } selain {
+                done = 1;
+                argc = 0 - 1;
+            }
+        } selain jika (k == 19) {
+            jika (depth == 0) {
+                jika (argc < 64) {
+                    scan_s[argc] = arg_start;
+                    scan_e[argc] = p;
+                    jika (span_has_call(arg_start, p) == 1) {
+                        scan_any = 1;
+                    }
+                }
+                argc = argc + 1;
+                done = 1;
+            } selain {
+                depth = depth - 1;
+            }
+        } selain jika (k == 24 && depth == 0) {
+            jika (argc < 64) {
+                scan_s[argc] = arg_start;
+                scan_e[argc] = p;
+                jika (span_has_call(arg_start, p) == 1) {
+                    scan_any = 1;
+                }
+            }
+            argc = argc + 1;
+            arg_start = p + 1;
+        }
+        p = p + 1;
+    }
+    jika (done == 0 || argc > 64) {
+        scan_argc = 0 - 1;
+        kembali 0;
+    }
+    scan_argc = argc;
+    kembali 0;
+}
+
 fungsi emit_call(idx: int) -> int {
+    state start: int;
+    state argc: int;
+    state base: int;
+    state i: int;
+    state tid: int;
+    state entry_top: int;
+    state ty: int;
+    state expr_base: int;
+    state expr_len: int;
+    state expr_name: int;
+    state expr_end: int;
+    start = tpos;
+    scan_call(start);
+    argc = scan_argc;
+    jika (argc < 2 || scan_any == 0) {
+        kembali emit_call_body(idx);
+    }
+    base = arg_sp;
+    jika (base + argc > 8192) {
+        fail("expression too deeply nested\n");
+    }
+    arg_sp = base + argc;
+    tid = seq_id;
+    seq_id = seq_id + 1;
+    jika (fn_slot(idx) >= 0) {
+        rng_clear();
+        lp_count = 0;
+    }
+    entry_top = cap_top;
+    i = 0;
+    selama (i < argc) {
+        arg_spos[base + i] = scan_s[i];
+        arg_epos[base + i] = scan_e[i];
+        i = i + 1;
+    }
+    outs("({ ");
+    i = 0;
+    selama (i < argc) {
+        tpos = arg_spos[base + i];
+        cap_push();
+        emit_expr();
+        cap_pop();
+        ty = last_type;
+        expr_base = cap_last_base;
+        expr_len = cap_last_len;
+        expr_name = last_expr_name;
+        expr_end = tpos;
+        jika (is_array_type(ty) == 0) {
+            emit_c_type(ty);
+            outs(" alir_q");
+            outnum(tid);
+            outs("_");
+            outnum(i);
+            outs(" = ");
+            cap_emit(expr_base, expr_len);
+            outs("; ");
+        }
+        arg_base[base + i] = expr_base;
+        arg_len[base + i] = expr_len;
+        arg_ty[base + i] = ty;
+        arg_name[base + i] = expr_name;
+        arg_epos[base + i] = expr_end;
+        cap_top = entry_top;
+        i = i + 1;
+    }
+    replay_base = base;
+    replay_count = argc;
+    replay_id = tid;
+    replay_active = 1;
+    tpos = start;
+    emit_call_body(idx);
+    replay_active = 0;
+    outs("; })");
+    arg_sp = base;
+    cap_top = entry_top;
+    kembali 0;
+}
+
+fungsi emit_call_body(idx: int) -> int {
     state arr_name: int;
     state slot: int;
     state argn: int;
@@ -3225,32 +3417,126 @@ fungsi emit_add() -> int {
 
 fungsi emit_rel() -> int {
     state had: int;
+    state op: int;
+    state start: int;
+    state lend: int;
+    state rstart: int;
+    state rend: int;
+    state lbase: int;
+    state llen: int;
+    state rbase: int;
+    state rlen: int;
+    state lcall: int;
+    state rcall: int;
+    state id: int;
+    state entry_top: int;
     had = 0;
-    outc(40);
+    jika (expr_has_call_here() == 0) {
+        outc(40);
+        emit_add();
+        jika (tkind[tpos] == 9 || tkind[tpos] == 10 || tkind[tpos] == 11 || tkind[tpos] == 12) {
+            need_int("comparison expects int\n");
+            had = 1;
+            jika (tkind[tpos] == 9) {
+                advance();
+                outs(" < ");
+            } selain jika (tkind[tpos] == 10) {
+                advance();
+                outs(" > ");
+            } selain jika (tkind[tpos] == 11) {
+                advance();
+                outs(" <= ");
+            } selain {
+                advance();
+                outs(" >= ");
+            }
+            emit_add();
+            need_int("comparison expects int\n");
+            jika (tkind[tpos] == 9 || tkind[tpos] == 10 || tkind[tpos] == 11 || tkind[tpos] == 12) {
+                fail("comparison expects int\n");
+            }
+        }
+        outc(41);
+        jika (had == 1) {
+            last_type = 4;
+            last_lvalue = 0;
+            last_plain_name = 0 - 1;
+        }
+        kembali 0;
+    }
+    entry_top = cap_top;
+    start = tpos;
+    cap_push();
     emit_add();
+    cap_pop();
+    lbase = cap_last_base;
+    llen = cap_last_len;
+    lend = tpos;
+    lcall = span_has_call(start, lend);
     jika (tkind[tpos] == 9 || tkind[tpos] == 10 || tkind[tpos] == 11 || tkind[tpos] == 12) {
         need_int("comparison expects int\n");
         had = 1;
-        jika (tkind[tpos] == 9) {
-            advance();
-            outs(" < ");
-        } selain jika (tkind[tpos] == 10) {
-            advance();
-            outs(" > ");
-        } selain jika (tkind[tpos] == 11) {
-            advance();
-            outs(" <= ");
-        } selain {
-            advance();
-            outs(" >= ");
-        }
+        op = tkind[tpos];
+        advance();
+        rstart = tpos;
+        cap_push();
         emit_add();
+        cap_pop();
+        rbase = cap_last_base;
+        rlen = cap_last_len;
+        rend = tpos;
+        rcall = span_has_call(rstart, rend);
         need_int("comparison expects int\n");
         jika (tkind[tpos] == 9 || tkind[tpos] == 10 || tkind[tpos] == 11 || tkind[tpos] == 12) {
             fail("comparison expects int\n");
         }
+        jika (lcall == 1 || rcall == 1) {
+            id = seq_id;
+            seq_id = seq_id + 1;
+            outs("({ int64_t alir_c");
+            outnum(id);
+            outs("_0 = (");
+            cap_emit(lbase, llen);
+            outs("); int64_t alir_c");
+            outnum(id);
+            outs("_1 = (");
+            cap_emit(rbase, rlen);
+            outs("); (alir_c");
+            outnum(id);
+            outs("_0 ");
+            jika (op == 9) {
+                outs(" < ");
+            } selain jika (op == 10) {
+                outs(" > ");
+            } selain jika (op == 11) {
+                outs(" <= ");
+            } selain {
+                outs(" >= ");
+            }
+            outs("alir_c");
+            outnum(id);
+            outs("_1); })");
+        } selain {
+            outc(40);
+            cap_emit(lbase, llen);
+            jika (op == 9) {
+                outs(" < ");
+            } selain jika (op == 10) {
+                outs(" > ");
+            } selain jika (op == 11) {
+                outs(" <= ");
+            } selain {
+                outs(" >= ");
+            }
+            cap_emit(rbase, rlen);
+            outc(41);
+        }
+    } selain {
+        outc(40);
+        cap_emit(lbase, llen);
+        outc(41);
     }
-    outc(41);
+    cap_top = entry_top;
     jika (had == 1) {
         last_type = 4;
         last_lvalue = 0;
@@ -3262,11 +3548,86 @@ fungsi emit_rel() -> int {
 fungsi emit_eq() -> int {
     state had: int;
     state cur: int;
+    state start: int;
+    state rstart: int;
+    state neg: int;
+    state id: int;
+    state ty: int;
+    state count: int;
+    state entry_top: int;
     state lbase: int;
     state llen: int;
-    state neg: int;
-    had = 0;
-    neg = 0;
+    state rbase: int;
+    state rlen: int;
+    jika (expr_has_call_here() == 0) {
+        had = 0;
+        neg = 0;
+        cap_push();
+        emit_rel();
+        cap_pop();
+        lbase = cap_last_base;
+        llen = cap_last_len;
+        cur = last_type;
+        jika (cur == 2 && (tkind[tpos] == 13 || tkind[tpos] == 14)) {
+            jika (tkind[tpos] == 13) {
+                advance();
+                outs("alir_teks_eq((const char *)(intptr_t)(");
+            } selain {
+                advance();
+                neg = 1;
+                outs("!(alir_teks_eq((const char *)(intptr_t)(");
+            }
+            cap_emit(lbase, llen);
+            outs("), (const char *)(intptr_t)(");
+            emit_rel();
+            jika (last_type != 2) {
+                fail("equality operands must match\n");
+            }
+            jika (tkind[tpos] == 13 || tkind[tpos] == 14) {
+                fail("equality operands must match\n");
+            }
+            jika (neg == 1) {
+                outs(")))");
+            } selain {
+                outs("))");
+            }
+            last_type = 4;
+            last_lvalue = 0;
+            last_plain_name = 0 - 1;
+            kembali 0;
+        }
+        outc(40);
+        cap_emit(lbase, llen);
+        selama (tkind[tpos] == 13 || tkind[tpos] == 14) {
+            jika (had == 0) {
+                jika (cur != 1 && cur != 4 && cur != 5 && cur != 6 && cur < 200) {
+                    fail("equality expects int, bool, ptr, or enum\n");
+                }
+            }
+            had = 1;
+            jika (tkind[tpos] == 13) {
+                advance();
+                outs(" == ");
+            } selain {
+                advance();
+                outs(" != ");
+            }
+            emit_rel();
+            jika (last_type != cur) {
+                fail("equality operands must match\n");
+            }
+            cur = 4;
+        }
+        outc(41);
+        jika (had == 1) {
+            last_type = 4;
+            last_lvalue = 0;
+            last_plain_name = 0 - 1;
+        }
+        kembali 0;
+    }
+    entry_top = cap_top;
+    start = tpos;
     cap_push();
     emit_rel();
     cap_pop();
@@ -3274,35 +3635,68 @@ fungsi emit_eq() -> int {
     llen = cap_last_len;
     cur = last_type;
     jika (cur == 2 && (tkind[tpos] == 13 || tkind[tpos] == 14)) {
-        jika (tkind[tpos] == 13) {
-            advance();
-            outs("alir_teks_eq((const char *)(intptr_t)(");
-        } selain {
-            advance();
+        neg = 0;
+        jika (tkind[tpos] == 14) {
             neg = 1;
-            outs("!(alir_teks_eq((const char *)(intptr_t)(");
         }
-        cap_emit(lbase, llen);
-        outs("), (const char *)(intptr_t)(");
+        advance();
+        rstart = tpos;
+        cap_push();
         emit_rel();
+        cap_pop();
+        rbase = cap_last_base;
+        rlen = cap_last_len;
         jika (last_type != 2) {
             fail("equality operands must match\n");
         }
         jika (tkind[tpos] == 13 || tkind[tpos] == 14) {
             fail("equality operands must match\n");
         }
+        id = seq_id;
+        seq_id = seq_id + 1;
+        outs("({ int64_t alir_e");
+        outnum(id);
+        outs("_0 = (int64_t)(intptr_t)(");
+        cap_emit(lbase, llen);
+        outs("); int64_t alir_e");
+        outnum(id);
+        outs("_1 = (int64_t)(intptr_t)(");
+        cap_emit(rbase, rlen);
+        outs("); ");
         jika (neg == 1) {
-            outs(")))");
-        } selain {
-            outs("))");
+            outs("!(");
         }
+        outs("alir_teks_eq((const char *)(intptr_t)alir_e");
+        outnum(id);
+        outs("_0, (const char *)(intptr_t)alir_e");
+        outnum(id);
+        outs("_1)");
+        jika (neg == 1) {
+            outs(")");
+        }
+        outs("; })");
+        cap_top = entry_top;
         last_type = 4;
         last_lvalue = 0;
         last_plain_name = 0 - 1;
         kembali 0;
     }
-    outc(40);
+    jika (tkind[tpos] != 13 && tkind[tpos] != 14) {
+        outc(40);
+        cap_emit(lbase, llen);
+        outc(41);
+        cap_top = entry_top;
+        kembali 0;
+    }
+    had = 0;
+    id = seq_id;
+    seq_id = seq_id + 1;
+    outs("({ int64_t alir_e");
+    outnum(id);
+    outs("_0 = (int64_t)(intptr_t)(");
     cap_emit(lbase, llen);
+    outs("); ");
+    count = 0;
     selama (tkind[tpos] == 13 || tkind[tpos] == 14) {
         jika (had == 0) {
             jika (cur != 1 && cur != 4 && cur != 5 && cur != 6 && cur < 200) {
@@ -3310,25 +3704,70 @@ fungsi emit_eq() -> int {
             }
         }
         had = 1;
-        jika (tkind[tpos] == 13) {
-            advance();
-            outs(" == ");
-        } selain {
-            advance();
-            outs(" != ");
+        neg = 0;
+        jika (tkind[tpos] == 14) {
+            neg = 1;
         }
+        advance();
+        cap_top = entry_top;
+        rstart = tpos;
+        cap_push();
         emit_rel();
-        jika (last_type != cur) {
+        cap_pop();
+        rbase = cap_last_base;
+        rlen = cap_last_len;
+        ty = last_type;
+        jika (ty != cur) {
             fail("equality operands must match\n");
         }
+        outs("int64_t alir_e");
+        outnum(id);
+        outs("_");
+        outnum(count + 1);
+        outs(" = (int64_t)(intptr_t)(");
+        cap_emit(rbase, rlen);
+        outs("); ");
+        jika (count == 0) {
+            outs("int64_t alir_e");
+            outnum(id);
+            outs("_r = (alir_e");
+            outnum(id);
+            outs("_0 ");
+            jika (neg == 1) {
+                outs(" != ");
+            } selain {
+                outs(" == ");
+            }
+            outs("alir_e");
+            outnum(id);
+            outs("_1); ");
+        } selain {
+            outs("alir_e");
+            outnum(id);
+            outs("_r = (alir_e");
+            outnum(id);
+            outs("_r ");
+            jika (neg == 1) {
+                outs(" != ");
+            } selain {
+                outs(" == ");
+            }
+            outs("alir_e");
+            outnum(id);
+            outs("_");
+            outnum(count + 1);
+            outs("); ");
+        }
+        count = count + 1;
         cur = 4;
     }
-    outc(41);
-    jika (had == 1) {
-        last_type = 4;
-        last_lvalue = 0;
-        last_plain_name = 0 - 1;
-    }
+    outs("alir_e");
+    outnum(id);
+    outs("_r; })");
+    cap_top = entry_top;
+    last_type = 4;
+    last_lvalue = 0;
+    last_plain_name = 0 - 1;
     kembali 0;
 }
 
@@ -3381,6 +3820,36 @@ fungsi emit_or() -> int {
 }
 
 fungsi emit_expr() -> int {
+    state i: int;
+    state idx: int;
+    state matched: int;
+    jika (replay_active == 1) {
+        i = 0;
+        matched = 0;
+        selama (i < replay_count && matched == 0) {
+            idx = replay_base + i;
+            jika (tpos == arg_spos[idx]) {
+                matched = 1;
+                jika (is_array_type(arg_ty[idx]) == 0) {
+                    outs("alir_q");
+                    outnum(replay_id);
+                    outs("_");
+                    outnum(i);
+                    last_type = arg_ty[idx];
+                    last_lvalue = 0;
+                    last_plain_name = 0 - 1;
+                    last_expr_name = arg_name[idx];
+                    tpos = arg_epos[idx];
+                    kembali 0;
+                }
+            } selain {
+                i = i + 1;
+            }
+        }
+        jika (matched == 0) {
+            fail("internal error: call replay mismatch\n");
+        }
+    }
     jika (expr_depth >= 256) {
         fail("expression too deeply nested\n");
     }

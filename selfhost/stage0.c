@@ -2710,7 +2710,59 @@ static void emit_c_type(Buf *buffer, Type type) {
     }
 }
 
-static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
+#define SEQ_SUBST_MAX 4096
+static Expr *seq_subst_expr[SEQ_SUBST_MAX];
+static int seq_subst_id[SEQ_SUBST_MAX];
+static int seq_subst_index[SEQ_SUBST_MAX];
+static int seq_subst_count;
+
+static int call_array_arg(const Expr *call, int index) {
+    if (call == NULL || call->text == NULL || index < 0 ||
+        index >= call->argc || call->args[index] == NULL ||
+        call->args[index]->kind != E_VAR) {
+        return 0;
+    }
+    if (strcmp(call->text, "tulis_arr") == 0 && index == 0) {
+        return 1;
+    }
+    if (strcmp(call->text, "baca_file") == 0 && index == 1) {
+        return 1;
+    }
+    if (strcmp(call->text, "teks_dari_arr") == 0 && index == 0) {
+        return 1;
+    }
+    return 0;
+}
+
+static void emit_seq_cmp(Buf *buffer, Expr *expression, Codegen *codegen) {
+    int id = codegen->seq_id;
+    codegen->seq_id += 1;
+    buf_printf(buffer, "({ int64_t alir_seq_a%d = (int64_t)(intptr_t)(", id);
+    emit_expr(buffer, expression->a, codegen);
+    buf_printf(buffer, "); int64_t alir_seq_b%d = (int64_t)(intptr_t)(", id);
+    emit_expr(buffer, expression->b, codegen);
+    buf_append(buffer, "); ");
+    if ((expression->op == T_EQ || expression->op == T_NE) &&
+        expression->a->type == TY_TEKS) {
+        if (expression->op == T_NE) {
+            buf_printf(buffer,
+                       "!alir_teks_eq((const char *)(intptr_t)alir_seq_a%d, "
+                       "(const char *)(intptr_t)alir_seq_b%d)",
+                       id, id);
+        } else {
+            buf_printf(buffer,
+                       "alir_teks_eq((const char *)(intptr_t)alir_seq_a%d, "
+                       "(const char *)(intptr_t)alir_seq_b%d)",
+                       id, id);
+        }
+    } else {
+        buf_printf(buffer, "(alir_seq_a%d %s alir_seq_b%d)", id,
+                   op_text(expression->op), id);
+    }
+    buf_append(buffer, "; })");
+}
+
+static void emit_call_inner(Buf *buffer, Expr *call, Codegen *codegen) {
     const char *name = call->text;
     if (strcmp(name, "cetak") == 0) {
         need_args(call, 1, name);
@@ -2992,7 +3044,61 @@ static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
     buf_char(buffer, ')');
 }
 
+static void emit_call(Buf *buffer, Expr *call, Codegen *codegen) {
+    int i;
+    int any = 0;
+    int id;
+    int base;
+    if (call->argc >= 2) {
+        for (i = 0; i < call->argc; i++) {
+            if (expr_has_call(call->args[i])) {
+                any = 1;
+                break;
+            }
+        }
+    }
+    if (any == 0) {
+        emit_call_inner(buffer, call, codegen);
+        return;
+    }
+    base = seq_subst_count;
+    if (base + call->argc > SEQ_SUBST_MAX) {
+        die("expression too deeply nested");
+    }
+    if (!is_builtin_call(call->text)) {
+        range_clear();
+        loop_count = 0;
+    }
+    id = codegen->seq_id;
+    codegen->seq_id += 1;
+    buf_append(buffer, "({ ");
+    for (i = 0; i < call->argc; i++) {
+        if (call_array_arg(call, i)) {
+            continue;
+        }
+        emit_c_type(buffer, call->args[i]->type);
+        buf_printf(buffer, " alir_s%d_%d = ", id, i);
+        emit_expr(buffer, call->args[i], codegen);
+        buf_append(buffer, "; ");
+        seq_subst_expr[seq_subst_count] = call->args[i];
+        seq_subst_id[seq_subst_count] = id;
+        seq_subst_index[seq_subst_count] = i;
+        seq_subst_count++;
+    }
+    emit_call_inner(buffer, call, codegen);
+    buf_append(buffer, "; })");
+    seq_subst_count = base;
+}
+
 static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
+    int subst;
+    for (subst = seq_subst_count - 1; subst >= 0; subst--) {
+        if (seq_subst_expr[subst] == expression) {
+            buf_printf(buffer, "alir_s%d_%d", seq_subst_id[subst],
+                       seq_subst_index[subst]);
+            return;
+        }
+    }
     switch (expression->kind) {
     case E_INT:
         if (expression->ival == INT64_MIN) {
@@ -3053,7 +3159,12 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
         break;
     }
     case E_BIN:
-        if ((expression->op == T_PLUS || expression->op == T_MINUS ||
+        if ((expression->op == T_LT || expression->op == T_GT ||
+             expression->op == T_LE || expression->op == T_GE ||
+             expression->op == T_EQ || expression->op == T_NE) &&
+            (expr_has_call(expression->a) || expr_has_call(expression->b))) {
+            emit_seq_cmp(buffer, expression, codegen);
+        } else if ((expression->op == T_PLUS || expression->op == T_MINUS ||
              expression->op == T_STAR || expression->op == T_SLASH ||
              expression->op == T_PERCENT) &&
             (expr_has_call(expression->a) || expr_has_call(expression->b))) {

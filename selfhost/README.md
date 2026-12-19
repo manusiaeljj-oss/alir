@@ -121,6 +121,8 @@ stages and `cetak`:
 ./test-builtins.sh   # tulis_byte/keluar range (0..255) and reserved names
 ./test-types.sh      # static int/teks/bool/struct/array type and arity checks
 ./test-arith.sh      # checked add/sub/mul/div/mod and negation
+./test-eval-order.sh # left-to-right operand/argument evaluation (O0..O3, fast)
+./test-capacity.sh   # documented capacity-limit differences between compilers
 ./test-standalone.sh # standalone tree: no stage0.c, no JS, full corpus+checks
 ./test-sanitize.sh   # compiler + programs under ASan/UBSan (UBSan-only fallback)
 ```
@@ -139,6 +141,10 @@ and rejects mixed types, wrong arity, wrong argument/return types,
 array-as-value, invalid indexing, unknown names, duplicate declarations,
 recursive/forward structs, invalid array element types, and unsupported
 struct/enum forms, and invalid aggregate initializers in both compilers.
+`test-eval-order.sh` checks left-to-right evaluation of calls in arithmetic,
+relational/equality chains, nested/struct/pointer/list arguments and array
+builtins in default and `--fast` modes at `-O0`..`-O3`. `test-capacity.sh`
+locks the known capacity differences listed under Current limits.
 `test-standalone.sh` copies only `compiler.alir`, `compiler.c`, and the
 examples into a temp tree, builds with GCC, verifies the compiler reproduces
 its own bootstrap C byte-for-byte, then runs the v0.1/v0.2/M4/arithmetic
@@ -232,6 +238,11 @@ checks with no `stage0.c` or JavaScript present.
 - C is still the target language, so building generated programs (and the
   compiler itself) still needs GCC. M5 removes `stage0.c` and JS from the
   normal build, not the C compiler.
+- Generated C uses GNU extensions: GNU statement expressions `({ ... })` for
+  left-to-right evaluation temporaries (both compilers emit them) and
+  `__attribute__((...))` in the generated runtime. A GCC/Clang-compatible C
+  frontend is required (`-std=c11` on GCC/Clang still accepts these
+  extensions); a strict ISO C compiler without GNU extensions is not supported.
 - `stage0.c` remains as a development/regeneration path; it is not required by
   `standalone.sh` and is not hardened for compiling untrusted source (some
   diagnostics may echo source tokens, though import-path errors no longer echo
@@ -281,14 +292,18 @@ checks with no `stage0.c` or JavaScript present.
   bounds-check elision for both compilers.
 - Capacity limits are not all identical between the two compilers.
   `compiler.alir` rejects the 513th function (`too many functions`, max 512)
-  while `stage0` accepts it. `stage0` rejects a program with 3000 local
-  variables (2048-entry `Checker` table, `too many variables`) while
-  `compiler.alir` accepts it up to its 8192-symbol table. `compiler.alir`
-  rejects a flat 300-term expression (`expression too large`, internal
-  per-level operand and cap-buffer limits) while `stage0` accepts it. `stage0`
-  rejects a 300-branch `selain jika` chain (`block nesting too deep`, checker
-  depth limit 128) while `compiler.alir` accepts it. Both still limit nested
-  expression depth to 256.
+  while `stage0` accepts it. `stage0` rejects 2048 local variables (2048-entry
+  `Checker` table, `too many variables`; 2047 are accepted) while
+  `compiler.alir` accepts them up to its 8192-entry symbol table.
+  `compiler.alir` rejects a flat expression of 128 terms and beyond
+  (`expression too complex`, max 127 terms; per-level buffer limits also
+  apply) while `stage0` accepts it. `stage0` rejects a 300-branch `selain jika`
+  chain (`block nesting too deep`, checker depth limit 128) while
+  `compiler.alir` accepts it. Both still limit nested expression depth to 256.
+  These differences come from two separate parser/checker/codegen
+  implementations with different static tables; every capacity or semantic
+  change must be mirrored and tested in both compilers (double maintenance
+  cost). `test-capacity.sh` locks the current boundaries.
 - No generics yet; arrays hold `int` or struct values and are not first-class
   values.
 

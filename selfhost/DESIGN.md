@@ -356,8 +356,16 @@ Nama-nama ini dicadangkan; fungsi pengguna tidak boleh memakainya.
 - Kedua compiler membatasi kedalaman ekspresi (256); input bersarang dalam
   ditolak dengan diagnostic, bukan stack overflow. Batas kapasitas lain belum
   seluruhnya setara antara `stage0` dan compiler self-hosted; empat perbedaan
-  yang diketahui (jumlah fungsi, variabel lokal, ekspresi datar, dan rantai
-  `selain jika`) dicatat eksplisit di README.
+  yang diketahui (jumlah fungsi, variabel lokal, ekspresi datar maksimum 127
+  suku pada `compiler.alir`, dan rantai `selain jika`) dicatat eksplisit di
+  README dan dikunci `test-capacity.sh`. Perbedaan ini konsekuensi dari dua
+  implementasi terpisah dengan tabel statis berbeda, sehingga setiap perubahan
+  kapasitas/semantik harus dicerminkan dan diuji di kedua compiler (biaya
+  perawatan ganda).
+- Kode C hasil generate memakai ekstensi GNU: statement expression `({ ... })`
+  untuk temporer evaluasi kiri-ke-kanan dan `__attribute__((...))` pada runtime.
+  Target kompilasi membutuhkan frontend kompatibel GCC/Clang; C ISO ketat tanpa
+  ekstensi GNU belum didukung.
 - Global top-level di-scan lebih dulu (nama, tipe, ukuran array) dan
   dideklarasikan sebelum fungsi, sehingga fungsi boleh merujuk global yang
   ditulis setelahnya; inisialisasi tetap berjalan pada urutan source.
@@ -464,6 +472,11 @@ target yang wajar untuk sementara.
 - `test-arith.sh` — uji aritmetika diperiksa: overflow tambah/kurang/kali,
   bagi/modulo nol, `INT64_MIN / -1`, `INT64_MIN % -1`, negasi `INT64_MIN`, dan
   kasus valid.
+- `test-eval-order.sh` — uji urutan evaluasi operand/argumen kiri-ke-kanan
+  (perbandingan/equality, call bertingkat, struct/ptr/daftar, argumen array dan
+  builtin) pada kedua compiler, mode default/`--fast`, dan `-O0`..`-O3`.
+- `test-capacity.sh` — mengunci empat perbedaan batas kapasitas yang
+  didokumentasikan antara `compiler.alir` dan `stage0`.
 - `standalone.sh` — build standalone dari `compiler.c` dengan GCC saja, lalu
   memeriksa fixpoint terhadap `compiler.c`.
 - `test-standalone.sh` — menyalin hanya `compiler.alir`, `compiler.c`, dan

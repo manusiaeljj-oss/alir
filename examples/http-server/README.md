@@ -48,3 +48,15 @@ chmod +x stdlib/test_teks.sh stdlib/test_json.sh examples/http-server/stress_tes
 ./stdlib/test_json.sh
 ./examples/http-server/stress_test.sh
 ```
+
+## Batas Waktu dan Kontrak Multi-thread
+
+Setiap koneksi memakai deadline absolut `CLOCK_MONOTONIC` yang berlaku untuk
+read maupun write; `arg(4)` mengatur timeout total per koneksi dalam milidetik
+(default 5000, dibatasi 1..600000) dan `Content-Length` ganda ditolak 400.
+State deadline di `net_helper.h` bersifat `_Thread_local`: aman bila tiap worker
+menerima dan melayani koneksinya sendiri. Bila server diubah menjadi thread pool
+yang memindahkan fd yang sudah di-`accept` ke thread lain, worker penerima harus
+memanggil `net_set_deadline(fd, timeout_ms)` pada thread tersebut sebelum
+`net_read`/`net_write`, karena deadline tidak berpindah thread; menutup socket
+dari thread lain juga tidak membersihkan entri deadline thread asal.

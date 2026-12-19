@@ -36,12 +36,14 @@ test-all:
 	./selfhost/test-v02.sh
 	./selfhost/test-modules.sh
 	./selfhost/test-arith.sh
+	./selfhost/test-eval-order.sh
 	./selfhost/test-m4.sh
 	./selfhost/test-builtins.sh
 	./selfhost/test-ffi.sh
 	./selfhost/test-daftar.sh
 	./selfhost/test-soundness.sh
 	./selfhost/test-types.sh
+	./selfhost/test-capacity.sh
 	./selfhost/test-standalone.sh
 
 test-sanitize:
