@@ -8,7 +8,7 @@ Implementasi bertahap HTTP/1.1 server nyata di Linux memakai **Alir v0.2.8**, FF
 - [`tahap1_echo.alir`](tahap1_echo.alir) — **Tahap 1**: TCP Echo Server di `127.0.0.1:8080`.
 - [`http_server.alir`](http_server.alir) — **Tahap 2–4**: Parser HTTP/1.1 (`enum MetodeHttp`, `struktur PermintaanHttp`), Static File Server (`baca_file` + proteksi path traversal `..`), dan REST API in-memory (`GET /api/stats`, `POST /api/tambah` mendukung JSON `{"nilai": 42}` maupun format angka biasa memakai `stdlib/json.alir` dan `daftar_int`).
 - [`public/index.html`](public/index.html) — file statis uji untuk `GET /` dan `GET /index.html`.
-- [`stress_test.sh`](stress_test.sh) — **Tahap 5**: uji fungsional lengkap + 1.000 request beruntun di bawah sanitizer dan perbandingan mode default vs `--fast`.
+- [`stress_test.sh`](stress_test.sh) — **Tahap 5**: uji fungsional lengkap (termasuk penolakan `Content-Length` ganda), uji batas waktu total per koneksi (slowloris), + 1.000 request beruntun di bawah sanitizer dan perbandingan mode default vs `--fast`.
 
 ## Cara Build & Jalankan
 
@@ -23,7 +23,8 @@ gcc -std=c11 -O2 -Wall -Wextra -Werror -Iexamples/http-server /tmp/echo.c -o /tm
 # Tahap 2–4 — HTTP/1.1 Server (mode default checked)
 ./selfhost/build/alir-standalone examples/http-server/http_server.alir > /tmp/http.c
 gcc -std=c11 -O2 -Wall -Wextra -Werror -Iexamples/http-server /tmp/http.c -o /tmp/http
-/tmp/http 8080 0 examples/http-server/public
+/tmp/http 8080 0 examples/http-server/public 5000
+# arg(4) = batas waktu total per koneksi dalam milidetik (default 5000)
 
 # Mode --fast
 ./selfhost/build/alir-standalone --fast examples/http-server/http_server.alir > /tmp/http_fast.c

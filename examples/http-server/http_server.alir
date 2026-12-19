@@ -8,6 +8,7 @@
 #   arg(1) = port (default 8080)
 #   arg(2) = maks koneksi sebelum berhenti rapi (default 0 = tak terbatas)
 #   arg(3) = direktori root file statis (default "public")
+#   arg(4) = batas waktu total per koneksi dalam ms (default 5000)
 
 impor "../../stdlib/teks.alir";
 impor "../../stdlib/json.alir";
@@ -19,6 +20,7 @@ ekstern fungsi net_socket() -> int;
 ekstern fungsi net_bind_listen(sockfd: int, port: int, backlog: int) -> int;
 ekstern fungsi net_bind_port(sockfd: int) -> int;
 ekstern fungsi net_accept(listenfd: int) -> int;
+ekstern fungsi net_set_deadline(fd: int, timeout_ms: int) -> int;
 ekstern fungsi net_read(fd: int, buf: ptr, cap: int) -> int;
 ekstern fungsi net_write_teks(fd: int, data: teks, len: int) -> int;
 ekstern fungsi net_close(fd: int) -> int;
@@ -93,7 +95,7 @@ fungsi huruf_kecil_ascii(c: int) -> int {
 # Kembalikan:
 #   >= 0 : panjang Content-Length valid
 #   -1   : header Content-Length tidak ada
-#   -2   : nilai Content-Length tidak valid / negatif (400 Bad Request)
+#   -2   : nilai Content-Length tidak valid, negatif, atau header ganda (400 Bad Request)
 #   -3   : nilai Content-Length melebihi batas maksimal (413 Payload Too Large)
 fungsi cek_content_length_hdr(hdr_end: int) -> int {
     state kunci: teks = "content-length:";
@@ -104,6 +106,9 @@ fungsi cek_content_length_hdr(hdr_end: int) -> int {
     state val: int = 0;
     state ada_digit: bool = salah;
     state terlalu_besar: bool = salah;
+    state ditemukan: bool = salah;
+    state nilai_pertama: int = 0;
+    state besar: bool = salah;
     state d: int;
     state max_body: int = 4096;
     jika (8192 - hdr_end < max_body) {
@@ -120,6 +125,12 @@ fungsi cek_content_length_hdr(hdr_end: int) -> int {
                 j = j + 1;
             }
             jika (cocok) {
+                jika (ditemukan) {
+                    kembali 0 - 2;
+                }
+                val = 0;
+                ada_digit = salah;
+                terlalu_besar = salah;
                 j = i + klen;
                 selama (j < hdr_end && (req_arr[j] == 32 || req_arr[j] == 9)) {
                     j = j + 1;
@@ -149,12 +160,21 @@ fungsi cek_content_length_hdr(hdr_end: int) -> int {
                     kembali 0 - 2;
                 }
                 jika (terlalu_besar || val > max_body) {
-                    kembali 0 - 3;
+                    besar = benar;
+                } selain {
+                    nilai_pertama = val;
                 }
-                kembali val;
+                ditemukan = benar;
+                i = j - 1;
             }
         }
         i = i + 1;
+    }
+    jika (ditemukan) {
+        jika (besar) {
+            kembali 0 - 3;
+        }
+        kembali nilai_pertama;
     }
     kembali 0 - 1;
 }
@@ -512,6 +532,7 @@ fungsi layani_klien(client_fd: int, raw_buf: ptr, docroot: teks) -> int {
 state port: int = 8080;
 state maks_koneksi: int = 0;
 state docroot: teks = "public";
+state timeout_ms: int = 5000;
 
 jika (argc() >= 2) {
     state a1: teks = arg(1);
@@ -527,6 +548,18 @@ jika (argc() >= 3) {
 }
 jika (argc() >= 4) {
     docroot = arg(3);
+}
+jika (argc() >= 5) {
+    state a4: teks = arg(4);
+    jika (teks_valid_int(a4)) {
+        timeout_ms = teks_ke_int(a4);
+        jika (timeout_ms < 1) {
+            timeout_ms = 1;
+        }
+        jika (timeout_ms > 600000) {
+            timeout_ms = 600000;
+        }
+    }
 }
 
 daftar_nilai = daftar_baru();
@@ -553,6 +586,7 @@ state dilayani: int = 0;
 selama (maks_koneksi == 0 || dilayani < maks_koneksi) {
     state client_fd: int = net_accept(server_fd);
     jika (client_fd >= 0) {
+        net_set_deadline(client_fd, timeout_ms);
         layani_klien(client_fd, raw_buf, docroot);
         net_close(client_fd);
         dilayani = dilayani + 1;

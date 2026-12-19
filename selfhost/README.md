@@ -4,7 +4,10 @@ This directory contains the path from the Alir v0.1 baseline toward a
 self-hosting Alir compiler.
 
 - `stage0.c` — a small Alir v0.2 to C transpiler written in C. It is the host
-  build stage only; it is not the final compiler.
+  build stage only; it is not the final compiler and is not intended to compile
+  untrusted input. Its successful compile path frees all lexer/parser/AST and
+  output allocations; error paths exit through `die()` and leave reclamation to
+  the OS. Import error messages do not echo the imported path.
 - `compiler.alir` — a compiler written in Alir v0.2. It parses the full Alir
   v0.2 subset (state, arrays, structs including nested fields, enums,
   expressions, if/else, while, functions, builtins) and emits C. It also still
@@ -230,7 +233,9 @@ checks with no `stage0.c` or JavaScript present.
   compiler itself) still needs GCC. M5 removes `stage0.c` and JS from the
   normal build, not the C compiler.
 - `stage0.c` remains as a development/regeneration path; it is not required by
-  `standalone.sh`.
+  `standalone.sh` and is not hardened for compiling untrusted source (some
+  diagnostics may echo source tokens, though import-path errors no longer echo
+  the path).
 - Static bounds checking folds constant arithmetic (including parentheses,
   such as `buf[(2 + 3) * 2]`) and proves simple loop-index ranges (`buf[i]`,
   `buf[i + 1]`, `buf[i * 2]`, `buf[i / 2]`, `buf[i % 3]`) to elide the runtime
@@ -256,12 +261,22 @@ checks with no `stage0.c` or JavaScript present.
   freed-text aliases and non-heap frees. `alok` records the allocation size so
   `ptr_set`/`ptr_byte` reject out-of-bounds offsets and stale pointers;
   `test-builtins.sh` and `test-ffi.sh` cover them.
-  Runtime metadata is keyed by raw addresses: if the allocator reuses a freed
-  address for a new object, a dangling `teks` alias, `daftar_int` handle, or
-  `alok` pointer cannot be distinguished from a valid reference to that new
-  object—it can appear to become valid again. Preventing that window entirely
-  requires never reusing freed addresses (quarantine), which has a
-  memory/performance cost.
+  Runtime metadata is keyed by raw addresses, so handles intentionally remain
+  raw `char *`/`void *` values for C FFI and string literals. **ABA decision:**
+  if the allocator reuses a freed address for a new object, a dangling `teks`
+  alias, `daftar_int` handle, or `alok` pointer cannot be distinguished from a
+  valid reference to that new object—it can appear to become valid again. We
+  do not close this window in this milestone. Quarantine (never reusing freed
+  addresses) would grow memory by cumulative freed bytes, unbounded for
+  long-lived loops/servers, while bounded quarantine only delays reuse and
+  leaves an ABA window. Generation tags would require changing the handle
+  representation (pointer+generation or indexed handle table), breaking the
+  FFI `ptr`/`teks` ABI and string literal semantics and adding indirection or
+  checks on every access. The runtime therefore guarantees rejection of
+  use-after-free/double-free only until the address is reused;
+  `test-ffi.sh`, `test-builtins.sh`, and `test-daftar.sh` cover both rejection
+  before reuse and ABA aliasing after reuse in non-sanitizer builds (ASan
+  quarantine can hide reuse).
   `test-soundness.sh` covers interval-analysis soundness and guarded
   bounds-check elision for both compilers.
 - Capacity limits are not all identical between the two compilers.

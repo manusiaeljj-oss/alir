@@ -238,6 +238,15 @@ bebas(p);
 cetak(ptr_byte(q, 0));
 ALIR
 
+check_runtime_reject "ptr-alias-set-after-free" "alir: ptr_set pada pointer yang sudah dibebaskan" <<'ALIR'
+state p: ptr;
+state q: ptr;
+p = alok(4);
+q = p;
+bebas(p);
+ptr_set(q, 0, 1);
+ALIR
+
 check_runtime_reject "ptr-double-free" "alir: bebas pada pointer yang sudah dibebaskan" <<'ALIR'
 state p: ptr;
 state q: ptr;
@@ -245,6 +254,25 @@ p = alok(4);
 q = p;
 bebas(p);
 bebas(q);
+ALIR
+
+# ABA is a documented boundary of raw-address metadata.  These tests are built
+# without ASan because its quarantine normally keeps freed blocks from being
+# reused; the normal allocator reuses the address here, so the stale alias sees
+# the new allocation.  Update these tests if handles gain generation tags.
+check_accept "ptr-aba-alias-after-reuse" '65
+66' <<'ALIR'
+state p: ptr;
+state q: ptr;
+p = alok(4);
+q = p;
+bebas(p);
+p = alok(4);
+ptr_set(p, 0, 65);
+cetak(ptr_byte(q, 0));
+ptr_set(q, 1, 66);
+cetak(ptr_byte(p, 1));
+bebas(p);
 ALIR
 
 check_accept "ffi-int-signext" '-1

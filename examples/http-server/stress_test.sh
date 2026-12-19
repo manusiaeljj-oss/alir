@@ -100,7 +100,7 @@ fi
 echo "PASS Tahap 1 TCP Echo (port=$echo_port)"
 
 echo "=== Test Tahap 2-4: Parser, Static File, Traversal Guard, REST API ==="
-"$tmp/http_san" 0 21 "$here/public" >"$tmp/http_func.out" 2>"$tmp/http_func.err" &
+"$tmp/http_san" 0 23 "$here/public" >"$tmp/http_func.out" 2>"$tmp/http_func.err" &
 func_pid=$!
 func_port="$(wait_ready "$tmp/http_func.err" "HTTP_READY" "$func_pid")"
 
@@ -182,6 +182,12 @@ assert "HTTP/1.1 400 Bad Request" in r10, r10
 r11 = raw_req(b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Length: 99999\r\n\r\n")
 assert "HTTP/1.1 413 Payload Too Large" in r11, r11
 
+# 9b. Duplicate Content-Length (same or mixed case) -> 400 Bad Request (RFC 9112)
+r_dup1 = raw_req(b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Length: 2\r\nContent-Length: 2\r\n\r\n15")
+assert "HTTP/1.1 400 Bad Request" in r_dup1, r_dup1
+r_dup2 = raw_req(b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Length: 2\r\ncontent-length: 3\r\n\r\n15")
+assert "HTTP/1.1 400 Bad Request" in r_dup2, r_dup2
+
 # 10. Giant values are rejected without corrupting accumulator; server stays up.
 body_huge = b"nilai=9223372036854775807"
 req_huge = (b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Length: "
@@ -196,7 +202,7 @@ r14 = raw_req(b"GET /api/stats HTTP/1.1\r\nHost: localhost\r\n\r\n")
 assert "HTTP/1.1 200 OK" in r14 and '"jumlah_item":4' in r14 and \
     '"total_nilai":89' in r14, r14
 
-print("PASS functional assertions (17/17 HTTP cases)")
+print("PASS functional assertions (19/19 HTTP cases)")
 PY
 
 wait "$func_pid"
@@ -289,6 +295,50 @@ PY
         exit 1
     fi
 }
+
+echo "=== Test Tahap 6: Total Per-Connection Deadline (Slowloris) ==="
+"$tmp/http_default" 0 1 "$here/public" 500 >"$tmp/http_deadline.out" 2>"$tmp/http_deadline.err" &
+deadline_pid=$!
+deadline_port="$(wait_ready "$tmp/http_deadline.err" "HTTP_READY" "$deadline_pid")"
+
+python3 - "$deadline_port" <<'PY'
+import socket, sys, time
+
+port = int(sys.argv[1])
+start = time.monotonic()
+closed = False
+with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+    s.settimeout(0.05)
+    s.sendall(b"GET / HTTP/1.1\r\nHost: local")
+    deadline = start + 3.0
+    while time.monotonic() < deadline:
+        try:
+            s.sendall(b"X")
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            closed = True
+            break
+        try:
+            data = s.recv(16)
+            if data == b"":
+                closed = True
+                break
+        except socket.timeout:
+            pass
+        except (ConnectionResetError, OSError):
+            closed = True
+            break
+        time.sleep(0.05)
+elapsed = time.monotonic() - start
+assert closed, f"slowloris client was not disconnected within {elapsed:.2f}s"
+assert elapsed < 2.0, f"total connection deadline not enforced: {elapsed:.2f}s"
+print(f"PASS slowloris total deadline ({elapsed:.2f}s with 500ms budget)")
+PY
+
+wait "$deadline_pid"
+if grep -qE "AddressSanitizer|runtime error" "$tmp/http_deadline.err"; then
+    cat "$tmp/http_deadline.err"
+    exit 1
+fi
 
 echo "=== Test Tahap 5: Stress Test ($requests request) & Audit ==="
 run_stress "sanitizer" "$tmp/http_san" "$requests"

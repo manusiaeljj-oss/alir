@@ -316,6 +316,20 @@ bebas_teks(a);
 cetak(panjang(b));
 EOF
 
+# ABA known boundary (non-sanitizer): the normal allocator reuses the freed
+# block address, so the dangling alias b resolves to the new text allocation.
+check_case teks-aba-alias-after-reuse 0 $'66\n4\nBBBB' "" <<'EOF'
+state a: teks = teks_salin("AAAA");
+state b: teks;
+b = a;
+bebas_teks(a);
+a = teks_salin("BBBB");
+cetak(byte_teks(b, 0));
+cetak(panjang(b));
+cetak_teks(b);
+bebas_teks(a);
+EOF
+
 check_case bebas-teks-reassign 0 "halo lagi" "" <<'EOF'
 state a: teks = teks_salin("halo");
 bebas_teks(a);

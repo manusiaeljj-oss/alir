@@ -708,6 +708,7 @@ static Expr *parse_postfix(Parser *parser) {
             Expr *indexed = new_expr(E_INDEX);
             indexed->text = expression->text;
             indexed->a = index;
+            free(expression);
             expression = indexed;
         } else if (match(parser, T_DOT)) {
             Token *field = expect(parser, T_IDENT, "field name");
@@ -1088,6 +1089,7 @@ static Stmt *parse_stmt(Parser *parser) {
             Stmt *statement = new_stmt(S_ASSIGN);
             statement->name = expression->text;
             statement->expr = value;
+            free(expression);
             return statement;
         }
         if (expression->kind == E_INDEX) {
@@ -1095,6 +1097,7 @@ static Stmt *parse_stmt(Parser *parser) {
             statement->name = expression->text;
             statement->index = expression->a;
             statement->expr = value;
+            free(expression);
             return statement;
         }
         if (expression->kind == E_FIELD) {
@@ -4037,6 +4040,16 @@ static void path_list_pop(PathList *list) {
     }
 }
 
+static void path_list_free(PathList *list) {
+    for (int i = 0; i < list->count; i++) {
+        free(list->items[i]);
+    }
+    free(list->items);
+    list->items = NULL;
+    list->count = 0;
+    list->cap = 0;
+}
+
 static char *normalize_path(const char *path) {
     size_t n = strlen(path);
     char *out = malloc(n + 2);
@@ -4095,16 +4108,16 @@ static char *normalize_path(const char *path) {
 
 static char *read_import_file(const char *path, int from_line) {
     FILE *file = fopen(path, "rb");
-    long size;
+    long size = 0;
     char *data;
     size_t got;
     if (file == NULL) {
-        die("line %d: impor tidak bisa membaca '%s'", from_line, path);
+        die("line %d: impor tidak bisa membaca file", from_line);
     }
     if (fseek(file, 0, SEEK_END) != 0 || (size = ftell(file)) < 0 ||
         fseek(file, 0, SEEK_SET) != 0) {
         fclose(file);
-        die("line %d: impor tidak bisa membaca '%s'", from_line, path);
+        die("line %d: impor tidak bisa membaca file", from_line);
     }
     data = malloc((size_t)size + 1);
     if (data == NULL) {
@@ -4113,10 +4126,10 @@ static char *read_import_file(const char *path, int from_line) {
     got = fread(data, 1, (size_t)size, file);
     fclose(file);
     if (got != (size_t)size) {
-        die("line %d: impor gagal membaca '%s'", from_line, path);
+        die("line %d: impor gagal membaca file", from_line);
     }
     if (memchr(data, '\0', (size_t)size) != NULL) {
-        die("line %d: NUL byte di '%s'", from_line, path);
+        die("line %d: NUL byte di file impor", from_line);
     }
     data[size] = '\0';
     return data;
@@ -4153,7 +4166,7 @@ static void expand_file(const char *path, Buf *out, PathList *active,
     int line = 1;
     int seen_decl = 0;
     if (path_list_contains(active, canonical)) {
-        die("line %d: impor siklus: %s", from_line, path);
+        die("line %d: impor siklus", from_line);
     }
     if (path_list_contains(done, canonical)) {
         free(canonical);
@@ -4325,10 +4338,53 @@ static char *expand_imports(const char *path) {
     done.count = 0;
     done.cap = 0;
     expand_file(path, &out, &active, &done, 0);
+    path_list_free(&active);
+    path_list_free(&done);
     if (out.data == NULL) {
         return dup_text("");
     }
     return out.data;
+}
+
+static void free_expr(Expr *expression) {
+    if (expression == NULL) {
+        return;
+    }
+    if (expression->kind == E_CALL || expression->kind == E_INIT) {
+        for (int i = 0; i < expression->argc; i++) {
+            free_expr(expression->args[i]);
+        }
+        free(expression->args);
+    } else {
+        free_expr(expression->a);
+        free_expr(expression->b);
+    }
+    free(expression);
+}
+
+static void free_stmt(Stmt *statement) {
+    if (statement == NULL) {
+        return;
+    }
+    free_expr(statement->expr);
+    free_expr(statement->index);
+    free_expr(statement->target);
+    for (int i = 0; i < statement->body_count; i++) {
+        free_stmt(statement->body[i]);
+    }
+    free(statement->body);
+    for (int i = 0; i < statement->else_count; i++) {
+        free_stmt(statement->else_body[i]);
+    }
+    free(statement->else_body);
+    free(statement);
+}
+
+static void free_stmt_array(Stmt **items, int count) {
+    for (int i = 0; i < count; i++) {
+        free_stmt(items[i]);
+    }
+    free(items);
 }
 
 int main(int argc, char **argv) {
@@ -4571,6 +4627,26 @@ int main(int argc, char **argv) {
     if (fclose(file) != 0) {
         die("failed closing %s", output_path);
     }
+    /* Success path frees all lexer/parser/codegen allocations; error paths
+     * exit immediately through die() and let the OS reclaim them. */
+    free_stmt_array(main_body.items, main_body.count);
+    for (int i = 0; i < parser.funcs.count; i++) {
+        free_stmt_array(parser.funcs.items[i].body,
+                        parser.funcs.items[i].body_count);
+    }
+    free(parser.funcs.items);
+    for (int i = 0; i < token_count; i++) {
+        if (tokens[i].text != NULL) {
+            free(tokens[i].text);
+        }
+    }
+    free(tokens);
     free(source);
+    free(structs.data);
+    free(globals.data);
+    free(prototypes.data);
+    free(definitions.data);
+    free(main_buffer.data);
+    free(output.data);
     return 0;
 }

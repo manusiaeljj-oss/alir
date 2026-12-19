@@ -132,6 +132,34 @@ else
     echo "PASS many-imports"
 fi
 
+# A missing import must not echo a path/token from another file in diagnostics.
+mkdir -p "$tmp/missing"
+printf 'impor "RAHASIA_IMPOR_7f3.flow";\ncetak(1);\n' > "$tmp/missing/main.flow"
+count=$((count + 1))
+missing_ok=1
+for pair in "alir-compiler:$tmp/missing.main.alir" "stage0:$tmp/missing.main.stage0"; do
+    tool="${pair%%:*}"
+    base="${pair#*:}"
+    rc_missing=0
+    if [ "$tool" = stage0 ]; then
+        "$here/stage0" "$tmp/missing/main.flow" "$base.c" 2> "$base.err" || rc_missing=$?
+    else
+        "$here/alir-compiler" "$tmp/missing/main.flow" > "$base.c" 2> "$base.err" || rc_missing=$?
+    fi
+    if [ "$rc_missing" -eq 0 ] ||
+       ! grep -Fq "impor tidak bisa membaca file" "$base.err" ||
+       grep -Fq "RAHASIA_IMPOR_7f3" "$base.err"; then
+        echo "FAIL missing-import/$tool: rc=$rc_missing or echoed path token"
+        cat "$base.err"
+        missing_ok=0
+    fi
+done
+if [ "$missing_ok" -eq 1 ]; then
+    echo "PASS missing-import-no-path-echo"
+else
+    failures=$((failures + 1))
+fi
+
 if [ "$failures" -ne 0 ]; then
     echo "$failures of $count module tests failed"
     exit 1

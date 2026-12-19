@@ -139,6 +139,22 @@ cetak(daftar_ambil(d, 0));
 daftar_bebas(d);
 ALIR
 
+# ABA known boundary (non-sanitizer): after the handle address is reused by a
+# new daftar_baru(), the stale alias d2 proves indistinguishable from d1.
+check_accept "daftar-aba-alias-after-reuse" '1
+77' <<'ALIR'
+state d1: daftar_int;
+state d2: daftar_int;
+d1 = daftar_baru();
+d2 = d1;
+daftar_bebas(d1);
+d1 = daftar_baru();
+daftar_dorong(d1, 77);
+cetak(daftar_panjang(d2));
+cetak(daftar_ambil(d2, 0));
+daftar_bebas(d1);
+ALIR
+
 check_runtime_reject "daftar-negative" 'indeks daftar di luar batas' <<'ALIR'
 state d: daftar_int;
 d = daftar_baru();

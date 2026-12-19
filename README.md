@@ -209,23 +209,34 @@ Heap string tersedia lewat `alokasi_teks(n)`, `teks_salin(t)`,
 `teks_gabung(a, b)`, `teks_dari_arr(arr, mulai, panjang)`, dan `bebas_teks(v)`.
 `bebas_teks` hanya menerima variabel `teks`; runtime melacak alokasi sehingga
 double-free, use-after-free lewat alias, dan pembebasan teks non-heap menjadi
-galat runtime yang jelas. Metadata runtime dikunci oleh alamat mentah: jika
-alamat yang sudah dibebaskan dipakai ulang oleh alokator untuk objek baru,
-alias dangling tidak dapat dibedakan dari referensi sah ke objek baru itu.
-Pencegahan penuh memerlukan alamat yang tidak pernah dipakai ulang (karantina),
-dengan biaya memori dan performa.
+galat runtime yang jelas.
 
 Pointer mentah dan daftar integer tersedia lewat `alok(n)`, `bebas(p)`,
 `ptr_set(p, offset, nilai)`, `ptr_byte(p, offset)`, `daftar_baru()`,
 `daftar_panjang(d)`, `daftar_dorong(d, nilai)`, `daftar_ambil(d, indeks)`,
 `daftar_ubah(d, indeks, nilai)`, dan `daftar_bebas(d)`. Ukuran alokasi `alok`
 dilacak runtime: `ptr_set`/`ptr_byte` menolak offset di luar batas dan pointer
-yang sudah dibebaskan. Namun handle `daftar_int` dan pointer `alok` basi juga
-bisa "hidup lagi" jika alamatnya didaur ulang oleh alokator: metadata berbasis
-alamat mentah akan mengenali alamat itu sebagai objek baru yang sah, sehingga
-akses lewat handle/pointer basi tidak dapat dibedakan dari akses sah ke objek
-baru tersebut. Sama seperti `teks`, pencegahan penuh menuntut karantina alamat
-(tidak pernah dipakai ulang) dengan biaya memori dan performa.
+yang sudah dibebaskan.
+
+**Keputusan penanganan ABA.** Handle `teks`, `ptr`, dan `daftar_int` tetap
+berupa alamat mentah agar kompatibel dengan FFI C dan literal string, dan
+metadata runtime dikunci oleh alamat itu. Jika alamat yang sudah dibebaskan
+didaur ulang oleh alokator untuk objek baru, alias/pointer/handle basi tidak
+dapat dibedakan dari referensi sah ke objek baru tersebut: ia dapat "hidup
+lagi" (ABA). Menutup ABA total tidak diambil pada milestone ini karena:
+
+- karantina (menahan blok bebas agar tidak pernah dipakai ulang) membuat
+  pemakaian memori tumbuh sebesar total alokasi yang pernah dibebaskan; pada
+  server/loop panjang ini tidak terbatas, sedangkan karantina berbatas hanya
+  menunda reuse dan tetap menyisakan jendela ABA;
+- tag generasi menuntut representasi handle berubah (pointer+generasi atau
+  tabel handle berindeks), yang merusak ABI `ptr`/`teks` dengan FFI dan literal
+  string serta menambah indireksi/pemeriksaan pada setiap akses.
+
+Karena itu runtime hanya menjamin penolakan use-after-free/double-free selama
+alamat belum dipakai ulang. `test-ffi.sh`, `test-builtins.sh`, dan
+`test-daftar.sh` menguji baik penolakan sebelum reuse maupun perilaku alias ABA
+setelah reuse tanpa sanitizer (quarantine ASan dapat menyembunyikan reuse).
 
 FFI: `sertakan "header.h";` menambahkan include C dan `ekstern fungsi`
 mendeklarasikan fungsi C dengan tipe Alir (misalnya `ptr` untuk buffer mentah).
@@ -292,7 +303,12 @@ Rilis terbaru: **v0.2.8**. Versi ada di `VERSION`. Paket rilis (compiler +
 ## Batasan
 
 - Target keluaran C; GCC tetap diperlukan untuk membangun program hasil.
-- `stage0.c` hanya jalur development/regenerasi, bukan syarat build normal.
+- `stage0.c` hanya jalur development/regenerasi dan bootstrap awal, bukan
+  syarat build normal, dan tidak ditujukan untuk mengompilasi kode tak
+  tepercaya (sebagian diagnostik masih dapat mengutip token input; pesan error
+  impor tidak mengutip path impor). Pada jalur sukses `stage0` membebaskan
+  seluruh alokasi lexer/parser/AST/output; jalur error keluar lewat `die()` dan
+  diserahkan ke OS.
 - Array hanya `int[N]` dan `Struct[N]`; belum ada slice atau array
   multidimensi.
 - Belum ada pattern matching atau payload enum.

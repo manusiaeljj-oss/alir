@@ -44,6 +44,29 @@ if ! cmp -s "$here/compiler.c" "$tmp/self.c"; then
 fi
 echo "PASS sanitize-fixpoint"
 
+# Build stage0 under sanitizers too: its success path must free every lexer,
+# parser, AST, and codegen allocation without invalid/double frees.  When
+# LeakSanitizer is available, verify it leaves zero leaked allocations.
+"$cc" -std=c11 -O1 -Wall -Wextra -Werror $san "$here/stage0.c" \
+    -o "$tmp/stage0_san"
+set +e
+if [ "$leak_detection" -eq 1 ]; then
+    ASAN_OPTIONS=detect_leaks=1 "$tmp/stage0_san" "$here/compiler.alir" \
+        "$tmp/stage0-self.c" > "$tmp/stage0.out" 2> "$tmp/stage0.err"
+else
+    ASAN_OPTIONS=detect_leaks=0 "$tmp/stage0_san" "$here/compiler.alir" \
+        "$tmp/stage0-self.c" > "$tmp/stage0.out" 2> "$tmp/stage0.err"
+fi
+stage0_rc=$?
+set -e
+if [ "$stage0_rc" -ne 0 ] ||
+   grep -qE "AddressSanitizer|LeakSanitizer|runtime error" "$tmp/stage0.err"; then
+    echo "FAIL sanitize-stage0-cleanup: rc=$stage0_rc"
+    cat "$tmp/stage0.err"
+    exit 1
+fi
+echo "PASS sanitize-stage0-cleanup"
+
 failures=0
 count=0
 

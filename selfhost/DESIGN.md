@@ -324,7 +324,16 @@ Nama-nama ini dicadangkan; fungsi pengguna tidak boleh memakainya.
   (`alokasi_teks`, `teks_salin`, `teks_gabung`, `teks_dari_arr`), `daftar_int`,
   dan pointer mentah `alok`. Metadata alokasi dikunci oleh alamat mentah;
   handle/pointer/teks basi dapat tampak sah lagi bila alamatnya didaur ulang
-  oleh alokator untuk objek baru (lihat README).
+  oleh alokator untuk objek baru (ABA; lihat README).
+- **Keputusan ABA:** tidak ditutup total pada milestone ini. Handle `teks`/`ptr`/
+  `daftar_int` tetap alamat mentah agar ABI FFI C dan literal string tidak
+  berubah. Karantina alamat menahan memori sebesar total blok yang pernah
+  dibebaskan (tak terbatas untuk proses panjang; karantina berbatas tetap
+  menyisakan jendela ABA), sedangkan tag generasi memerlukan representasi
+  pointer+generasi atau tabel handle berindeks beserta indireksi/cek tambahan.
+  Karena itu jaminan runtime dibatasi pada penolakan akses/double-free selama
+  alamat belum didaur ulang; tes non-sanitizer di `test-ffi.sh`,
+  `test-builtins.sh`, dan `test-daftar.sh` mengunci perilaku ABA setelah reuse.
 - Ukuran array wajib konstanta. Compiler menolak ukuran <= 0.
 - Setiap akses array memakai helper `alir_idx(indeks, ukuran)` yang memeriksa
   `0 <= indeks < ukuran` saat runtime dan menghentikan program bila dilanggar.
@@ -361,7 +370,11 @@ Nama-nama ini dicadangkan; fungsi pengguna tidak boleh memakainya.
 ### Stage 0 — host sementara (sekarang)
 
 `stage0.c` (C) menerjemahkan Alir v0.2 ke C. Ini *bukan* bagian akhir; ia hanya
-membuat bahasa bisa dijalankan untuk menulis stage-1.
+membuat bahasa bisa dijalankan untuk menulis stage-1. `stage0.c` adalah jalur
+development/regenerasi dan tidak ditujukan untuk kode tak tepercaya. Pada
+jalur sukses ia membebaskan seluruh alokasi lexer/parser/AST/output; jalur
+error keluar lewat `die()` dan diserahkan ke OS. Pesan error impor tidak
+mengutip path impor.
 
 ```
 compiler.alir (Alir v0.2) --stage0--> compiler.c --gcc--> alir-compiler
