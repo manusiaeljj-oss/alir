@@ -324,7 +324,13 @@ rss_end = rss_warm
 t0 = time.perf_counter()
 
 for i in range(nreq):
-    if i == min(50, max(0, nreq - 2)):
+    # Baseline diambil di tengah loop, setelah pemanasan (alokasi buffer,
+    # tabel metadata runtime, heap ASan). Baseline di request ke-50 terlalu
+    # awal: pada 1000 request RSS sanitizer naik 12->16 MB hanya karena
+    # pemanasan, lalu hampir datar (16,3 MB pada 1000 request vs 16,8 MB
+    # pada 4000 request). Kebocoran linier tetap terdeteksi lewat selisih
+    # paruh kedua loop.
+    if i == nreq // 2:
         rss_warm = read_rss_kb(pid)
     if i == nreq // 2:
         rss_mid = read_rss_kb(pid)

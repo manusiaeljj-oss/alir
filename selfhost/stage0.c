@@ -63,6 +63,9 @@ static void buf_char(Buf *buffer, char character) {
 static void buf_printf(Buf *buffer, const char *format, ...) {
     va_list arguments;
     va_list copy;
+    if (format == NULL) {
+        die("null format string");
+    }
     va_start(arguments, format);
     va_copy(copy, arguments);
     int length = vsnprintf(NULL, 0, format, arguments);
