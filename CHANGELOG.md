@@ -22,6 +22,11 @@ disarankan naik.
 - Diagnostik runtime menyertakan nomor baris sumber `(baris N)` (lihat di
   bawah).
 
+### Build dan CI
+- Perbaikan CI yang merah sejak `e2f8c46` (PR #6): variabel tak terpakai di
+  `emit_eq` (`-Werror`), sanitizer build `stage0`, pembanding `rust-oracle`
+  terhadap suffix `(baris N)`, dan stress test HTTP di `-std=c11`.
+
 ### Pustaka standar dan contoh
 - `stdlib/teks.alir` dan `stdlib/json.alir` beserta `test_teks.sh` /
   `test_json.sh`.

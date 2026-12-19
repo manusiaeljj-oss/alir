@@ -260,7 +260,7 @@ Suite lengkap dijalankan dari `selfhost/`:
 ./test-builtins.sh   # rentang tulis_byte/keluar (0..255), nama reserved, keamanan teks
 ./test-ffi.sh        # FFI pointer, sign-extension, validasi header sertakan
 ./test-daftar.sh     # daftar_int, pertumbuhan, batas, double-free, type confusion
-./test-soundness.sh  # 46 uji soundness interval/bounds-check elision (23 kasus x 2 compiler)
+./test-soundness.sh  # 42 uji soundness interval/bounds-check elision, kedua compiler
 ./test-types.sh      # 298 cek tipe, arity, struct/enum/nested array/initializer
 ./test-capacity.sh   # batas kapasitas kedua compiler yang berbeda
 ./test-standalone.sh # tree tanpa stage0.c/JS: fixpoint + korpus penuh
