@@ -1,10 +1,16 @@
 # Changelog Alir
 
-Format mengikuti urutan terbaru di atas. Bagian "Belum dirilis" adalah isi
-`main` setelah tag terbaru; ganti judulnya dengan nomor versi dan tanggal saat
-rilis berikutnya dibuat.
+Format mengikuti urutan terbaru di atas. Perubahan setelah rilis terbaru
+dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
-## Belum dirilis (setelah v0.2.8)
+## Belum dirilis
+
+(belum ada)
+
+## v0.2.9 - 2026-12-19
+
+Rilis ini memuat perbaikan soundness yang belum ada di v0.2.8; pengguna v0.2.8
+disarankan naik.
 
 ### Compiler dan keamanan
 - Perbaikan soundness elisi cek indeks: guard dengan `||` atau `==` pada

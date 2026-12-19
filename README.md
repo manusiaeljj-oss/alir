@@ -280,13 +280,10 @@ compiler v0.2.
 
 ## Rilis
 
-Rilis terbaru: **v0.2.8**. Versi ada di `VERSION`.
-
-> `main` memuat perbaikan setelah v0.2.8 yang belum dirilis, termasuk
-> perbaikan soundness elisi cek indeks (guard `||`/`==` pada kondisi loop dan
-> assignment ber-kurung di body loop). Bila Anda bergantung pada elisi cek
-> indeks, gunakan `main` sampai rilis berikutnya terbit. Daftar lengkap ada di
-> [`CHANGELOG.md`](CHANGELOG.md).
+Rilis terbaru: **v0.2.9**. Versi ada di `VERSION`. Rilis ini memuat perbaikan
+soundness elisi cek indeks (guard `||`/`==` pada kondisi loop dan assignment
+ber-kurung di body loop) yang belum ada di v0.2.8; pengguna v0.2.8 disarankan
+naik. Daftar lengkap ada di [`CHANGELOG.md`](CHANGELOG.md).
 
 Paket rilis (compiler +
 `Makefile` + contoh + lisensi) dibuat dengan:

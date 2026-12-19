@@ -1,6 +1,6 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v0.2.8** (tag + GitHub Release). Compiler v0.2 sudah
+Status saat ini: rilis **v0.2.9** (lihat `CHANGELOG.md`). Compiler v0.2 sudah
 self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 
 ## Selesai
@@ -73,6 +73,9 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
   (statement awal yang gagal, kondisi `jika`/`selama` tiap evaluasi, baris
   callee, dan init `state` global); `--fast` tidak meng-emit pelacakan baris.
   Dikunci `selfhost/test-diagnostics.sh` dan ekspektasi galat suite runtime.
+- Rilis v0.2.9: perbaikan soundness elisi cek indeks, urutan evaluasi
+  kiri-ke-kanan, diagnostik runtime `(baris N)`, `stdlib/` (`teks`, `json`),
+  contoh HTTP server, dan hardening `stage0`; rincian di `CHANGELOG.md`.
 
 ## Berikutnya
 
