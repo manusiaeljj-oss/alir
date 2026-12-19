@@ -177,8 +177,9 @@ checks with no `stage0.c` or JavaScript present.
   the standalone binary) emits raw C operators and raw `[index]` accesses
   instead of the checked helpers, removing all runtime overflow, division, and
   bounds checks for maximum performance. The default remains fully checked.
-- Generated identifiers are prefixed with `u_` so user names cannot collide
-  with runtime helpers or C keywords.
+- Generated identifiers are prefixed with `u_` in both compilers so user names
+  cannot collide with runtime helpers, C keywords, or C math/libc builtins
+  (`log`, `sin`, `exp`, ...).
 - Diagnostics from both compilers carry source line numbers
   (`compiler: line N: ...`); stage0 also checks builtin arity.
 - Top-level `state` declarations are pre-scanned and declared before the

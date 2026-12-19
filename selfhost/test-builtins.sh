@@ -196,6 +196,23 @@ state alirx: int = 5;
 cetak(alirx);
 EOF
 
+# User identifiers that collide with C math/libc builtins (log, sin, exp,
+# pow) must still compile and run; both compilers prefix user identifiers
+# with u_ in generated C, including array names used in sizeof().
+check_case user-prefix-c-collision 0 $'ABC\nC6\n-1' "" <<'EOF'
+state log: int[3] = {65, 66, 67};
+fungsi sin(exp: int) -> int {
+    state pow: int = exp + 2;
+    kembali pow;
+}
+state s: teks = teks_dari_arr(log, 0, 3);
+cetak_teks(s);
+tulis_arr(log, 2, 1);
+cetak(sin(4));
+cetak(baca_file("no-such-file-alir", log, 3));
+bebas_teks(s);
+EOF
+
 # --- null teks safety ---
 check_case null-teks-cetak 1 "" "alir: cetak_teks on null text" <<'EOF'
 state s: teks;

@@ -69,14 +69,10 @@ fungsi kirim_respon(client_fd: int, status_line: teks, content_type: teks, body:
 
 fungsi cari_akhir_header_arr(len: int) -> int {
     state i: int = 0;
-    selama (i + 3 < len) {
-        jika (req_arr[i] == 13 && req_arr[i + 1] == 10 && req_arr[i + 2] == 13 && req_arr[i + 3] == 10) {
+    selama (i + 1 < len) {
+        jika (i + 3 < len && req_arr[i] == 13 && req_arr[i + 1] == 10 && req_arr[i + 2] == 13 && req_arr[i + 3] == 10) {
             kembali i + 4;
         }
-        i = i + 1;
-    }
-    i = 0;
-    selama (i + 1 < len) {
         jika (req_arr[i] == 10 && req_arr[i + 1] == 10) {
             kembali i + 2;
         }
@@ -179,6 +175,34 @@ fungsi cek_content_length_hdr(hdr_end: int) -> int {
     kembali 0 - 1;
 }
 
+# Hitung header dengan nama tertentu (case-insensitive, termasuk titik dua).
+fungsi hitung_header(hdr_end: int, nama: teks) -> int {
+    state kunci: teks = teks_gabung(nama, ":");
+    state klen: int = panjang(kunci);
+    state i: int = 0;
+    state j: int;
+    state cocok: bool;
+    state jumlah: int = 0;
+    selama (i + klen < hdr_end) {
+        jika (i == 0 || req_arr[i - 1] == 10) {
+            cocok = benar;
+            j = 0;
+            selama (j < klen && cocok) {
+                jika (huruf_kecil_ascii(req_arr[i + j]) != byte_teks(kunci, j)) {
+                    cocok = salah;
+                }
+                j = j + 1;
+            }
+            jika (cocok) {
+                jumlah = jumlah + 1;
+            }
+        }
+        i = i + 1;
+    }
+    bebas_teks(kunci);
+    kembali jumlah;
+}
+
 # Kembalikan panjang request (>= 0), atau -2 (400), -3 (413).
 fungsi baca_http_request(client_fd: int, raw_buf: ptr) -> int {
     state total: int = 0;
@@ -187,9 +211,18 @@ fungsi baca_http_request(client_fd: int, raw_buf: ptr) -> int {
     state hdr_end: int = 0 - 1;
     state clen: int = 0 - 1;
     state selesai: bool = salah;
+    state butuh: int;
+    state target: int;
 
     selama (selesai == salah && total < 8192) {
-        n = net_read(client_fd, raw_buf, 8192 - total);
+        butuh = 8192 - total;
+        jika (hdr_end >= 0 && clen > 0) {
+            target = hdr_end + clen;
+            jika (target > total && target - total < butuh) {
+                butuh = target - total;
+            }
+        }
+        n = net_read(client_fd, raw_buf, butuh);
         jika (n <= 0) {
             selesai = benar;
         } selain {
@@ -199,25 +232,61 @@ fungsi baca_http_request(client_fd: int, raw_buf: ptr) -> int {
                 total = total + 1;
                 k = k + 1;
             }
-            hdr_end = cari_akhir_header_arr(total);
-            jika (hdr_end >= 0) {
-                clen = cek_content_length_hdr(hdr_end);
-                jika (clen == 0 - 2) {
-                    kembali 0 - 2;
+            jika (hdr_end < 0) {
+                hdr_end = cari_akhir_header_arr(total);
+                jika (hdr_end >= 0) {
+                    clen = cek_content_length_hdr(hdr_end);
+                    jika (clen == 0 - 2) {
+                        kembali 0 - 2;
+                    }
+                    jika (clen == 0 - 3) {
+                        kembali 0 - 3;
+                    }
+                    jika (hitung_header(hdr_end, "transfer-encoding") > 0) {
+                        kembali 0 - 2;
+                    }
+                    jika (clen <= 0 || total >= hdr_end + clen) {
+                        selesai = benar;
+                    }
                 }
-                jika (clen == 0 - 3) {
-                    kembali 0 - 3;
-                }
-                jika (clen <= 0 || total >= hdr_end + clen) {
-                    selesai = benar;
-                }
+            } selain jika (clen > 0 && total >= hdr_end + clen) {
+                selesai = benar;
             }
         }
     }
-    jika (hdr_end < 0 && total >= 8192) {
-        kembali 0 - 3;
+    jika (hdr_end < 0) {
+        jika (total == 0) {
+            kembali 0;
+        }
+        jika (total >= 8192) {
+            kembali 0 - 3;
+        }
+        kembali 0 - 2;
     }
-    kembali total;
+    jika (clen > 0) {
+        jika (total < hdr_end + clen) {
+            kembali 0 - 2;
+        }
+        kembali hdr_end + clen;
+    }
+    kembali hdr_end;
+}
+
+# Cari akhir header pertama pada teks (CRLFCRLF atau LFLF), sama dengan
+# cari_akhir_header_arr sehingga framing body konsisten dengan baca_http_request.
+fungsi cari_akhir_header_teks(raw: teks) -> int {
+    state n: int = panjang(raw);
+    state i: int = 0;
+    selama (i + 1 < n) {
+        jika (i + 3 < n && byte_teks(raw, i) == 13 && byte_teks(raw, i + 1) == 10 && byte_teks(raw, i + 2) == 13 && byte_teks(raw, i + 3) == 10) {
+            kembali i + 4;
+        }
+        jika (byte_teks(raw, i) == 10 && byte_teks(raw, i + 1) == 10) {
+            kembali i + 2;
+        }
+        i = i + 1;
+    }
+    kembali 0 - 1;
 }
 
 fungsi parse_permintaan(raw: teks) -> PermintaanHttp {
@@ -259,7 +328,7 @@ fungsi parse_permintaan(raw: teks) -> PermintaanHttp {
     versi = teks_pecah_bagian(line0, 32, 2);
     bebas_teks(line0);
 
-    jika (teks_diawali(versi, "HTTP/1.") == salah || panjang(target) == 0 || byte_teks(target, 0) != 47) {
+    jika ((teks_eq(versi, "HTTP/1.1") == salah && teks_eq(versi, "HTTP/1.0") == salah) || panjang(target) == 0 || byte_teks(target, 0) != 47) {
         bebas_teks(metode_str);
         bebas_teks(target);
         bebas_teks(versi);
@@ -286,16 +355,8 @@ fungsi parse_permintaan(raw: teks) -> PermintaanHttp {
         hasil.path = target;
     }
 
-    hdr_end = teks_cari_sub(raw, "\r\n\r\n", 0);
-    body_off = 0 - 1;
-    jika (hdr_end >= 0) {
-        body_off = hdr_end + 4;
-    } selain {
-        hdr_end = teks_cari_sub(raw, "\n\n", 0);
-        jika (hdr_end >= 0) {
-            body_off = hdr_end + 2;
-        }
-    }
+    hdr_end = cari_akhir_header_teks(raw);
+    body_off = hdr_end;
     jika (body_off >= 0 && body_off <= raw_len) {
         state old_body: teks = hasil.body;
         bebas_teks(old_body);
@@ -451,6 +512,22 @@ fungsi tangani_api_tambah(client_fd: int, body: teks) -> int {
     kembali 0;
 }
 
+fungsi path_berakhiran_html(path: teks) -> bool {
+    state n: int = panjang(path);
+    state suf: teks = ".html";
+    state i: int = 0;
+    jika (n < 5) {
+        kembali salah;
+    }
+    selama (i < 5) {
+        jika (byte_teks(path, n - 5 + i) != byte_teks(suf, i)) {
+            kembali salah;
+        }
+        i = i + 1;
+    }
+    kembali benar;
+}
+
 fungsi tangani_file_statis(client_fd: int, docroot: teks, path: teks) -> int {
     state full_path: teks;
     state nbytes: int;
@@ -465,7 +542,7 @@ fungsi tangani_file_statis(client_fd: int, docroot: teks, path: teks) -> int {
         ctype = "text/html; charset=utf-8";
     } selain {
         full_path = teks_gabung(docroot, path);
-        jika (teks_mengandung(path, ".html")) {
+        jika (path_berakhiran_html(path)) {
             ctype = "text/html; charset=utf-8";
         }
     }

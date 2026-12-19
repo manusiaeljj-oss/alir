@@ -30,13 +30,16 @@ Pustaka builder dan parser objek JSON murni di atas `stdlib/teks.alir`. Fungsi p
 |---|---|
 | `enum JenisTokenJson` | Token JSON (`KurungBuka`, `KurungTutup`, `SikuBuka`, `SikuTutup`, `TitikDua`, `Koma`, `Teks`, `Angka`, `Boolean`, `Null`, `TidakValid`, `Akhir`). |
 | `struktur HasilJsonTeks` / `HasilJsonInt` | Hasil ekstraksi kunci dengan flag `ditemukan: bool`. |
-| `json_escape(s)` | Meng-escape `\"`, `\\`, `\n`, `\r`, dan `\t`. |
+| `json_escape(s)` | Meng-escape `\"`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`; byte kontrol lain menjadi `\u00XX` dan byte UTF-8/non-kontrol (`>= 32`) dipertahankan apa adanya. |
+| `json_unescape_slice(json, awal, akhir)` | Mendekode isi string JSON pada rentang tertentu, termasuk `\uXXXX` menjadi UTF-8 (pasangan surrogate digabung; surrogate tunggal menjadi U+FFFD). |
 | `json_objek_awal()` / `json_objek_tutup(buf)` | Membuka dan menutup objek JSON `{...}`. |
 | `json_tambah_teks(buf, kunci, nilai)` | Menambah field string JSON ter-escape dan membebaskan `buf` lama. |
 | `json_tambah_int(buf, kunci, nilai)` | Menambah field integer JSON dan membebaskan `buf` lama. |
 | `json_tambah_bool(buf, kunci, nilai)` | Menambah field boolean JSON (`true`/`false`) dan membebaskan `buf` lama. |
 | `json_ambil_teks(json, kunci)` | Memvalidasi objek JSON (melewati nested `{}`/`[]`) dan mengekstrak nilai `teks`. |
 | `json_ambil_int(json, kunci)` | Memvalidasi objek JSON dan mengekstrak nilai `int` aman overflow (`INT64_MIN..INT64_MAX`). |
+
+Catatan: `json_escape` dan `json_unescape_slice` mendukung roundtrip byte kontrol (termasuk NUL/`\u0000`), UTF-8 multibyte, dan escape `\uXXXX`. String Alir dapat menyimpan NUL tertanam; gunakan `teks_dari_arr`/`panjang` untuk membangun atau memeriksanya karena literal sumber Alir dibatasi ASCII cetak.
 
 ## Contoh Pemakaian
 

@@ -146,6 +146,94 @@ selama (iter < 2000) {
     iter = iter + 1;
 }
 cetak(2000);
+
+# 8. Escaper: byte kontrol (\b, \f, NUL, kontrol lain), UTF-8, batas chunk >250
+state ctrl_arr: int[5] = {8, 12, 0, 1, 127};
+state ctrl_src: teks = teks_dari_arr(ctrl_arr, 0, 5);
+state ctrl_esc: teks = json_escape(ctrl_src);
+state ctrl_exp_arr: int[17] = {92,98,92,102,92,117,48,48,48,48,92,117,48,48,48,49,127};
+state ctrl_exp: teks = teks_dari_arr(ctrl_exp_arr, 0, 17);
+jika (panjang(ctrl_esc) == 17 && teks_eq(ctrl_esc, ctrl_exp)) {
+    cetak(1);
+} selain {
+    cetak(0);
+}
+state ctrl_key: teks = "k\"\\\n";
+state ctrl_b: teks = json_objek_awal();
+ctrl_b = json_tambah_teks(ctrl_b, ctrl_key, ctrl_src);
+ctrl_b = json_objek_tutup(ctrl_b);
+state ctrl_r: HasilJsonTeks = json_ambil_teks(ctrl_b, ctrl_key);
+state ctrl_v: teks = ctrl_r.nilai;
+jika (ctrl_r.ditemukan && panjang(ctrl_v) == 5 && teks_eq(ctrl_v, ctrl_src)) {
+    cetak(1);
+} selain {
+    cetak(0);
+}
+bebas_teks(ctrl_v);
+bebas_teks(ctrl_b);
+bebas_teks(ctrl_exp);
+bebas_teks(ctrl_esc);
+bebas_teks(ctrl_src);
+
+state long_arr: int[300];
+state li: int = 0;
+selama (li < 300) {
+    jika (li % 7 == 0) {
+        long_arr[li] = 1;
+    } selain jika (li % 7 == 1) {
+        long_arr[li] = 8;
+    } selain jika (li % 7 == 2) {
+        long_arr[li] = 12;
+    } selain jika (li % 7 == 3) {
+        long_arr[li] = 0;
+    } selain jika (li % 7 == 4) {
+        long_arr[li] = 195;
+    } selain jika (li % 7 == 5) {
+        long_arr[li] = 169;
+    } selain {
+        long_arr[li] = 65;
+    }
+    li = li + 1;
+}
+state long_src: teks = teks_dari_arr(long_arr, 0, 300);
+state long_b: teks = json_objek_awal();
+long_b = json_tambah_teks(long_b, "panjang", long_src);
+long_b = json_objek_tutup(long_b);
+state long_r: HasilJsonTeks = json_ambil_teks(long_b, "panjang");
+state long_v: teks = long_r.nilai;
+jika (long_r.ditemukan && panjang(long_v) == 300 && teks_eq(long_v, long_src)) {
+    cetak(1);
+} selain {
+    cetak(0);
+}
+bebas_teks(long_v);
+bebas_teks(long_b);
+bebas_teks(long_src);
+
+# 9. Unescape \uXXXX: UTF-8, surrogate pair, surrogate tunggal -> U+FFFD, kunci
+state uni_json: teks = "{\"v\":\"\\u00e9 \\u20ac \\uD83D\\uDE00 \\b\\f\\u0001\\u0000 \\uD800x \\uDC00\"}";
+state uni_r: HasilJsonTeks = json_ambil_teks(uni_json, "v");
+state uni_v: teks = uni_r.nilai;
+state uni_exp_arr: int[25] = {195,169,32,226,130,172,32,240,159,152,128,32,8,12,1,0,32,239,191,189,120,32,239,191,189};
+state uni_exp: teks = teks_dari_arr(uni_exp_arr, 0, 25);
+jika (uni_r.ditemukan && panjang(uni_v) == 25 && teks_eq(uni_v, uni_exp)) {
+    cetak(1);
+} selain {
+    cetak(0);
+}
+bebas_teks(uni_v);
+bebas_teks(uni_exp);
+
+state key_json: teks = "{\"k\\u00e9y\":7}";
+state key_name_arr: int[4] = {107, 195, 169, 121};
+state key_name: teks = teks_dari_arr(key_name_arr, 0, 4);
+state key_r: HasilJsonInt = json_ambil_int(key_json, key_name);
+jika (key_r.ditemukan && key_r.nilai == 7) {
+    cetak(1);
+} selain {
+    cetak(0);
+}
+bebas_teks(key_name);
 ALIR
 
 "$compiler" "$tmp/test_json.alir" > "$tmp/test_json.c"
@@ -157,7 +245,7 @@ if grep -qE "AddressSanitizer|LeakSanitizer|runtime error" "$tmp/test_json.err";
     exit 1
 fi
 
-expected=$'{"status":"ok","total":12}\n{"pesan":"halo \\"alir\\"\\\\baris\\n\\t!","aktif":true,"gagal":false,"min":-9223372036854775808}\n1\n1\n42\na"b\n1\n1\n1\n1\n1\n1\n2000'
+expected=$'{"status":"ok","total":12}\n{"pesan":"halo \\"alir\\"\\\\baris\\n\\t!","aktif":true,"gagal":false,"min":-9223372036854775808}\n1\n1\n42\na"b\n1\n1\n1\n1\n1\n1\n2000\n1\n1\n1\n1\n1'
 if [ "$out" != "$expected" ]; then
     echo "FAIL stdlib/json output mismatch:"
     diff -u <(printf '%s\n' "$expected") <(printf '%s\n' "$out") || true

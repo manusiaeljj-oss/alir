@@ -46,6 +46,45 @@ struktur HasilJsonInt {
 
 # --- Bagian 1: Escaper & Builder ---
 
+fungsi json_hex_digit(n: int) -> int {
+    jika (n < 10) {
+        kembali 48 + n;
+    }
+    kembali 87 + n;
+}
+
+fungsi json_nilai_hex(c: int) -> int {
+    jika (c >= 48 && c <= 57) {
+        kembali c - 48;
+    }
+    jika (c >= 97 && c <= 102) {
+        kembali c - 87;
+    }
+    jika (c >= 65 && c <= 70) {
+        kembali c - 55;
+    }
+    kembali 0 - 1;
+}
+
+fungsi json_baca_hex4(json: teks, pos: int) -> int {
+    state n: int = panjang(json);
+    state v: int = 0;
+    state k: int = 0;
+    state d: int;
+    jika (pos < 0 || pos + 4 > n) {
+        kembali 0 - 1;
+    }
+    selama (k < 4) {
+        d = json_nilai_hex(byte_teks(json, pos + k));
+        jika (d < 0) {
+            kembali 0 - 1;
+        }
+        v = v * 16 + d;
+        k = k + 1;
+    }
+    kembali v;
+}
+
 fungsi json_escape(s: teks) -> teks {
     state n: int = panjang(s);
     state chunk: int[256];
@@ -74,6 +113,14 @@ fungsi json_escape(s: teks) -> teks {
             chunk[k] = 92;
             chunk[k + 1] = 92;
             k = k + 2;
+        } selain jika (c == 8) {
+            chunk[k] = 92;
+            chunk[k + 1] = 98;
+            k = k + 2;
+        } selain jika (c == 12) {
+            chunk[k] = 92;
+            chunk[k + 1] = 102;
+            k = k + 2;
         } selain jika (c == 10) {
             chunk[k] = 92;
             chunk[k + 1] = 110;
@@ -86,9 +133,19 @@ fungsi json_escape(s: teks) -> teks {
             chunk[k] = 92;
             chunk[k + 1] = 116;
             k = k + 2;
-        } selain jika (c >= 32 && c <= 126) {
+        } selain jika (c >= 32) {
+            # Byte UTF-8 dan karakter non-kontrol dipertahankan apa adanya.
             chunk[k] = c;
             k = k + 1;
+        } selain {
+            # Karakter kontrol lain di-escape sebagai \u00XX.
+            chunk[k] = 92;
+            chunk[k + 1] = 117;
+            chunk[k + 2] = 48;
+            chunk[k + 3] = 48;
+            chunk[k + 4] = json_hex_digit(c / 16);
+            chunk[k + 5] = json_hex_digit(c % 16);
+            k = k + 6;
         }
         i = i + 1;
     }
@@ -385,6 +442,8 @@ fungsi json_unescape_slice(json: teks, awal: int, akhir: int) -> teks {
     state k: int = 0;
     state c: int;
     state esc: int;
+    state cp: int;
+    state lo: int;
 
     selama (i < akhir) {
         jika (k >= 250) {
@@ -398,7 +457,52 @@ fungsi json_unescape_slice(json: teks, awal: int, akhir: int) -> teks {
         c = byte_teks(json, i);
         jika (c == 92 && i + 1 < akhir) {
             esc = byte_teks(json, i + 1);
-            jika (esc == 34) {
+            jika (esc == 117 && i + 5 < akhir) {
+                cp = json_baca_hex4(json, i + 2);
+                jika (cp >= 0) {
+                    i = i + 6;
+                    jika (cp >= 55296 && cp <= 56319) {
+                        lo = 0 - 1;
+                        jika (i + 5 < akhir && byte_teks(json, i) == 92 && byte_teks(json, i + 1) == 117) {
+                            lo = json_baca_hex4(json, i + 2);
+                            jika (lo >= 56320 && lo <= 57343) {
+                                cp = 65536 + (cp - 55296) * 1024 + (lo - 56320);
+                                i = i + 6;
+                            } selain {
+                                lo = 0 - 1;
+                            }
+                        }
+                        jika (lo < 0) {
+                            cp = 65533;
+                        }
+                    } selain jika (cp >= 56320 && cp <= 57343) {
+                        cp = 65533;
+                    }
+                    jika (cp <= 127) {
+                        chunk[k] = cp;
+                        k = k + 1;
+                    } selain jika (cp <= 2047) {
+                        chunk[k] = 192 + cp / 64;
+                        chunk[k + 1] = 128 + cp % 64;
+                        k = k + 2;
+                    } selain jika (cp <= 65535) {
+                        chunk[k] = 224 + cp / 4096;
+                        chunk[k + 1] = 128 + (cp / 64) % 64;
+                        chunk[k + 2] = 128 + cp % 64;
+                        k = k + 3;
+                    } selain {
+                        chunk[k] = 240 + cp / 262144;
+                        chunk[k + 1] = 128 + (cp / 4096) % 64;
+                        chunk[k + 2] = 128 + (cp / 64) % 64;
+                        chunk[k + 3] = 128 + cp % 64;
+                        k = k + 4;
+                    }
+                } selain {
+                    chunk[k] = esc;
+                    k = k + 1;
+                    i = i + 2;
+                }
+            } selain jika (esc == 34) {
                 chunk[k] = 34;
                 k = k + 1;
                 i = i + 2;

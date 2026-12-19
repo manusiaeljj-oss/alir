@@ -450,7 +450,8 @@ target yang wajar untuk sementara.
 ## 8. Yang sudah diimplementasikan di folder ini
 
 - `DESIGN.md` — dokumen ini.
-- `stage0.c` — bootstrap C untuk Alir v0.2 (parser + codegen ke C).
+- `stage0.c` — bootstrap C untuk Alir v0.2 (parser + codegen ke C); identifier
+  user di-prefix `u_` sama seperti `compiler.alir`.
 - `compiler.alir` — **compiler yang ditulis dalam Alir v0.2**. Mem-parse penuh
   subset v0.2 (`state`, array, `struktur`, `enum`, ekspresi, `jika/selain jika/selain`,
   `selama`, `fungsi` berparameter + `kembali`, builtin) dan meng-emit C. Identifier user

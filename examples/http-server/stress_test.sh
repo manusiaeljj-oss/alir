@@ -100,7 +100,10 @@ fi
 echo "PASS Tahap 1 TCP Echo (port=$echo_port)"
 
 echo "=== Test Tahap 2-4: Parser, Static File, Traversal Guard, REST API ==="
-"$tmp/http_san" 0 23 "$here/public" >"$tmp/http_func.out" 2>"$tmp/http_func.err" &
+mkdir -p "$tmp/docroot"
+cp "$here/public/index.html" "$tmp/docroot/index.html"
+printf 'bukan-html\n' > "$tmp/docroot/data.html.txt"
+"$tmp/http_san" 0 34 "$tmp/docroot" >"$tmp/http_func.out" 2>"$tmp/http_func.err" &
 func_pid=$!
 func_port="$(wait_ready "$tmp/http_func.err" "HTTP_READY" "$func_pid")"
 
@@ -202,7 +205,69 @@ r14 = raw_req(b"GET /api/stats HTTP/1.1\r\nHost: localhost\r\n\r\n")
 assert "HTTP/1.1 200 OK" in r14 and '"jumlah_item":4' in r14 and \
     '"total_nilai":89' in r14, r14
 
-print("PASS functional assertions (19/19 HTTP cases)")
+def raw_req_eof(payload: bytes):
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+        s.sendall(payload)
+        s.shutdown(socket.SHUT_WR)
+        chunks = []
+        while True:
+            d = s.recv(4096)
+            if not d:
+                break
+            chunks.append(d)
+    return b"".join(chunks).decode("utf-8", errors="replace")
+
+# 11. Body terpotong sebelum Content-Length terpenuhi -> 400, tanpa mutasi state
+r_trunc = raw_req_eof(
+    b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Length: 5\r\n\r\n1")
+assert "HTTP/1.1 400 Bad Request" in r_trunc, r_trunc
+r_trunc_hdr = raw_req_eof(b"GET /index.html HTTP/1.1\r\nHost: local")
+assert "HTTP/1.1 400 Bad Request" in r_trunc_hdr, r_trunc_hdr
+
+# 12. Body tanpa Content-Length tidak boleh dianggap body request
+r_nocl = raw_req(b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\n\r\n5")
+assert "HTTP/1.1 400 Bad Request" in r_nocl and \
+    '"nilai harus integer"' in r_nocl, r_nocl
+
+# 13. Byte setelah Content-Length (pipelining) tidak boleh ikut diproses
+r_pipe = raw_req(
+    b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1\r\n\r\n5"
+    b"GET /api/stats HTTP/1.1\r\nHost: localhost\r\n\r\n")
+assert "HTTP/1.1 200 OK" in r_pipe and r_pipe.count("HTTP/1.1 ") == 1 and \
+    '"nilai_terakhir":5' in r_pipe, r_pipe
+
+# 14. Header LF-only + body berisi CRLFCRLF tetap di-framing dengan benar
+r_lf = raw_req(
+    b"POST /api/tambah HTTP/1.1\nHost: localhost\nContent-Length: 5\n\n9\r\n\r\n")
+assert "HTTP/1.1 200 OK" in r_lf and '"nilai_terakhir":9' in r_lf, r_lf
+
+# 15. Versi HTTP tidak valid / ekor versi ditolak
+r_ver1 = raw_req(b"GET /index.html HTTP/1.\r\nHost: localhost\r\n\r\n")
+assert "HTTP/1.1 400 Bad Request" in r_ver1, r_ver1
+r_ver2 = raw_req(b"GET /index.html HTTP/1.1extra\r\nHost: localhost\r\n\r\n")
+assert "HTTP/1.1 400 Bad Request" in r_ver2, r_ver2
+
+# 16. Transfer-Encoding (chunked tidak didukung) ditolak 400, termasuk ganda dengan CL
+r_te = raw_req(
+    b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\n\r\n"
+    b"5\r\n1\r\n0\r\n\r\n")
+assert "HTTP/1.1 400 Bad Request" in r_te, r_te
+r_tecl = raw_req(
+    b"POST /api/tambah HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\n"
+    b"Content-Length: 1\r\n\r\n5")
+assert "HTTP/1.1 400 Bad Request" in r_tecl, r_tecl
+
+# 17. Content-Type ditentukan dari akhiran path, bukan substring ".html"
+r_type = raw_req(b"GET /data.html.txt HTTP/1.1\r\nHost: localhost\r\n\r\n")
+assert "HTTP/1.1 200 OK" in r_type and \
+    "Content-Type: text/plain; charset=utf-8" in r_type, r_type
+
+# 18. Statistik akhir: hanya request valid yang dihitung; total_request termasuk GET ini
+r_final = raw_req(b"GET /api/stats HTTP/1.1\r\nHost: localhost\r\n\r\n")
+assert "HTTP/1.1 200 OK" in r_final and '"total_request":23' in r_final and \
+    '"jumlah_item":6' in r_final and '"total_nilai":103' in r_final, r_final
+
+print("PASS functional assertions (30/30 HTTP cases)")
 PY
 
 wait "$func_pid"

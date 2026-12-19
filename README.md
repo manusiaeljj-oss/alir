@@ -344,6 +344,30 @@ Dua putaran review setelah rilis v0.2.8 ditindaklanjuti di commit `940fb53`
   perilaku ABA setelah reuse didokumentasikan dan dikunci tes non-sanitizer
   (`test-ffi.sh`, `test-builtins.sh`, `test-daftar.sh`).
 
+Perbaikan lanjutan setelah P1–P8:
+
+- **P9 — Escape/unescape JSON.** `json_escape` kini meng-escape `\b`/`\f`
+  dan byte kontrol lain sebagai `\u00XX` serta mempertahankan byte UTF-8
+  (`>= 32`), tidak lagi membuang karakter non-ASCII. `json_unescape_slice`
+  mendekode `\uXXXX` menjadi UTF-8, menggabungkan pasangan surrogate, dan
+  memetakan surrogate tunggal ke U+FFFD. Diuji dengan byte kontrol, NUL
+  tertanam, Unicode/surrogate, dan buffer >250 byte di `stdlib/test_json.sh`.
+- **P10 — Framing HTTP ketat.** `baca_http_request` membatasi pembacaan body
+  tepat sebesar `Content-Length`, menolak header/body terpotong (400),
+  mengabaikan byte setelah body tanpa diproses sebagai request lain, dan
+  menolak `Transfer-Encoding` (termasuk digabung dengan `Content-Length`)
+  dengan 400. Pencarian akhir header memakai satu lintasan untuk `CRLFCRLF`
+  dan `LF LF` sehingga body berisi `CRLFCRLF` tidak menggeser framing;
+  request line dibatasi ke `HTTP/1.0`/`HTTP/1.1`; `Content-Type` HTML hanya
+  untuk akhiran persis `.html`. Diuji di `examples/http-server/stress_test.sh`.
+- **P11 — Prefix identifier konsisten di `stage0`.** `stage0.c` kini mem-prefix
+  semua identifier user (variabel global/lokal, parameter, fungsi, nama array
+  di `sizeof`) dengan `u_` seperti `compiler.alir`, sehingga nama valid yang
+  bertabrakan dengan fungsi/builtin C (mis. `log`, `sin`, `exp`, `pow`) tidak
+  lagi menghasilkan C yang gagal dikompilasi. Dikunci oleh kasus
+  `user-prefix-c-collision` di `selfhost/test-builtins.sh`; `compiler.c` tetap
+  byte-identik fixpoint.
+
 ## Batasan
 
 - Target keluaran C; GCC tetap diperlukan untuk membangun program hasil.

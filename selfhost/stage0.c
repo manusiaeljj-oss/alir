@@ -2710,6 +2710,26 @@ static void emit_c_type(Buf *buffer, Type type) {
     }
 }
 
+/* User identifiers are prefixed with u_ in generated C, matching
+ * compiler.alir, so they cannot collide with C functions/libc builtins
+ * (e.g. log, exp) or runtime helpers. */
+static void buf_user(Buf *buffer, const char *name) {
+    buf_append(buffer, "u_");
+    buf_append(buffer, name);
+}
+
+static char *user_name_dup(const char *name) {
+    size_t length = strlen(name);
+    char *copy = (char *)malloc(length + 3);
+    if (copy == NULL) {
+        die("out of memory");
+    }
+    copy[0] = 'u';
+    copy[1] = '_';
+    memcpy(copy + 2, name, length + 1);
+    return copy;
+}
+
 #define SEQ_SUBST_MAX 4096
 static Expr *seq_subst_expr[SEQ_SUBST_MAX];
 static int seq_subst_id[SEQ_SUBST_MAX];
@@ -2934,9 +2954,9 @@ static void emit_call_inner(Buf *buffer, Expr *call, Codegen *codegen) {
         buf_append(buffer, ", ");
         emit_expr(buffer, call->args[2], codegen);
         buf_append(buffer, ", (int64_t)(sizeof(");
-        buf_append(buffer, call->args[0]->text);
+        buf_user(buffer, call->args[0]->text);
         buf_append(buffer, ")/sizeof(");
-        buf_append(buffer, call->args[0]->text);
+        buf_user(buffer, call->args[0]->text);
         buf_append(buffer, "[0])))");
         return;
     }
@@ -2998,9 +3018,9 @@ static void emit_call_inner(Buf *buffer, Expr *call, Codegen *codegen) {
         buf_append(buffer, ", ");
         emit_expr(buffer, call->args[2], codegen);
         buf_append(buffer, ", (int64_t)(sizeof(");
-        buf_append(buffer, call->args[1]->text);
+        buf_user(buffer, call->args[1]->text);
         buf_append(buffer, ")/sizeof(");
-        buf_append(buffer, call->args[1]->text);
+        buf_user(buffer, call->args[1]->text);
         buf_append(buffer, "[0])))");
         return;
     }
@@ -3017,9 +3037,9 @@ static void emit_call_inner(Buf *buffer, Expr *call, Codegen *codegen) {
         buf_append(buffer, ", ");
         emit_expr(buffer, call->args[2], codegen);
         buf_append(buffer, ", (int64_t)(sizeof(");
-        buf_append(buffer, call->args[0]->text);
+        buf_user(buffer, call->args[0]->text);
         buf_append(buffer, ")/sizeof(");
-        buf_append(buffer, call->args[0]->text);
+        buf_user(buffer, call->args[0]->text);
         buf_append(buffer, "[0])))");
         return;
     }
@@ -3032,8 +3052,10 @@ static void emit_call_inner(Buf *buffer, Expr *call, Codegen *codegen) {
             buf_append(buffer, "(int64_t)(int32_t)");
         }
         buf_append(buffer, "alir_ext_");
+        buf_append(buffer, name);
+    } else {
+        buf_user(buffer, name);
     }
-    buf_append(buffer, name);
     buf_char(buffer, '(');
     for (int i = 0; i < call->argc; i++) {
         if (i > 0) {
@@ -3117,7 +3139,7 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
         buf_printf(buffer, "%lldLL", (long long)expression->ival);
         break;
     case E_VAR:
-        buf_append(buffer, expression->text);
+        buf_user(buffer, expression->text);
         break;
     case E_FIELD:
         buf_char(buffer, '(');
@@ -3130,31 +3152,31 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
         check_static_index(codegen, expression->text, expression->a);
         if (static_index_in_bounds(codegen, expression->text, expression->a,
                                    &cval)) {
-            buf_printf(buffer, "%s[%lld]", expression->text,
-                       (long long)cval);
+            buf_user(buffer, expression->text);
+            buf_printf(buffer, "[%lld]", (long long)cval);
             break;
         }
         if (codegen->fast_mode) {
-            buf_append(buffer, expression->text);
+            buf_user(buffer, expression->text);
             buf_char(buffer, '[');
             emit_expr(buffer, expression->a, codegen);
             buf_char(buffer, ']');
             break;
         }
         if (loop_index_safe(codegen, expression->text, expression->a)) {
-            buf_append(buffer, expression->text);
+            buf_user(buffer, expression->text);
             buf_char(buffer, '[');
             emit_expr(buffer, expression->a, codegen);
             buf_char(buffer, ']');
             break;
         }
-        buf_append(buffer, expression->text);
+        buf_user(buffer, expression->text);
         buf_append(buffer, "[alir_idx((int64_t)(");
         emit_expr(buffer, expression->a, codegen);
         buf_append(buffer, "), (int64_t)(sizeof(");
-        buf_append(buffer, expression->text);
+        buf_user(buffer, expression->text);
         buf_append(buffer, ")/sizeof(");
-        buf_append(buffer, expression->text);
+        buf_user(buffer, expression->text);
         buf_append(buffer, "[0])))]");
         break;
     }
@@ -3302,18 +3324,18 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         if (statement->is_global) {
             if (statement->expr != NULL) {
                 if (statement->expr->kind == E_INIT) {
+                    char *target = user_name_dup(statement->name);
                     if (statement->is_array) {
-                        emit_init_list(buffer, statement->expr,
-                                       statement->name, statement->var_type,
-                                       codegen, level);
+                        emit_init_list(buffer, statement->expr, target,
+                                       statement->var_type, codegen, level);
                     } else {
-                        emit_init_value(buffer, statement->expr,
-                                        statement->name, statement->var_type,
-                                        codegen, level);
+                        emit_init_value(buffer, statement->expr, target,
+                                        statement->var_type, codegen, level);
                     }
+                    free(target);
                 } else {
                     emit_indent(buffer, level);
-                    buf_append(buffer, statement->name);
+                    buf_user(buffer, statement->name);
                     buf_append(buffer, " = ");
                     emit_expr(buffer, statement->expr, codegen);
                     buf_append(buffer, ";\n");
@@ -3323,7 +3345,7 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
             emit_indent(buffer, level);
             emit_c_type(buffer, statement->var_type);
             buf_char(buffer, ' ');
-            buf_append(buffer, statement->name);
+            buf_user(buffer, statement->name);
             if (statement->is_array) {
                 buf_printf(buffer, "[%lld] = {0}",
                            (long long)statement->array_size);
@@ -3335,18 +3357,18 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
             buf_append(buffer, ";\n");
             if (statement->expr != NULL) {
                 if (statement->expr->kind == E_INIT) {
+                    char *target = user_name_dup(statement->name);
                     if (statement->is_array) {
-                        emit_init_list(buffer, statement->expr,
-                                       statement->name, statement->var_type,
-                                       codegen, level);
+                        emit_init_list(buffer, statement->expr, target,
+                                       statement->var_type, codegen, level);
                     } else {
-                        emit_init_value(buffer, statement->expr,
-                                        statement->name, statement->var_type,
-                                        codegen, level);
+                        emit_init_value(buffer, statement->expr, target,
+                                        statement->var_type, codegen, level);
                     }
+                    free(target);
                 } else {
                     emit_indent(buffer, level);
-                    buf_append(buffer, statement->name);
+                    buf_user(buffer, statement->name);
                     buf_append(buffer, " = ");
                     emit_expr(buffer, statement->expr, codegen);
                     buf_append(buffer, ";\n");
@@ -3366,7 +3388,7 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         int unchecked = counter_update(statement->name, statement->expr);
         int saved_fast = codegen->fast_mode;
         emit_indent(buffer, level);
-        buf_append(buffer, statement->name);
+        buf_user(buffer, statement->name);
         buf_append(buffer, " = ");
         if (unchecked) {
             codegen->fast_mode = 1;
@@ -3395,14 +3417,14 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
         emit_indent(buffer, level);
         if (static_index_in_bounds(codegen, statement->name, statement->index,
                                    &cval)) {
-            buf_printf(buffer, "%s[%lld] = ", statement->name,
-                       (long long)cval);
+            buf_user(buffer, statement->name);
+            buf_printf(buffer, "[%lld] = ", (long long)cval);
             emit_expr(buffer, statement->expr, codegen);
             buf_append(buffer, ";\n");
             break;
         }
         if (codegen->fast_mode) {
-            buf_append(buffer, statement->name);
+            buf_user(buffer, statement->name);
             buf_char(buffer, '[');
             emit_expr(buffer, statement->index, codegen);
             buf_append(buffer, "] = ");
@@ -3411,7 +3433,7 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
             break;
         }
         if (loop_index_safe(codegen, statement->name, statement->index)) {
-            buf_append(buffer, statement->name);
+            buf_user(buffer, statement->name);
             buf_char(buffer, '[');
             emit_expr(buffer, statement->index, codegen);
             buf_append(buffer, "] = ");
@@ -3419,13 +3441,13 @@ static void emit_stmt(Buf *buffer, Stmt *statement, Codegen *codegen,
             buf_append(buffer, ";\n");
             break;
         }
-        buf_append(buffer, statement->name);
+        buf_user(buffer, statement->name);
         buf_append(buffer, "[alir_idx((int64_t)(");
         emit_expr(buffer, statement->index, codegen);
         buf_append(buffer, "), (int64_t)(sizeof(");
-        buf_append(buffer, statement->name);
+        buf_user(buffer, statement->name);
         buf_append(buffer, ")/sizeof(");
-        buf_append(buffer, statement->name);
+        buf_user(buffer, statement->name);
         buf_append(buffer, "[0])))] = ");
         emit_expr(buffer, statement->expr, codegen);
         buf_append(buffer, ";\n");
@@ -4582,13 +4604,14 @@ int main(int argc, char **argv) {
     for (int i = 0; i < main_body.count; i++) {
         Stmt *statement = main_body.items[i];
         if (statement->kind == S_STATE && statement->is_global) {
+            emit_c_type(&globals, statement->var_type);
+            buf_append(&globals, " ");
+            buf_user(&globals, statement->name);
             if (statement->is_array) {
-                emit_c_type(&globals, statement->var_type);
-                buf_printf(&globals, " %s[%lld];\n", statement->name,
+                buf_printf(&globals, "[%lld];\n",
                            (long long)statement->array_size);
             } else {
-                emit_c_type(&globals, statement->var_type);
-                buf_printf(&globals, " %s;\n", statement->name);
+                buf_append(&globals, ";\n");
             }
         }
     }
@@ -4603,7 +4626,9 @@ int main(int argc, char **argv) {
             buf_printf(&prototypes, " alir_ext_%s(", function->name);
         } else {
             emit_c_type(&prototypes, function->ret_type);
-            buf_printf(&prototypes, " %s(", function->name);
+            buf_append(&prototypes, " ");
+            buf_user(&prototypes, function->name);
+            buf_char(&prototypes, '(');
         }
         if (function->param_count == 0) {
             buf_append(&prototypes, "void");
@@ -4614,7 +4639,8 @@ int main(int argc, char **argv) {
                 }
                 emit_c_type(&prototypes, function->param_types[j]);
                 if (!function->is_extern) {
-                    buf_printf(&prototypes, " %s", function->params[j]);
+                    buf_append(&prototypes, " ");
+                    buf_user(&prototypes, function->params[j]);
                 }
             }
         }
@@ -4636,7 +4662,9 @@ int main(int argc, char **argv) {
             continue;
         }
         emit_c_type(&definitions, function->ret_type);
-        buf_printf(&definitions, " %s(", function->name);
+        buf_append(&definitions, " ");
+        buf_user(&definitions, function->name);
+        buf_char(&definitions, '(');
         if (function->param_count == 0) {
             buf_append(&definitions, "void");
         } else {
@@ -4645,12 +4673,15 @@ int main(int argc, char **argv) {
                     buf_append(&definitions, ", ");
                 }
                 emit_c_type(&definitions, function->param_types[j]);
-                buf_printf(&definitions, " %s", function->params[j]);
+                buf_append(&definitions, " ");
+                buf_user(&definitions, function->params[j]);
             }
         }
         buf_append(&definitions, ") {\n");
         for (int j = 0; j < function->param_count; j++) {
-            buf_printf(&definitions, "    (void)%s;\n", function->params[j]);
+            buf_append(&definitions, "    (void)");
+            buf_user(&definitions, function->params[j]);
+            buf_append(&definitions, ";\n");
         }
         range_clear();
         loop_count = 0;
