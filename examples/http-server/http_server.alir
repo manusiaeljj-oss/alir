@@ -320,22 +320,40 @@ fungsi path_aman(path: teks) -> bool {
     kembali benar;
 }
 
+state total_nilai_overflow: int = 0;
+
 fungsi hitung_total_nilai() -> int {
     state n: int = daftar_panjang(daftar_nilai);
     state i: int = 0;
     state total: int = 0;
+    state v: int;
+    total_nilai_overflow = 0;
     selama (i < n) {
-        total = total + daftar_ambil(daftar_nilai, i);
+        v = daftar_ambil(daftar_nilai, i);
+        jika (v > 0 && total > 9223372036854775807 - v) {
+            total_nilai_overflow = 1;
+            kembali 0;
+        }
+        jika (v < 0 && total < (0 - 9223372036854775807 - 1) - v) {
+            total_nilai_overflow = 1;
+            kembali 0;
+        }
+        total = total + v;
         i = i + 1;
     }
     kembali total;
 }
 
 fungsi tangani_api_stats(client_fd: int) -> int {
+    state total_nilai: int = hitung_total_nilai();
+    jika (total_nilai_overflow == 1) {
+        kirim_json_galat(client_fd, "total nilai overflow");
+        kembali 0;
+    }
     state jb: teks = json_objek_awal();
     jb = json_tambah_int(jb, "total_request", total_request);
     jb = json_tambah_int(jb, "jumlah_item", daftar_panjang(daftar_nilai));
-    jb = json_tambah_int(jb, "total_nilai", hitung_total_nilai());
+    jb = json_tambah_int(jb, "total_nilai", total_nilai);
     jb = json_objek_tutup(jb);
     state json: teks = teks_gabung(jb, "\n");
     bebas_teks(jb);
@@ -362,6 +380,8 @@ fungsi tangani_api_tambah(client_fd: int, body: teks) -> int {
     state trimmed: teks = teks_trim(body);
     state val_str: teks;
     state nilai: int = 0;
+    state maks_nilai: int = 1000000000000;
+    state maks_item: int = 10000;
 
     jika (panjang(trimmed) > 0 && byte_teks(trimmed, 0) == 123) {
         state rjson: HasilJsonInt = json_ambil_int(trimmed, "nilai");
@@ -385,6 +405,15 @@ fungsi tangani_api_tambah(client_fd: int, body: teks) -> int {
         }
         nilai = teks_ke_int(val_str);
         bebas_teks(val_str);
+    }
+
+    jika (nilai > maks_nilai || nilai < 0 - maks_nilai) {
+        kirim_json_galat(client_fd, "nilai di luar rentang yang diizinkan");
+        kembali 0;
+    }
+    jika (daftar_panjang(daftar_nilai) >= maks_item) {
+        kirim_json_galat(client_fd, "daftar nilai penuh");
+        kembali 0;
     }
 
     daftar_dorong(daftar_nilai, nilai);

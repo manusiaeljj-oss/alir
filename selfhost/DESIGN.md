@@ -70,7 +70,9 @@ eksplisit yang tetap statis dan aman**. Itulah Alir v0.2 di bawah.
 
 Prinsip yang dipertahankan dari v0.1:
 
-1. **Tanpa heap.** Semua state dan array berukuran tetap, dialokasikan statis.
+1. **State/array statis; heap hanya lewat builtin eksplisit.** Semua `state`
+   dan array berukuran tetap dan dialokasikan statis; heap dipakai oleh builtin
+   teks dinamis/`daftar_int`/pointer mentah dan metadata runtime (lihat §5).
 2. **Bounds check runtime untuk setiap akses array.** Ukuran array adalah konstanta;
    compiler menyisipkan pemeriksaan `0 <= indeks < ukuran` sebelum akses, sehingga
    indeks runtime yang salah menghentikan program dengan galat, bukan menulis di
@@ -88,9 +90,12 @@ Prinsip yang dipertahankan dari v0.1:
 - Array: `int[N]`, elemen `int`, ukuran `N` konstanta positif, statis. Array
   hanya boleh `int`; `teks[N]` ditolak. Array bukan nilai first-class — hanya
   boleh dioper ke `tulis_arr`/`baca_file` atau diindeks.
-- Teks dipakai lewat builtin (`panjang`, `byte_teks`, `tulis_teks`). Tidak ada
-  string dinamis di heap.
-- Tidak ada `malloc/free/realloc` di kode hasil generate.
+- Teks literal dipakai lewat builtin (`panjang`, `byte_teks`, `tulis_teks`).
+  Teks dinamis di heap tersedia lewat `alokasi_teks`, `teks_salin`,
+  `teks_gabung`, `teks_dari_arr`, dan `bebas_teks`; `daftar_int` serta pointer
+  mentah `alok` juga memakai heap (lihat §5 untuk batas keamanannya).
+- Kode hasil generate memakai `malloc`/`calloc`/`free` hanya untuk runtime
+  metadata dan builtin heap tersebut, bukan untuk `state`/array pengguna.
 
 ### 4.2 State / variabel statis
 
@@ -314,8 +319,12 @@ Nama-nama ini dicadangkan; fungsi pengguna tidak boleh memakainya.
 
 ## 5. Model keamanan dan batas statis
 
-- Tidak ada heap di kode hasil generate. Array global = `.bss`/`.data`; array
-  lokal = stack.
+- Array global ditempatkan di `.bss`/`.data` dan array lokal di stack, tetapi
+  kode hasil generate memakai heap untuk metadata runtime, teks dinamis
+  (`alokasi_teks`, `teks_salin`, `teks_gabung`, `teks_dari_arr`), `daftar_int`,
+  dan pointer mentah `alok`. Metadata alokasi dikunci oleh alamat mentah;
+  handle/pointer/teks basi dapat tampak sah lagi bila alamatnya didaur ulang
+  oleh alokator untuk objek baru (lihat README).
 - Ukuran array wajib konstanta. Compiler menolak ukuran <= 0.
 - Setiap akses array memakai helper `alir_idx(indeks, ukuran)` yang memeriksa
   `0 <= indeks < ukuran` saat runtime dan menghentikan program bila dilanggar.
@@ -336,8 +345,10 @@ Nama-nama ini dicadangkan; fungsi pengguna tidak boleh memakainya.
   logika menghasilkan `bool`. `int` masih diterima agar korpus lama dan pola
   `while (1)` tetap valid.
 - Kedua compiler membatasi kedalaman ekspresi (256); input bersarang dalam
-  ditolak dengan diagnostic, bukan stack overflow. `stage0` kini setara dengan
-  compiler self-hosted.
+  ditolak dengan diagnostic, bukan stack overflow. Batas kapasitas lain belum
+  seluruhnya setara antara `stage0` dan compiler self-hosted; empat perbedaan
+  yang diketahui (jumlah fungsi, variabel lokal, ekspresi datar, dan rantai
+  `selain jika`) dicatat eksplisit di README.
 - Global top-level di-scan lebih dulu (nama, tipe, ukuran array) dan
   dideklarasikan sebelum fungsi, sehingga fungsi boleh merujuk global yang
   ditulis setelahnya; inisialisasi tetap berjalan pada urutan source.

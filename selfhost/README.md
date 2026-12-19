@@ -149,8 +149,11 @@ checks with no `stage0.c` or JavaScript present.
   byte-identical (fixpoint), and the Stage-2 binary compiles programs correctly.
 - M4: generated code checks every array index at runtime (`alir_idx`), plus
   `byte_teks`, `tulis_arr`, and `baca_file` capacity/read errors. `baca_file`
-  returns `-1` on open, read, or capacity failure; out-of-range access exits
-  with a clear error instead of corrupting memory.
+  returns `-1` on open, read, or capacity failure; in the default checked mode
+  out-of-range array accesses exit with a clear diagnostic. This is not a
+  general memory-safety guarantee: `--fast` disables runtime checks, raw
+  pointers/FFI bypass them, and metadata keyed by raw addresses cannot detect
+  stale handles or pointers after their address is reused.
 - M4 static bounds: a constant index expression (integer literals, unary
   minus, and fully parenthesized `+ - * / %` arithmetic such as `buf[2 + 3]`
   or `buf[(2 + 3) * 2]`) that is outside a known array size is rejected during
@@ -254,12 +257,23 @@ checks with no `stage0.c` or JavaScript present.
   `ptr_set`/`ptr_byte` reject out-of-bounds offsets and stale pointers;
   `test-builtins.sh` and `test-ffi.sh` cover them.
   Runtime metadata is keyed by raw addresses: if the allocator reuses a freed
-  address for a new object, a dangling alias cannot be distinguished from a
-  valid reference to that new object. Preventing that window entirely requires
-  never reusing freed addresses (quarantine), which has a memory/performance
-  cost.
+  address for a new object, a dangling `teks` alias, `daftar_int` handle, or
+  `alok` pointer cannot be distinguished from a valid reference to that new
+  object—it can appear to become valid again. Preventing that window entirely
+  requires never reusing freed addresses (quarantine), which has a
+  memory/performance cost.
   `test-soundness.sh` covers interval-analysis soundness and guarded
   bounds-check elision for both compilers.
+- Capacity limits are not all identical between the two compilers.
+  `compiler.alir` rejects the 513th function (`too many functions`, max 512)
+  while `stage0` accepts it. `stage0` rejects a program with 3000 local
+  variables (2048-entry `Checker` table, `too many variables`) while
+  `compiler.alir` accepts it up to its 8192-symbol table. `compiler.alir`
+  rejects a flat 300-term expression (`expression too large`, internal
+  per-level operand and cap-buffer limits) while `stage0` accepts it. `stage0`
+  rejects a 300-branch `selain jika` chain (`block nesting too deep`, checker
+  depth limit 128) while `compiler.alir` accepts it. Both still limit nested
+  expression depth to 256.
 - No generics yet; arrays hold `int` or struct values and are not first-class
   values.
 

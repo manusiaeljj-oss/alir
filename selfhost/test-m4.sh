@@ -150,10 +150,36 @@ state buf: int[4];
 cetak(buf[1 + 2 * 2]);
 EOF
 
+check_reject oob-literal-above-fold-cap <<'EOF'
+state buf: int[4];
+buf[1000000001] = 7;
+EOF
+
+check_reject oob-negative-literal-above-fold-cap <<'EOF'
+state buf: int[4];
+buf[-1000000001] = 7;
+EOF
+
+check_reject oob-int64-max-literal <<'EOF'
+state buf: int[4];
+buf[9223372036854775807] = 7;
+EOF
+
+check_reject oob-int64-min-literal <<'EOF'
+state buf: int[4];
+buf[-9223372036854775808] = 7;
+EOF
+
 check_case valid-constant-expr 0 $'7' "" <<'EOF'
 state buf: int[8];
 buf[2 + 3] = 7;
 cetak(buf[5]);
+EOF
+
+check_case valid-large-arithmetic-index 0 $'7' "" <<'EOF'
+state buf: int[4];
+buf[1000000001 - 1000000001] = 7;
+cetak(buf[0]);
 EOF
 
 count=$((count + 1))

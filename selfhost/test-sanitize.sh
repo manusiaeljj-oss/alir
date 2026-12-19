@@ -14,8 +14,14 @@ if "$cc" -fsanitize=address "$tmp/probe.c" -o "$tmp/probe" 2>/dev/null &&
     "$tmp/probe" >/dev/null 2>&1; then
     asan_ok=1
 fi
+leak_detection=0
 if [ "$asan_ok" -eq 1 ]; then
     san="-fsanitize=address,undefined -fno-omit-frame-pointer -g"
+    if ASAN_OPTIONS=detect_leaks=1 "$tmp/probe" >/dev/null 2>&1; then
+        leak_detection=1
+    else
+        echo "NOTE: LeakSanitizer unavailable on this host; ASan/UBSan only"
+    fi
 else
     san="-fsanitize=undefined -fno-omit-frame-pointer -g"
     echo "NOTE: AddressSanitizer unavailable on this host; running UBSan only"
@@ -60,8 +66,12 @@ run_case() {
         return
     fi
     set +e
-    ASAN_OPTIONS=detect_leaks=1 "$tmp/$name.bin" \
-        > "$tmp/$name.out" 2> "$tmp/$name.err"
+    if [ "$leak_detection" -eq 1 ]; then
+        ASAN_OPTIONS=detect_leaks=1 "$tmp/$name.bin" \
+            > "$tmp/$name.out" 2> "$tmp/$name.err"
+    else
+        "$tmp/$name.bin" > "$tmp/$name.out" 2> "$tmp/$name.err"
+    fi
     actual_exit=$?
     set -e
     if [ "$actual_exit" -ne 0 ]; then

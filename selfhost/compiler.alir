@@ -70,6 +70,8 @@ state expr_depth: int;
 state op_base: int[32768];
 state op_len: int[32768];
 state op_code: int[32768];
+state op_call: int[32768];
+state seq_id: int;
 
 state arr_idx: int[256];
 state arr_size: int[256];
@@ -899,6 +901,109 @@ fungsi outnum(value: int) -> int {
     kembali 0;
 }
 
+# True when the token span [start, end) contains an identifier call.
+# Expression operands that call functions must be evaluated left-to-right
+# because C does not guarantee argument evaluation order.
+fungsi span_has_call(start: int, end: int) -> int {
+    state k: int;
+    k = start;
+    selama (k + 1 < end) {
+        jika (tkind[k] == 3 && tkind[k + 1] == 18) {
+            kembali 1;
+        }
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi emit_seq_var(id: int, idx: int) -> int {
+    outs("alir_s");
+    outnum(id);
+    outs("_");
+    outnum(idx);
+    kembali 0;
+}
+
+# Emit a chain of checked or fast arithmetic operations in a GNU statement
+# expression so each operand (and nested call) runs left-to-right.
+fungsi emit_arith_seq(level: int, count: int, mul: int) -> int {
+    state k: int;
+    state id: int;
+    state op: int;
+    id = seq_id;
+    seq_id = seq_id + 1;
+    outs("({ int64_t ");
+    emit_seq_var(id, 0);
+    outs(" = (");
+    cap_emit(op_base[level * 128], op_len[level * 128]);
+    outs("); ");
+    k = 0;
+    selama (k < count) {
+        outs("int64_t ");
+        emit_seq_var(id, k + 1);
+        outs(" = (");
+        cap_emit(op_base[level * 128 + k + 1], op_len[level * 128 + k + 1]);
+        outs("); ");
+        jika (k == 0) {
+            outs("int64_t alir_r");
+            outnum(id);
+            outs(" = ");
+        } selain {
+            outs("alir_r");
+            outnum(id);
+            outs(" = ");
+        }
+        op = op_code[level * 128 + k];
+        jika (fast_mode == 0) {
+            jika (mul == 1) {
+                outs("alir_muldivmod(");
+            } selain {
+                outs("alir_addsub(");
+            }
+            jika (k == 0) {
+                emit_seq_var(id, 0);
+            } selain {
+                outs("alir_r");
+                outnum(id);
+            }
+            outs(", (int64_t)");
+            outnum(op);
+            outs(", ");
+            emit_seq_var(id, k + 1);
+            outs("); ");
+        } selain {
+            jika (k == 0) {
+                emit_seq_var(id, 0);
+            } selain {
+                outs("alir_r");
+                outnum(id);
+            }
+            jika (mul == 1) {
+                jika (op == 0) {
+                    outs(" * ");
+                } selain jika (op == 1) {
+                    outs(" / ");
+                } selain {
+                    outs(" % ");
+                }
+            } selain {
+                jika (op == 0) {
+                    outs(" + ");
+                } selain {
+                    outs(" - ");
+                }
+            }
+            emit_seq_var(id, k + 1);
+            outs("; ");
+        }
+        k = k + 1;
+    }
+    outs("alir_r");
+    outnum(id);
+    outs("; })");
+    kembali 0;
+}
+
 fungsi outtok(idx: int) -> int {
     state k: int;
     outc(117);
@@ -1404,6 +1509,61 @@ state cc_ok: int;
 state cc_val: int;
 state cc_index_hit: int;
 state cc_index_val: int;
+state li_ok: int;
+state li_val: int;
+
+# Scan a single integer literal with optional unary minus and parentheses.
+# li_ok: 0 = not a single literal, 1 = value in li_val, 2 = outside int64 range.
+fungsi li_scan(p: int) -> int {
+    state neg: int;
+    state v: int;
+    state q: int;
+    neg = 0;
+    selama (tkind[p] == 5) {
+        neg = 1 - neg;
+        p = p + 1;
+    }
+    jika (tkind[p] == 18) {
+        q = li_scan(p + 1);
+        jika (li_ok == 0) {
+            kembali q;
+        }
+        jika (tkind[q] != 19) {
+            li_ok = 0;
+            kembali q;
+        }
+        p = q + 1;
+        jika (li_ok == 2) {
+            kembali p;
+        }
+        v = li_val;
+    } selain jika (tkind[p] == 1) {
+        jika (tmin[p] == 1) {
+            jika (neg == 0) {
+                li_ok = 2;
+                kembali p + 1;
+            }
+            li_val = 0 - 9223372036854775807 - 1;
+            li_ok = 1;
+            kembali p + 1;
+        }
+        v = tval[p];
+        p = p + 1;
+    } selain {
+        li_ok = 0;
+        kembali p;
+    }
+    jika (neg == 1) {
+        jika (v == (0 - 9223372036854775807 - 1)) {
+            li_ok = 2;
+            kembali p;
+        }
+        v = 0 - v;
+    }
+    li_ok = 1;
+    li_val = v;
+    kembali p;
+}
 
 fungsi cc_primary(p: int) -> int {
     state neg: int;
@@ -1525,6 +1685,17 @@ fungsi check_static_index(name_idx: int, size: int) -> int {
     state p: int;
     cc_index_hit = 0;
     jika (size < 0) {
+        kembali 0;
+    }
+    li_ok = 0;
+    li_val = 0;
+    p = li_scan(tpos);
+    jika (li_ok != 0 && tkind[p] == 23) {
+        jika (li_ok == 2 || li_val < 0 || li_val >= size) {
+            fail("constant array index out of range\n");
+        }
+        cc_index_hit = 1;
+        cc_index_val = li_val;
         kembali 0;
     }
     cc_ok = 1;
@@ -2859,13 +3030,17 @@ fungsi emit_mul() -> int {
     state op: int;
     state k: int;
     state level: int;
+    state op_start: int;
+    state any_call: int;
     level = cap_depth;
     count = 0;
+    op_start = tpos;
     cap_push();
     emit_unary();
     cap_pop();
     op_base[level * 128] = cap_last_base;
     op_len[level * 128] = cap_last_len;
+    op_call[level * 128] = span_has_call(op_start, tpos);
     selama (tkind[tpos] == 6 || tkind[tpos] == 7 || tkind[tpos] == 8) {
         need_int("arithmetic expects int\n");
         op = 0;
@@ -2880,15 +3055,32 @@ fungsi emit_mul() -> int {
             fail("expression too complex\n");
         }
         advance();
+        op_start = tpos;
         cap_push();
         emit_unary();
         need_int("arithmetic expects int\n");
         cap_pop();
         op_base[level * 128 + count] = cap_last_base;
         op_len[level * 128 + count] = cap_last_len;
+        op_call[level * 128 + count] = span_has_call(op_start, tpos);
     }
     jika (count == 0) {
         cap_emit(op_base[level * 128], op_len[level * 128]);
+        kembali 0;
+    }
+    any_call = 0;
+    k = 0;
+    selama (k <= count) {
+        jika (op_call[level * 128 + k] == 1) {
+            any_call = 1;
+        }
+        k = k + 1;
+    }
+    jika (any_call == 1) {
+        emit_arith_seq(level, count, 1);
+        last_type = 1;
+        last_lvalue = 0;
+        last_plain_name = 0 - 1;
         kembali 0;
     }
     jika (fast_mode == 1) {
@@ -2939,13 +3131,17 @@ fungsi emit_add() -> int {
     state op: int;
     state k: int;
     state level: int;
+    state op_start: int;
+    state any_call: int;
     level = cap_depth;
     count = 0;
+    op_start = tpos;
     cap_push();
     emit_mul();
     cap_pop();
     op_base[level * 128] = cap_last_base;
     op_len[level * 128] = cap_last_len;
+    op_call[level * 128] = span_has_call(op_start, tpos);
     selama (tkind[tpos] == 4 || tkind[tpos] == 5) {
         need_int("arithmetic expects int\n");
         op = 0;
@@ -2958,15 +3154,32 @@ fungsi emit_add() -> int {
             fail("expression too complex\n");
         }
         advance();
+        op_start = tpos;
         cap_push();
         emit_mul();
         need_int("arithmetic expects int\n");
         cap_pop();
         op_base[level * 128 + count] = cap_last_base;
         op_len[level * 128 + count] = cap_last_len;
+        op_call[level * 128 + count] = span_has_call(op_start, tpos);
     }
     jika (count == 0) {
         cap_emit(op_base[level * 128], op_len[level * 128]);
+        kembali 0;
+    }
+    any_call = 0;
+    k = 0;
+    selama (k <= count) {
+        jika (op_call[level * 128 + k] == 1) {
+            any_call = 1;
+        }
+        k = k + 1;
+    }
+    jika (any_call == 1) {
+        emit_arith_seq(level, count, 0);
+        last_type = 1;
+        last_lvalue = 0;
+        last_plain_name = 0 - 1;
         kembali 0;
     }
     jika (fast_mode == 1) {
@@ -4628,6 +4841,7 @@ inc_count = 0;
 sym_count = 0;
 scope_depth = 0;
 expr_depth = 0;
+seq_id = 0;
 fn_count = 0;
 cur_ret = 1;
 lex_all();

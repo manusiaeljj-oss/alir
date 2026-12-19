@@ -1871,6 +1871,7 @@ typedef struct {
     int uses_baca_file;
     int uses_tulis_arr;
     int fast_mode;
+    int seq_id;
     ArrayDecl arrays[256];
     int array_count;
 } Codegen;
@@ -2648,6 +2649,52 @@ static void need_args(Expr *call, int expected, const char *name) {
 
 static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen);
 
+static int expr_has_call(const Expr *expression) {
+    if (expression == NULL) {
+        return 0;
+    }
+    if (expression->kind == E_CALL) {
+        return 1;
+    }
+    if (expression->kind == E_BIN) {
+        return expr_has_call(expression->a) || expr_has_call(expression->b);
+    }
+    if (expression->kind == E_UN || expression->kind == E_FIELD ||
+        expression->kind == E_INDEX) {
+        return expr_has_call(expression->a);
+    }
+    if (expression->kind == E_INIT) {
+        for (int i = 0; i < expression->argc; i++) {
+            if (expr_has_call(expression->args[i])) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+static void emit_seq_bin(Buf *buffer, Expr *expression, Codegen *codegen) {
+    int id = codegen->seq_id;
+    codegen->seq_id += 1;
+    buf_printf(buffer, "({ int64_t alir_seq_a%d = ", id);
+    emit_expr(buffer, expression->a, codegen);
+    buf_printf(buffer, "; int64_t alir_seq_b%d = ", id);
+    emit_expr(buffer, expression->b, codegen);
+    buf_append(buffer, "; ");
+    int op = expression->op;
+    if (codegen->fast_mode) {
+        buf_printf(buffer, "alir_seq_a%d %s alir_seq_b%d",
+                   id, op_text(op), id);
+    } else if (op == T_PLUS || op == T_MINUS) {
+        buf_printf(buffer, "alir_addsub(alir_seq_a%d, (int64_t)%d, alir_seq_b%d)",
+                   id, op == T_PLUS ? 0 : 1, id);
+    } else {
+        buf_printf(buffer, "alir_muldivmod(alir_seq_a%d, (int64_t)%d, alir_seq_b%d)",
+                   id, muldiv_code(op), id);
+    }
+    buf_append(buffer, "; })");
+}
+
 static void emit_c_type(Buf *buffer, Type type) {
     StructDef *definition = struct_by_type(type);
     if (definition != NULL) {
@@ -3003,7 +3050,12 @@ static void emit_expr(Buf *buffer, Expr *expression, Codegen *codegen) {
         break;
     }
     case E_BIN:
-        if (codegen->fast_mode &&
+        if ((expression->op == T_PLUS || expression->op == T_MINUS ||
+             expression->op == T_STAR || expression->op == T_SLASH ||
+             expression->op == T_PERCENT) &&
+            (expr_has_call(expression->a) || expr_has_call(expression->b))) {
+            emit_seq_bin(buffer, expression, codegen);
+        } else if (codegen->fast_mode &&
             (expression->op == T_PLUS || expression->op == T_MINUS ||
              expression->op == T_STAR || expression->op == T_SLASH ||
              expression->op == T_PERCENT)) {
@@ -4333,6 +4385,7 @@ int main(int argc, char **argv) {
     codegen.uses_baca_file = 0;
     codegen.uses_tulis_arr = 0;
     codegen.fast_mode = fast_mode;
+    codegen.seq_id = 0;
     codegen.array_count = 0;
     for (int i = 0; i < main_body.count; i++) {
         collect_arrays_stmt(main_body.items[i], &codegen);

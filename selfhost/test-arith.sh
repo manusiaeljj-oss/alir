@@ -170,6 +170,85 @@ for compiler in alir-compiler stage0; do
     fi
 done
 
+# P2 regression: operands that call functions must evaluate left-to-right in
+# checked and --fast modes, at every GCC/Clang optimization level.
+eval_src="$tmp/eval-order.flow"
+cat > "$eval_src" <<'EOF'
+state x: int = 0;
+fungsi f() -> int {
+    x = x - 100;
+    kembali x;
+}
+fungsi g() -> int {
+    x = x + 10;
+    kembali x;
+}
+cetak(f() + g());
+EOF
+for compiler in alir-compiler stage0; do
+    for mode in default fast; do
+        count=$((count + 1))
+        if [ "$compiler" = stage0 ]; then
+            if [ "$mode" = fast ]; then
+                "$here/stage0" --fast "$eval_src" "$tmp/eval.$compiler.$mode.c" \
+                    2>"$tmp/eval.$compiler.$mode.cerr" || {
+                    echo "FAIL eval-order/$compiler/$mode: compile"
+                    failures=$((failures + 1))
+                    continue
+                }
+            else
+                "$here/stage0" "$eval_src" "$tmp/eval.$compiler.$mode.c" \
+                    2>"$tmp/eval.$compiler.$mode.cerr" || {
+                    echo "FAIL eval-order/$compiler/$mode: compile"
+                    failures=$((failures + 1))
+                    continue
+                }
+            fi
+        else
+            if [ "$mode" = fast ]; then
+                "$here/alir-compiler" --fast "$eval_src" \
+                    > "$tmp/eval.$compiler.$mode.c" \
+                    2>"$tmp/eval.$compiler.$mode.cerr" || {
+                    echo "FAIL eval-order/$compiler/$mode: compile"
+                    failures=$((failures + 1))
+                    continue
+                }
+            else
+                "$here/alir-compiler" "$eval_src" \
+                    > "$tmp/eval.$compiler.$mode.c" \
+                    2>"$tmp/eval.$compiler.$mode.cerr" || {
+                    echo "FAIL eval-order/$compiler/$mode: compile"
+                    failures=$((failures + 1))
+                    continue
+                }
+            fi
+        fi
+        mode_ok=1
+        for opt in -O0 -O1 -O2 -O3; do
+            if ! "$cc" -std=c11 "$opt" -Wall -Wextra -Werror \
+                "$tmp/eval.$compiler.$mode.c" \
+                -o "$tmp/eval.$compiler.$mode" \
+                2>"$tmp/eval.$compiler.$mode.gcc"; then
+                echo "FAIL eval-order/$compiler/$mode/$opt: compiler rejected output"
+                cat "$tmp/eval.$compiler.$mode.gcc"
+                failures=$((failures + 1))
+                mode_ok=0
+                break
+            fi
+            actual="$("$tmp/eval.$compiler.$mode")"
+            if [ "$actual" != "-190" ]; then
+                echo "FAIL eval-order/$compiler/$mode/$opt: got [$actual] want [-190]"
+                failures=$((failures + 1))
+                mode_ok=0
+                break
+            fi
+        done
+        if [ "$mode_ok" -eq 1 ]; then
+            echo "PASS eval-order/$compiler/$mode (-O0..-O3)"
+        fi
+    done
+done
+
 if [ "$failures" -ne 0 ]; then
     echo "$failures of $count arithmetic runs failed"
     exit 1

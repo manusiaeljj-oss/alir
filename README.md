@@ -220,7 +220,12 @@ Pointer mentah dan daftar integer tersedia lewat `alok(n)`, `bebas(p)`,
 `daftar_panjang(d)`, `daftar_dorong(d, nilai)`, `daftar_ambil(d, indeks)`,
 `daftar_ubah(d, indeks, nilai)`, dan `daftar_bebas(d)`. Ukuran alokasi `alok`
 dilacak runtime: `ptr_set`/`ptr_byte` menolak offset di luar batas dan pointer
-yang sudah dibebaskan.
+yang sudah dibebaskan. Namun handle `daftar_int` dan pointer `alok` basi juga
+bisa "hidup lagi" jika alamatnya didaur ulang oleh alokator: metadata berbasis
+alamat mentah akan mengenali alamat itu sebagai objek baru yang sah, sehingga
+akses lewat handle/pointer basi tidak dapat dibedakan dari akses sah ke objek
+baru tersebut. Sama seperti `teks`, pencegahan penuh menuntut karantina alamat
+(tidak pernah dipakai ulang) dengan biaya memori dan performa.
 
 FFI: `sertakan "header.h";` menambahkan include C dan `ekstern fungsi`
 mendeklarasikan fungsi C dengan tipe Alir (misalnya `ptr` untuk buffer mentah).
@@ -299,4 +304,14 @@ Rilis terbaru: **v0.2.8**. Versi ada di `VERSION`. Paket rilis (compiler +
   indeks konstan di luar batas ditolak saat compile. Rekursi tetap dibatasi
   stack proses, bukan sandbox. Mode `--fast` mematikan pemeriksaan runtime
   tersebut secara eksplisit; jaminan checked hanya berlaku pada mode default.
+- Batas kapasitas kedua compiler belum seragam: `compiler.alir` menolak fungsi
+  ke-513 (`too many functions`, maksimum 512) sedangkan `stage0` menerimanya;
+  `stage0` menolak program dengan 3000 variabel lokal (tabel `Checker` 2048
+  entri, `too many variables`) sedangkan `compiler.alir` menerimanya hingga
+  batas tabel simbol 8192; `compiler.alir` menolak ekspresi datar 300 suku
+  (`expression too large`), sedangkan `stage0` menerimanya; dan `stage0`
+  menolak rantai `selain jika` 300 cabang (`block nesting too deep`, batas
+  kedalaman checker 128) sedangkan `compiler.alir` menerimanya. Perbedaan ini
+  didokumentasikan secara eksplisit di `selfhost/README.md`; keduanya tetap
+  membatasi kedalaman ekspresi bersarang 256.
 - Baru diuji di Linux/GCC; platform dan compiler C lain belum diverifikasi.
