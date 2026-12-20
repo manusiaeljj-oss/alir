@@ -3,12 +3,12 @@
 
 state src: int[1048576];
 state txt: int[2097152];
-state tkind: int[262144];
-state tval: int[262144];
-state toff: int[262144];
-state tlen: int[262144];
-state tline: int[262144];
-state tmin: int[262144];
+state tkind: int[262160];
+state tval: int[262160];
+state toff: int[262160];
+state tlen: int[262160];
+state tline: int[262160];
+state tmin: int[262160];
 state line: int;
 state tcount: int;
 state tpos: int;
@@ -45,6 +45,10 @@ state out: int[2097152];
 state out_len: int;
 
 state target: int;
+state shared_scope: int;
+state cc_depth: int;
+state li_depth: int;
+state iv_depth: int;
 state uses_arg: int;
 state uses_baca: int;
 state uses_tulis: int;
@@ -195,6 +199,10 @@ fungsi emit_int(value: int) -> int {
     state digits: int[32];
     state count: int;
     state negative: int;
+    jika (value == 0 - 9223372036854775807 - 1) {
+        emit_text("(-9223372036854775807LL - 1LL)");
+        kembali 0;
+    }
     negative = 0;
     jika (value < 0) {
         negative = 1;
@@ -285,6 +293,7 @@ fungsi read_int() -> int {
     state value: int;
     state c: int;
     state digits: int;
+    state digit: int;
     sign = 1;
     value = 0;
     digits = 0;
@@ -297,24 +306,42 @@ fungsi read_int() -> int {
     }
     selama (pos < src_len) {
         c = src[pos];
-        jika (c < 48) {
+        jika (c < 48 || c > 57) {
             jika (digits == 0) {
                 failed = 1;
             }
             kembali sign * value;
         }
-        jika (c > 57) {
-            jika (digits == 0) {
-                failed = 1;
-            }
-            kembali sign * value;
-        }
-        jika (value > (9223372036854775807 - (c - 48)) / 10) {
-            failed = 1;
-            kembali 0;
-        }
-        value = value * 10 + (c - 48);
+        digit = c - 48;
         digits = digits + 1;
+        jika (value > 922337203685477580) {
+            failed = 1;
+        } selain jika (value == 922337203685477580) {
+            jika (sign == 1) {
+                jika (digit > 7) {
+                    failed = 1;
+                }
+            } selain {
+                jika (digit > 8) {
+                    failed = 1;
+                } selain jika (digit == 8) {
+                    pos = pos + 1;
+                    jika (pos < src_len) {
+                        jika (src[pos] >= 48 && src[pos] <= 57) {
+                            failed = 1;
+                            selama (pos < src_len && src[pos] >= 48 && src[pos] <= 57) {
+                                pos = pos + 1;
+                            }
+                            kembali 0;
+                        }
+                    }
+                    kembali 0 - 9223372036854775807 - 1;
+                }
+            }
+        }
+        jika (failed == 0) {
+            value = value * 10 + digit;
+        }
         pos = pos + 1;
     }
     jika (digits == 0) {
@@ -380,7 +407,62 @@ fungsi parse_stages() -> int {
     kembali 0;
 }
 
+fungsi pipe_add_ok(a: int, b: int) -> int {
+    jika (b > 0 && a > 9223372036854775807 - b) {
+        kembali 0;
+    }
+    jika (b < 0 && a < (0 - 9223372036854775807 - 1) - b) {
+        kembali 0;
+    }
+    kembali 1;
+}
+
+fungsi pipe_sub_ok(a: int, b: int) -> int {
+    jika (b > 0 && a < (0 - 9223372036854775807 - 1) + b) {
+        kembali 0;
+    }
+    jika (b < 0 && a > 9223372036854775807 + b) {
+        kembali 0;
+    }
+    kembali 1;
+}
+
+fungsi pipe_mul_ok(a: int, b: int) -> int {
+    state mn: int;
+    state mx: int;
+    mn = 0 - 9223372036854775807 - 1;
+    mx = 9223372036854775807;
+    jika (a == 0 || b == 0) {
+        kembali 1;
+    }
+    jika (b > 0) {
+        jika (a > 0) {
+            jika (a > mx / b) {
+                kembali 0;
+            }
+        } selain {
+            jika (a < mn / b) {
+                kembali 0;
+            }
+        }
+    } selain {
+        jika (a > 0) {
+            jika (b < mn / a) {
+                kembali 0;
+            }
+        } selain {
+            jika (a < mx / b) {
+                kembali 0;
+            }
+        }
+    }
+    kembali 1;
+}
+
 fungsi compile_pipeline() -> int {
+    state value: int;
+    state op: int;
+    state arg: int;
     pos = 0;
     out_len = 0;
     status = parse_stages();
@@ -388,24 +470,68 @@ fungsi compile_pipeline() -> int {
         tulis_galat("compiler: invalid pipeline input\n");
         keluar(1);
     }
+    jika (fast_mode == 1) {
+        emit_text("#include <stdio.h>\n");
+        emit_text("int main(void) {\n");
+        emit_text("    printf(\"%lld\\n\", (long long)(");
+        i = 0;
+        selama (i < stage_count) {
+            emit_char(40);
+            i = i + 1;
+        }
+        emit_int(start);
+        i = 0;
+        selama (i < stage_count) {
+            emit_char(32);
+            emit_op(ops[i]);
+            emit_char(32);
+            emit_int(args[i]);
+            emit_char(41);
+            i = i + 1;
+        }
+        emit_text("));\n    return 0;\n}\n");
+        kembali 0;
+    }
+    value = start;
+    i = 0;
+    selama (i < stage_count) {
+        op = ops[i];
+        arg = args[i];
+        jika (op == 0) {
+            jika (pipe_add_ok(value, arg) == 0) {
+                tulis_galat("compiler: integer overflow in pipeline\n");
+                keluar(1);
+            }
+            value = value + arg;
+        } selain jika (op == 1) {
+            jika (pipe_sub_ok(value, arg) == 0) {
+                tulis_galat("compiler: integer overflow in pipeline\n");
+                keluar(1);
+            }
+            value = value - arg;
+        } selain jika (op == 2) {
+            jika (pipe_mul_ok(value, arg) == 0) {
+                tulis_galat("compiler: integer overflow in pipeline\n");
+                keluar(1);
+            }
+            value = value * arg;
+        } selain {
+            jika (arg == 0) {
+                tulis_galat("compiler: division by zero in pipeline\n");
+                keluar(1);
+            }
+            jika (value == 0 - 9223372036854775807 - 1 && arg == 0 - 1) {
+                tulis_galat("compiler: integer overflow in pipeline\n");
+                keluar(1);
+            }
+            value = value / arg;
+        }
+        i = i + 1;
+    }
     emit_text("#include <stdio.h>\n");
     emit_text("int main(void) {\n");
     emit_text("    printf(\"%lld\\n\", (long long)(");
-    i = 0;
-    selama (i < stage_count) {
-        emit_char(40);
-        i = i + 1;
-    }
-    emit_int(start);
-    i = 0;
-    selama (i < stage_count) {
-        emit_char(32);
-        emit_op(ops[i]);
-        emit_char(32);
-        emit_int(args[i]);
-        emit_char(41);
-        i = i + 1;
-    }
+    emit_int(value);
     emit_text("));\n    return 0;\n}\n");
     kembali 0;
 }
@@ -624,6 +750,12 @@ fungsi lex_all() -> int {
             selama (spos < src_len && is_digit(src[spos])) {
                 spos = spos + 1;
             }
+            len = spos - off;
+            k = off;
+            selama (k < spos - 1 && src[k] == 48) {
+                k = k + 1;
+            }
+            off = k;
             len = spos - off;
             jika (len == 19) {
                 exact = 1;
@@ -1093,6 +1225,8 @@ fungsi emit_string_at(idx: int) -> int {
             outs("\\r");
         } selain jika (c == 9) {
             outs("\\t");
+        } selain jika (c == 63) {
+            outs("\\?");
         } selain {
             outc(c);
         }
@@ -1574,7 +1708,14 @@ fungsi li_scan(p: int) -> int {
         p = p + 1;
     }
     jika (tkind[p] == 18) {
+        li_depth = li_depth + 1;
+        jika (li_depth > 256) {
+            li_ok = 0;
+            li_depth = li_depth - 1;
+            kembali p;
+        }
         q = li_scan(p + 1);
+        li_depth = li_depth - 1;
         jika (li_ok == 0) {
             kembali q;
         }
@@ -1624,7 +1765,12 @@ fungsi cc_primary(p: int) -> int {
         p = p + 1;
     }
     jika (tkind[p] == 18) {
+        cc_depth = cc_depth + 1;
+        jika (cc_depth > 256) {
+            fail("expression too deeply nested\n");
+        }
         p = cc_expr(p + 1);
+        cc_depth = cc_depth - 1;
         jika (cc_ok == 0) {
             kembali p;
         }
@@ -1676,6 +1822,10 @@ fungsi cc_expr(p: int) -> int {
                 kembali p;
             }
             rhs = cc_val;
+            jika (term < 0 - 1000000000 || term > 1000000000 || rhs < 0 - 1000000000 || rhs > 1000000000) {
+                cc_ok = 0;
+                kembali p;
+            }
             term = term * rhs;
             jika (term < 0 - 1000000000 || term > 1000000000) {
                 cc_ok = 0;
@@ -1825,6 +1975,16 @@ fungsi rng_const_until(start: int, terminator: int) -> int {
     jika (cc_ok == 1 && tkind[p] == terminator) {
         rng_last = cc_val;
         kembali 1;
+    }
+    kembali 0;
+}
+
+fungsi lp_invalidate() -> int {
+    state k: int;
+    k = 0;
+    selama (k < lp_count) {
+        lp_on[k] = 0;
+        k = k + 1;
     }
     kembali 0;
 }
@@ -1989,7 +2149,14 @@ fungsi iv_primary(p: int) -> int {
         p = p + 1;
     }
     jika (tkind[p] == 18) {
+        iv_depth = iv_depth + 1;
+        jika (iv_depth > 256) {
+            iv_ok = 0;
+            iv_depth = iv_depth - 1;
+            kembali p;
+        }
         p = iv_expr(p + 1);
+        iv_depth = iv_depth - 1;
         jika (iv_ok == 0) {
             kembali p;
         }
@@ -2542,7 +2709,7 @@ fungsi emit_call(idx: int) -> int {
     seq_id = seq_id + 1;
     jika (fn_slot(idx) >= 0) {
         rng_clear();
-        lp_count = 0;
+        lp_invalidate();
     }
     entry_top = cap_top;
     i = 0;
@@ -2971,7 +3138,7 @@ fungsi emit_call_body(idx: int) -> int {
         fail("unknown function\n");
     }
     rng_clear();
-    lp_count = 0;
+    lp_invalidate();
     jika (fn_ext[slot] == 1) {
         jika (fn_ret[slot] == 1) {
             outs("(int64_t)(int32_t)");
@@ -3086,7 +3253,6 @@ fungsi emit_primary() -> int {
         emit_expr();
         expect(19);
         outc(41);
-        last_expr_name = 0 - 1;
         kembali 0;
     }
     fail("expected expression\n");
@@ -3898,6 +4064,44 @@ fungsi counter_step() -> int {
     }
     kembali 0;
 }
+# Classify the statement at start: 0 = plain expression, 1 = assignment
+# without array indexing on the LHS, 2 = assignment whose LHS contains an
+# index (its address must be evaluated before the RHS for left-to-right
+# semantics and for safe bounds-check elision).
+fungsi stmt_assign_kind(start: int) -> int {
+    state p: int;
+    state depth: int;
+    state indexed: int;
+    state k: int;
+    p = start;
+    depth = 0;
+    indexed = 0;
+    selama (tkind[p] != 0) {
+        k = tkind[p];
+        jika (depth == 0 && k == 25) {
+            kembali 0;
+        }
+        jika (depth == 0 && k == 27) {
+            jika (indexed == 1) {
+                kembali 2;
+            }
+            kembali 1;
+        }
+        jika (k == 22) {
+            indexed = 1;
+        }
+        jika (k == 18 || k == 20 || k == 22) {
+            depth = depth + 1;
+        } selain jika (k == 19 || k == 21 || k == 23) {
+            jika (depth > 0) {
+                depth = depth - 1;
+            }
+        }
+        p = p + 1;
+    }
+    kembali 0;
+}
+
 fungsi emit_stmt() -> int {
     state k: int;
     state lhs_type: int;
@@ -3907,6 +4111,11 @@ fungsi emit_stmt() -> int {
     state step: int;
     state saved_fast: int;
     state ln: int;
+    state assign_kind: int;
+    state lhs_base: int;
+    state lhs_len: int;
+    state lhs_lvalue: int;
+    state seq: int;
     ln = tline[tpos];
     jika (fast_mode == 0) {
         outs("alir_baris = ");
@@ -3935,6 +4144,50 @@ fungsi emit_stmt() -> int {
         }
         expect(25);
         outs(";\n");
+        kembali 0;
+    }
+    assign_kind = stmt_assign_kind(tpos);
+    jika (assign_kind == 2) {
+        cap_push();
+        emit_expr();
+        cap_pop();
+        lhs_base = cap_last_base;
+        lhs_len = cap_last_len;
+        jika (cap_depth == 0) {
+            cap_top = 0;
+        }
+        lhs_type = last_type;
+        lhs_lvalue = last_lvalue;
+        jika (lhs_lvalue == 0) {
+            fail("invalid assignment target\n");
+        }
+        jika (is_array_type(lhs_type) == 1) {
+            fail("cannot assign to an array\n");
+        }
+        expect(27);
+        seq = seq_id;
+        seq_id = seq_id + 1;
+        outs("(void)(({ ");
+        emit_c_type(lhs_type);
+        outs(" *alir_p");
+        outnum(seq);
+        outs(" = &(");
+        cap_emit(lhs_base, lhs_len);
+        outs("); ");
+        emit_c_type(lhs_type);
+        outs(" alir_v");
+        outnum(seq);
+        outs(" = (");
+        emit_expr();
+        jika (last_type != lhs_type) {
+            fail("assignment type mismatch\n");
+        }
+        outs("); *alir_p");
+        outnum(seq);
+        outs(" = alir_v");
+        outnum(seq);
+        outs("; (void)0; }));\n");
+        expect(25);
         kembali 0;
     }
     outs("(void)(");
@@ -3983,14 +4236,24 @@ fungsi emit_stmt() -> int {
     outs(");\n");
     kembali 0;
 }
+
 fungsi emit_block_body() -> int {
+    state entered: int;
     expect(20);
-    enter_scope();
+    entered = 0;
+    jika (shared_scope == 0) {
+        enter_scope();
+        entered = 1;
+    } selain {
+        shared_scope = 0;
+    }
     selama (tkind[tpos] != 21 && tkind[tpos] != 0) {
         emit_stmt();
     }
     expect(21);
-    leave_scope();
+    jika (entered == 1) {
+        leave_scope();
+    }
     kembali 0;
 }
 fungsi emit_if() -> int {
@@ -4537,6 +4800,7 @@ fungsi emit_function() -> int {
         outs(";\n");
         k = k + 1;
     }
+    shared_scope = 1;
     emit_block_body();
     outs("    return ");
     jika (sig_ret >= 100 && sig_ret < 200) {
