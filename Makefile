@@ -29,6 +29,7 @@ selfhost:
 
 selfhost-test:
 	./selfhost/test-standalone.sh
+	./selfhost/test-audit.sh
 	./selfhost/test-types.sh
 
 test-all:

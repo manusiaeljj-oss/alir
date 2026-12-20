@@ -5,7 +5,32 @@ dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
 ## Belum dirilis
 
-(belum ada)
+### Audit soundness (dari rilis v0.2.3)
+- **Pipeline v0.1.** `read_int` sekarang menangani `-9223372036854775808`
+  (INT64_MIN) dengan benar; mode default mengevaluasi pipeline di waktu
+  kompilasi dengan cek overflow, bagi-nol, dan `INT64_MIN / -1`, menolak
+  masukan invalid dengan pesan `compiler:` yang jelas; mode `--fast` tetap
+  menghasilkan C yang valid untuk INT64_MIN.
+- **Lexer.** Literal integer dengan nol di depan dinormalkan sebelum cek
+  rentang; string yang memuat `??` / trigraph kini di-escape (`\?`) sehingga
+  C yang dihasilkan tidak berubah makna.
+- **Scope fungsi.** Body fungsi kini berbagi scope dengan parameter (sesuai
+  aturan C); mendeklarasikan ulang parameter di body ditolak dengan pesan
+  jelas, sedangkan shadowing di blok bersarang tetap legal.
+- **Lvalue & urutan evaluasi.** Lvalue ber-kurung (`(a)[i]`, `(x) = ...`)
+  dipertahankan; assignment dengan LHS berupa indeks array dievaluasi
+  kiri-ke-kanan (alamat target dihitung sebelum RHS) bahkan ketika RHS
+  memanggil fungsi yang memutasi indeks — mencegah elisi cek batas yang tidak
+  aman sekaligus menjamin semantik kiri-ke-kanan.
+- **Analisis konstanta.** Analisis ekspresi konstanta tidak lagi meluap saat
+  mengalikan ekspresi besar; kedalaman `cc`/`li`/`iv` dibatasi agar masukan
+  yang sangat dalam ditolak alih-alih membuat compiler crash.
+- **Kedalaman & kapasitas token.** Array token diberi padding lookahead; invokasi
+  fungsi memakai `lp_invalidate()` alih-alih `lp_count = 0` agar tidak
+  merusak pelacakan loop.
+- Regresi untuk semua di atas ditambahkan di `selfhost/test-audit.sh` dan
+  dijalankan oleh `make test-all`.
+
 
 ## v0.2.9 - 2026-12-19
 
