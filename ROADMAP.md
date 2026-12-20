@@ -5,7 +5,7 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
 
 ## Selesai
 
-- v0.1 pipeline demo (`bootstrap.c`), v0.2 native subset.
+- v0.1 pipeline demo (`legacy/v0.1/bootstrap.c`, diarsipkan), v0.2 native subset.
 - Self-hosting: `compiler.alir` mengompilasi dirinya, fixpoint byte-identik.
 - Tipe statis `int` / `teks` / `bool` / struct / enum, arity, cek indeks.
 - Cek runtime indeks, overflow, bagi/modulo nol (`--fast` mematikannya).

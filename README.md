@@ -275,7 +275,7 @@ hasilnya dengan `-Werror`, menjalankan keduanya, lalu membandingkan stdout
 dengan `.expected`. `test-standalone.sh` membuktikan build standalone tidak
 memerlukan `stage0.c` atau JavaScript.
 
-`make test` menjalankan tes transpiler JavaScript lama; itu bukan suite
+`make test` menjalankan tes transpiler JavaScript lama (`legacy/v0.1/`); itu bukan suite
 compiler v0.2.
 
 ## Rilis
@@ -296,8 +296,7 @@ Paket rilis (compiler +
 
 | Path | Isi |
 |---|---|
-| `bootstrap.c`, `bootstrap.flow` | compiler/demo pipeline v0.1 |
-| `transpiler.js`, `transpiler.test.js` | transpiler JavaScript lama |
+| `legacy/v0.1/` | arsip jalur v0.1: `bootstrap.c`, `bootstrap.flow`, `main.flow`, `transpiler.js` + tesnya (lihat `legacy/README.md`) |
 | `selfhost/stage0.c` | bootstrap C untuk membangun compiler v0.2 |
 | `selfhost/compiler.alir` | compiler v0.2 yang ditulis dalam Alir |
 | `selfhost/compiler.c` | artefak bootstrap mandiri, dihasilkan compiler sendiri |

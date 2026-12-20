@@ -5,7 +5,14 @@ dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
 ## Belum dirilis
 
-(belum ada)
+### Repo
+- File jalur v0.1 (`bootstrap.c`, `bootstrap.flow`, `main.flow`,
+  `transpiler.js`, `transpiler.test.js`) dipindah ke `legacy/v0.1/` dengan
+  `git mv` (riwayat commit tetap). Root repo kini hanya berisi hal yang aktif.
+  Lihat `legacy/README.md`.
+- `make` tanpa argumen sekarang membangun compiler v0.2 (`make selfhost`),
+  bukan bootstrap v0.1. `make demo` dan `make test` tetap bekerja untuk jalur
+  v0.1 dengan path baru; artefak build v0.1 keluar di `legacy/v0.1/`.
 
 ## v0.2.9 - 2026-12-19
 

@@ -8,7 +8,7 @@ Status singkat: **compiler sudah self-hosting (M3)**, tetapi C masih menjadi
 target dan `stage0.c` masih bootstrap. `compiler.alir` (ditulis dalam Alir v0.2)
 mengompilasi seluruh subset v0.2, mengompilasi dirinya sendiri, dan mencapai
 fixpoint: keluaran stage-1 == stage-2. Baseline pipeline Alir v0.1 + compiler
-bootstrap C (`../bootstrap.c`) tetap ada di root repo.
+bootstrap C (`../legacy/v0.1/bootstrap.c`) tetap ada di repo (diarsipkan di `legacy/v0.1/`).
 
 ---
 
@@ -40,7 +40,7 @@ yang penting stage-1 dan seterusnya ditulis dalam Alir dan bisa membangun diriny
 - daftar integer literal (`jumlah`, `panjang`, `byte(i)`)
 - input byte (`baca_byte`) dan fold berbatas (`baca_lipat(n,awal) -> jumlahkan -> cetak`)
 - `fungsi` tanpa parameter (di-inline), `ulang(n)` (unroll compile-time)
-- dua implementasi: `../transpiler.js` (JS) dan `../bootstrap.c` (C)
+- dua implementasi: `../legacy/v0.1/transpiler.js` (JS) dan `../legacy/v0.1/bootstrap.c` (C)
 
 Semua fitur di atas **dievaluasi/di-unroll saat compile-time** atau memakai
 akumulator implisit. Tidak ada variabel, tidak ada state runtime umum.
