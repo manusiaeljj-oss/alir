@@ -1,0 +1,14 @@
+# 50.000 append di loop: panjang dan byte ujung harus tetap benar.
+state s: teks = "";
+state i: int = 0;
+selama (i < 50000) {
+    s = teks_gabung(s, "x");
+    i = i + 1;
+}
+cetak(panjang(s));
+cetak(byte_teks(s, 0));
+cetak(byte_teks(s, 24999));
+cetak(byte_teks(s, 49999));
+state awal: teks = "awal";
+state akhir: teks = teks_gabung(awal, "-akhir");
+cetak_teks(akhir);

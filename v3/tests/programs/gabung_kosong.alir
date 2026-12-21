@@ -1,0 +1,12 @@
+# Gabung dengan teks kosong, termasuk saat operand kiri belum punya byte.
+state s: teks = "";
+state t: teks = teks_gabung(s, "");
+cetak(panjang(t));
+t = teks_gabung(t, "a");
+cetak(panjang(t));
+cetak(byte_teks(t, 0));
+state u: teks = teks_gabung("", "bc");
+cetak_teks(u);
+state v: teks = teks_gabung(u, "");
+cetak_teks(v);
+cetak(panjang(v));

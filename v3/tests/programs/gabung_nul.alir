@@ -1,0 +1,12 @@
+# Byte NUL di tengah dan hasil append harus utuh.
+state s: teks = "a\x00b";
+state t: teks = teks_gabung(s, "\x00c");
+cetak(panjang(t));
+state i: int = 0;
+selama (i < 5) {
+    cetak(byte_teks(t, i));
+    i = i + 1;
+}
+state u: teks = teks_gabung(t, "\x00");
+cetak(panjang(u));
+cetak(byte_teks(u, 5));

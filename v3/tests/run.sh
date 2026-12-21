@@ -87,6 +87,34 @@ check_valid() {
     fi
 }
 
+# Program besar hanya lewat backend C; interpreter referensi sengaja tidak
+# diubah (lihat catatan v3.0.1), jadi differential penuh tidak dijalankan.
+check_c_only() {
+    local src="$1"
+    local exp="${src%.alir}.expected"
+    if ! "$alir" --emit-c "$src" > "$tmp/co.c" 2> "$tmp/co.ce"; then
+        bad "C-only $src: --emit-c gagal"
+        head -8 "$tmp/co.ce" >&2
+        return 1
+    fi
+    if ! "$cc" -std=c11 -O0 -w "$tmp/co.c" -o "$tmp/co.bin" 2> "$tmp/co.gcc"; then
+        bad "C-only $src: C hasil tidak dikompilasi"
+        head -8 "$tmp/co.gcc" >&2
+        return 1
+    fi
+    if ! "$tmp/co.bin" > "$tmp/co.out" 2> "$tmp/co.err"; then
+        bad "C-only $src: program gagal"
+        head -8 "$tmp/co.err" >&2
+        return 1
+    fi
+    if cmp -s "$exp" "$tmp/co.out"; then
+        ok
+    else
+        bad "C-only $src: output tidak cocok dengan $(basename "$exp")"
+        diff -u "$exp" "$tmp/co.out" | head -20 >&2 || true
+    fi
+}
+
 check_panic() {
     local src="$1" code="$2"
     if run_diff "$src"; then
@@ -256,13 +284,47 @@ if [ -x "$alir" ]; then
     # Program v3: output expected + differential interpreter vs C.
     for name in arith arith_literals struct_values opt_branch loop_checks \
                 unchecked_checks builtins shortcircuit zero_values strings \
-                stdlib_teks stdlib_json nul_stderr; do
+                stdlib_teks stdlib_json nul_stderr \
+                gabung_alias gabung_nul gabung_kosong; do
         check_valid "$v3/tests/programs/$name.alir"
     done
+    check_c_only "$v3/tests/programs/gabung_loop.alir"
     check_valid "$v3/tests/programs/argv.alir" -- satu dua
     check_valid "$v3/tests/programs/daftar.alir" --kompat-v02
     check_valid "$v3/tests/imports/main.alir"
     check_valid "$v3/tests/imports/komentar/main.alir"
+
+    # Regresi memori v3.0.1: 20.000 gabung di loop harus linear. Sebelum
+    # patch, maxrss ~199 MiB pada perangkat referensi; ambang 40 MiB.
+    cat > "$tmp/gabung_mem.alir" <<'EOF'
+state s: teks = "";
+state i: int = 0;
+selama (i < 20000) {
+    s = teks_gabung(s, "x");
+    i = i + 1;
+}
+cetak(panjang(s));
+EOF
+    if "$alir" --emit-c "$tmp/gabung_mem.alir" > "$tmp/gabung_mem.c" 2> "$tmp/gabung_mem.ce" &&
+       "$cc" -std=c11 -O2 -w "$tmp/gabung_mem.c" -o "$tmp/gabung_mem.bin" 2> "$tmp/gabung_mem.gcc" &&
+       [ "$("$tmp/gabung_mem.bin")" = "20000" ]; then
+        mem_rss="$(python3 - "$tmp/gabung_mem.bin" <<'PY'
+import resource
+import subprocess
+import sys
+subprocess.run([sys.argv[1]], check=True, stdout=subprocess.DEVNULL)
+print(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)
+PY
+)"
+        if [ -n "$mem_rss" ] && [ "$mem_rss" -lt 40960 ]; then
+            ok
+        else
+            bad "maxrss gabung 20000 = ${mem_rss:-?} KiB (harus < 40960)"
+        fi
+    else
+        bad "regresi memori gabung 20000 gagal dibangun/dijalankan"
+        head -8 "$tmp/gabung_mem.ce" "$tmp/gabung_mem.gcc" >&2 2>/dev/null || true
+    fi
 
     # tulis_galat harus menulis byte NUL apa adanya (bukan berhenti di NUL).
     set +e
