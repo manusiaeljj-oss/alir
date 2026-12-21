@@ -1,6 +1,6 @@
 state nama: teks;
 nama = "Alir";
-cetak_teks("Halo, ");
-cetak_teks(nama);
+tulis_teks("Halo, ");
+tulis_teks(nama);
 tulis_teks("\n");
 cetak(1 + 2 * 3);
