@@ -285,7 +285,7 @@ if [ -x "$alir" ]; then
     for name in arith arith_literals struct_values opt_branch loop_checks \
                 unchecked_checks builtins shortcircuit zero_values strings \
                 stdlib_teks stdlib_json nul_stderr \
-                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct; do
+                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang; do
         check_valid "$v3/tests/programs/$name.alir"
     done
     check_c_only "$v3/tests/programs/gabung_loop.alir"
@@ -294,7 +294,7 @@ if [ -x "$alir" ]; then
     for name in arith arith_literals struct_values opt_branch loop_checks \
                 unchecked_checks builtins shortcircuit zero_values strings \
                 stdlib_teks stdlib_json nul_stderr \
-                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct; do
+                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang; do
         check_valid "$v3/tests/programs/$name.alir" --no-unboxed
     done
     check_valid "$v3/tests/programs/argv.alir" -- satu dua
@@ -494,6 +494,33 @@ PY
     else
         bad "--no-opt --explain-checks unchecked tidak sesuai"
         cat "$tmp/ucno.explain" >&2
+    fi
+
+    # Fase 6: --explain-memory melaporkan nilai C vs tabel beserta alasan.
+    if "$alir" --explain-memory "$v3/tests/programs/nilai_array.alir" \
+           > "$tmp/mem1.out" 2> "$tmp/mem1.err" &&
+       grep -qF "nilai C (statis)" "$tmp/mem1.out" &&
+       grep -qF "nilai C (stack)" "$tmp/mem1.out"; then
+        ok
+    else
+        bad "--explain-memory tidak melaporkan nilai C stack/statis"
+        head -10 "$tmp/mem1.out" >&2
+    fi
+    if "$alir" --no-unboxed --explain-memory "$v3/tests/programs/nilai_array.alir" \
+           > "$tmp/mem2.out" 2> "$tmp/mem2.err" &&
+       grep -qF "mode --no-unboxed" "$tmp/mem2.out"; then
+        ok
+    else
+        bad "--explain-memory --no-unboxed tidak melaporkan alasan mode"
+        head -10 "$tmp/mem2.out" >&2
+    fi
+    if "$alir" --explain-memory "$v3/tests/programs/nilai_lintas_ambang.alir" \
+           > "$tmp/mem3.out" 2> "$tmp/mem3.err" &&
+       grep -qF "melewati ambang" "$tmp/mem3.out"; then
+        ok
+    else
+        bad "--explain-memory tidak melaporkan agregat melewati ambang"
+        head -10 "$tmp/mem3.out" >&2
     fi
 
     # Impor: siklus ditolak.

@@ -1,0 +1,20 @@
+# Lintas ambang: struct besar (di atas 4096 byte) memakai tabel, termasuk
+# field kecil di dalamnya; salinan tetap bernilai.
+struktur Kecil { a: int; b: int; }
+struktur BesarTabel { xs: int[600]; k: Kecil; }
+
+state bt: BesarTabel;
+
+fungsi main_uji() {
+    bt.xs[0] = 5;
+    bt.xs[599] = 6;
+    bt.k.a = 7;
+    bt.k.b = 8;
+    cetak(bt.xs[0] + bt.xs[599] + bt.k.a + bt.k.b);
+    state btl: BesarTabel = bt;
+    btl.k.a = 9;
+    cetak(bt.k.a + btl.k.a);
+    state z: BesarTabel;
+    cetak(z.xs[0] + z.k.a + z.k.b);
+}
+main_uji();

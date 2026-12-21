@@ -68,6 +68,7 @@ fungsi cg_i64(c: Ctx, ctr: daftar_int, x: int) -> int {
 
 # --- Representasi nilai C (v3.1) -------------------------------------------
 state cg_flags_g: daftar_int;
+state cg_frame_exceeded: int = 0;
 state VAL_MAX_SLOTS: int = 1024;
 state VAL_ARRAY_SLOTS: int = 1024;
 state VAL_STRUCT_SLOTS: int = 512;
@@ -139,11 +140,15 @@ fungsi cg_type_eligible(c: Ctx, ty: int) -> bool {
     state fty: int = T_ERR;
     jika (k == TYK_ARRAY) {
         ek = ty_kind(c, ty_a(c, ty));
-        jika (!(ek == T_INT || ek == T_BOOL || ek == T_TEKS || ek == TYK_ENUM)) {
-            kembali salah;
+        jika (ek == T_INT || ek == T_BOOL || ek == T_TEKS || ek == TYK_ENUM) {
+            s = cg_slots_cap(c, ty, VAL_ARRAY_SLOTS);
+            kembali s >= 1 && s <= VAL_ARRAY_SLOTS;
         }
-        s = cg_slots_cap(c, ty, VAL_ARRAY_SLOTS);
-        kembali s >= 1 && s <= VAL_ARRAY_SLOTS;
+        jika (cg_is_agg_type(c, ty_a(c, ty)) && cg_type_eligible(c, ty_a(c, ty))) {
+            s = cg_slots_cap(c, ty, VAL_STRUCT_SLOTS);
+            kembali s >= 1 && s <= VAL_STRUCT_SLOTS;
+        }
+        kembali salah;
     }
     jika (k == TYK_STRUCT) {
         sidx = ty_a(c, ty);
@@ -153,7 +158,9 @@ fungsi cg_type_eligible(c: Ctx, ty: int) -> bool {
         selama (i < cnt) {
             fty = vg(c.sfields, fs + i, 2, 3);
             ek = ty_kind(c, fty);
-            jika (!(ek == T_INT || ek == T_BOOL || ek == T_TEKS || ek == TYK_ENUM)) {
+            jika (ek == T_INT || ek == T_BOOL || ek == T_TEKS || ek == TYK_ENUM) {
+            } selain jika (cg_is_agg_type(c, fty) && cg_type_eligible(c, fty)) {
+            } selain {
                 kembali salah;
             }
             i = i + 1;
@@ -185,6 +192,34 @@ fungsi cg_flags_clear_desc(c: Ctx, ty: int) -> int {
         selama (i < cnt) {
             child = vg(c.sfields, fs + i, 2, 3);
             jika (cg_is_agg_type(c, child)) { cg_flags_clear_desc(c, child); }
+            i = i + 1;
+        }
+    }
+    kembali 0;
+}
+
+fungsi cg_child_has_table(c: Ctx, ty: int) -> int {
+    state k: int = ty_kind(c, ty);
+    state sidx: int = 0;
+    state fs: int = 0;
+    state cnt: int = 0;
+    state i: int = 0;
+    state child: int = T_ERR;
+    jika (k == TYK_ARRAY) {
+        child = ty_a(c, ty);
+        jika (cg_is_agg_type(c, child) && daftar_ambil(cg_flags_g, child) == 0) {
+            kembali 1;
+        }
+    } selain jika (k == TYK_STRUCT) {
+        sidx = ty_a(c, ty);
+        fs = vg(c.structs, sidx, 1, 5);
+        cnt = vg(c.structs, sidx, 2, 5);
+        i = 0;
+        selama (i < cnt) {
+            child = vg(c.sfields, fs + i, 2, 3);
+            jika (cg_is_agg_type(c, child) && daftar_ambil(cg_flags_g, child) == 0) {
+                kembali 1;
+            }
             i = i + 1;
         }
     }
@@ -246,6 +281,20 @@ fungsi cg_flags_prepare(c: Ctx) -> int {
             t = t + 1;
         }
     }
+    changed = 1;
+    selama (changed != 0) {
+        changed = 0;
+        t = 5;
+        selama (t < nt) {
+            jika (cg_is_agg_type(c, t) && daftar_ambil(cg_flags_g, t) == 1) {
+                jika (cg_child_has_table(c, t) == 1) {
+                    daftar_ubah(cg_flags_g, t, 0);
+                    changed = 1;
+                }
+            }
+            t = t + 1;
+        }
+    }
     # Batas total per frame. Bila satu frame melewati anggaran, seluruh modul
     # memakai tabel agar ABI antar-fungsi tetap konsisten.
     nf = irfn_n(c);
@@ -270,6 +319,7 @@ fungsi cg_flags_prepare(c: Ctx) -> int {
         f = f + 1;
     }
     jika (exceeded == 1) {
+        cg_frame_exceeded = 1;
         t = 5;
         selama (t < nt) {
             daftar_ubah(cg_flags_g, t, 0);
@@ -1684,6 +1734,104 @@ fungsi cg_main_fn(c: Ctx, ctr: daftar_int) -> int {
     cg_int(c, ctr, nfn - 1);
     cg_w(c, ctr, "();\n    return 0;\n}\n");
     kembali nsz * 0;
+}
+
+
+fungsi cg_print_bytes(c: Ctx, off: int, len: int) -> int {
+    state b: int[512];
+    state i: int = 0;
+    state n: int = len;
+    jika (n > 512) { n = 512; }
+    selama (i < n) {
+        b[i] = byte_teks(c.src, off + i);
+        i = i + 1;
+    }
+    tulis_teks(teks_dari_arr(b, 0, n));
+    kembali 0;
+}
+
+fungsi cg_mem_reason(c: Ctx, ty: int) -> int {
+    jika (!cg_val_on(c)) {
+        jika (rget(c, R_COMPAT) == 1) {
+            tulis_teks("mode --kompat-v02");
+        } selain {
+            tulis_teks("mode --no-unboxed");
+        }
+    } selain jika (!cg_type_eligible(c, ty)) {
+        tulis_teks("melewati ambang");
+    } selain jika (cg_frame_exceeded == 1) {
+        tulis_teks("total frame melewati 16384 byte");
+    } selain {
+        tulis_teks("dipaksa tabel oleh lintas ambang/kesamaan struktur");
+    }
+    kembali 0;
+}
+
+fungsi cg_mem_decision(c: Ctx, ty: int, glob: bool) -> int {
+    jika (cg_is_val_flag(c, ty)) {
+        tulis_teks("nilai C (");
+        jika (glob) { tulis_teks("statis"); } selain { tulis_teks("stack"); }
+        tulis_teks(") alasan=muat ambang");
+    } selain {
+        tulis_teks("tabel alasan=");
+        cg_mem_reason(c, ty);
+    }
+    tulis_teks("\n");
+    kembali 0;
+}
+
+fungsi cg_explain_memory(c: Ctx) -> int {
+    state n: int = 0;
+    state i: int = 0;
+    state k: int = 0;
+    state ty: int = T_ERR;
+    state nt: int = 0;
+    state t: int = 0;
+    state sidx: int = 0;
+    state fs: int = 0;
+    state cnt: int = 0;
+    state f: int = 0;
+    state fty: int = T_ERR;
+    state ftok: int = -1;
+    cg_flags_prepare(c);
+    n = vrows(c.syms, 8);
+    i = 0;
+    selama (i < n) {
+        k = vg(c.syms, i, 3, 8);
+        ty = vg(c.syms, i, 2, 8);
+        jika ((k == S_GLOBAL || k == S_LOCAL || k == S_PARAM) && cg_is_agg_type(c, ty)) {
+            tulis_teks("memori: ");
+            cg_print_bytes(c, vg(c.syms, i, 0, 8), vg(c.syms, i, 1, 8));
+            tulis_teks(": ");
+            cg_mem_decision(c, ty, k == S_GLOBAL);
+        }
+        i = i + 1;
+    }
+    nt = 5 + vrows(c.types, 3);
+    t = 5;
+    selama (t < nt) {
+        jika (ty_kind(c, t) == TYK_STRUCT) {
+            sidx = ty_a(c, t);
+            fs = vg(c.structs, sidx, 1, 5);
+            cnt = vg(c.structs, sidx, 2, 5);
+            f = 0;
+            selama (f < cnt) {
+                fty = vg(c.sfields, fs + f, 2, 3);
+                jika (cg_is_agg_type(c, fty)) {
+                    ftok = vg(c.sfields, fs + f, 0, 3);
+                    tulis_teks("memori: field ");
+                    cg_print_bytes(c, tk_off(c, vg(c.structs, sidx, 0, 5)), tk_len(c, vg(c.structs, sidx, 0, 5)));
+                    tulis_teks(".");
+                    cg_print_bytes(c, tk_off(c, ftok), tk_len(c, ftok));
+                    tulis_teks(": ");
+                    cg_mem_decision(c, fty, salah);
+                }
+                f = f + 1;
+            }
+        }
+        t = t + 1;
+    }
+    kembali 0;
 }
 
 fungsi cg_emit_module(c: Ctx, ctr: daftar_int) -> int {

@@ -1,0 +1,46 @@
+# Agregat bersarang: struct dalam struct, array dalam struct, array of struct,
+# array multidimensi, dan lintas ambang (anak kecil di wadah besar).
+struktur Kecil { a: int; b: int; }
+struktur Dalam { k: Kecil; arr: int[3]; t: teks; }
+struktur Besar { d: Dalam; n: int; }
+
+state gd: Dalam = {{1, 2}, {3, 4, 5}, "hi"};
+state gb: Besar = {{{6, 7}, {8, 9, 10}, "ay"}, 11};
+
+fungsi buat(n: int) -> Besar {
+    state b: Besar = {{{n, n + 1}, {n + 2, n + 3, n + 4}, "ab"}, n + 5};
+    kembali b;
+}
+fungsi jumlah(ks: Kecil[]) -> int {
+    state i: int = 0;
+    state t: int = 0;
+    selama (i < panjang(ks)) {
+        t = t + ks[i].a + ks[i].b;
+        i = i + 1;
+    }
+    kembali t;
+}
+fungsi main_uji() {
+    state b: Besar = buat(1);
+    state c: Besar = b;
+    c.d.k.a = 99;
+    c.d.arr[0] = 77;
+    c.d.t = "zz";
+    c.n = 88;
+    cetak(b.d.k.a + b.d.k.b + b.d.arr[0] + b.d.arr[2] + panjang(b.d.t) + b.n);
+    cetak(c.d.k.a + c.d.k.b + c.d.arr[0] + c.d.arr[2] + panjang(c.d.t) + c.n);
+
+    state ks: Kecil[3] = {{10, 1}, {20, 2}, {30, 3}};
+    cetak(jumlah(ks));
+    ks[1].a = 21;
+    cetak(ks[1].a + ks[1].b);
+
+    state a: int[2][3];
+    a[2][1] = 42;
+    cetak(a[2][1]);
+
+    cetak(gd.k.a + gd.arr[1] + panjang(gd.t));
+    cetak(gb.d.k.b + gb.d.arr[2] + gb.n);
+
+}
+main_uji();
