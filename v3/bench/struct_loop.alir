@@ -1,0 +1,18 @@
+struktur Titik { x: int; y: int; }
+fungsi kerja(n: int) -> int {
+    state p: Titik = {n, n + 1};
+    state i: int = 0;
+    selama (i < 4) {
+        p.x = p.x + 1;
+        p.y = p.y + p.x;
+        i = i + 1;
+    }
+    kembali p.x + p.y;
+}
+state k: int = 0;
+state t: int = 0;
+selama (k < 50000) {
+    t = t + kerja(k);
+    k = k + 1;
+}
+cetak(t);

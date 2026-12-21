@@ -326,6 +326,27 @@ PY
         head -8 "$tmp/gabung_mem.ce" "$tmp/gabung_mem.gcc" >&2 2>/dev/null || true
     fi
 
+    # Fase 0 v3.1: --mem-stats deterministik dan batas memori runtime (env).
+    if "$alir" --mem-stats --emit-c "$arith" > "$tmp/stats.c" 2> "$tmp/stats.ce" &&
+       "$cc" -std=c11 -O2 -w "$tmp/stats.c" -o "$tmp/stats.bin" 2> "$tmp/stats.gcc" &&
+       "$tmp/stats.bin" > "$tmp/stats.out" 2> "$tmp/stats.err" &&
+       grep -qE '^alir-stats: obj=[0-9]+ cell=[0-9]+ sbyte=[0-9]+ sinfo=[0-9]+$' "$tmp/stats.err"; then
+        ok
+    else
+        bad "--mem-stats tidak mencetak angka deterministik"
+        head -8 "$tmp/stats.ce" "$tmp/stats.gcc" "$tmp/stats.err" >&2 2>/dev/null || true
+    fi
+    set +e
+    ALIR_MEM_LIMIT_BYTES=16 "$tmp/stats.bin" > /dev/null 2> "$tmp/memlim.err"
+    rc=$?
+    set -e
+    if [ "$rc" -eq 70 ] && grep -qF "alir panic [alokasi]" "$tmp/memlim.err"; then
+        ok
+    else
+        bad "batas memori runtime env tidak panic alokasi (rc=$rc)"
+        head -4 "$tmp/memlim.err" >&2
+    fi
+
     # tulis_galat harus menulis byte NUL apa adanya (bukan berhenti di NUL).
     set +e
     "$alir" "$v3/tests/programs/nul_stderr.alir" > "$tmp/nul.out" 2> "$tmp/nul.err"
