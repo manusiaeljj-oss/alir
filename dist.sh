@@ -12,7 +12,7 @@ mkdir -p "$dest/example"
 cp "$here/selfhost/compiler.c" "$dest/"
 cp "$here/selfhost/compiler.alir" "$dest/"
 cp "$here/LICENSE" "$dest/"
-cp "$here/release/Makefile" "$dest/"
+cp "$here/release/Makefile" "$here/release/release-check.sh" "$dest/"
 cp "$here/release/README.md" "$dest/"
 cp "$here/release/example/main.alir" "$dest/example/"
 
