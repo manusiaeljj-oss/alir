@@ -66,7 +66,247 @@ fungsi cg_i64(c: Ctx, ctr: daftar_int, x: int) -> int {
     kembali 0;
 }
 
+# --- Representasi nilai C (v3.1) -------------------------------------------
+state cg_flags_g: daftar_int;
+state VAL_MAX_SLOTS: int = 1024;
+state VAL_FRAME_MAX_SLOTS: int = 2048;
+
+fungsi cg_val_on(c: Ctx) -> bool {
+    jika (rget(c, R_COMPAT) == 1) { kembali salah; }
+    jika (rget(c, R_NO_UNBOXED) == 1) { kembali salah; }
+    kembali benar;
+}
+
+fungsi cg_is_val_flag(c: Ctx, ty: int) -> bool {
+    jika (!cg_val_on(c)) { kembali salah; }
+    jika (ty < 5 || ty >= daftar_panjang(cg_flags_g)) { kembali salah; }
+    kembali daftar_ambil(cg_flags_g, ty) == 1;
+}
+
+fungsi cg_is_agg_type(c: Ctx, ty: int) -> bool {
+    state k: int = ty_kind(c, ty);
+    kembali k == TYK_ARRAY || k == TYK_STRUCT;
+}
+
+# Jumlah slot int64_t yang dibutuhkan agregat; cap+1 bila melewati cap.
+fungsi cg_slots_cap(c: Ctx, ty: int, cap: int) -> int {
+    state k: int = ty_kind(c, ty);
+    state es: int = 0;
+    state len: int = 0;
+    state sidx: int = 0;
+    state fs: int = 0;
+    state cnt: int = 0;
+    state i: int = 0;
+    state fty: int = T_ERR;
+    state total: int = 0;
+    state s2: int = 0;
+    jika (k == TYK_ARRAY) {
+        es = cg_slots_cap(c, ty_a(c, ty), cap);
+        jika (es > cap) { kembali cap + 1; }
+        len = ty_len(c, ty);
+        jika (len <= 0) { kembali cap + 1; }
+        jika (len > cap / es) { kembali cap + 1; }
+        kembali len * es;
+    }
+    jika (k == TYK_STRUCT) {
+        sidx = ty_a(c, ty);
+        fs = vg(c.structs, sidx, 1, 5);
+        cnt = vg(c.structs, sidx, 2, 5);
+        total = 0;
+        i = 0;
+        selama (i < cnt) {
+            fty = vg(c.sfields, fs + i, 2, 3);
+            s2 = cg_slots_cap(c, fty, cap);
+            jika (s2 > cap || s2 > cap - total) { kembali cap + 1; }
+            total = total + s2;
+            i = i + 1;
+        }
+        kembali total;
+    }
+    kembali 1;
+}
+
+fungsi cg_type_eligible(c: Ctx, ty: int) -> bool {
+    state k: int = ty_kind(c, ty);
+    state ek: int = 0;
+    state s: int = 0;
+    jika (k == TYK_ARRAY) {
+        ek = ty_kind(c, ty_a(c, ty));
+        jika (!(ek == T_INT || ek == T_BOOL || ek == T_TEKS || ek == TYK_ENUM)) {
+            kembali salah;
+        }
+        s = cg_slots_cap(c, ty, VAL_MAX_SLOTS);
+        kembali s >= 1 && s <= VAL_MAX_SLOTS;
+    }
+    kembali salah;
+}
+
+fungsi cg_flags_clear_desc(c: Ctx, ty: int) -> int {
+    state k: int = ty_kind(c, ty);
+    state sidx: int = 0;
+    state fs: int = 0;
+    state cnt: int = 0;
+    state i: int = 0;
+    state child: int = T_ERR;
+    jika (ty >= 5 && ty < daftar_panjang(cg_flags_g)) {
+        daftar_ubah(cg_flags_g, ty, 0);
+    }
+    jika (k == TYK_ARRAY) {
+        child = ty_a(c, ty);
+        jika (cg_is_agg_type(c, child)) { cg_flags_clear_desc(c, child); }
+    } selain jika (k == TYK_STRUCT) {
+        sidx = ty_a(c, ty);
+        fs = vg(c.structs, sidx, 1, 5);
+        cnt = vg(c.structs, sidx, 2, 5);
+        i = 0;
+        selama (i < cnt) {
+            child = vg(c.sfields, fs + i, 2, 3);
+            jika (cg_is_agg_type(c, child)) { cg_flags_clear_desc(c, child); }
+            i = i + 1;
+        }
+    }
+    kembali 0;
+}
+
+fungsi cg_flags_prepare(c: Ctx) -> int {
+    state nt: int = 5 + vrows(c.types, 3);
+    cg_flags_g = daftar_baru();
+    state t: int = 0;
+    state u: int = 0;
+    state changed: int = 1;
+    state f: int = 0;
+    state nf: int = 0;
+    state base: int = 0;
+    state nr: int = 0;
+    state r: int = 0;
+    state ty: int = T_ERR;
+    state total: int = 0;
+    state s: int = 0;
+    state exceeded: int = 0;
+    selama (daftar_panjang(cg_flags_g) < nt) {
+        daftar_dorong(cg_flags_g, 0);
+    }
+    t = 0;
+    selama (t < nt) {
+        jika (t >= 5 && cg_type_eligible(c, t)) {
+            daftar_ubah(cg_flags_g, t, 1);
+        } selain {
+            daftar_ubah(cg_flags_g, t, 0);
+        }
+        t = t + 1;
+    }
+    t = 5;
+    selama (t < nt) {
+        jika (cg_is_agg_type(c, t) && daftar_ambil(cg_flags_g, t) == 0) {
+            cg_flags_clear_desc(c, t);
+        }
+        t = t + 1;
+    }
+    changed = 1;
+    selama (changed != 0) {
+        changed = 0;
+        t = 5;
+        selama (t < nt) {
+            jika (cg_is_agg_type(c, t)) {
+                u = t + 1;
+                selama (u < nt) {
+                    jika (cg_is_agg_type(c, u) &&
+                        daftar_ambil(cg_flags_g, t) != daftar_ambil(cg_flags_g, u) &&
+                        ty_eq(c, t, u)) {
+                        daftar_ubah(cg_flags_g, t, 0);
+                        daftar_ubah(cg_flags_g, u, 0);
+                        changed = 1;
+                    }
+                    u = u + 1;
+                }
+            }
+            t = t + 1;
+        }
+    }
+    # Batas total per frame. Bila satu frame melewati anggaran, seluruh modul
+    # memakai tabel agar ABI antar-fungsi tetap konsisten.
+    nf = irfn_n(c);
+    f = 0;
+    selama (f < nf) {
+        base = iff(c, f, 4);
+        nr = iff(c, f, 3);
+        total = 0;
+        r = 0;
+        selama (r < nr) {
+            ty = reg_ty(c, base + r);
+            jika (cg_is_val_flag(c, ty)) {
+                s = cg_slots_cap(c, ty, VAL_FRAME_MAX_SLOTS);
+                jika (s > VAL_FRAME_MAX_SLOTS || s > VAL_FRAME_MAX_SLOTS - total) {
+                    exceeded = 1;
+                } selain {
+                    total = total + s;
+                }
+            }
+            r = r + 1;
+        }
+        f = f + 1;
+    }
+    jika (exceeded == 1) {
+        t = 5;
+        selama (t < nt) {
+            daftar_ubah(cg_flags_g, t, 0);
+            t = t + 1;
+        }
+    }
+    kembali 0;
+}
+
+fungsi cg_is_val_ty(c: Ctx, ty: int) -> bool {
+    jika (!cg_is_agg_type(c, ty)) { kembali salah; }
+    kembali cg_is_val_flag(c, ty);
+}
+
+fungsi cg_ty_slots(c: Ctx, ty: int) -> int {
+    kembali cg_slots_cap(c, ty, VAL_MAX_SLOTS);
+}
+
+fungsi cg_field_off(c: Ctx, bt: int, frow: int) -> int {
+    state sidx: int = ty_a(c, bt);
+    state fs: int = vg(c.structs, sidx, 1, 5);
+    state off: int = 0;
+    state i: int = fs;
+    state fty: int = T_ERR;
+    selama (i < frow) {
+        fty = vg(c.sfields, i, 2, 3);
+        off = off + cg_slots_cap(c, fty, VAL_MAX_SLOTS);
+        i = i + 1;
+    }
+    kembali off;
+}
+
+fungsi cg_p(c: Ctx, ctr: daftar_int, reg: int) -> int {
+    cg_w(c, ctr, "P_");
+    cg_int(c, ctr, reg);
+    kembali 0;
+}
+
+fungsi cg_v(c: Ctx, ctr: daftar_int, reg: int) -> int {
+    cg_w(c, ctr, "V_");
+    cg_int(c, ctr, reg);
+    kembali 0;
+}
+
+fungsi cg_s(c: Ctx, ctr: daftar_int, reg: int) -> int {
+    cg_w(c, ctr, "S_");
+    cg_int(c, ctr, reg);
+    kembali 0;
+}
+
 fungsi cg_r(c: Ctx, ctr: daftar_int, base: int, reg: int) -> int {
+    state t: int = reg_ty(c, reg);
+    jika (cg_is_val_ty(c, t)) {
+        cg_p(c, ctr, reg);
+        kembali 0;
+    }
+    jika (cg_val_on(c) && ty_kind(c, t) == TYK_SLICE) {
+        cg_s(c, ctr, reg);
+        kembali 0;
+    }
     cg_w(c, ctr, "r[");
     cg_int(c, ctr, reg - base);
     cg_w(c, ctr, "]");
@@ -211,41 +451,53 @@ fungsi cg_emit_tail(c: Ctx, ctr: daftar_int, base: int, line: int, col: int) -> 
 fungsi cg_emit_args(c: Ctx, ctr: daftar_int, base: int, ins: int) -> int {
     state st: int = ii(c, ins, 2);
     state n: int = ii(c, ins, 3);
+    state fidx: int = ii(c, ins, 5);
+    state target: int = vfind_fnrow(c, fidx);
+    state dest: int = ii(c, ins, 1);
+    state rty: int = iff(c, target, 6);
+    state pstart: int = 0;
     state i: int = 0;
     state r: int = -1;
-    state callid: int = -1;
-    state target: int = vfind_fnrow(c, ii(c, ins, 5));
-    state target2: int = vfind_fnrow(c, ii(c, ins, 5));
-    jika (n > 0) {
-        cg_w(c, ctr, "    const int64_t a");
-        cg_int(c, ctr, ins);
-        cg_w(c, ctr, "[");
-        cg_int(c, ctr, n);
-        cg_w(c, ctr, "] = {");
-        selama (i < n) {
-            jika (i > 0) { cg_w(c, ctr, ", "); }
-            r = daftar_ambil(c.ir_args, st + i);
-            cg_r(c, ctr, base, r);
-            i = i + 1;
+    state want: int = T_ERR;
+    jika (fidx >= 0) { pstart = vg(c.fns, fidx, 4, 8); }
+    jika (dest >= 0) {
+        cg_w(c, ctr, "    ");
+        jika (cg_is_val_ty(c, rty)) {
+            cg_v(c, ctr, dest);
+            cg_w(c, ctr, " = ");
+        } selain {
+            cg_r(c, ctr, base, dest);
+            cg_w(c, ctr, " = ");
         }
-        cg_w(c, ctr, "};\n");
-    }
-    cg_w(c, ctr, "    ");
-    jika (ii(c, ins, 1) >= 0) {
-        cg_r(c, ctr, base, ii(c, ins, 1));
-        cg_w(c, ctr, " = ");
+    } selain {
+        cg_w(c, ctr, "    ");
     }
     cg_w(c, ctr, "alir_f");
     cg_int(c, ctr, target);
     cg_w(c, ctr, "(");
-    jika (n > 0) {
-        cg_w(c, ctr, "a");
-        cg_int(c, ctr, ins);
-    } selain {
-        cg_w(c, ctr, "NULL");
+    i = 0;
+    selama (i < n) {
+        jika (i > 0) { cg_w(c, ctr, ", "); }
+        r = daftar_ambil(c.ir_args, st + i);
+        want = vg(c.fnpt, pstart + i, 1, 3);
+        jika (cg_val_on(c) && ty_kind(c, want) == TYK_SLICE) {
+            cg_s(c, ctr, r);
+        } selain jika (cg_is_val_ty(c, want)) {
+            cg_p(c, ctr, r);
+        } selain {
+            cg_r(c, ctr, base, r);
+        }
+        i = i + 1;
     }
     cg_w(c, ctr, ");\n");
-    kembali target2 * 0;
+    jika (dest >= 0 && cg_is_val_ty(c, rty)) {
+        cg_w(c, ctr, "    ");
+        cg_p(c, ctr, dest);
+        cg_w(c, ctr, " = ");
+        cg_v(c, ctr, dest);
+        cg_w(c, ctr, ".d;\n");
+    }
+    kembali 0;
 }
 
 fungsi cg_builtin(c: Ctx, ctr: daftar_int, base: int, ins: int) -> int {
@@ -260,6 +512,9 @@ fungsi cg_builtin(c: Ctx, ctr: daftar_int, base: int, ins: int) -> int {
     state r: int = -1;
     state is_teks: int = 0;
     state compat: int = 0;
+    state at: int = T_ERR;
+    state cntv: int = 0;
+    state eslots: int = 0;
     jika (bid == B_CETAK) {
         r = daftar_ambil(c.ir_args, st);
         cg_w(c, ctr, "    alir_bi_cetak(");
@@ -294,23 +549,55 @@ fungsi cg_builtin(c: Ctx, ctr: daftar_int, base: int, ins: int) -> int {
         r0 = daftar_ambil(c.ir_args, st);
         r1 = daftar_ambil(c.ir_args, st + 1);
         r2 = daftar_ambil(c.ir_args, st + 2);
-        cg_w(c, ctr, "    alir_bi_tulis_arr(");
-        cg_r(c, ctr, base, r0);
-        cg_w(c, ctr, ", ");
-        cg_r(c, ctr, base, r1);
-        cg_w(c, ctr, ", ");
-        cg_r(c, ctr, base, r2);
-        cg_emit_tail(c, ctr, base, line, col);
+        at = reg_ty(c, r0);
+        jika (cg_val_on(c) && ty_kind(c, at) == TYK_SLICE) {
+            cg_w(c, ctr, "    alir_bi_tulis_arr_slice(");
+            cg_s(c, ctr, r0);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r1);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r2);
+            cg_emit_tail(c, ctr, base, line, col);
+        } selain jika (cg_is_val_ty(c, at)) {
+            cg_w(c, ctr, "    alir_bi_tulis_arr_val(");
+            cg_p(c, ctr, r0);
+            cg_w(c, ctr, ", ");
+            cg_int(c, ctr, ty_len(c, at));
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r1);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r2);
+            cg_emit_tail(c, ctr, base, line, col);
+        } selain {
+            cg_w(c, ctr, "    alir_bi_tulis_arr(");
+            cg_r(c, ctr, base, r0);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r1);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r2);
+            cg_emit_tail(c, ctr, base, line, col);
+        }
     } selain jika (bid == B_PANJANG) {
         r0 = daftar_ambil(c.ir_args, st);
-        jika (reg_ty(c, r0) == T_TEKS) { is_teks = 1; }
+        at = reg_ty(c, r0);
+        jika (at == T_TEKS) { is_teks = 1; }
         cg_w(c, ctr, "    ");
         cg_r(c, ctr, base, dest);
-        cg_w(c, ctr, " = alir_bi_panjang(");
-        cg_r(c, ctr, base, r0);
-        cg_w(c, ctr, ", ");
-        cg_int(c, ctr, is_teks);
-        cg_w(c, ctr, ");\n");
+        jika (cg_val_on(c) && ty_kind(c, at) == TYK_SLICE) {
+            cg_w(c, ctr, " = alir_slice_len(");
+            cg_s(c, ctr, r0);
+            cg_w(c, ctr, ");\n");
+        } selain jika (cg_is_val_ty(c, at)) {
+            cg_w(c, ctr, " = ");
+            cg_i64(c, ctr, ty_len(c, at));
+            cg_w(c, ctr, ";\n");
+        } selain {
+            cg_w(c, ctr, " = alir_bi_panjang(");
+            cg_r(c, ctr, base, r0);
+            cg_w(c, ctr, ", ");
+            cg_int(c, ctr, is_teks);
+            cg_w(c, ctr, ");\n");
+        }
     } selain jika (bid == B_BYTE_TEKS) {
         r0 = daftar_ambil(c.ir_args, st);
         r1 = daftar_ambil(c.ir_args, st + 1);
@@ -335,15 +622,36 @@ fungsi cg_builtin(c: Ctx, ctr: daftar_int, base: int, ins: int) -> int {
         r0 = daftar_ambil(c.ir_args, st);
         r1 = daftar_ambil(c.ir_args, st + 1);
         r2 = daftar_ambil(c.ir_args, st + 2);
+        at = reg_ty(c, r1);
         cg_w(c, ctr, "    ");
         cg_r(c, ctr, base, dest);
-        cg_w(c, ctr, " = alir_bi_baca_file(");
-        cg_r(c, ctr, base, r0);
-        cg_w(c, ctr, ", ");
-        cg_r(c, ctr, base, r1);
-        cg_w(c, ctr, ", ");
-        cg_r(c, ctr, base, r2);
-        cg_emit_tail(c, ctr, base, line, col);
+        jika (cg_val_on(c) && ty_kind(c, at) == TYK_SLICE) {
+            cg_w(c, ctr, " = alir_bi_baca_file_slice(");
+            cg_r(c, ctr, base, r0);
+            cg_w(c, ctr, ", ");
+            cg_s(c, ctr, r1);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r2);
+            cg_emit_tail(c, ctr, base, line, col);
+        } selain jika (cg_is_val_ty(c, at)) {
+            cg_w(c, ctr, " = alir_bi_baca_file_val(");
+            cg_r(c, ctr, base, r0);
+            cg_w(c, ctr, ", ");
+            cg_p(c, ctr, r1);
+            cg_w(c, ctr, ", ");
+            cg_int(c, ctr, ty_len(c, at));
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r2);
+            cg_emit_tail(c, ctr, base, line, col);
+        } selain {
+            cg_w(c, ctr, " = alir_bi_baca_file(");
+            cg_r(c, ctr, base, r0);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r1);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r2);
+            cg_emit_tail(c, ctr, base, line, col);
+        }
     } selain jika (bid == B_ARGC) {
         cg_w(c, ctr, "    ");
         cg_r(c, ctr, base, dest);
@@ -391,15 +699,36 @@ fungsi cg_builtin(c: Ctx, ctr: daftar_int, base: int, ins: int) -> int {
         r0 = daftar_ambil(c.ir_args, st);
         r1 = daftar_ambil(c.ir_args, st + 1);
         r2 = daftar_ambil(c.ir_args, st + 2);
+        at = reg_ty(c, r0);
         cg_w(c, ctr, "    ");
         cg_r(c, ctr, base, dest);
-        cg_w(c, ctr, " = alir_bi_teks_dari_arr(");
-        cg_r(c, ctr, base, r0);
-        cg_w(c, ctr, ", ");
-        cg_r(c, ctr, base, r1);
-        cg_w(c, ctr, ", ");
-        cg_r(c, ctr, base, r2);
-        cg_emit_tail(c, ctr, base, line, col);
+        jika (cg_val_on(c) && ty_kind(c, at) == TYK_SLICE) {
+            cg_w(c, ctr, " = alir_bi_teks_dari_arr_slice(");
+            cg_s(c, ctr, r0);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r1);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r2);
+            cg_emit_tail(c, ctr, base, line, col);
+        } selain jika (cg_is_val_ty(c, at)) {
+            cg_w(c, ctr, " = alir_bi_teks_dari_arr_val(");
+            cg_p(c, ctr, r0);
+            cg_w(c, ctr, ", ");
+            cg_int(c, ctr, ty_len(c, at));
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r1);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r2);
+            cg_emit_tail(c, ctr, base, line, col);
+        } selain {
+            cg_w(c, ctr, " = alir_bi_teks_dari_arr(");
+            cg_r(c, ctr, base, r0);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r1);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, r2);
+            cg_emit_tail(c, ctr, base, line, col);
+        }
     } selain jika (bid == B_BEBAS_TEKS) {
         cg_w(c, ctr, "    (void)0;\n");
     } selain jika (bid == B_EXT_WRITE) {
@@ -497,6 +826,13 @@ fungsi cg_ins(c: Ctx, ctr: daftar_int, row: int, ins: int) -> int {
     state fty: int = T_ERR;
     state gty: int = T_ERR;
     state ntok: int = 0;
+    state dt: int = T_ERR;
+    state ety: int = T_ERR;
+    state eslots: int = 0;
+    state offv: int = 0;
+    state vn: int = 0;
+    state retty: int = T_ERR;
+    state at: int = T_ERR;
 
     jika (op == O_CONST) {
         cg_w(c, ctr, "    ");
@@ -523,37 +859,135 @@ fungsi cg_ins(c: Ctx, ctr: daftar_int, row: int, ins: int) -> int {
             cg_w(c, ctr, ");\n");
         }
     } selain jika (op == O_MOV) {
-        cg_w(c, ctr, "    ");
-        cg_r(c, ctr, base, d);
-        cg_w(c, ctr, " = ");
-        cg_r(c, ctr, base, a);
-        cg_w(c, ctr, ";\n");
+        dt = reg_ty(c, d);
+        jika (cg_is_val_ty(c, dt)) {
+            vn = cg_ty_slots(c, dt) * 8;
+            cg_w(c, ctr, "    memcpy(");
+            cg_v(c, ctr, d);
+            cg_w(c, ctr, ".d, ");
+            cg_p(c, ctr, a);
+            cg_w(c, ctr, ", ");
+            cg_int(c, ctr, vn);
+            cg_w(c, ctr, ");\n    ");
+            cg_p(c, ctr, d);
+            cg_w(c, ctr, " = ");
+            cg_v(c, ctr, d);
+            cg_w(c, ctr, ".d;\n");
+        } selain {
+            cg_w(c, ctr, "    ");
+            cg_r(c, ctr, base, d);
+            cg_w(c, ctr, " = ");
+            cg_r(c, ctr, base, a);
+            cg_w(c, ctr, ";\n");
+        }
     } selain jika (op == O_NEW) {
-        cg_w(c, ctr, "    ");
-        cg_r(c, ctr, base, d);
-        cg_w(c, ctr, " = alir_obj_new(");
-        cg_int(c, ctr, aux);
-        cg_emit_tail(c, ctr, base, line, col);
+        dt = reg_ty(c, d);
+        jika (cg_is_val_ty(c, dt)) {
+            vn = cg_ty_slots(c, dt) * 8;
+            cg_w(c, ctr, "    memset(");
+            cg_v(c, ctr, d);
+            cg_w(c, ctr, ".d, 0, ");
+            cg_int(c, ctr, vn);
+            cg_w(c, ctr, ");\n    ");
+            cg_p(c, ctr, d);
+            cg_w(c, ctr, " = ");
+            cg_v(c, ctr, d);
+            cg_w(c, ctr, ".d;\n");
+        } selain {
+            cg_w(c, ctr, "    ");
+            cg_r(c, ctr, base, d);
+            cg_w(c, ctr, " = alir_obj_new(");
+            cg_int(c, ctr, aux);
+            cg_emit_tail(c, ctr, base, line, col);
+        }
     } selain jika (op == O_CLONE) {
-        cg_w(c, ctr, "    ");
-        cg_r(c, ctr, base, d);
-        cg_w(c, ctr, " = alir_clone(");
-        cg_r(c, ctr, base, a);
-        cg_emit_tail(c, ctr, base, line, col);
+        dt = reg_ty(c, d);
+        jika (cg_is_val_ty(c, dt)) {
+            vn = cg_ty_slots(c, dt) * 8;
+            cg_w(c, ctr, "    memcpy(");
+            cg_v(c, ctr, d);
+            cg_w(c, ctr, ".d, ");
+            cg_p(c, ctr, a);
+            cg_w(c, ctr, ", ");
+            cg_int(c, ctr, vn);
+            cg_w(c, ctr, ");\n    ");
+            cg_p(c, ctr, d);
+            cg_w(c, ctr, " = ");
+            cg_v(c, ctr, d);
+            cg_w(c, ctr, ".d;\n");
+        } selain {
+            cg_w(c, ctr, "    ");
+            cg_r(c, ctr, base, d);
+            cg_w(c, ctr, " = alir_clone(");
+            cg_r(c, ctr, base, a);
+            cg_emit_tail(c, ctr, base, line, col);
+        }
     } selain jika (op == O_COPY_INTO) {
-        cg_w(c, ctr, "    alir_copy_into(");
-        cg_r(c, ctr, base, d);
-        cg_w(c, ctr, ", ");
-        cg_r(c, ctr, base, a);
-        cg_emit_tail(c, ctr, base, line, col);
+        dt = reg_ty(c, d);
+        jika (cg_is_val_ty(c, dt)) {
+            vn = cg_ty_slots(c, dt) * 8;
+            cg_w(c, ctr, "    if (");
+            cg_p(c, ctr, d);
+            cg_w(c, ctr, " != ");
+            cg_p(c, ctr, a);
+            cg_w(c, ctr, ") { memcpy(");
+            cg_p(c, ctr, d);
+            cg_w(c, ctr, ", ");
+            cg_p(c, ctr, a);
+            cg_w(c, ctr, ", ");
+            cg_int(c, ctr, vn);
+            cg_w(c, ctr, "); }\n");
+        } selain {
+            cg_w(c, ctr, "    alir_copy_into(");
+            cg_r(c, ctr, base, d);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, a);
+            cg_emit_tail(c, ctr, base, line, col);
+        }
     } selain jika (op == O_SLICE_MAKE) {
-        cg_w(c, ctr, "    ");
-        cg_r(c, ctr, base, d);
-        cg_w(c, ctr, " = alir_slice_new(");
-        cg_int(c, ctr, aux);
-        cg_w(c, ctr, ", ");
-        cg_r(c, ctr, base, a);
-        cg_emit_tail(c, ctr, base, line, col);
+        at = reg_ty(c, a);
+        jika (cg_val_on(c) && ty_kind(c, at) == TYK_SLICE) {
+            cg_w(c, ctr, "    ");
+            cg_s(c, ctr, d);
+            cg_w(c, ctr, " = ");
+            cg_s(c, ctr, a);
+            cg_w(c, ctr, ";\n");
+        } selain jika (cg_is_val_ty(c, at)) {
+            cg_w(c, ctr, "    ");
+            cg_s(c, ctr, d);
+            cg_w(c, ctr, ".handle = 0;\n    ");
+            cg_s(c, ctr, d);
+            cg_w(c, ctr, ".len = ");
+            cg_i64(c, ctr, ty_len(c, at));
+            cg_w(c, ctr, ";\n    ");
+            cg_s(c, ctr, d);
+            cg_w(c, ctr, ".ptr = ");
+            cg_p(c, ctr, a);
+            cg_w(c, ctr, ";\n");
+        } selain jika (!cg_val_on(c)) {
+            cg_w(c, ctr, "    ");
+            cg_r(c, ctr, base, d);
+            cg_w(c, ctr, " = alir_slice_new(");
+            cg_int(c, ctr, aux);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, a);
+            cg_emit_tail(c, ctr, base, line, col);
+        } selain {
+            cg_w(c, ctr, "    ");
+            cg_s(c, ctr, d);
+            cg_w(c, ctr, ".handle = alir_slice_new(");
+            cg_int(c, ctr, aux);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, a);
+            cg_emit_tail(c, ctr, base, line, col);
+            cg_w(c, ctr, "    ");
+            cg_s(c, ctr, d);
+            cg_w(c, ctr, ".len = ");
+            cg_i64(c, ctr, ty_len(c, at));
+            cg_w(c, ctr, ";\n    ");
+            cg_s(c, ctr, d);
+            cg_w(c, ctr, ".ptr = NULL;\n");
+        }
     } selain jika (op == O_ADD || op == O_SUB || op == O_MUL) {
         cg_w(c, ctr, "    ");
         cg_r(c, ctr, base, d);
@@ -690,16 +1124,31 @@ fungsi cg_ins(c: Ctx, ctr: daftar_int, row: int, ins: int) -> int {
             cg_r(c, ctr, base, a);
             cg_w(c, ctr, ";\n");
         } selain {
-            jika (reg_ty(c, b) == T_TEKS) { is_teks = 1; }
-            cg_w(c, ctr, " = alir_chk_bounds(");
-            cg_r(c, ctr, base, a);
-            cg_w(c, ctr, ", ");
-            cg_r(c, ctr, base, b);
-            cg_w(c, ctr, ", ");
-            cg_int(c, ctr, aux);
-            cg_w(c, ctr, ", ");
-            cg_int(c, ctr, is_teks);
-            cg_emit_tail(c, ctr, base, line, col);
+            bt = reg_ty(c, b);
+            jika (cg_val_on(c) && ty_kind(c, bt) == TYK_SLICE) {
+                cg_w(c, ctr, " = alir_chk_bounds_slice(");
+                cg_s(c, ctr, b);
+                cg_w(c, ctr, ", ");
+                cg_r(c, ctr, base, a);
+                cg_emit_tail(c, ctr, base, line, col);
+            } selain jika (cg_is_val_ty(c, bt)) {
+                cg_w(c, ctr, " = alir_chk_bounds_n(");
+                cg_r(c, ctr, base, a);
+                cg_w(c, ctr, ", ");
+                cg_i64(c, ctr, ty_len(c, bt));
+                cg_emit_tail(c, ctr, base, line, col);
+            } selain {
+                jika (bt == T_TEKS) { is_teks = 1; }
+                cg_w(c, ctr, " = alir_chk_bounds(");
+                cg_r(c, ctr, base, a);
+                cg_w(c, ctr, ", ");
+                cg_r(c, ctr, base, b);
+                cg_w(c, ctr, ", ");
+                cg_int(c, ctr, aux);
+                cg_w(c, ctr, ", ");
+                cg_int(c, ctr, is_teks);
+                cg_emit_tail(c, ctr, base, line, col);
+            }
         }
     } selain jika (op == O_CHK_RANGE) {
         cg_w(c, ctr, "    ");
@@ -718,40 +1167,188 @@ fungsi cg_ins(c: Ctx, ctr: daftar_int, row: int, ins: int) -> int {
             cg_emit_tail(c, ctr, base, line, col);
         }
     } selain jika (op == O_IDX_GET || op == O_RAW_IDX_GET) {
-        cg_w(c, ctr, "    ");
-        cg_r(c, ctr, base, d);
-        jika (reg_ty(c, a) == T_TEKS) {
+        bt = reg_ty(c, a);
+        dt = reg_ty(c, d);
+        jika (bt == T_TEKS) {
+            cg_w(c, ctr, "    ");
+            cg_r(c, ctr, base, d);
             cg_w(c, ctr, " = alir_txt_get(");
+            cg_r(c, ctr, base, a);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, b);
+            cg_emit_tail(c, ctr, base, line, col);
+        } selain jika (ty_kind(c, bt) == TYK_ARRAY && cg_is_val_ty(c, bt)) {
+            ety = ty_a(c, bt);
+            eslots = cg_slots_cap(c, ety, VAL_MAX_SLOTS);
+            jika (cg_is_val_ty(c, dt)) {
+                cg_w(c, ctr, "    ");
+                cg_p(c, ctr, d);
+                cg_w(c, ctr, " = ");
+                cg_p(c, ctr, a);
+                cg_w(c, ctr, " + ");
+                cg_r(c, ctr, base, b);
+                cg_w(c, ctr, " * ");
+                cg_int(c, ctr, eslots);
+                cg_w(c, ctr, ";\n");
+            } selain {
+                cg_w(c, ctr, "    ");
+                cg_r(c, ctr, base, d);
+                cg_w(c, ctr, " = ");
+                cg_p(c, ctr, a);
+                cg_w(c, ctr, "[");
+                cg_r(c, ctr, base, b);
+                cg_w(c, ctr, " * ");
+                cg_int(c, ctr, eslots);
+                cg_w(c, ctr, "];\n");
+            }
+        } selain jika (cg_val_on(c) && ty_kind(c, bt) == TYK_SLICE) {
+            ety = ty_a(c, bt);
+            eslots = cg_slots_cap(c, ety, VAL_MAX_SLOTS);
+            jika (cg_is_val_ty(c, ety)) {
+                cg_w(c, ctr, "    ");
+                cg_p(c, ctr, d);
+                cg_w(c, ctr, " = ");
+                cg_s(c, ctr, a);
+                cg_w(c, ctr, ".ptr + ");
+                cg_r(c, ctr, base, b);
+                cg_w(c, ctr, " * ");
+                cg_int(c, ctr, eslots);
+                cg_w(c, ctr, ";\n");
+            } selain jika (ir_is_agg(c, ety)) {
+                cg_w(c, ctr, "    ");
+                cg_r(c, ctr, base, d);
+                cg_w(c, ctr, " = alir_idx_get(");
+                cg_s(c, ctr, a);
+                cg_w(c, ctr, ".handle, ");
+                cg_r(c, ctr, base, b);
+                cg_emit_tail(c, ctr, base, line, col);
+            } selain {
+                cg_w(c, ctr, "    ");
+                cg_r(c, ctr, base, d);
+                cg_w(c, ctr, " = alir_slice_get_i64(");
+                cg_s(c, ctr, a);
+                cg_w(c, ctr, ", ");
+                cg_r(c, ctr, base, b);
+                cg_emit_tail(c, ctr, base, line, col);
+            }
         } selain {
+            cg_w(c, ctr, "    ");
+            cg_r(c, ctr, base, d);
             cg_w(c, ctr, " = alir_idx_get(");
+            cg_r(c, ctr, base, a);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, b);
+            cg_emit_tail(c, ctr, base, line, col);
         }
-        cg_r(c, ctr, base, a);
-        cg_w(c, ctr, ", ");
-        cg_r(c, ctr, base, b);
-        cg_emit_tail(c, ctr, base, line, col);
     } selain jika (op == O_IDX_SET || op == O_RAW_IDX_SET) {
+        bt = reg_ty(c, a);
         jika (ir_is_agg(c, aux)) { is_agg = 1; }
-        cg_w(c, ctr, "    alir_idx_set(");
-        cg_r(c, ctr, base, a);
-        cg_w(c, ctr, ", ");
-        cg_r(c, ctr, base, b);
-        cg_w(c, ctr, ", ");
-        cg_r(c, ctr, base, x);
-        cg_w(c, ctr, ", ");
-        cg_int(c, ctr, is_agg);
-        cg_emit_tail(c, ctr, base, line, col);
+        jika (ty_kind(c, bt) == TYK_ARRAY && cg_is_val_ty(c, bt)) {
+            ety = ty_a(c, bt);
+            eslots = cg_slots_cap(c, ety, VAL_MAX_SLOTS);
+            jika (cg_is_val_ty(c, ety)) {
+                vn = eslots * 8;
+                cg_w(c, ctr, "    memmove(");
+                cg_p(c, ctr, a);
+                cg_w(c, ctr, " + ");
+                cg_r(c, ctr, base, b);
+                cg_w(c, ctr, " * ");
+                cg_int(c, ctr, eslots);
+                cg_w(c, ctr, ", ");
+                cg_p(c, ctr, x);
+                cg_w(c, ctr, ", ");
+                cg_int(c, ctr, vn);
+                cg_w(c, ctr, ");\n");
+            } selain {
+                cg_w(c, ctr, "    ");
+                cg_p(c, ctr, a);
+                cg_w(c, ctr, "[");
+                cg_r(c, ctr, base, b);
+                cg_w(c, ctr, " * ");
+                cg_int(c, ctr, eslots);
+                cg_w(c, ctr, "] = ");
+                cg_r(c, ctr, base, x);
+                cg_w(c, ctr, ";\n");
+            }
+        } selain jika (cg_val_on(c) && ty_kind(c, bt) == TYK_SLICE) {
+            ety = ty_a(c, bt);
+            eslots = cg_slots_cap(c, ety, VAL_MAX_SLOTS);
+            jika (cg_is_val_ty(c, ety)) {
+                vn = eslots * 8;
+                cg_w(c, ctr, "    memmove(");
+                cg_s(c, ctr, a);
+                cg_w(c, ctr, ".ptr + ");
+                cg_r(c, ctr, base, b);
+                cg_w(c, ctr, " * ");
+                cg_int(c, ctr, eslots);
+                cg_w(c, ctr, ", ");
+                cg_p(c, ctr, x);
+                cg_w(c, ctr, ", ");
+                cg_int(c, ctr, vn);
+                cg_w(c, ctr, ");\n");
+            } selain jika (ir_is_agg(c, ety)) {
+                cg_w(c, ctr, "    alir_idx_set(");
+                cg_s(c, ctr, a);
+                cg_w(c, ctr, ".handle, ");
+                cg_r(c, ctr, base, b);
+                cg_w(c, ctr, ", ");
+                cg_r(c, ctr, base, x);
+                cg_w(c, ctr, ", 1");
+                cg_emit_tail(c, ctr, base, line, col);
+            } selain {
+                cg_w(c, ctr, "    alir_slice_set_i64(");
+                cg_s(c, ctr, a);
+                cg_w(c, ctr, ", ");
+                cg_r(c, ctr, base, b);
+                cg_w(c, ctr, ", ");
+                cg_r(c, ctr, base, x);
+                cg_emit_tail(c, ctr, base, line, col);
+            }
+        } selain {
+            cg_w(c, ctr, "    alir_idx_set(");
+            cg_r(c, ctr, base, a);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, b);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, x);
+            cg_w(c, ctr, ", ");
+            cg_int(c, ctr, is_agg);
+            cg_emit_tail(c, ctr, base, line, col);
+        }
     } selain jika (op == O_FLD_GET) {
         bt = reg_ty(c, a);
         sidx = ty_a(c, bt);
         fstart = vg(c.structs, sidx, 1, 5);
         slot = aux - fstart;
-        cg_w(c, ctr, "    ");
-        cg_r(c, ctr, base, d);
-        cg_w(c, ctr, " = alir_slot_get(");
-        cg_r(c, ctr, base, a);
-        cg_w(c, ctr, ", ");
-        cg_int(c, ctr, slot);
-        cg_emit_tail(c, ctr, base, line, col);
+        dt = reg_ty(c, d);
+        jika (cg_is_val_ty(c, bt)) {
+            offv = cg_field_off(c, bt, aux);
+            jika (cg_is_val_ty(c, dt)) {
+                cg_w(c, ctr, "    ");
+                cg_p(c, ctr, d);
+                cg_w(c, ctr, " = ");
+                cg_p(c, ctr, a);
+                cg_w(c, ctr, " + ");
+                cg_int(c, ctr, offv);
+                cg_w(c, ctr, ";\n");
+            } selain {
+                cg_w(c, ctr, "    ");
+                cg_r(c, ctr, base, d);
+                cg_w(c, ctr, " = ");
+                cg_p(c, ctr, a);
+                cg_w(c, ctr, "[");
+                cg_int(c, ctr, offv);
+                cg_w(c, ctr, "];\n");
+            }
+        } selain {
+            cg_w(c, ctr, "    ");
+            cg_r(c, ctr, base, d);
+            cg_w(c, ctr, " = alir_slot_get(");
+            cg_r(c, ctr, base, a);
+            cg_w(c, ctr, ", ");
+            cg_int(c, ctr, slot);
+            cg_emit_tail(c, ctr, base, line, col);
+        }
     } selain jika (op == O_FLD_SET) {
         bt = reg_ty(c, a);
         sidx = ty_a(c, bt);
@@ -759,15 +1356,39 @@ fungsi cg_ins(c: Ctx, ctr: daftar_int, row: int, ins: int) -> int {
         slot = aux - fstart;
         fty = vg(c.sfields, aux, 2, 3);
         jika (ir_is_agg(c, fty)) { is_agg = 1; }
-        cg_w(c, ctr, "    alir_slot_store(");
-        cg_r(c, ctr, base, a);
-        cg_w(c, ctr, ", ");
-        cg_int(c, ctr, slot);
-        cg_w(c, ctr, ", ");
-        cg_r(c, ctr, base, x);
-        cg_w(c, ctr, ", ");
-        cg_int(c, ctr, is_agg);
-        cg_emit_tail(c, ctr, base, line, col);
+        jika (cg_is_val_ty(c, bt)) {
+            offv = cg_field_off(c, bt, aux);
+            jika (cg_is_val_ty(c, fty)) {
+                vn = cg_ty_slots(c, fty) * 8;
+                cg_w(c, ctr, "    memmove(");
+                cg_p(c, ctr, a);
+                cg_w(c, ctr, " + ");
+                cg_int(c, ctr, offv);
+                cg_w(c, ctr, ", ");
+                cg_p(c, ctr, x);
+                cg_w(c, ctr, ", ");
+                cg_int(c, ctr, vn);
+                cg_w(c, ctr, ");\n");
+            } selain {
+                cg_w(c, ctr, "    ");
+                cg_p(c, ctr, a);
+                cg_w(c, ctr, "[");
+                cg_int(c, ctr, offv);
+                cg_w(c, ctr, "] = ");
+                cg_r(c, ctr, base, x);
+                cg_w(c, ctr, ";\n");
+            }
+        } selain {
+            cg_w(c, ctr, "    alir_slot_store(");
+            cg_r(c, ctr, base, a);
+            cg_w(c, ctr, ", ");
+            cg_int(c, ctr, slot);
+            cg_w(c, ctr, ", ");
+            cg_r(c, ctr, base, x);
+            cg_w(c, ctr, ", ");
+            cg_int(c, ctr, is_agg);
+            cg_emit_tail(c, ctr, base, line, col);
+        }
     } selain jika (op == O_CALL) {
         cg_emit_args(c, ctr, base, ins);
     } selain jika (op == O_BUILTIN) {
@@ -787,9 +1408,19 @@ fungsi cg_ins(c: Ctx, ctr: daftar_int, row: int, ins: int) -> int {
         cg_int(c, ctr, ins);
         cg_w(c, ctr, ": ;\n");
     } selain jika (op == O_RET) {
-        cg_w(c, ctr, "    return ");
-        cg_r(c, ctr, base, a);
-        cg_w(c, ctr, ";\n");
+        retty = iff(c, row, 6);
+        jika (cg_is_val_ty(c, retty)) {
+            vn = cg_ty_slots(c, retty) * 8;
+            cg_w(c, ctr, "    memcpy(_rv.d, ");
+            cg_p(c, ctr, a);
+            cg_w(c, ctr, ", ");
+            cg_int(c, ctr, vn);
+            cg_w(c, ctr, ");\n    return _rv;\n");
+        } selain {
+            cg_w(c, ctr, "    return ");
+            cg_r(c, ctr, base, a);
+            cg_w(c, ctr, ";\n");
+        }
     } selain jika (op == O_RET_VOID) {
         cg_w(c, ctr, "    return 0;\n");
     } selain jika (op == O_PANIC) {
@@ -799,16 +1430,40 @@ fungsi cg_ins(c: Ctx, ctr: daftar_int, row: int, ins: int) -> int {
         cg_int(c, ctr, line);
         cg_w(c, ctr, ", ");
         cg_int(c, ctr, col);
-        cg_w(c, ctr, ");\n    return 0;\n");
+        cg_w(c, ctr, ");\n");
+        retty = iff(c, row, 6);
+        jika (cg_is_val_ty(c, retty)) {
+            cg_w(c, ctr, "    return _rv;\n");
+        } selain {
+            cg_w(c, ctr, "    return 0;\n");
+        }
     } selain jika (op == O_GLOAD) {
-        cg_w(c, ctr, "    ");
-        cg_r(c, ctr, base, d);
-        cg_w(c, ctr, " = alir_globals[");
-        cg_int(c, ctr, aux);
-        cg_w(c, ctr, "];\n");
+        gty = vg(c.ir_globals, aux, 1, 2);
+        jika (cg_is_val_ty(c, gty)) {
+            cg_w(c, ctr, "    ");
+            cg_p(c, ctr, d);
+            cg_w(c, ctr, " = alir_g");
+            cg_int(c, ctr, aux);
+            cg_w(c, ctr, ".d;\n");
+        } selain {
+            cg_w(c, ctr, "    ");
+            cg_r(c, ctr, base, d);
+            cg_w(c, ctr, " = alir_globals[");
+            cg_int(c, ctr, aux);
+            cg_w(c, ctr, "];\n");
+        }
     } selain jika (op == O_GSTORE) {
         gty = vg(c.ir_globals, aux, 1, 2);
-        jika (ir_is_agg(c, gty)) {
+        jika (cg_is_val_ty(c, gty)) {
+            vn = cg_ty_slots(c, gty) * 8;
+            cg_w(c, ctr, "    memcpy(alir_g");
+            cg_int(c, ctr, aux);
+            cg_w(c, ctr, ".d, ");
+            cg_p(c, ctr, a);
+            cg_w(c, ctr, ", ");
+            cg_int(c, ctr, vn);
+            cg_w(c, ctr, ");\n");
+        } selain jika (ir_is_agg(c, gty)) {
             cg_w(c, ctr, "    alir_copy_into(alir_globals[");
             cg_int(c, ctr, aux);
             cg_w(c, ctr, "], ");
@@ -827,28 +1482,139 @@ fungsi cg_ins(c: Ctx, ctr: daftar_int, row: int, ins: int) -> int {
     kembali 0;
 }
 
+fungsi cg_emit_vec_ty(c: Ctx, ctr: daftar_int, ty: int) -> int {
+    cg_w(c, ctr, "AlirVec");
+    cg_int(c, ctr, cg_ty_slots(c, ty));
+    kembali 0;
+}
+
+fungsi cg_emit_fn_ret(c: Ctx, ctr: daftar_int, rty: int) -> int {
+    jika (cg_is_val_ty(c, rty)) {
+        cg_emit_vec_ty(c, ctr, rty);
+    } selain {
+        cg_w(c, ctr, "int64_t");
+    }
+    kembali 0;
+}
+
+fungsi cg_emit_param_ty(c: Ctx, ctr: daftar_int, ty: int) -> int {
+    jika (cg_is_val_ty(c, ty)) {
+        cg_w(c, ctr, "int64_t *");
+    } selain jika (cg_val_on(c) && ty_kind(c, ty) == TYK_SLICE) {
+        cg_w(c, ctr, "AlirSlice");
+    } selain {
+        cg_w(c, ctr, "int64_t");
+    }
+    kembali 0;
+}
+
+fungsi cg_emit_fn_params(c: Ctx, ctr: daftar_int, row: int, with_names: int) -> int {
+    state np: int = iff(c, row, 5);
+    state sf: int = iff(c, row, 0);
+    state ps: int = 0;
+    state i: int = 0;
+    state pty: int = T_ERR;
+    jika (np > 0 && sf >= 0) { ps = vg(c.fns, sf, 4, 8); }
+    jika (np == 0) {
+        cg_w(c, ctr, "void");
+        kembali 0;
+    }
+    selama (i < np) {
+        jika (i > 0) { cg_w(c, ctr, ", "); }
+        pty = vg(c.fnpt, ps + i, 1, 3);
+        cg_emit_param_ty(c, ctr, pty);
+        jika (with_names == 1) {
+            cg_w(c, ctr, " p");
+            cg_int(c, ctr, i);
+        }
+        i = i + 1;
+    }
+    kembali 0;
+}
+
 fungsi cg_fn(c: Ctx, ctr: daftar_int, row: int) -> int {
     state base: int = iff(c, row, 4);
     state nr: int = iff(c, row, 3);
     state start: int = iff(c, row, 1);
     state end: int = iff(c, row, 2);
     state np: int = iff(c, row, 5);
+    state retty: int = iff(c, row, 6);
+    state sf: int = iff(c, row, 0);
     state nsz: int = nr;
     state i: int = 0;
-    state ins: int = start;
+    state ins: int = 0;
+    state r: int = 0;
+    state reg: int = 0;
+    state ty: int = T_ERR;
+    state pty: int = T_ERR;
+    state pstart: int = 0;
+    state vn: int = 0;
     jika (nsz < 1) { nsz = 1; }
-    cg_w(c, ctr, "static int64_t alir_f");
+    jika (np > 0 && sf >= 0) { pstart = vg(c.fns, sf, 4, 8); }
+    cg_w(c, ctr, "static ");
+    cg_emit_fn_ret(c, ctr, retty);
+    cg_w(c, ctr, " alir_f");
     cg_int(c, ctr, row);
-    cg_w(c, ctr, "(const int64_t *args) {\n    int64_t r[");
+    cg_w(c, ctr, "(");
+    cg_emit_fn_params(c, ctr, row, 1);
+    cg_w(c, ctr, ") {\n    int64_t r[");
     cg_int(c, ctr, nsz);
-    cg_w(c, ctr, "] = {0};\n    (void)args;\n");
+    cg_w(c, ctr, "] = {0};\n    (void)r;\n");
+    jika (cg_is_val_ty(c, retty)) {
+        cg_w(c, ctr, "    ");
+        cg_emit_vec_ty(c, ctr, retty);
+        cg_w(c, ctr, " _rv;\n    (void)_rv;\n");
+    }
+    r = 0;
+    selama (r < nr) {
+        reg = base + r;
+        ty = reg_ty(c, reg);
+        jika (cg_is_val_ty(c, ty)) {
+            cg_w(c, ctr, "    ");
+            cg_emit_vec_ty(c, ctr, ty);
+            cg_w(c, ctr, " ");
+            cg_v(c, ctr, reg);
+            cg_w(c, ctr, ";\n    int64_t *");
+            cg_p(c, ctr, reg);
+            cg_w(c, ctr, " = ");
+            cg_v(c, ctr, reg);
+            cg_w(c, ctr, ".d;\n");
+        } selain jika (cg_val_on(c) && ty_kind(c, ty) == TYK_SLICE) {
+            cg_w(c, ctr, "    AlirSlice ");
+            cg_s(c, ctr, reg);
+            cg_w(c, ctr, " = {0, 0, NULL};\n");
+        }
+        r = r + 1;
+    }
     i = 0;
     selama (i < np) {
-        cg_w(c, ctr, "    r[");
-        cg_int(c, ctr, i);
-        cg_w(c, ctr, "] = args[");
-        cg_int(c, ctr, i);
-        cg_w(c, ctr, "];\n");
+        reg = base + i;
+        pty = vg(c.fnpt, pstart + i, 1, 3);
+        cg_w(c, ctr, "    ");
+        jika (cg_is_val_ty(c, pty)) {
+            vn = cg_ty_slots(c, pty) * 8;
+            cg_w(c, ctr, "memcpy(");
+            cg_v(c, ctr, reg);
+            cg_w(c, ctr, ".d, p");
+            cg_int(c, ctr, i);
+            cg_w(c, ctr, ", ");
+            cg_int(c, ctr, vn);
+            cg_w(c, ctr, ");\n    ");
+            cg_p(c, ctr, reg);
+            cg_w(c, ctr, " = ");
+            cg_v(c, ctr, reg);
+            cg_w(c, ctr, ".d;\n");
+        } selain jika (cg_val_on(c) && ty_kind(c, pty) == TYK_SLICE) {
+            cg_s(c, ctr, reg);
+            cg_w(c, ctr, " = p");
+            cg_int(c, ctr, i);
+            cg_w(c, ctr, ";\n");
+        } selain {
+            cg_r(c, ctr, base, reg);
+            cg_w(c, ctr, " = p");
+            cg_int(c, ctr, i);
+            cg_w(c, ctr, ";\n");
+        }
         i = i + 1;
     }
     ins = start;
@@ -856,7 +1622,11 @@ fungsi cg_fn(c: Ctx, ctr: daftar_int, row: int) -> int {
         cg_ins(c, ctr, row, ins);
         ins = ins + 1;
     }
-    cg_w(c, ctr, "    return 0;\n}\n\n");
+    jika (cg_is_val_ty(c, retty)) {
+        cg_w(c, ctr, "    return _rv;\n}\n\n");
+    } selain {
+        cg_w(c, ctr, "    return 0;\n}\n\n");
+    }
     kembali base * 0 + 0;
 }
 
@@ -872,7 +1642,7 @@ fungsi cg_main_fn(c: Ctx, ctr: daftar_int) -> int {
     g = 0;
     selama (g < nglob) {
         ty = vg(c.ir_globals, g, 1, 2);
-        jika (ir_is_agg(c, ty)) {
+        jika (ir_is_agg(c, ty) && !cg_is_val_ty(c, ty)) {
             cg_w(c, ctr, "    alir_globals[");
             cg_int(c, ctr, g);
             cg_w(c, ctr, "] = alir_obj_new(");
@@ -889,7 +1659,7 @@ fungsi cg_main_fn(c: Ctx, ctr: daftar_int) -> int {
     cg_w(c, ctr, "        }\n    }\n");
     cg_w(c, ctr, "    alir_f");
     cg_int(c, ctr, nfn - 1);
-    cg_w(c, ctr, "(NULL);\n    return 0;\n}\n");
+    cg_w(c, ctr, "();\n    return 0;\n}\n");
     kembali nsz * 0;
 }
 
@@ -898,18 +1668,67 @@ fungsi cg_emit_module(c: Ctx, ctr: daftar_int) -> int {
     state nglob: int = vrows(c.ir_globals, 2);
     state nsz: int = nglob;
     state row: int = 0;
+    state t: int = 0;
+    state nt: int = 0;
+    state sl: int = 0;
+    state k: int = 0;
+    state seen: daftar_int = daftar_baru();
+    state found: bool = salah;
+    state ty: int = T_ERR;
+    state g: int = 0;
+    cg_flags_prepare(c);
     jika (nsz < 1) { nsz = 1; }
     cg_head(c, ctr);
     cg_metadata(c, ctr);
     cg_runtime(c, ctr);
+    nt = 5 + vrows(c.types, 3);
+    seen = daftar_baru();
+    t = 5;
+    selama (t < nt) {
+        jika (cg_is_val_flag(c, t)) {
+            sl = cg_ty_slots(c, t);
+            found = salah;
+            k = 0;
+            selama (k < daftar_panjang(seen)) {
+                jika (daftar_ambil(seen, k) == sl) { found = benar; }
+                k = k + 1;
+            }
+            jika (!found) {
+                cg_w(c, ctr, "typedef struct { int64_t d[");
+                cg_int(c, ctr, sl);
+                cg_w(c, ctr, "]; } AlirVec");
+                cg_int(c, ctr, sl);
+                cg_w(c, ctr, ";\n");
+                daftar_dorong(seen, sl);
+            }
+        }
+        t = t + 1;
+    }
     cg_w(c, ctr, "static int64_t alir_globals[");
     cg_int(c, ctr, nsz);
-    cg_w(c, ctr, "];\n\n");
+    cg_w(c, ctr, "];\n");
+    g = 0;
+    selama (g < nglob) {
+        ty = vg(c.ir_globals, g, 1, 2);
+        jika (cg_is_val_ty(c, ty)) {
+            cg_w(c, ctr, "static ");
+            cg_emit_vec_ty(c, ctr, ty);
+            cg_w(c, ctr, " alir_g");
+            cg_int(c, ctr, g);
+            cg_w(c, ctr, ";\n");
+        }
+        g = g + 1;
+    }
+    cg_w(c, ctr, "\n");
     row = 0;
     selama (row < nfn) {
-        cg_w(c, ctr, "static int64_t alir_f");
+        cg_w(c, ctr, "static ");
+        cg_emit_fn_ret(c, ctr, iff(c, row, 6));
+        cg_w(c, ctr, " alir_f");
         cg_int(c, ctr, row);
-        cg_w(c, ctr, "(const int64_t *args);\n");
+        cg_w(c, ctr, "(");
+        cg_emit_fn_params(c, ctr, row, 0);
+        cg_w(c, ctr, ");\n");
         row = row + 1;
     }
     cg_w(c, ctr, "\n");

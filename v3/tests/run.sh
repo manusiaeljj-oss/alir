@@ -285,10 +285,18 @@ if [ -x "$alir" ]; then
     for name in arith arith_literals struct_values opt_branch loop_checks \
                 unchecked_checks builtins shortcircuit zero_values strings \
                 stdlib_teks stdlib_json nul_stderr \
-                gabung_alias gabung_nul gabung_kosong; do
+                gabung_alias gabung_nul gabung_kosong nilai_array; do
         check_valid "$v3/tests/programs/$name.alir"
     done
     check_c_only "$v3/tests/programs/gabung_loop.alir"
+    # Differential representasi: seluruh program aktif harus sama dengan
+    # --no-unboxed (backend tabel lama di mode native).
+    for name in arith arith_literals struct_values opt_branch loop_checks \
+                unchecked_checks builtins shortcircuit zero_values strings \
+                stdlib_teks stdlib_json nul_stderr \
+                gabung_alias gabung_nul gabung_kosong nilai_array; do
+        check_valid "$v3/tests/programs/$name.alir" --no-unboxed
+    done
     check_valid "$v3/tests/programs/argv.alir" -- satu dua
     check_valid "$v3/tests/programs/daftar.alir" --kompat-v02
     check_valid "$v3/tests/imports/main.alir"

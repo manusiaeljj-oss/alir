@@ -130,9 +130,13 @@ Field/elem `teks` menempati satu slot `int64_t` di `AlirVec`.
   `int64_t`) dan seluruh elem/field-nya memenuhi syarat; tipe yang berada di
   dalam wadah besar ikut dipaksa jalur tabel untuk menjaga konsistensi
   representasi (kesamaan struktural tipe diperlakukan sama).
+- Pengecualian implementasi v3.1: array skalar langsung (`int[N]`, `bool[N]`,
+  `enum[N]`) boleh sampai **8192 byte** (1024 slot) agar benchmark
+  `state a: int[1000]` (8000 byte) benar-benar memakai nilai C. Agregat yang
+  mengandung agregat lain tetap memakai batas 4096 byte.
 - Total penyimpanan nilai C per frame fungsi dibatasi **16384 byte**. Bila
-  satu frame melewati total itu, fungsi/modul tersebut turun ke jalur tabel
-  lama agar ukuran frame tetap kecil dan ABI antar-fungsi tetap konsisten.
+  satu frame melewati total itu, modul turun ke jalur tabel lama agar ukuran
+  frame tetap kecil dan ABI antar-fungsi tetap konsisten.
   `--explain-memory` melaporkan keputusan dan alasannya.
 - Agregat di atas ambang (atau mode `--kompat-v02`/`--no-unboxed`) memakai
   `alir_objs`/`alir_cells` lama tanpa perubahan semantik.
