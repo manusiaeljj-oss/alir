@@ -5,6 +5,15 @@ dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
 ## Belum dirilis
 
+### Repo
+- File jalur v0.1 (`bootstrap.c`, `bootstrap.flow`, `main.flow`,
+  `transpiler.js`, `transpiler.test.js`) dipindah ke `legacy/v0.1/` dengan
+  `git mv` (riwayat commit tetap). Root repo kini hanya berisi hal yang aktif.
+  Lihat `legacy/README.md`.
+- `make` tanpa argumen sekarang membangun compiler v0.2 (`make selfhost`),
+  bukan bootstrap v0.1. `make demo` dan `make test` tetap bekerja untuk jalur
+  v0.1 dengan path baru; artefak build v0.1 keluar di `legacy/v0.1/`.
+
 ### Audit soundness (dari rilis v0.2.3)
 - **Pipeline v0.1.** `read_int` sekarang menangani `-9223372036854775808`
   (INT64_MIN) dengan benar; mode default mengevaluasi pipeline di waktu
