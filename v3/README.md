@@ -1,8 +1,13 @@
-# Alir v3.0.0
+# Alir v3.0.1
 
 Compiler bahasa sistem kecil yang aman secara konstruksi, deterministik, dan
 self-hosted. Compiler inti ditulis dalam dialek Alir v0.x (`compiler.alir`)
 dan dibangun dari seed beku `selfhost/compiler.c`.
+
+v3.0.1 adalah patch memori: `teks_gabung` menambah byte di tempat bila operand
+kiri berada di puncak tabel byte, sehingga pola `s = teks_gabung(s, x)` di loop
+tidak lagi menyalin seluruh string setiap iterasi. Semantik bahasa tidak
+berubah.
 
 ## Isi paket
 
@@ -12,7 +17,7 @@ dan dibangun dari seed beku `selfhost/compiler.c`.
 | `v3/compiler.c` | C11 kanonik = hasil v3 compile `compiler.alir` (stage-2) siap dikompilasi |
 | `v3/src/` | lexer, parser, sema, IR, verifier, optimizer, interpreter, codegen |
 | `v3/docs/` | spesifikasi bahasa dan ADR 0001–0004 |
-| `v3/tests/` | harness 137 cek + fixture program/diagnostik |
+| `v3/tests/` | harness 142 cek + fixture program/diagnostik |
 | `v3/alir` | tooling `run`, `build`, `test`, `fmt` + manifest `alir.toml` |
 | `selfhost/compiler.c` | seed v0.2 untuk bootstrap dari sumber |
 
@@ -85,7 +90,7 @@ Termux aarch64, clang/gcc 21.1.8, `-std=c11 -O2`, load referensi ~29:
 | Metrik | Hasil | Batas ADR 0004 revisi |
 |---|---:|---:|
 | LOC efektif compiler | 8.837 | ≤10.000 keras / ≤9.000 target |
-| `v3/compiler.c` kanonik | 1.300.859 B | ≤3 MiB keras / ≤2 MiB target |
+| `v3/compiler.c` kanonik | 1.305.145 B | ≤3 MiB keras / ≤2 MiB target |
 | Binary stage-1 `-O2` stripped | 429.824 B | ≤512 KiB keras / ≤450 KiB target |
 | `-Oz` stripped (pembanding) | 264.920 B | bukan gate |
 | Bootstrap seed → `compiler.alir` (median) | ~166 ms | ≤500 ms / ≤300 ms |
