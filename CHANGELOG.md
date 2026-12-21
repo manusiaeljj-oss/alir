@@ -24,8 +24,8 @@ bahasa, sintaks, builtin, atau interpreter referensi.
   Panjang kosong, byte NUL, dan overflow panjang mengikuti jalur panic
   `alokasi` yang sudah ada. Append pada literal yang di-cache juga tidak
   mengubah nilai literal tersebut.
-- Maxrss loop 20.000 gabung pada perangkat referensi turun dari ~199 MiB
-  menjadi ~4 MiB; loop 50.000 karakter juga linear.
+- Maxrss loop 20.000 gabung pada perangkat referensi turun dari ~194 MiB
+  (198.924 KiB) menjadi ~4 MiB (3.792 KiB); loop 50.000 karakter juga linear.
 
 ### Pengujian
 - Program regresi baru: `gabung_loop` (50.000 karakter), `gabung_alias`

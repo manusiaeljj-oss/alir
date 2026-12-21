@@ -295,7 +295,7 @@ if [ -x "$alir" ]; then
     check_valid "$v3/tests/imports/komentar/main.alir"
 
     # Regresi memori v3.0.1: 20.000 gabung di loop harus linear. Sebelum
-    # patch, maxrss ~199 MiB pada perangkat referensi; ambang 40 MiB.
+    # patch, maxrss ~194 MiB pada perangkat referensi; ambang 40 MiB.
     cat > "$tmp/gabung_mem.alir" <<'EOF'
 state s: teks = "";
 state i: int = 0;
