@@ -1,0 +1,12 @@
+state v: daftar_int = daftar_baru();
+daftar_dorong(v, 2);
+daftar_dorong(v, 7);
+daftar_ubah(v, 0, 9);
+cetak(daftar_panjang(v));
+cetak(daftar_ambil(v, 0));
+cetak(daftar_ambil(v, 1));
+state w: daftar_int = v;
+daftar_dorong(w, 11);
+cetak(daftar_panjang(v));
+daftar_bebas(w);
+cetak(1);

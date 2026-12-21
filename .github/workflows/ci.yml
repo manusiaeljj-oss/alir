@@ -28,3 +28,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Differential test against Rust runtime
         run: make rust-oracle
+
+  v3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: v3 harness (differential, optimizer, canonical fixpoint)
+        run: make -C v3 test
+      - name: v3 compiler canonical check
+        run: make -C v3 check
+      - name: v3 sanitizers (ASan + UBSan, compiler + generated C)
+        run: make -C v3 test-sanitize
+      - name: v3 fuzzing (differential + compiler mutation)
+        run: make -C v3 test-fuzz

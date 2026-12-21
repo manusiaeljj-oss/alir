@@ -1,0 +1,826 @@
+# Alir v3 compiler — stage 1 (Alir v0.x, dibangun dari seed v0.2).
+# Pipeline: lexer + parser + resolver/type checker + IR + verifier +
+# interpreter referensi / backend C11.
+# Jalankan: alir-v3 [opsi] berkas.alir [-- argumen-program...]
+impor "src/galat.flow";
+impor "src/ctx.flow";
+impor "src/lexer.flow";
+impor "src/parser.flow";
+impor "src/sema_tables.flow";
+impor "src/sema.flow";
+impor "src/ir.flow";
+impor "src/verify.flow";
+impor "src/interp.flow";
+impor "src/rt_text.flow";
+impor "src/cgen.flow";
+impor "src/opt.flow";
+
+# Mode: 5 = jalankan (default), 0 = token, 1 = parse, 2 = typecheck,
+#       3 = emit C, 4 = dump IR.
+state cli_path: teks = "";
+state cli_text: teks = "";
+state cli_c: Ctx;
+state cli_io: int = 0;
+state cli_mode: int = 5;
+state cli_compat: int = 0;
+state cli_noopt: int = 0;
+state cli_explain: int = 0;
+state cli_i: int = 0;
+state cli_n: int = 0;
+state cli_narg: int = 0;
+state cli_a: teks = "";
+state cli_argbase: int = -1;
+state cli_havepath: int = 0;
+state cli_bad: int = 0;
+state cli_ctr: daftar_int;
+state cli_lim_in: int = 8388608;
+state cli_lim_tot: int = 67108864;
+state cli_lim_tok: int = 2000000;
+state cli_lim_depth: int = 256;
+state cli_lim_fn: int = 65536;
+state cli_lim_glob: int = 65536;
+state cli_lim_sym: int = 4096;
+state cli_lim_ir: int = 2000000;
+state cli_lim_out: int = 67108864;
+state cli_lim_mod: int = 256;
+state cli_lim_arena: int = 536870912;
+state cli_ebuf: int[1048576];
+state cli_tmp: int[256];
+state cli_pbuf: int[32768];
+state cli_exp_seen: teks = "";
+state cli_exp_stack: teks = "";
+state cli_exp_files: int = 0;
+state cli_exp_bytes: int = 0;
+
+# ---------------------------------------------------------------------------
+# Helper CLI (harus didefinisikan sebelum dipakai; seed tidak membuat prototipe)
+# ---------------------------------------------------------------------------
+fungsi cli_pref(s: teks, p: teks) -> bool {
+    state i: int = 0;
+    state n: int = panjang(p);
+    jika (panjang(s) < n) { kembali salah; }
+    selama (i < n) {
+        jika (byte_teks(s, i) != byte_teks(p, i)) { kembali salah; }
+        i = i + 1;
+    }
+    kembali benar;
+}
+
+fungsi cli_sub(s: teks, off: int, len: int) -> teks {
+    state i: int = 0;
+    jika (len < 0 || len > 256) { kembali ""; }
+    selama (i < len) {
+        cli_tmp[i] = byte_teks(s, off + i);
+        i = i + 1;
+    }
+    kembali teks_dari_arr(cli_tmp, 0, len);
+}
+
+fungsi cli_parse_dec(s: teks, off: int, end: int) -> int {
+    state v: int = 0;
+    state i: int = off;
+    state d: int = 0;
+    jika (off >= end) { kembali -1; }
+    selama (i < end) {
+        d = byte_teks(s, i) - 48;
+        jika (d < 0 || d > 9) { kembali -1; }
+        v = v * 10 + d;
+        jika (v > 1000000000000) { kembali -1; }
+        i = i + 1;
+    }
+    kembali v;
+}
+
+fungsi cli_parse_dec_buf(off: int, end: int) -> int {
+    state v: int = 0;
+    state i: int = off;
+    state d: int = 0;
+    jika (off >= end) { kembali -1; }
+    selama (i < end) {
+        d = cli_ebuf[i] - 48;
+        jika (d < 0 || d > 9) { kembali -1; }
+        v = v * 10 + d;
+        jika (v > 1000000000000) { kembali -1; }
+        i = i + 1;
+    }
+    kembali v;
+}
+
+fungsi cli_set_limit(name: teks, val: int) -> int {
+    jika (teks_eq(name, "input-bytes")) { cli_lim_in = val; kembali 0; }
+    jika (teks_eq(name, "total-sumber-bytes")) { cli_lim_tot = val; kembali 0; }
+    jika (teks_eq(name, "token")) { cli_lim_tok = val; kembali 0; }
+    jika (teks_eq(name, "kedalaman-ast")) { cli_lim_depth = val; kembali 0; }
+    jika (teks_eq(name, "jumlah-fungsi")) { cli_lim_fn = val; kembali 0; }
+    jika (teks_eq(name, "jumlah-global")) { cli_lim_glob = val; kembali 0; }
+    jika (teks_eq(name, "jumlah-simbol-scope")) { cli_lim_sym = val; kembali 0; }
+    jika (teks_eq(name, "instruksi-ir")) { cli_lim_ir = val; kembali 0; }
+    jika (teks_eq(name, "output-bytes")) { cli_lim_out = val; kembali 0; }
+    jika (teks_eq(name, "modul")) { cli_lim_mod = val; kembali 0; }
+    jika (teks_eq(name, "arena-bytes")) { cli_lim_arena = val; kembali 0; }
+    kembali 1;
+}
+
+# Nama lingkungan memakai huruf besar dan '_' sebagai pengganti '-'.
+fungsi cli_set_env(name: teks, val: int) -> int {
+    jika (teks_eq(name, "ALIR_LIMIT_INPUT_BYTES")) { cli_lim_in = val; kembali 0; }
+    jika (teks_eq(name, "ALIR_LIMIT_TOTAL_SUMBER_BYTES")) { cli_lim_tot = val; kembali 0; }
+    jika (teks_eq(name, "ALIR_LIMIT_TOKEN")) { cli_lim_tok = val; kembali 0; }
+    jika (teks_eq(name, "ALIR_LIMIT_KEDALAMAN_AST")) { cli_lim_depth = val; kembali 0; }
+    jika (teks_eq(name, "ALIR_LIMIT_JUMLAH_FUNGSI")) { cli_lim_fn = val; kembali 0; }
+    jika (teks_eq(name, "ALIR_LIMIT_JUMLAH_GLOBAL")) { cli_lim_glob = val; kembali 0; }
+    jika (teks_eq(name, "ALIR_LIMIT_JUMLAH_SIMBOL_SCOPE")) { cli_lim_sym = val; kembali 0; }
+    jika (teks_eq(name, "ALIR_LIMIT_INSTRUKSI_IR")) { cli_lim_ir = val; kembali 0; }
+    jika (teks_eq(name, "ALIR_LIMIT_OUTPUT_BYTES")) { cli_lim_out = val; kembali 0; }
+    jika (teks_eq(name, "ALIR_LIMIT_MODUL")) { cli_lim_mod = val; kembali 0; }
+    jika (teks_eq(name, "ALIR_LIMIT_ARENA_BYTES")) { cli_lim_arena = val; kembali 0; }
+    kembali 1;
+}
+
+# Terapkan satu spesifikasi "nama=nilai"; 0 = ok, 1 = nama/nilai buruk.
+fungsi cli_apply_spec(s: teks) -> int {
+    state n: int = panjang(s);
+    state eq: int = -1;
+    state i: int = 0;
+    state name: teks = "";
+    state val: int = 0;
+    selama (i < n) {
+        jika (eq < 0 && byte_teks(s, i) == 61) { eq = i; }
+        i = i + 1;
+    }
+    jika (eq <= 0) { kembali 1; }
+    val = cli_parse_dec(s, eq + 1, n);
+    jika (val < 0) { kembali 1; }
+    name = cli_sub(s, 0, eq);
+    kembali cli_set_limit(name, val);
+}
+
+# Baca /proc/self/environ (baca_file; seed tidak punya getenv).
+fungsi cli_env_scan() -> int {
+    state n: int = baca_file("/proc/self/environ", cli_ebuf, 1048576);
+    state i: int = 0;
+    state j: int = 0;
+    state k: int = 0;
+    state eq: int = -1;
+    state name: teks = "";
+    state val: int = 0;
+    jika (n <= 0) { kembali 0; }
+    selama (i < n) {
+        j = i;
+        selama (j < n && cli_ebuf[j] != 0) { j = j + 1; }
+        eq = -1;
+        k = i;
+        selama (k < j) {
+            jika (eq < 0 && cli_ebuf[k] == 61) { eq = k; }
+            k = k + 1;
+        }
+        jika (eq > i) {
+            name = teks_dari_arr(cli_ebuf, i, eq - i);
+            val = cli_parse_dec_buf(eq + 1, j);
+            jika (val >= 0) { cli_set_env(name, val); }
+        }
+        i = j + 1;
+    }
+    kembali 0;
+}
+
+# ---------------------------------------------------------------------------
+# Ekspansi impor pra-lex: impor "path"; diganti isi modul (relatif terhadap
+# direktori pengimpor), dedup berdasarkan path, tolak siklus, hormati batas
+# modul/total-sumber-bytes/input-bytes. Baris direktif diganti newline agar
+# nomor baris sesudahnya tetap.
+# ---------------------------------------------------------------------------
+fungsi cli_fail(msg: teks) -> int {
+    tulis_galat("alir-v3: ");
+    tulis_galat(msg);
+    tulis_galat("\n");
+    keluar(1);
+    kembali 0;
+}
+
+fungsi cli_slice_big(s: teks, off: int, len: int) -> teks {
+    state i: int = 0;
+    jika (len < 0 || len > 8192) { cli_fail("path atau potongan sumber terlalu panjang"); }
+    selama (i < len) {
+        cli_pbuf[i] = byte_teks(s, off + i);
+        i = i + 1;
+    }
+    kembali teks_dari_arr(cli_pbuf, 0, len);
+}
+
+fungsi cli_has_path(list: teks, path: teks) -> bool {
+    state needle: teks = teks_gabung(teks_gabung("\n", path), "\n");
+    state n: int = panjang(list);
+    state m: int = panjang(needle);
+    state i: int = 0;
+    state j: int = 0;
+    state ok: bool = benar;
+    jika (m > n) { kembali salah; }
+    selama (i + m <= n) {
+        ok = benar;
+        j = 0;
+        selama (j < m) {
+            jika (byte_teks(list, i + j) != byte_teks(needle, j)) {
+                ok = salah;
+                j = m;
+            } selain {
+                j = j + 1;
+            }
+        }
+        jika (ok) { kembali benar; }
+        i = i + 1;
+    }
+    kembali salah;
+}
+
+fungsi cli_add_path(list: teks, path: teks) -> teks {
+    kembali teks_gabung(teks_gabung(list, path), "\n");
+}
+
+fungsi cli_trim_last(list: teks) -> teks {
+    state n: int = panjang(list);
+    state k: int = n - 2;
+    selama (k >= 0) {
+        jika (byte_teks(list, k) == 10) { kembali cli_slice_big(list, 0, k + 1); }
+        k = k - 1;
+    }
+    kembali "\n";
+}
+
+fungsi cli_dirname(path: teks) -> teks {
+    state n: int = panjang(path);
+    state i: int = n - 1;
+    selama (i >= 0) {
+        jika (byte_teks(path, i) == 47) {
+            jika (i == 0) { kembali "/"; }
+            kembali cli_slice_big(path, 0, i);
+        }
+        i = i - 1;
+    }
+    kembali ".";
+}
+
+fungsi cli_join(dir: teks, name: teks) -> teks {
+    jika (panjang(name) > 0 && byte_teks(name, 0) == 47) { kembali name; }
+    jika (teks_eq(dir, ".") || panjang(dir) == 0) { kembali name; }
+    jika (teks_eq(dir, "/")) { kembali teks_gabung("/", name); }
+    kembali teks_gabung(teks_gabung(dir, "/"), name);
+}
+
+fungsi cli_read_mod(path: teks, first: int) -> teks {
+    state n: int = 0;
+    state src: teks = "";
+    n = baca_file(path, rawsrc, IO_MAX);
+    jika (n < 0) {
+        jika (first == 1) {
+            tulis_galat("alir: tidak dapat membaca berkas (hilang atau melebihi batas input-bytes): ");
+            tulis_galat(path);
+            tulis_galat("\n");
+            keluar(2);
+        }
+        tulis_galat("alir: tidak dapat membaca modul impor (hilang atau melebihi input-bytes): ");
+        tulis_galat(path);
+        tulis_galat("\n");
+        keluar(1);
+    }
+    jika (n > cli_lim_in) { cli_fail("modul melebihi batas input-bytes"); }
+    cli_exp_bytes = cli_exp_bytes + n;
+    jika (cli_exp_bytes > cli_lim_tot) {
+        cli_fail("total sumber melebihi batas total-sumber-bytes");
+    }
+    src = teks_dari_arr(rawsrc, 0, n);
+    kembali src;
+}
+
+fungsi cli_is_word(ch: int) -> bool {
+    kembali (ch >= 48 && ch <= 57) || (ch >= 65 && ch <= 90) ||
+           (ch >= 97 && ch <= 122) || ch == 95;
+}
+
+fungsi cli_word_end(src: teks, i: int, n: int) -> int {
+    state j: int = i;
+    selama (j < n && cli_is_word(byte_teks(src, j))) { j = j + 1; }
+    kembali j;
+}
+
+# mode 0: cek direktif impor mulai p; kembali indeks setelah ';' atau -1.
+# mode 1: p = awal isi string; salin isi ke cli_pbuf; kembali panjangnya.
+fungsi cli_imp_at(src: teks, p: int, n: int, mode: int) -> int {
+    state j: int = p;
+    state q: int = p;
+    state w: int = 0;
+    state wc: int = 0;
+    state len: int = 0;
+    jika (mode == 0) {
+        jika (q + 5 > n) { kembali -1; }
+        jika (byte_teks(src, q) != 105 || byte_teks(src, q + 1) != 109 ||
+            byte_teks(src, q + 2) != 112 || byte_teks(src, q + 3) != 111 ||
+            byte_teks(src, q + 4) != 114) { kembali -1; }
+        w = q + 5;
+        jika (w < n) {
+            wc = byte_teks(src, w);
+            jika (cli_is_word(wc)) { kembali -1; }
+        }
+        j = w;
+        selama (j < n && (byte_teks(src, j) == 32 || byte_teks(src, j) == 9)) { j = j + 1; }
+        jika (j >= n || byte_teks(src, j) != 34) { kembali -1; }
+        j = j + 1;
+        selama (j < n && byte_teks(src, j) != 34 && byte_teks(src, j) != 10) {
+            jika (byte_teks(src, j) == 92 && j + 1 < n) { j = j + 1; }
+            j = j + 1;
+        }
+        jika (j >= n || byte_teks(src, j) != 34) { kembali -1; }
+        j = j + 1;
+        selama (j < n && (byte_teks(src, j) == 32 || byte_teks(src, j) == 9)) { j = j + 1; }
+        # opsional: sebagai alias
+        jika (j + 7 <= n && byte_teks(src, j) == 115 && byte_teks(src, j + 1) == 101 &&
+            byte_teks(src, j + 2) == 98 && byte_teks(src, j + 3) == 97 &&
+            byte_teks(src, j + 4) == 103 && byte_teks(src, j + 5) == 97 &&
+            byte_teks(src, j + 6) == 105) {
+            w = j + 7;
+            jika (w >= n || !cli_is_word(byte_teks(src, w))) {
+                j = w;
+                selama (j < n && (byte_teks(src, j) == 32 || byte_teks(src, j) == 9)) { j = j + 1; }
+                jika (j >= n || !cli_is_word(byte_teks(src, j))) { kembali -1; }
+                selama (j < n && cli_is_word(byte_teks(src, j))) { j = j + 1; }
+                selama (j < n && (byte_teks(src, j) == 32 || byte_teks(src, j) == 9)) { j = j + 1; }
+            }
+        }
+        jika (j >= n || byte_teks(src, j) != 59) { kembali -1; }
+        kembali j + 1;
+    }
+    selama (q < n && byte_teks(src, q) != 34 && byte_teks(src, q) != 10) {
+        jika (len < 8192) { cli_pbuf[len] = byte_teks(src, q); }
+        len = len + 1;
+        q = q + 1;
+    }
+    kembali len;
+}
+
+fungsi cli_append_range(acc: teks, src: teks, off: int, len: int) -> teks {
+    state i: int = 0;
+    state part: int = 0;
+    state chunk: teks = "";
+    jika (len <= 0) { kembali acc; }
+    jika (len > 32768) {
+        selama (i < len) {
+            part = len - i;
+            jika (part > 32768) { part = 32768; }
+            acc = cli_append_range(acc, src, off + i, part);
+            i = i + 32768;
+        }
+        kembali acc;
+    }
+    selama (i < len) {
+        cli_pbuf[i] = byte_teks(src, off + i);
+        i = i + 1;
+    }
+    chunk = teks_dari_arr(cli_pbuf, 0, len);
+    kembali teks_gabung(acc, chunk);
+}
+
+fungsi cli_newlines(cnt: int) -> teks {
+    state i: int = 0;
+    jika (cnt <= 0) { kembali ""; }
+    jika (cnt > 8192) { cnt = 8192; }
+    selama (i < cnt) {
+        cli_pbuf[i] = 10;
+        i = i + 1;
+    }
+    kembali teks_dari_arr(cli_pbuf, 0, cnt);
+}
+
+# Pindai daftar alias impor dalam satu berkas (untuk menulis ulang alias.nama).
+fungsi cli_scan_aliases(src: teks, n: int) -> teks {
+    state list: teks = "\n";
+    state i: int = 0;
+    state q: int = 0;
+    state depth: int = 0;
+    state wc: int = 0;
+    state imp_end: int = -1;
+    state start: int = 0;
+    state we: int = 0;
+    state alias: teks = "";
+    selama (i < n) {
+        wc = byte_teks(src, i);
+        jika (wc == 35) {
+            selama (i < n && byte_teks(src, i) != 10) { i = i + 1; }
+        } selain jika (wc == 47 && i + 1 < n && byte_teks(src, i + 1) == 47) {
+            selama (i < n && byte_teks(src, i) != 10) { i = i + 1; }
+        } selain jika (wc == 47 && i + 1 < n && byte_teks(src, i + 1) == 42) {
+            i = i + 2;
+            selama (i + 1 < n && !(byte_teks(src, i) == 42 && byte_teks(src, i + 1) == 47)) { i = i + 1; }
+            jika (i + 1 < n) { i = i + 2; } selain { i = n; }
+        } selain jika (wc == 34) {
+            i = i + 1;
+            wc = 0;
+            selama (i < n && wc != 34) {
+                wc = byte_teks(src, i);
+                jika (wc == 92 && i + 1 < n) { i = i + 2; }
+                selain jika (wc == 34) { i = i + 1; }
+                selain { i = i + 1; }
+            }
+        } selain jika (wc == 123) {
+            depth = depth + 1;
+            i = i + 1;
+        } selain jika (wc == 125) {
+            jika (depth > 0) { depth = depth - 1; }
+            i = i + 1;
+        } selain jika (depth == 0 && cli_is_word(wc) && !(wc >= 48 && wc <= 57)) {
+            imp_end = cli_imp_at(src, i, n, 0);
+            jika (imp_end > 0) {
+                q = i + 5;
+                selama (q < n && (byte_teks(src, q) == 32 || byte_teks(src, q) == 9)) { q = q + 1; }
+                q = q + 1;
+                selama (q < n && byte_teks(src, q) != 34 && byte_teks(src, q) != 10) {
+                    jika (byte_teks(src, q) == 92 && q + 1 < n) { q = q + 1; }
+                    q = q + 1;
+                }
+                jika (q < n && byte_teks(src, q) == 34) { q = q + 1; }
+                selama (q < n && (byte_teks(src, q) == 32 || byte_teks(src, q) == 9)) { q = q + 1; }
+                jika (q + 7 <= n && byte_teks(src, q) == 115 && byte_teks(src, q + 1) == 101 &&
+                    byte_teks(src, q + 2) == 98 && byte_teks(src, q + 3) == 97 &&
+                    byte_teks(src, q + 4) == 103 && byte_teks(src, q + 5) == 97 &&
+                    byte_teks(src, q + 6) == 105) {
+                    we = q + 7;
+                    jika (we >= n || !cli_is_word(byte_teks(src, we))) {
+                        q = we;
+                        selama (q < n && (byte_teks(src, q) == 32 || byte_teks(src, q) == 9)) { q = q + 1; }
+                        start = q;
+                        selama (q < n && cli_is_word(byte_teks(src, q))) { q = q + 1; }
+                        jika (q > start) {
+                            alias = cli_slice_big(src, start, q - start);
+                            list = cli_add_path(list, alias);
+                        }
+                    }
+                }
+                i = imp_end;
+            } selain {
+                i = cli_word_end(src, i, n);
+            }
+        } selain {
+            i = i + 1;
+        }
+    }
+    kembali list;
+}
+
+fungsi cli_expand(path: teks) -> teks {
+    state src: teks = "";
+    state out: teks = "";
+    state n: int = 0;
+    state i: int = 0;
+    state chunk_start: int = 0;
+    state imp_end: int = 0;
+    state str_start: int = 0;
+    state plen: int = 0;
+    state rel: teks = "";
+    state full: teks = "";
+    state child: teks = "";
+    state wc: int = 0;
+    state nl: int = 0;
+    state q: int = 0;
+    state we: int = 0;
+    state dir: teks = "";
+    state first: int = 0;
+    state depth: int = 0;
+    state aliases: teks = "";
+    state word: teks = "";
+    state prevc: int = 0;
+
+    jika (cli_has_path(cli_exp_stack, path)) {
+        tulis_galat("alir-v3: siklus impor terdeteksi: ");
+        tulis_galat(path);
+        tulis_galat("\n");
+        keluar(1);
+    }
+    jika (cli_has_path(cli_exp_seen, path)) { kembali ""; }
+    jika (cli_exp_files == 0) { first = 1; }
+    cli_exp_files = cli_exp_files + 1;
+    jika (cli_exp_files > cli_lim_mod) { cli_fail("jumlah modul melebihi batas modul"); }
+    cli_exp_seen = cli_add_path(cli_exp_seen, path);
+    cli_exp_stack = cli_add_path(cli_exp_stack, path);
+    src = cli_read_mod(path, first);
+    n = panjang(src);
+    dir = cli_dirname(path);
+    aliases = cli_scan_aliases(src, n);
+
+    selama (i < n) {
+        wc = byte_teks(src, i);
+        jika (wc == 35) {
+            selama (i < n && byte_teks(src, i) != 10) { i = i + 1; }
+        } selain jika (wc == 47 && i + 1 < n && byte_teks(src, i + 1) == 47) {
+            selama (i < n && byte_teks(src, i) != 10) { i = i + 1; }
+        } selain jika (wc == 47 && i + 1 < n && byte_teks(src, i + 1) == 42) {
+            i = i + 2;
+            selama (i + 1 < n && !(byte_teks(src, i) == 42 && byte_teks(src, i + 1) == 47)) {
+                i = i + 1;
+            }
+            jika (i + 1 < n) { i = i + 2; } selain { i = n; }
+        } selain jika (wc == 34) {
+            i = i + 1;
+            wc = 0;
+            selama (i < n && wc != 34) {
+                wc = byte_teks(src, i);
+                jika (wc == 92 && i + 1 < n) {
+                    i = i + 2;
+                } selain jika (wc == 34) {
+                    i = i + 1;
+                } selain {
+                    i = i + 1;
+                }
+            }
+        } selain jika (wc == 123) {
+            depth = depth + 1;
+            i = i + 1;
+        } selain jika (wc == 125) {
+            jika (depth > 0) { depth = depth - 1; }
+            i = i + 1;
+        } selain jika (cli_is_word(wc) && !(wc >= 48 && wc <= 57)) {
+            we = cli_word_end(src, i, n);
+            # deklarasi v0.2-only (ekstern/sertakan) diabaikan saat v3 membaca
+            # sumber compiler sendiri; seed tetap melihatnya.
+            jika (depth == 0 && ((we - i == 7 && byte_teks(src, i) == 101 &&
+                byte_teks(src, i + 1) == 107 && byte_teks(src, i + 2) == 115 &&
+                byte_teks(src, i + 3) == 116 && byte_teks(src, i + 4) == 101 &&
+                byte_teks(src, i + 5) == 114 && byte_teks(src, i + 6) == 110) ||
+                (we - i == 8 && byte_teks(src, i) == 115 && byte_teks(src, i + 1) == 101 &&
+                byte_teks(src, i + 2) == 114 && byte_teks(src, i + 3) == 116 &&
+                byte_teks(src, i + 4) == 97 && byte_teks(src, i + 5) == 107 &&
+                byte_teks(src, i + 6) == 97 && byte_teks(src, i + 7) == 110))) {
+                q = we;
+                selama (q < n && byte_teks(src, q) != 59 && byte_teks(src, q) != 10) { q = q + 1; }
+                jika (q < n && byte_teks(src, q) == 59) { q = q + 1; }
+                out = cli_append_range(out, src, chunk_start, i - chunk_start);
+                nl = 0;
+                str_start = i;
+                selama (str_start < q) {
+                    jika (byte_teks(src, str_start) == 10) { nl = nl + 1; }
+                    str_start = str_start + 1;
+                }
+                out = teks_gabung(out, cli_newlines(nl));
+                chunk_start = q;
+                i = q;
+            } selain jika (benar) {
+            prevc = 0;
+            jika (i > 0) { prevc = byte_teks(src, i - 1); }
+            word = "";
+            jika (panjang(aliases) > 1 && prevc != 46 && we - i <= 256) {
+                word = cli_slice_big(src, i, we - i);
+            }
+            q = we;
+            selama (q < n && (byte_teks(src, q) == 32 || byte_teks(src, q) == 9)) { q = q + 1; }
+            jika (panjang(word) > 0 && q < n && byte_teks(src, q) == 46 &&
+                cli_has_path(aliases, word)) {
+                # tulis ulang alias.nama menjadi nama (namespace fase 5 ringan).
+                out = cli_append_range(out, src, chunk_start, i - chunk_start);
+                q = q + 1;
+                selama (q < n && (byte_teks(src, q) == 32 || byte_teks(src, q) == 9)) { q = q + 1; }
+                i = q;
+                chunk_start = i;
+            } selain jika (depth == 0) {
+                imp_end = cli_imp_at(src, i, n, 0);
+                jika (imp_end > 0) {
+                    out = cli_append_range(out, src, chunk_start, i - chunk_start);
+                    nl = 0;
+                    q = i;
+                    selama (q < imp_end) {
+                        jika (byte_teks(src, q) == 10) { nl = nl + 1; }
+                        q = q + 1;
+                    }
+                    out = teks_gabung(out, cli_newlines(nl));
+                    q = i + 5;
+                    selama (q < n && (byte_teks(src, q) == 32 || byte_teks(src, q) == 9)) { q = q + 1; }
+                    str_start = q + 1;
+                    plen = cli_imp_at(src, str_start, n, 1);
+                    rel = teks_dari_arr(cli_pbuf, 0, plen);
+                    full = cli_join(dir, rel);
+                    child = cli_expand(full);
+                    out = teks_gabung(out, child);
+                    chunk_start = imp_end;
+                    i = imp_end;
+                } selain {
+                    i = we;
+                }
+            } selain {
+                i = we;
+            }
+            }
+        } selain {
+            i = i + 1;
+        }
+    }
+    out = cli_append_range(out, src, chunk_start, n - chunk_start);
+    cli_exp_stack = cli_trim_last(cli_exp_stack);
+    kembali out;
+}
+
+fungsi cli_usage() -> int {
+    tulis_galat("pemakaian: alir-v3 [run] [opsi] berkas.alir [-- argumen-program...]\n");
+    tulis_galat("  mode: --tokens | --parse | --typecheck | --emit-c | --dump-ir | --run\n");
+    tulis_galat("  opsi: --kompat-v02 | --no-opt | --explain-checks | --limit nama=nilai\n");
+    kembali 0;
+}
+
+fungsi cli_dump_ir(c: Ctx) -> int {
+    state f: int = 0;
+    state nf: int = irfn_n(c);
+    state ins: int = 0;
+    state e: int = 0;
+    state i: int = 0;
+    selama (f < nf) {
+        tulis_teks("fungsi ");
+        out_int(f);
+        tulis_teks(" mulai=");
+        out_int(iff(c, f, 1));
+        tulis_teks(" akhir=");
+        out_int(iff(c, f, 2));
+        tulis_teks(" nreg=");
+        out_int(iff(c, f, 3));
+        tulis_teks(" base=");
+        out_int(iff(c, f, 4));
+        tulis_teks(" ret=");
+        out_int(iff(c, f, 6));
+        tulis_teks("\n");
+        ins = iff(c, f, 1);
+        e = iff(c, f, 2);
+        selama (ins < e) {
+            tulis_teks("  ");
+            out_int(ins);
+            tulis_teks(": op=");
+            out_int(ii(c, ins, 0));
+            tulis_teks(" d=");
+            out_int(ii(c, ins, 1));
+            tulis_teks(" a=");
+            out_int(ii(c, ins, 2));
+            tulis_teks(" b=");
+            out_int(ii(c, ins, 3));
+            tulis_teks(" x=");
+            out_int(ii(c, ins, 4));
+            tulis_teks(" aux=");
+            out_int(ii(c, ins, 5));
+            tulis_teks(" @");
+            out_int(ii(c, ins, 6));
+            tulis_teks(":");
+            out_int(ii(c, ins, 7));
+            tulis_teks(" fl=");
+            out_int(ii(c, ins, 8));
+            tulis_teks("\n");
+            ins = ins + 1;
+        }
+        f = f + 1;
+    }
+    kembali 0;
+}
+
+# ---------------------------------------------------------------------------
+# Awal eksekusi: batas dari lingkungan lebih dulu, lalu opsi CLI menimpa.
+# ---------------------------------------------------------------------------
+cli_env_scan();
+cli_narg = argc();
+cli_i = 1;
+# Subperintah `run` (tooling inti): alir run [opsi] berkas.alir [-- args].
+jika (cli_narg > 1 && teks_eq(arg(1), "run")) {
+    cli_i = 2;
+}
+selama (cli_i < cli_narg) {
+    cli_a = arg(cli_i);
+    jika (teks_eq(cli_a, "--")) {
+        cli_argbase = cli_i + 1;
+        cli_i = cli_narg;
+    } selain jika (teks_eq(cli_a, "--tokens")) {
+        cli_mode = 0;
+    } selain jika (teks_eq(cli_a, "--parse")) {
+        cli_mode = 1;
+    } selain jika (teks_eq(cli_a, "--typecheck")) {
+        cli_mode = 2;
+    } selain jika (teks_eq(cli_a, "--emit-c")) {
+        cli_mode = 3;
+    } selain jika (teks_eq(cli_a, "--dump-ir")) {
+        cli_mode = 4;
+    } selain jika (teks_eq(cli_a, "--run")) {
+        cli_mode = 5;
+    } selain jika (teks_eq(cli_a, "--kompat-v02")) {
+        cli_compat = 1;
+    } selain jika (teks_eq(cli_a, "--no-opt")) {
+        cli_noopt = 1;
+    } selain jika (teks_eq(cli_a, "--explain-checks")) {
+        cli_explain = 1;
+    } selain jika (teks_eq(cli_a, "--limit")) {
+        cli_i = cli_i + 1;
+        jika (cli_i >= cli_narg) {
+            tulis_galat("alir-v3: --limit butuh nama=nilai\n");
+            keluar(2);
+        }
+        cli_a = arg(cli_i);
+        cli_bad = cli_apply_spec(cli_a);
+        jika (cli_bad != 0) {
+            tulis_galat("alir-v3: batas tidak valid: ");
+            tulis_galat(cli_a);
+            tulis_galat("\n");
+            keluar(2);
+        }
+    } selain jika (teks_eq(cli_a, "--help") || teks_eq(cli_a, "-h")) {
+        cli_usage();
+        keluar(0);
+    } selain jika (cli_pref(cli_a, "-")) {
+        tulis_galat("alir-v3: opsi tidak dikenal: ");
+        tulis_galat(cli_a);
+        tulis_galat("\n");
+        keluar(2);
+    } selain {
+        jika (cli_havepath == 1) {
+            tulis_galat("alir-v3: argumen tak terduga: ");
+            tulis_galat(cli_a);
+            tulis_galat(" (gunakan '--' untuk argumen program)\n");
+            keluar(2);
+        }
+        cli_path = cli_a;
+        cli_havepath = 1;
+    }
+    cli_i = cli_i + 1;
+}
+jika (panjang(cli_path) == 0) {
+    cli_usage();
+    keluar(2);
+}
+
+# --- baca sumber -----------------------------------------------------------
+cli_exp_seen = "\n";
+cli_exp_stack = "\n";
+cli_exp_files = 0;
+cli_exp_bytes = 0;
+cli_text = cli_expand(cli_path);
+cli_c = ctx_baru(cli_text, cli_path);
+rset(cli_c, R_LIMIT_IN, cli_lim_in);
+rset(cli_c, R_LIMIT_TOK, cli_lim_tok);
+rset(cli_c, R_LIMIT_DEPTH, cli_lim_depth);
+rset(cli_c, R_LIMIT_TOT, cli_lim_tot);
+rset(cli_c, R_LIMIT_FN, cli_lim_fn);
+rset(cli_c, R_LIMIT_GLOB, cli_lim_glob);
+rset(cli_c, R_LIMIT_SYM, cli_lim_sym);
+rset(cli_c, R_LIMIT_IR, cli_lim_ir);
+rset(cli_c, R_LIMIT_OUT, cli_lim_out);
+rset(cli_c, R_LIMIT_MOD, cli_lim_mod);
+rset(cli_c, R_LIMIT_ARENA, cli_lim_arena);
+rset(cli_c, R_COMPAT, cli_compat);
+ctx_arena_check(cli_c);
+
+# --- lexer -----------------------------------------------------------------
+cli_c = lex_all(cli_c);
+ctx_arena_check(cli_c);
+
+# --- mode dump token -------------------------------------------------------
+jika (cli_mode == 0) {
+    cli_i = 0;
+    cli_n = tk_n(cli_c);
+    selama (cli_i < cli_n) {
+        out_int(tk_kind(cli_c, cli_i));
+        tulis_teks(" ");
+        out_int(tk_line(cli_c, cli_i));
+        tulis_teks(":");
+        out_int(tk_col(cli_c, cli_i));
+        tulis_teks(" ");
+        out_tok(cli_c, cli_i);
+        tulis_teks("\n");
+        cli_i = cli_i + 1;
+    }
+    keluar(0);
+}
+
+# --- parser ----------------------------------------------------------------
+cli_c = parse_module(cli_c);
+ctx_arena_check(cli_c);
+jika (cli_mode == 1) {
+    keluar(0);
+}
+
+# --- sema (resolver + type checker) ----------------------------------------
+cli_c = sema_module(cli_c);
+ctx_arena_check(cli_c);
+jika (cli_mode == 2) {
+    keluar(0);
+}
+cli_c = ir_lower_module(cli_c);
+cli_c = verify_module(cli_c);
+jika (cli_noopt == 0) {
+    cli_c = opt_module(cli_c);
+    cli_c = verify_module(cli_c);
+}
+ctx_arena_check(cli_c);
+jika (cli_explain == 1) {
+    opt_explain(cli_c);
+    keluar(0);
+}
+jika (cli_mode == 4) {
+    cli_dump_ir(cli_c);
+    keluar(0);
+}
+jika (cli_mode == 3) {
+    cli_ctr = daftar_baru();
+    daftar_dorong(cli_ctr, 0);
+    cg_emit_module(cli_c, cli_ctr);
+    keluar(0);
+}
+cli_c = interp_run(cli_c, cli_argbase);
+keluar(0);

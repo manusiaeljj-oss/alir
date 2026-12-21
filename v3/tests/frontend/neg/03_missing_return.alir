@@ -1,0 +1,1 @@
+fungsi f(a: int) -> int { jika (a > 0) { kembali 1; } }

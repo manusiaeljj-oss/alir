@@ -1,0 +1,1230 @@
+# Lowering AST bertipe -> IR tiga-alamat + verifier ringan di modul verify.flow.
+# Semua virtual register bersifat global-per-modul; tiap fungsi memiliki rentang
+# reg_base..reg_base+nregs dan rentang instruksi start..end di tabel ir_ins.
+
+fungsi ii(c: Ctx, i: int, f: int) -> int { kembali vg(c.ir_ins, i, f, 10); }
+fungsi ii_set(c: Ctx, i: int, f: int, x: int) -> int { kembali vs(c.ir_ins, i, f, 10, x); }
+fungsi iff(c: Ctx, i: int, f: int) -> int { kembali vg(c.ir_fns, i, f, 8); }
+fungsi iff_set(c: Ctx, i: int, f: int, x: int) -> int { kembali vs(c.ir_fns, i, f, 8, x); }
+fungsi reg_ty(c: Ctx, r: int) -> int { kembali daftar_ambil(c.ir_regty, r); }
+fungsi ins_n(c: Ctx) -> int { kembali vrows(c.ir_ins, 10); }
+fungsi irfn_n(c: Ctx) -> int { kembali vrows(c.ir_fns, 8); }
+
+fungsi ir_bug(msg: teks) -> int {
+    tulis_galat("alir-v3: galat internal compiler: ");
+    tulis_galat(msg);
+    tulis_galat("\n");
+    keluar(3);
+    kembali 0;
+}
+
+fungsi ir_reg(c: Ctx, ty: int) -> int {
+    daftar_dorong(c.ir_regty, ty);
+    kembali daftar_panjang(c.ir_regty) - 1;
+}
+
+fungsi ir_emit(c: Ctx, op: int, dest: int, a: int, b: int, x: int, aux: int, tok: int) -> int {
+    state start: int = rget(c, R_IR_FNSTART);
+    state i: int = 0;
+    state ln: int = 0;
+    state cl: int = 0;
+    jika (ins_n(c) - start >= rget(c, R_LIMIT_IR)) {
+        diag_tok(c, tok, "E3022", "jumlah instruksi IR per fungsi melebihi batas",
+                 "naikkan --limit instruksi-ir atau kecilkan fungsi");
+    }
+    i = vnew(c.ir_ins, 10);
+    ii_set(c, i, 0, op);
+    ii_set(c, i, 1, dest);
+    ii_set(c, i, 2, a);
+    ii_set(c, i, 3, b);
+    ii_set(c, i, 4, x);
+    ii_set(c, i, 5, aux);
+    jika (tok >= 0 && tok < tk_n(c)) {
+        ln = tk_line(c, tok);
+        cl = tk_col(c, tok);
+    }
+    ii_set(c, i, 6, ln);
+    ii_set(c, i, 7, cl);
+    ii_set(c, i, 8, 0);
+    ii_set(c, i, 9, -1);
+    kembali i;
+}
+
+fungsi ir_patch(c: Ctx, i: int, target: int) -> int {
+    kembali ii_set(c, i, 5, target);
+}
+
+fungsi ir_fn_new(c: Ctx, sfidx: int, nparams: int, rty: int, name_tok: int) -> int {
+    state row: int = vnew(c.ir_fns, 8);
+    iff_set(c, row, 0, sfidx);
+    iff_set(c, row, 1, ins_n(c));
+    iff_set(c, row, 2, -1);
+    iff_set(c, row, 3, 0);
+    iff_set(c, row, 4, daftar_panjang(c.ir_regty));
+    iff_set(c, row, 5, nparams);
+    iff_set(c, row, 6, rty);
+    iff_set(c, row, 7, name_tok);
+    rset(c, R_IR_FNSTART, ins_n(c));
+    kembali row;
+}
+
+fungsi ir_fn_end(c: Ctx, row: int) -> int {
+    iff_set(c, row, 2, ins_n(c));
+    iff_set(c, row, 3, daftar_panjang(c.ir_regty) - iff(c, row, 4));
+    kembali 0;
+}
+
+fungsi ir_is_agg(c: Ctx, ty: int) -> bool {
+    state k: int = ty_kind(c, ty);
+    kembali k == TYK_ARRAY || k == TYK_STRUCT;
+}
+
+fungsi ir_is_arr_or_slice(c: Ctx, ty: int) -> bool {
+    state k: int = ty_kind(c, ty);
+    kembali k == TYK_ARRAY || k == TYK_SLICE;
+}
+
+# Naikkan jumlah cek yang dilewati pada blok unchecked aktif.
+fungsi ir_uc_count(c: Ctx) -> int {
+    state u: int = rget(c, R_UC_CUR);
+    jika (u >= 0) {
+        vs(c.uc, u, 2, 4, vg(c.uc, u, 2, 4) + 1);
+    }
+    kembali u;
+}
+
+fungsi ir_set_flag(c: Ctx, ins: int, bit: int) -> int {
+    kembali ii_set(c, ins, 8, ii(c, ins, 8) + bit);
+}
+
+# Argumen (reg) untuk pemanggilan disimpan berurutan di ir_args.
+fungsi ir_arg_push(c: Ctx, reg: int) -> int {
+    daftar_dorong(c.ir_args, reg);
+    kembali daftar_panjang(c.ir_args) - 1;
+}
+
+# ---------------------------------------------------------------------------
+# Batas array/slice/teks untuk chk_bounds
+# ---------------------------------------------------------------------------
+fungsi ir_bound(c: Ctx, basenode: int) -> int {
+    state bt: int = nd_ty(c, basenode);
+    state k: int = ty_kind(c, bt);
+    state tok: int = -1;
+    jika (k == TYK_ARRAY) { kembali ty_len(c, bt); }
+    jika (k == TYK_SLICE) { kembali -1; }
+    jika (k == T_TEKS && nd_kind(c, basenode) == N_TEKS) {
+        tok = nd_tok(c, basenode);
+        kembali teks_tok_len(c, tok);
+    }
+    kembali -1;
+}
+
+# Emit pemeriksaan batas atau versi raw (unchecked). Mengembalikan reg indeks
+# tervalidasi yang dipakai oleh IDX_GET/IDX_SET.
+fungsi ir_idx_check(c: Ctx, idxreg: int, basereg: int, basenode: int, tok: int) -> int {
+    state d: int = 0;
+    state t: int = 0;
+    state b: int = 0;
+    jika (rget(c, R_UC_CUR) >= 0) {
+        ir_uc_count(c);
+        kembali idxreg;
+    }
+    d = ir_reg(c, T_INT);
+    t = ir_emit(c, O_CHK_BOUNDS, d, idxreg, basereg, -1, ir_bound(c, basenode), tok);
+    kembali d;
+}
+
+# ---------------------------------------------------------------------------
+# Referensi lvalue agregat (menghasilkan register berisi handle objek)
+# ---------------------------------------------------------------------------
+fungsi ir_agg_ref(c: Ctx, node: int) -> int {
+    state k: int = nd_kind(c, node);
+    state sym: int = -1;
+    state reg: int = -1;
+    state tok: int = nd_tok(c, node);
+    state ty: int = nd_ty(c, node);
+    state base: int = -1;
+    state idx: int = -1;
+    state chk: int = -1;
+    state d: int = -1;
+    state ins: int = -1;
+    state bt: int = T_ERR;
+    state bnode: int = -1;
+    state raw: bool = salah;
+
+    jika (k == N_IDENT) {
+        sym = nd_sym(c, node);
+        jika (sym < 0) { kembali ir_bug("agg_ref tanpa simbol"); }
+        jika (vg(c.syms, sym, 3, 8) == S_GLOBAL) {
+            d = ir_reg(c, ty);
+            t_ignore(c, ir_emit(c, O_GLOAD, d, -1, -1, -1, vg(c.syms, sym, 6, 8), tok));
+            kembali d;
+        }
+        kembali vg(c.syms, sym, 6, 8);
+    }
+    jika (k == N_INDEX) {
+        bnode = nd_a(c, node);
+        base = ir_agg_ref(c, bnode);
+        idx = ir_lower_expr(c, nd_b(c, node));
+        raw = rget(c, R_UC_CUR) >= 0;
+        jika (raw) {
+            ir_uc_count(c);
+            chk = idx;
+        } selain {
+            bt = nd_ty(c, bnode);
+            chk = ir_reg(c, T_INT);
+            ins = ir_emit(c, O_CHK_BOUNDS, chk, idx, base, -1, ir_bound(c, bnode), tok);
+            t_ignore(c, ins);
+        }
+        d = ir_reg(c, ty);
+        jika (raw) {
+            ins = ir_emit(c, O_RAW_IDX_GET, d, base, chk, -1, ty, tok);
+            ir_set_flag(c, ins, F_UC);
+        } selain {
+            t_ignore(c, ir_emit(c, O_IDX_GET, d, base, chk, -1, ty, tok));
+        }
+        kembali d;
+    }
+    jika (k == N_FIELD) {
+        base = ir_agg_ref(c, nd_a(c, node));
+        d = ir_reg(c, ty);
+        t_ignore(c, ir_emit(c, O_FLD_GET, d, base, -1, -1, nd_sym(c, node), tok));
+        kembali d;
+    }
+    kembali ir_bug("bentuk lvalue agregat tidak dikenal");
+}
+
+# Helper buang hasil tanpa efek (untuk menghindari variabel lokal tak terpakai).
+fungsi t_ignore(c: Ctx, x: int) -> int { kembali x + 0 * daftar_panjang(c.ir_ins); }
+
+# ---------------------------------------------------------------------------
+# Siapkan lvalue target assignment: R_LVKIND (0 var, 1 idx, 2 field),
+# R_LVREG (sym/idx/field), R_LVOBJ (base reg), R_LVAUX (global flag/raw).
+# ---------------------------------------------------------------------------
+fungsi ir_prep_lv(c: Ctx, node: int) -> int {
+    state k: int = nd_kind(c, node);
+    state sym: int = -1;
+    state tok: int = nd_tok(c, node);
+    state base: int = -1;
+    state idx: int = -1;
+    state chk: int = -1;
+    state bnode: int = -1;
+    state raw: bool = salah;
+    state ins: int = -1;
+
+    jika (k == N_IDENT) {
+        sym = nd_sym(c, node);
+        rset(c, R_LVKIND, 0);
+        rset(c, R_LVOBJ, 0);
+        jika (vg(c.syms, sym, 3, 8) == S_GLOBAL) {
+            rset(c, R_LVREG, vg(c.syms, sym, 6, 8));
+            rset(c, R_LVAUX, 1);
+        } selain {
+            rset(c, R_LVREG, vg(c.syms, sym, 6, 8));
+            rset(c, R_LVAUX, 0);
+        }
+        kembali 0;
+    }
+    jika (k == N_INDEX) {
+        bnode = nd_a(c, node);
+        base = ir_agg_ref(c, bnode);
+        idx = ir_lower_expr(c, nd_b(c, node));
+        raw = rget(c, R_UC_CUR) >= 0;
+        jika (raw) {
+            ir_uc_count(c);
+            chk = idx;
+        } selain {
+            chk = ir_reg(c, T_INT);
+            t_ignore(c, ir_emit(c, O_CHK_BOUNDS, chk, idx, base, -1, ir_bound(c, bnode), tok));
+        }
+        rset(c, R_LVKIND, 1);
+        rset(c, R_LVOBJ, base);
+        rset(c, R_LVREG, chk);
+        jika (raw) {
+            rset(c, R_LVAUX, 1);
+        } selain {
+            rset(c, R_LVAUX, 0);
+        }
+        kembali 0;
+    }
+    jika (k == N_FIELD) {
+        base = ir_agg_ref(c, nd_a(c, node));
+        rset(c, R_LVKIND, 2);
+        rset(c, R_LVOBJ, base);
+        rset(c, R_LVREG, nd_sym(c, node));
+        rset(c, R_LVAUX, 0);
+        kembali 0;
+    }
+    kembali ir_bug("target assignment bukan lvalue");
+}
+
+fungsi ir_lv_load(c: Ctx, node: int) -> int {
+    state kind: int = rget(c, R_LVKIND);
+    state ty: int = nd_ty(c, node);
+    state tok: int = nd_tok(c, node);
+    state d: int = ir_reg(c, ty);
+    state ins: int = -1;
+    jika (kind == 0) {
+        jika (rget(c, R_LVAUX) == 1) {
+            t_ignore(c, ir_emit(c, O_GLOAD, d, -1, -1, -1, rget(c, R_LVREG), tok));
+        } selain {
+            kembali rget(c, R_LVREG);
+        }
+        kembali d;
+    }
+    jika (kind == 1) {
+        jika (rget(c, R_LVAUX) == 1) {
+            ins = ir_emit(c, O_RAW_IDX_GET, d, rget(c, R_LVOBJ), rget(c, R_LVREG), -1, ty, tok);
+            ir_set_flag(c, ins, F_UC);
+        } selain {
+            ins = ir_emit(c, O_IDX_GET, d, rget(c, R_LVOBJ), rget(c, R_LVREG), -1, ty, tok);
+        }
+        t_ignore(c, ins);
+        kembali d;
+    }
+    t_ignore(c, ir_emit(c, O_FLD_GET, d, rget(c, R_LVOBJ), -1, -1, rget(c, R_LVREG), tok));
+    kembali d;
+}
+
+fungsi ir_lv_store(c: Ctx, node: int, val: int) -> int {
+    state kind: int = rget(c, R_LVKIND);
+    state ty: int = nd_ty(c, node);
+    state tok: int = nd_tok(c, node);
+    state g: int = -1;
+    state ins: int = -1;
+    jika (kind == 0) {
+        jika (rget(c, R_LVAUX) == 1) {
+            g = rget(c, R_LVREG);
+            jika (ir_is_agg(c, ty)) {
+                state tgt: int = ir_reg(c, ty);
+                t_ignore(c, ir_emit(c, O_GLOAD, tgt, -1, -1, -1, g, tok));
+                t_ignore(c, ir_emit(c, O_COPY_INTO, tgt, val, -1, -1, ty, tok));
+            } selain {
+                t_ignore(c, ir_emit(c, O_GSTORE, -1, val, -1, -1, g, tok));
+            }
+        } selain {
+            jika (ir_is_agg(c, ty)) {
+                t_ignore(c, ir_emit(c, O_COPY_INTO, rget(c, R_LVREG), val, -1, -1, ty, tok));
+            } selain {
+                t_ignore(c, ir_emit(c, O_MOV, rget(c, R_LVREG), val, -1, -1, 0, tok));
+            }
+        }
+        kembali 0;
+    }
+    jika (kind == 1) {
+        jika (rget(c, R_LVAUX) == 1) {
+            ins = ir_emit(c, O_RAW_IDX_SET, -1, rget(c, R_LVOBJ), rget(c, R_LVREG), val, ty, tok);
+            ir_set_flag(c, ins, F_UC);
+        } selain {
+            ins = ir_emit(c, O_IDX_SET, -1, rget(c, R_LVOBJ), rget(c, R_LVREG), val, ty, tok);
+        }
+        t_ignore(c, ins);
+        kembali 0;
+    }
+    t_ignore(c, ir_emit(c, O_FLD_SET, -1, rget(c, R_LVOBJ), -1, val, rget(c, R_LVREG), tok));
+    kembali 0;
+}
+
+# ---------------------------------------------------------------------------
+# Ekspresi
+# ---------------------------------------------------------------------------
+# Daftar lompatan-kondisional (chained lewat field next=9) untuk kondisi
+# pendek dengan short-circuit langsung ke label salah.
+fungsi ir_jlist_cat(c: Ctx, h1: int, h2: int) -> int {
+    state p: int = h1;
+    jika (h1 < 0) { kembali h2; }
+    jika (h2 < 0) { kembali h1; }
+    selama (ii(c, p, 9) >= 0) {
+        p = ii(c, p, 9);
+    }
+    t_ignore(c, ii_set(c, p, 9, h2));
+    kembali h1;
+}
+
+fungsi ir_jlist_patch(c: Ctx, head: int, target: int) -> int {
+    state p: int = head;
+    state nx: int = -1;
+    selama (p >= 0) {
+        nx = ii(c, p, 9);
+        t_ignore(c, ii_set(c, p, 9, -1));
+        ir_patch(c, p, target);
+        p = nx;
+    }
+    kembali 0;
+}
+
+# Turunkan kondisi; hasilnya true jatuh-tembus, hasil false melompat lewat
+# daftar lompatan yang dikembalikan. && dan || memakai cabang langsung
+# (short-circuit) tanpa mereifikasi bool ke register.
+fungsi ir_cond_false(c: Ctx, node: int) -> int {
+    state k: int = nd_kind(c, node);
+    state tok: int = nd_tok(c, node);
+    state op: int = 0;
+    state lr: int = -1;
+    state rr: int = -1;
+    state j1: int = -1;
+    state jt: int = -1;
+    state lrhs: int = -1;
+    state lafter: int = -1;
+    state h1: int = -1;
+    state h2: int = -1;
+    jika (k == N_BINARY) {
+        op = nd_a(c, node);
+        jika (op == K_ANDAND) {
+            h1 = ir_cond_false(c, nd_b(c, node));
+            h2 = ir_cond_false(c, nd_c(c, node));
+            kembali ir_jlist_cat(c, h1, h2);
+        }
+        jika (op == K_OROR) {
+            lr = ir_lower_expr(c, nd_b(c, node));
+            j1 = ir_emit(c, O_JZ, -1, lr, -1, -1, -1, tok);
+            jt = ir_emit(c, O_JUMP, -1, -1, -1, -1, -1, tok);
+            lrhs = ins_n(c);
+            t_ignore(c, ir_emit(c, O_LABEL, -1, -1, -1, -1, -1, tok));
+            ir_patch(c, j1, lrhs);
+            h1 = ir_cond_false(c, nd_c(c, node));
+            lafter = ins_n(c);
+            t_ignore(c, ir_emit(c, O_LABEL, -1, -1, -1, -1, -1, tok));
+            ir_patch(c, jt, lafter);
+            kembali h1;
+        }
+    }
+    rr = ir_lower_expr(c, node);
+    j1 = ir_emit(c, O_JZ, -1, rr, -1, -1, -1, tok);
+    kembali j1;
+}
+
+fungsi ir_lower_expr(c: Ctx, node: int) -> int {
+    state k: int = nd_kind(c, node);
+    state tok: int = nd_tok(c, node);
+    state ty: int = nd_ty(c, node);
+    state d: int = -1;
+    state a: int = -1;
+    state b: int = -1;
+    state x: int = -1;
+    state sym: int = -1;
+    state sk: int = 0;
+    state op: int = 0;
+    state ins: int = -1;
+    state ln: int = -1;
+    state lr: int = -1;
+    state rr: int = -1;
+    state j1: int = -1;
+    state j2: int = -1;
+    state jend: int = -1;
+    state endi: int = 0;
+    state l1: int = -1;
+    state l2: int = -1;
+    state raw: bool = salah;
+    state bid: int = 0;
+    state fidx: int = -1;
+    state nparams: int = 0;
+    state pstart: int = 0;
+    state arg: int = -1;
+    state at: int = T_ERR;
+    state want: int = T_ERR;
+    state av: int = -1;
+    state start: int = 0;
+    state i: int = 0;
+    state argc: int = 0;
+    state chk: int = -1;
+    state plain: bool = salah;
+    state ar: int = -1;
+    state sreg: int = -1;
+
+    jika (k == N_INT) {
+        d = ir_reg(c, T_INT);
+        t_ignore(c, ir_emit(c, O_CONST, d, -1, -1, -1, nd_a(c, node), tok));
+        kembali d;
+    }
+    jika (k == N_BOOL) {
+        d = ir_reg(c, T_BOOL);
+        t_ignore(c, ir_emit(c, O_CONST, d, -1, -1, -1, nd_a(c, node), tok));
+        kembali d;
+    }
+    jika (k == N_TEKS) {
+        d = ir_reg(c, T_TEKS);
+        t_ignore(c, ir_emit(c, O_CONST_TEKS, d, -1, -1, -1, tok, tok));
+        kembali d;
+    }
+    jika (k == N_IDENT) {
+        sym = nd_sym(c, node);
+        sk = vg(c.syms, sym, 3, 8);
+        jika (sk == S_VARIANT) {
+            d = ir_reg(c, ty);
+            t_ignore(c, ir_emit(c, O_CONST, d, -1, -1, -1, vg(c.syms, sym, 6, 8), tok));
+            kembali d;
+        }
+        jika (sk == S_GLOBAL) {
+            d = ir_reg(c, ty);
+            t_ignore(c, ir_emit(c, O_GLOAD, d, -1, -1, -1, vg(c.syms, sym, 6, 8), tok));
+            kembali d;
+        }
+        kembali vg(c.syms, sym, 6, 8);
+    }
+    jika (k == N_UNARY) {
+        op = nd_a(c, node);
+        a = ir_lower_expr(c, nd_b(c, node));
+        d = ir_reg(c, ty);
+        jika (op == K_MINUS) {
+            raw = rget(c, R_UC_CUR) >= 0;
+            jika (raw) {
+                ir_uc_count(c);
+                t_ignore(c, ir_emit(c, O_RNEG, d, a, -1, -1, 0, tok));
+                ir_set_flag(c, ins_n(c) - 1, F_UC);
+            } selain {
+                t_ignore(c, ir_emit(c, O_NEG, d, a, -1, -1, 0, tok));
+            }
+        } selain jika (op == K_MINUSP) {
+            t_ignore(c, ir_emit(c, O_WNEG, d, a, -1, -1, 0, tok));
+        } selain {
+            t_ignore(c, ir_emit(c, O_NOT, d, a, -1, -1, 0, tok));
+        }
+        kembali d;
+    }
+    jika (k == N_BINARY) {
+        op = nd_a(c, node);
+        jika (op == K_ANDAND) {
+            d = ir_reg(c, T_BOOL);
+            t_ignore(c, ir_emit(c, O_CONST, d, -1, -1, -1, 0, tok));
+            lr = ir_lower_expr(c, nd_b(c, node));
+            j1 = ir_emit(c, O_JZ, -1, lr, -1, -1, -1, tok);
+            rr = ir_lower_expr(c, nd_c(c, node));
+            j2 = ir_emit(c, O_JZ, -1, rr, -1, -1, -1, tok);
+            t_ignore(c, ir_emit(c, O_CONST, d, -1, -1, -1, 1, tok));
+            endi = ins_n(c);
+            t_ignore(c, ir_emit(c, O_LABEL, -1, -1, -1, -1, -1, tok));
+            ir_patch(c, j1, endi);
+            ir_patch(c, j2, endi);
+            kembali d;
+        }
+        jika (op == K_OROR) {
+            d = ir_reg(c, T_BOOL);
+            t_ignore(c, ir_emit(c, O_CONST, d, -1, -1, -1, 0, tok));
+            lr = ir_lower_expr(c, nd_b(c, node));
+            j1 = ir_emit(c, O_JZ, -1, lr, -1, -1, -1, tok);
+            t_ignore(c, ir_emit(c, O_CONST, d, -1, -1, -1, 1, tok));
+            jend = ir_emit(c, O_JUMP, -1, -1, -1, -1, -1, tok);
+            l1 = ins_n(c);
+            t_ignore(c, ir_emit(c, O_LABEL, -1, -1, -1, -1, -1, tok));
+            ir_patch(c, j1, l1);
+            rr = ir_lower_expr(c, nd_c(c, node));
+            j2 = ir_emit(c, O_JZ, -1, rr, -1, -1, -1, tok);
+            t_ignore(c, ir_emit(c, O_CONST, d, -1, -1, -1, 1, tok));
+            endi = ins_n(c);
+            t_ignore(c, ir_emit(c, O_LABEL, -1, -1, -1, -1, -1, tok));
+            ir_patch(c, j2, endi);
+            ir_patch(c, jend, endi);
+            kembali d;
+        }
+        lr = ir_lower_expr(c, nd_b(c, node));
+        rr = ir_lower_expr(c, nd_c(c, node));
+        d = ir_reg(c, ty);
+        raw = rget(c, R_UC_CUR) >= 0;
+        jika (op == K_PLUS || op == K_MINUS || op == K_STAR || op == K_SLASH || op == K_PERCENT) {
+            jika (raw) {
+                ir_uc_count(c);
+                jika (op == K_PLUS) { t_ignore(c, ir_emit(c, O_RADD, d, lr, rr, -1, 0, tok)); }
+                selain jika (op == K_MINUS) { t_ignore(c, ir_emit(c, O_RSUB, d, lr, rr, -1, 0, tok)); }
+                selain jika (op == K_STAR) { t_ignore(c, ir_emit(c, O_RMUL, d, lr, rr, -1, 0, tok)); }
+                selain jika (op == K_SLASH) { t_ignore(c, ir_emit(c, O_RDIV, d, lr, rr, -1, 0, tok)); }
+                selain { t_ignore(c, ir_emit(c, O_RMOD, d, lr, rr, -1, 0, tok)); }
+                ir_set_flag(c, ins_n(c) - 1, F_UC);
+            } selain {
+                jika (op == K_PLUS) { t_ignore(c, ir_emit(c, O_ADD, d, lr, rr, -1, 0, tok)); }
+                selain jika (op == K_MINUS) { t_ignore(c, ir_emit(c, O_SUB, d, lr, rr, -1, 0, tok)); }
+                selain jika (op == K_STAR) { t_ignore(c, ir_emit(c, O_MUL, d, lr, rr, -1, 0, tok)); }
+                selain jika (op == K_SLASH) { t_ignore(c, ir_emit(c, O_DIV, d, lr, rr, -1, 0, tok)); }
+                selain { t_ignore(c, ir_emit(c, O_MOD, d, lr, rr, -1, 0, tok)); }
+            }
+            kembali d;
+        }
+        jika (op == K_PLUSP) { t_ignore(c, ir_emit(c, O_WADD, d, lr, rr, -1, 0, tok)); kembali d; }
+        jika (op == K_MINUSP) { t_ignore(c, ir_emit(c, O_WSUB, d, lr, rr, -1, 0, tok)); kembali d; }
+        jika (op == K_STARP) { t_ignore(c, ir_emit(c, O_WMUL, d, lr, rr, -1, 0, tok)); kembali d; }
+        jika (op == K_EQEQ) { t_ignore(c, ir_emit(c, O_EQ, d, lr, rr, -1, nd_ty(c, nd_b(c, node)), tok)); kembali d; }
+        jika (op == K_NEQ) { t_ignore(c, ir_emit(c, O_NE, d, lr, rr, -1, nd_ty(c, nd_b(c, node)), tok)); kembali d; }
+        jika (op == K_LT) { t_ignore(c, ir_emit(c, O_LT, d, lr, rr, -1, 0, tok)); kembali d; }
+        jika (op == K_LE) { t_ignore(c, ir_emit(c, O_LE, d, lr, rr, -1, 0, tok)); kembali d; }
+        jika (op == K_GT) { t_ignore(c, ir_emit(c, O_GT, d, lr, rr, -1, 0, tok)); kembali d; }
+        t_ignore(c, ir_emit(c, O_GE, d, lr, rr, -1, 0, tok));
+        kembali d;
+    }
+    jika (k == N_INDEX) {
+        a = ir_lower_expr(c, nd_a(c, node));
+        b = ir_lower_expr(c, nd_b(c, node));
+        raw = rget(c, R_UC_CUR) >= 0;
+        d = ir_reg(c, ty);
+        jika (raw) {
+            ir_uc_count(c);
+            ins = ir_emit(c, O_RAW_IDX_GET, d, a, b, -1, ty, tok);
+            ir_set_flag(c, ins, F_UC);
+        } selain {
+            chk = ir_reg(c, T_INT);
+            t_ignore(c, ir_emit(c, O_CHK_BOUNDS, chk, b, a, -1, ir_bound(c, nd_a(c, node)), tok));
+            t_ignore(c, ir_emit(c, O_IDX_GET, d, a, chk, -1, ty, tok));
+        }
+        kembali d;
+    }
+    jika (k == N_FIELD) {
+        a = ir_lower_expr(c, nd_a(c, node));
+        d = ir_reg(c, ty);
+        t_ignore(c, ir_emit(c, O_FLD_GET, d, a, -1, -1, nd_sym(c, node), tok));
+        kembali d;
+    }
+    jika (k == N_CALL) {
+        bid = 0 - nd_sym(c, node);
+        jika (bid > 0) {
+            argc = nd_d(c, node);
+            arg = nd_a(c, node);
+            start = daftar_panjang(c.ir_args);
+            i = 0;
+            selama (i < argc) {
+                daftar_dorong(c.ir_args, 0);
+                i = i + 1;
+            }
+            i = 0;
+            selama (i < argc) {
+                at = nd_ty(c, arg);
+                a = ir_lower_expr(c, arg);
+                jika (bid == B_BYTE_TEKS && i == 1) {
+                    sreg = daftar_ambil(c.ir_args, start);
+                    chk = ir_idx_check(c, a, sreg, nd_a(c, node), tok);
+                    daftar_ubah(c.ir_args, start + i, chk);
+                } selain jika (bid == B_TULIS_BYTE && i == 0) {
+                    chk = ir_reg(c, T_INT);
+                    t_ignore(c, ir_emit(c, O_CHK_RANGE, chk, a, 0, 255, 0, tok));
+                    daftar_ubah(c.ir_args, start + i, chk);
+                } selain {
+                    daftar_ubah(c.ir_args, start + i, a);
+                }
+                arg = nd_next(c, arg);
+                i = i + 1;
+            }
+            jika (ty == T_UNIT) { d = -1; } selain { d = ir_reg(c, ty); }
+            ins = ir_emit(c, O_BUILTIN, d, start, argc, -1, bid, tok);
+            jika (bid == B_BYTE_TEKS && rget(c, R_UC_CUR) >= 0) {
+                ir_set_flag(c, ins, F_UC);
+            }
+            kembali d;
+        }
+        fidx = nd_sym(c, node);
+        nparams = vg(c.fns, fidx, 3, 8);
+        pstart = vg(c.fns, fidx, 4, 8);
+        arg = nd_a(c, node);
+        start = daftar_panjang(c.ir_args);
+        i = 0;
+        selama (i < nparams) {
+            daftar_dorong(c.ir_args, 0);
+            i = i + 1;
+        }
+        i = 0;
+        selama (i < nparams) {
+            at = nd_ty(c, arg);
+            want = vg(c.fnpt, pstart + i, 1, 3);
+            av = ir_lower_expr(c, arg);
+            jika (ty_kind(c, want) == TYK_SLICE) {
+                a = ir_reg(c, want);
+                t_ignore(c, ir_emit(c, O_SLICE_MAKE, a, av, -1, -1, want, nd_tok(c, arg)));
+                av = a;
+            } selain jika (ir_is_agg(c, want)) {
+                a = ir_reg(c, want);
+                t_ignore(c, ir_emit(c, O_CLONE, a, av, -1, -1, want, nd_tok(c, arg)));
+                av = a;
+            }
+            daftar_ubah(c.ir_args, start + i, av);
+            arg = nd_next(c, arg);
+            i = i + 1;
+        }
+        jika (ty == T_UNIT) { d = -1; } selain { d = ir_reg(c, ty); }
+        t_ignore(c, ir_emit(c, O_CALL, d, start, nparams, -1, fidx, tok));
+        kembali d;
+    }
+    kembali ir_bug("ekspresi tidak dikenal saat lowering");
+}
+
+
+# ---------------------------------------------------------------------------
+# Inisialisasi agregat ke objek target
+# ---------------------------------------------------------------------------
+fungsi ir_init_into(c: Ctx, node: int, ty: int, target: int) -> int {
+    state k: int = nd_kind(c, node);
+    state kt: int = ty_kind(c, ty);
+    state head: int = -1;
+    state cnt: int = 0;
+    state e: int = -1;
+    state i: int = 0;
+    state ety: int = T_ERR;
+    state cap: int = 0;
+    state tok: int = nd_tok(c, node);
+    state v: int = -1;
+    state ireg: int = -1;
+    state chk: int = -1;
+    state ereg: int = -1;
+    state ins: int = -1;
+    state raw: bool = salah;
+    state sidx: int = 0;
+    state fstart: int = 0;
+    state frow: int = 0;
+    state fty: int = T_ERR;
+    state freg: int = -1;
+
+    jika (k != N_INIT) {
+        v = ir_lower_expr(c, node);
+        t_ignore(c, ir_emit(c, O_COPY_INTO, target, v, -1, -1, ty, tok));
+        kembali 0;
+    }
+    head = nd_a(c, node);
+    cnt = nd_d(c, node);
+    e = head;
+    jika (kt == TYK_ARRAY) {
+        ety = ty_a(c, ty);
+        cap = ty_len(c, ty);
+        raw = rget(c, R_UC_CUR) >= 0;
+        selama (i < cnt) {
+            jika (ir_is_agg(c, ety)) {
+                ireg = ir_reg(c, T_INT);
+                t_ignore(c, ir_emit(c, O_CONST, ireg, -1, -1, -1, i, nd_tok(c, e)));
+                jika (raw) {
+                    ir_uc_count(c);
+                    chk = ireg;
+                } selain {
+                    chk = ir_reg(c, T_INT);
+                    t_ignore(c, ir_emit(c, O_CHK_BOUNDS, chk, ireg, target, -1, cap, nd_tok(c, e)));
+                }
+                ereg = ir_reg(c, ety);
+                jika (raw) {
+                    ir_uc_count(c);
+                    ins = ir_emit(c, O_RAW_IDX_GET, ereg, target, chk, -1, ety, nd_tok(c, e));
+                    ir_set_flag(c, ins, F_UC);
+                } selain {
+                    ins = ir_emit(c, O_IDX_GET, ereg, target, chk, -1, ety, nd_tok(c, e));
+                }
+                ir_init_into(c, e, ety, ereg);
+            } selain {
+                v = ir_lower_expr(c, e);
+                ireg = ir_reg(c, T_INT);
+                t_ignore(c, ir_emit(c, O_CONST, ireg, -1, -1, -1, i, nd_tok(c, e)));
+                jika (raw) {
+                    ir_uc_count(c);
+                    chk = ireg;
+                    ins = ir_emit(c, O_RAW_IDX_SET, -1, target, chk, v, ety, nd_tok(c, e));
+                    ir_set_flag(c, ins, F_UC);
+                } selain {
+                    chk = ir_reg(c, T_INT);
+                    t_ignore(c, ir_emit(c, O_CHK_BOUNDS, chk, ireg, target, -1, cap, nd_tok(c, e)));
+                    t_ignore(c, ir_emit(c, O_IDX_SET, -1, target, chk, v, ety, nd_tok(c, e)));
+                }
+            }
+            e = nd_next(c, e);
+            i = i + 1;
+        }
+        kembali 0;
+    }
+    jika (kt == TYK_STRUCT) {
+        sidx = ty_a(c, ty);
+        fstart = vg(c.structs, sidx, 1, 5);
+        selama (i < cnt) {
+            frow = fstart + i;
+            fty = vg(c.sfields, frow, 2, 3);
+            jika (ir_is_agg(c, fty)) {
+                freg = ir_reg(c, fty);
+                t_ignore(c, ir_emit(c, O_FLD_GET, freg, target, -1, -1, frow, nd_tok(c, e)));
+                ir_init_into(c, e, fty, freg);
+            } selain {
+                v = ir_lower_expr(c, e);
+                t_ignore(c, ir_emit(c, O_FLD_SET, -1, target, -1, v, frow, nd_tok(c, e)));
+            }
+            e = nd_next(c, e);
+            i = i + 1;
+        }
+        kembali 0;
+    }
+    kembali ir_bug("initializer agregat pada tipe non-agregat");
+}
+
+# ---------------------------------------------------------------------------
+# Pernyataan
+# ---------------------------------------------------------------------------
+fungsi ir_lower_stmt(c: Ctx, node: int) -> int {
+    state k: int = nd_kind(c, node);
+    state tok: int = nd_tok(c, node);
+    state ty: int = T_ERR;
+    state sym: int = -1;
+    state reg: int = -1;
+    state init: int = -1;
+    state st: int = -1;
+    state p: int = -1;
+    state cond: int = -1;
+    state el: int = -1;
+    state jz: int = -1;
+    state jend: int = -1;
+    state l1: int = 0;
+    state l2: int = 0;
+    state lstart: int = 0;
+    state lend: int = 0;
+    state oldhead: int = -1;
+    state oldcont: int = -1;
+    state h: int = -1;
+    state hn: int = -1;
+    state op: int = 0;
+    state val: int = -1;
+    state old: int = -1;
+    state nreg: int = -1;
+    state glob: bool = salah;
+    state raw: bool = salah;
+    state ucrow: int = -1;
+    state olduc: int = -1;
+    state d: int = -1;
+    state g: int = -1;
+    state ety: int = T_ERR;
+    state v: int = -1;
+    state ins: int = -1;
+    state rv: int = -1;
+
+    jika (k == N_EMPTY) { kembali 0; }
+    jika (k == N_BLOCK) {
+        st = nd_a(c, node);
+        selama (st >= 0) {
+            ir_lower_stmt(c, st);
+            st = nd_next(c, st);
+        }
+        kembali 0;
+    }
+    jika (k == N_DECL) {
+        sym = nd_sym(c, node);
+        ty = nd_ty(c, node);
+        glob = vg(c.syms, sym, 3, 8) == S_GLOBAL;
+        init = nd_b(c, node);
+        jika (glob) {
+            g = vg(c.syms, sym, 6, 8);
+            jika (init >= 0) {
+                jika (ir_is_agg(c, ty)) {
+                    state gt: int = ir_reg(c, ty);
+                    t_ignore(c, ir_emit(c, O_GLOAD, gt, -1, -1, -1, g, tok));
+                    ir_init_into(c, init, ty, gt);
+                } selain {
+                    v = ir_lower_expr(c, init);
+                    t_ignore(c, ir_emit(c, O_GSTORE, -1, v, -1, -1, g, tok));
+                }
+            }
+            kembali 0;
+        }
+        reg = ir_reg(c, ty);
+        vs(c.syms, sym, 6, 8, reg);
+        jika (ir_is_agg(c, ty)) {
+            t_ignore(c, ir_emit(c, O_NEW, reg, -1, -1, -1, ty, tok));
+            jika (init >= 0) {
+                ir_init_into(c, init, ty, reg);
+            }
+        } selain {
+            jika (init >= 0) {
+                v = ir_lower_expr(c, init);
+                t_ignore(c, ir_emit(c, O_MOV, reg, v, -1, -1, 0, tok));
+            } selain jika (ty == T_TEKS) {
+                t_ignore(c, ir_emit(c, O_CONST_TEKS, reg, -1, -1, -1, -1, tok));
+            } selain {
+                t_ignore(c, ir_emit(c, O_CONST, reg, -1, -1, -1, 0, tok));
+            }
+        }
+        kembali 0;
+    }
+    jika (k == N_ASSIGN) {
+        p = nd_a(c, node);
+        val = nd_b(c, node);
+        op = nd_c(c, node);
+        ir_prep_lv(c, p);
+        jika (op == K_ASSIGN) {
+            v = ir_lower_expr(c, val);
+            ir_lv_store(c, p, v);
+            kembali 0;
+        }
+        old = ir_lv_load(c, p);
+        v = ir_lower_expr(c, val);
+        nreg = ir_reg(c, T_INT);
+        raw = rget(c, R_UC_CUR) >= 0;
+        jika (raw) {
+            ir_uc_count(c);
+            jika (op == K_PLUSEQ) { t_ignore(c, ir_emit(c, O_RADD, nreg, old, v, -1, 0, tok)); }
+            selain jika (op == K_MINUSEQ) { t_ignore(c, ir_emit(c, O_RSUB, nreg, old, v, -1, 0, tok)); }
+            selain jika (op == K_STAREQ) { t_ignore(c, ir_emit(c, O_RMUL, nreg, old, v, -1, 0, tok)); }
+            selain jika (op == K_SLASHEQ) { t_ignore(c, ir_emit(c, O_RDIV, nreg, old, v, -1, 0, tok)); }
+            selain { t_ignore(c, ir_emit(c, O_RMOD, nreg, old, v, -1, 0, tok)); }
+            ir_set_flag(c, ins_n(c) - 1, F_UC);
+        } selain {
+            jika (op == K_PLUSEQ) { t_ignore(c, ir_emit(c, O_ADD, nreg, old, v, -1, 0, tok)); }
+            selain jika (op == K_MINUSEQ) { t_ignore(c, ir_emit(c, O_SUB, nreg, old, v, -1, 0, tok)); }
+            selain jika (op == K_STAREQ) { t_ignore(c, ir_emit(c, O_MUL, nreg, old, v, -1, 0, tok)); }
+            selain jika (op == K_SLASHEQ) { t_ignore(c, ir_emit(c, O_DIV, nreg, old, v, -1, 0, tok)); }
+            selain { t_ignore(c, ir_emit(c, O_MOD, nreg, old, v, -1, 0, tok)); }
+        }
+        ir_lv_store(c, p, nreg);
+        kembali 0;
+    }
+    jika (k == N_EXPR) {
+        d = ir_lower_expr(c, nd_a(c, node));
+        kembali d * 0;
+    }
+    jika (k == N_IF) {
+        jz = ir_cond_false(c, nd_a(c, node));
+        t_ignore(c, ir_lower_stmt(c, nd_b(c, node)));
+        el = nd_c(c, node);
+        jika (el >= 0) {
+            jend = ir_emit(c, O_JUMP, -1, -1, -1, -1, -1, tok);
+            l1 = ins_n(c);
+            t_ignore(c, ir_emit(c, O_LABEL, -1, -1, -1, -1, -1, tok));
+            ir_jlist_patch(c, jz, l1);
+            t_ignore(c, ir_lower_stmt(c, el));
+            l2 = ins_n(c);
+            t_ignore(c, ir_emit(c, O_LABEL, -1, -1, -1, -1, -1, tok));
+            ir_patch(c, jend, l2);
+        } selain {
+            l1 = ins_n(c);
+            t_ignore(c, ir_emit(c, O_LABEL, -1, -1, -1, -1, -1, tok));
+            ir_jlist_patch(c, jz, l1);
+        }
+        kembali 0;
+    }
+    jika (k == N_WHILE) {
+        lstart = ins_n(c);
+        t_ignore(c, ir_emit(c, O_LABEL, -1, -1, -1, -1, -1, tok));
+        oldhead = rget(c, R_BRKHEAD);
+        oldcont = rget(c, R_CONT);
+        rset(c, R_BRKHEAD, -1);
+        rset(c, R_CONT, lstart);
+        jz = ir_cond_false(c, nd_a(c, node));
+        t_ignore(c, ir_lower_stmt(c, nd_b(c, node)));
+        t_ignore(c, ir_emit(c, O_JUMP, -1, -1, -1, -1, lstart, tok));
+        lend = ins_n(c);
+        t_ignore(c, ir_emit(c, O_LABEL, -1, -1, -1, -1, -1, tok));
+        ir_jlist_patch(c, jz, lend);
+        h = rget(c, R_BRKHEAD);
+        selama (h >= 0) {
+            hn = ii(c, h, 9);
+            ir_patch(c, h, lend);
+            h = hn;
+        }
+        rset(c, R_BRKHEAD, oldhead);
+        rset(c, R_CONT, oldcont);
+        kembali 0;
+    }
+    jika (k == N_BREAK) {
+        l1 = ir_emit(c, O_JUMP, -1, -1, -1, -1, -1, tok);
+        ii_set(c, l1, 9, rget(c, R_BRKHEAD));
+        rset(c, R_BRKHEAD, l1);
+        kembali 0;
+    }
+    jika (k == N_CONTINUE) {
+        t_ignore(c, ir_emit(c, O_JUMP, -1, -1, -1, -1, rget(c, R_CONT), tok));
+        kembali 0;
+    }
+    jika (k == N_RETURN) {
+        v = nd_a(c, node);
+        jika (v >= 0) {
+            d = ir_lower_expr(c, v);
+            jika (ir_is_agg(c, nd_ty(c, v))) {
+                rv = ir_reg(c, nd_ty(c, v));
+                t_ignore(c, ir_emit(c, O_CLONE, rv, d, -1, -1, nd_ty(c, v), tok));
+                d = rv;
+            }
+            t_ignore(c, ir_emit(c, O_RET, -1, d, -1, -1, 0, tok));
+        } selain {
+            t_ignore(c, ir_emit(c, O_RET_VOID, -1, -1, -1, -1, 0, tok));
+        }
+        kembali 0;
+    }
+    jika (k == N_UNCHECKED) {
+        ucrow = rget(c, R_UC_NEXT);
+        rset(c, R_UC_NEXT, ucrow + 1);
+        olduc = rget(c, R_UC_CUR);
+        rset(c, R_UC_CUR, ucrow);
+        t_ignore(c, ir_lower_stmt(c, nd_a(c, node)));
+        rset(c, R_UC_CUR, olduc);
+        kembali 0;
+    }
+    kembali ir_bug("pernyataan tidak dikenal saat lowering");
+}
+
+# ---------------------------------------------------------------------------
+# Fungsi dan modul
+# ---------------------------------------------------------------------------
+fungsi ir_lower_fn(c: Ctx, node: int) -> int {
+    state fidx: int = nd_sym(c, node);
+    state row: int = -1;
+    state nparams: int = 0;
+    state nregs: int = 0;
+    state pstart: int = 0;
+    state rty: int = T_UNIT;
+    state i: int = 0;
+    state psym: int = -1;
+    state pty: int = T_ERR;
+    state reg: int = -1;
+    state body: int = -1;
+    state tok: int = nd_tok(c, node);
+
+    nparams = vg(c.fns, fidx, 3, 8);
+    pstart = vg(c.fns, fidx, 4, 8);
+    rty = vg(c.fns, fidx, 2, 8);
+    row = ir_fn_new(c, fidx, nparams, rty, tok);
+    i = 0;
+    selama (i < nparams) {
+        psym = vg(c.fnpt, pstart + i, 2, 3);
+        pty = vg(c.fnpt, pstart + i, 1, 3);
+        reg = ir_reg(c, pty);
+        vs(c.syms, psym, 6, 8, reg);
+        i = i + 1;
+    }
+    body = vg(c.fns, fidx, 5, 8);
+    t_ignore(c, ir_lower_stmt(c, body));
+    jika (rty == T_UNIT) {
+        t_ignore(c, ir_emit(c, O_RET_VOID, -1, -1, -1, -1, 0, tok));
+    } selain {
+        t_ignore(c, ir_emit(c, O_PANIC, -1, -1, -1, -1, PK_PANIC, tok));
+    }
+    ir_fn_end(c, row);
+    kembali 0;
+}
+
+fungsi ir_zero_list(n: int) -> daftar_int {
+    state v: daftar_int = daftar_baru();
+    state i: int = 0;
+    selama (i < n) {
+        daftar_dorong(v, 0);
+        i = i + 1;
+    }
+    kembali v;
+}
+
+# Hapus O_CLONE untuk argumen agregat yang diteruskan ke fungsi yang tidak
+# pernah menulis field/isi parameter (atau meneruskannya ke fungsi semacam).
+# Semantik nilai tetap terjaga: O_CLONE dipertahankan bila param bisa berubah.
+fungsi ir_prune_clones(c: Ctx) -> int {
+    state nf: int = irfn_n(c);
+    state nsf: int = vrows(c.fns, 8);
+    state nreg: int = daftar_panjang(c.ir_regty);
+    state mt: daftar_int = ir_zero_list(nsf);
+    state tag: daftar_int = ir_zero_list(nreg);
+    state f: int = 0;
+    state ins: int = 0;
+    state e: int = 0;
+    state sf: int = 0;
+    state sf2: int = 0;
+    state base: int = 0;
+    state np: int = 0;
+    state op: int = 0;
+    state dest: int = 0;
+    state a: int = 0;
+    state b: int = 0;
+    state x: int = 0;
+    state aux: int = 0;
+    state p: int = 0;
+    state k: int = 0;
+    state r: int = 0;
+    state st: int = 0;
+    state cnt: int = 0;
+    state changed: int = 1;
+    state uses: daftar_int = daftar_baru();
+    state bad: daftar_int = daftar_baru();
+    state clones: daftar_int = daftar_baru();
+    state cl: int = 0;
+    state src: int = 0;
+
+    # Propagasi sampai titik tetap: fungsi yang menulis field/isi parameter
+    # (langsung, lewat alias turunan, lewat baca_file, atau lewat call).
+    selama (changed != 0) {
+        changed = 0;
+        f = 0;
+        selama (f < nf) {
+            sf = iff(c, f, 0);
+            jika (sf >= 0) {
+                base = iff(c, f, 4);
+                np = iff(c, f, 5);
+                p = 0;
+                selama (p < np) {
+                    daftar_ubah(tag, base + p, p + 1);
+                    p = p + 1;
+                }
+                ins = iff(c, f, 1);
+                e = iff(c, f, 2);
+                selama (ins < e) {
+                    op = ii(c, ins, 0);
+                    dest = ii(c, ins, 1);
+                    a = ii(c, ins, 2);
+                    b = ii(c, ins, 3);
+                    x = ii(c, ins, 4);
+                    aux = ii(c, ins, 5);
+                    jika (op == O_COPY_INTO) {
+                        jika (dest >= 0 && daftar_ambil(tag, dest) > 0) {
+                            jika (daftar_ambil(mt, sf) == 0) {
+                                daftar_ubah(mt, sf, 1);
+                                changed = 1;
+                            }
+                        }
+                    } selain jika (op == O_FLD_SET || op == O_IDX_SET || op == O_RAW_IDX_SET) {
+                        jika (a >= 0 && daftar_ambil(tag, a) > 0) {
+                            jika (daftar_ambil(mt, sf) == 0) {
+                                daftar_ubah(mt, sf, 1);
+                                changed = 1;
+                            }
+                        }
+                    } selain jika (op == O_CALL) {
+                        sf2 = aux;
+                        jika (sf2 >= 0 && sf2 < nsf && daftar_ambil(mt, sf2) != 0) {
+                            st = a;
+                            cnt = b;
+                            k = 0;
+                            selama (k < cnt) {
+                                r = daftar_ambil(c.ir_args, st + k);
+                                jika (r >= 0 && daftar_ambil(tag, r) > 0) {
+                                    jika (daftar_ambil(mt, sf) == 0) {
+                                        daftar_ubah(mt, sf, 1);
+                                        changed = 1;
+                                    }
+                                }
+                                k = k + 1;
+                            }
+                        }
+                    } selain jika (op == O_BUILTIN && aux == B_BACA_FILE) {
+                        st = a;
+                        cnt = b;
+                        jika (cnt >= 2) {
+                            r = daftar_ambil(c.ir_args, st + 1);
+                            jika (r >= 0 && daftar_ambil(tag, r) > 0) {
+                                jika (daftar_ambil(mt, sf) == 0) {
+                                    daftar_ubah(mt, sf, 1);
+                                    changed = 1;
+                                }
+                            }
+                        }
+                    }
+                    # perbarui alias register hasil
+                    jika (dest >= 0) {
+                        jika (op == O_MOV || op == O_FLD_GET || op == O_IDX_GET || op == O_RAW_IDX_GET) {
+                            jika (a >= 0) {
+                                daftar_ubah(tag, dest, daftar_ambil(tag, a));
+                            } selain {
+                                daftar_ubah(tag, dest, 0);
+                            }
+                        } selain jika (op == O_COPY_INTO) {
+                            # objek tujuan tetap alias yang sama
+                        } selain {
+                            daftar_ubah(tag, dest, 0);
+                        }
+                    }
+                    ins = ins + 1;
+                }
+            }
+            f = f + 1;
+        }
+    }
+
+    # Kumpulkan penggunaan register dan clone yang aman diubah jadi MOV.
+    uses = ir_zero_list(nreg);
+    bad = ir_zero_list(nreg);
+    clones = daftar_baru();
+    f = 0;
+    selama (f < nf) {
+        ins = iff(c, f, 1);
+        e = iff(c, f, 2);
+        selama (ins < e) {
+            op = ii(c, ins, 0);
+            dest = ii(c, ins, 1);
+            jika (op == O_CLONE) {
+                daftar_dorong(clones, ins);
+            } selain jika (dest >= 0) {
+                daftar_ubah(uses, dest, daftar_ambil(uses, dest) + 1);
+            }
+            jika (op == O_CALL || op == O_BUILTIN) {
+                st = ii(c, ins, 2);
+                cnt = ii(c, ins, 3);
+                sf2 = -1;
+                jika (op == O_CALL) { sf2 = ii(c, ins, 5); }
+                k = 0;
+                selama (k < cnt) {
+                    r = daftar_ambil(c.ir_args, st + k);
+                    daftar_ubah(uses, r, daftar_ambil(uses, r) + 1);
+                    jika (sf2 >= 0 && sf2 < nsf && daftar_ambil(mt, sf2) != 0) {
+                        daftar_ubah(bad, r, 1);
+                    }
+                    k = k + 1;
+                }
+            } selain {
+                r = ii(c, ins, 2);
+                jika (r >= 0 && r < nreg) { daftar_ubah(uses, r, daftar_ambil(uses, r) + 1); }
+                r = ii(c, ins, 3);
+                jika (r >= 0 && r < nreg) { daftar_ubah(uses, r, daftar_ambil(uses, r) + 1); }
+                r = ii(c, ins, 4);
+                jika (r >= 0 && r < nreg) { daftar_ubah(uses, r, daftar_ambil(uses, r) + 1); }
+            }
+            ins = ins + 1;
+        }
+        f = f + 1;
+    }
+    k = 0;
+    cl = daftar_panjang(clones);
+    selama (k < cl) {
+        ins = daftar_ambil(clones, k);
+        dest = ii(c, ins, 1);
+        src = ii(c, ins, 2);
+        jika (dest >= 0 && src >= 0 && daftar_ambil(uses, dest) == 1 && daftar_ambil(bad, dest) == 0) {
+            ii_set(c, ins, 0, O_MOV);
+            ii_set(c, ins, 2, src);
+            ii_set(c, ins, 3, -1);
+            ii_set(c, ins, 4, -1);
+            ii_set(c, ins, 5, 0);
+        }
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+fungsi ir_lower_module(c: Ctx) -> Ctx {
+    state node: int = c.root;
+    state k: int = 0;
+    state sym: int = -1;
+    state ty: int = T_ERR;
+    state gid: int = -1;
+    state row: int = -1;
+    state ret: int = -1;
+    state tok: int = -1;
+
+    rset(c, R_UC_NEXT, 0);
+    rset(c, R_UC_CUR, -1);
+    # Pra-pass: daftar global (semua state tingkat atas).
+    node = c.root;
+    selama (node >= 0) {
+        jika (nd_kind(c, node) == N_DECL) {
+            sym = nd_sym(c, node);
+            ty = nd_ty(c, node);
+            gid = vnew(c.ir_globals, 2);
+            vs(c.ir_globals, gid, 0, 2, sym);
+            vs(c.ir_globals, gid, 1, 2, ty);
+            vs(c.syms, sym, 6, 8, gid);
+        }
+        node = nd_next(c, node);
+    }
+    # Fungsi pengguna sesuai urutan sumber (indeks = fidx sema).
+    node = c.root;
+    selama (node >= 0) {
+        jika (nd_kind(c, node) == N_FUNGSI) {
+            t_ignore(c, ir_lower_fn(c, node));
+        }
+        node = nd_next(c, node);
+    }
+    # Fungsi inisialisasi modul (pernyataan tingkat atas).
+    row = ir_fn_new(c, -1, 0, T_UNIT, -1);
+    node = c.root;
+    selama (node >= 0) {
+        k = nd_kind(c, node);
+        jika (k == N_FUNGSI || k == N_STRUKTUR || k == N_ENUM || k == N_IMPOR) {
+            # tidak dieksekusi
+        } selain {
+            t_ignore(c, ir_lower_stmt(c, node));
+        }
+        node = nd_next(c, node);
+    }
+    t_ignore(c, ir_emit(c, O_RET_VOID, -1, -1, -1, -1, 0, -1));
+    ir_fn_end(c, row);
+    t_ignore(c, ir_prune_clones(c));
+    kembali c;
+}

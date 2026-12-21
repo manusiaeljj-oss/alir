@@ -1,0 +1,3 @@
+state s: teks = "A\x00B";
+tulis_galat(s);
+cetak(1);

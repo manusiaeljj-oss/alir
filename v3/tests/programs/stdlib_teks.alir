@@ -1,0 +1,38 @@
+# Port stdlib teks ke v3 (arena, tanpa bebas_teks).
+impor "../../stdlib/teks.alir";
+
+fungsi utama() {
+    cetak_teks(int_ke_teks(0));
+    cetak_teks(int_ke_teks(123456));
+    cetak_teks(int_ke_teks(-42));
+    cetak_teks(int_ke_teks(-9223372036854775808));
+    jika (teks_valid_int("42") && teks_valid_int("-9223372036854775808") &&
+          teks_valid_int("9223372036854775808") == salah &&
+          teks_valid_int("12a") == salah &&
+          teks_valid_int("00000000000000000001") == salah &&
+          teks_valid_int("-00000000000000000001") == salah) {
+        cetak(1);
+    } selain { cetak(0); }
+    cetak(teks_ke_int("-42"));
+    cetak(teks_ke_int("-9223372036854775807") - 1);
+    cetak(teks_ke_int("abc"));
+    cetak_teks(teks_potong("halo dunia alir", 5, 5));
+    cetak_teks(teks_potong("abc", 1, 9223372036854775807));
+    cetak_teks(teks_potong("abc", -5, 2));
+    cetak_teks(teks_potong("abc", 5, 2));
+    cetak(teks_cari_byte("a/b/c", 47, 0));
+    cetak(teks_cari_byte("a/b/c", 120, 0));
+    cetak(teks_cari_sub("GET /api/stats HTTP/1.1", "/api/", 0));
+    cetak(teks_cari_sub("abc", "", 2));
+    cetak(teks_cari_sub("abc", "", 5));
+    jika (teks_diawali("HTTP/1.1", "HTTP/1.") && teks_mengandung("/a/../b", "..") &&
+          !teks_mengandung("abc", "zz") && !teks_diawali("abc", "abcd")) {
+        cetak(1);
+    } selain { cetak(0); }
+    cetak(teks_hitung_bagian("GET /index.html HTTP/1.1", 32));
+    cetak(teks_hitung_bagian("", 32));
+    cetak_teks(teks_pecah_bagian("GET /index.html HTTP/1.1", 32, 1));
+    cetak_teks(teks_pecah_bagian("GET /index.html HTTP/1.1", 32, 5));
+    cetak_teks(teks_trim("  \r\n 77 \t "));
+}
+utama();

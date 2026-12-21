@@ -1,0 +1,4 @@
+cetak(argc());
+cetak_teks(arg(1));
+cetak_teks(arg(2));
+jika (panjang(arg(0)) > 0) { cetak(1); }

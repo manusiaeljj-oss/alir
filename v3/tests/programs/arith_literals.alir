@@ -1,0 +1,20 @@
+# Literal integer (desimal/hex/biner, pemisah), min int64, wrapping, bagi/modulo.
+state m: int = 9223372036854775807;
+state n: int = 0 - m - 1;
+cetak(0x7FFF_FFFF_FFFF_FFFF);
+cetak(0b1010_0101);
+cetak(1_000_000);
+cetak(-9223372036854775808);
+cetak(-0x8000_0000_0000_0000);
+cetak(-0b1000000000000000000000000000000000000000000000000000000000000000);
+cetak(m +% 1);
+cetak(n -% 1);
+cetak(m *% 2);
+cetak(0 -% m);
+cetak(0 -% n);
+cetak(7 / -2);
+cetak(7 % -2);
+cetak(-7 / 2);
+cetak(-7 % 2);
+cetak(-7 / -2);
+cetak(-7 % -2);

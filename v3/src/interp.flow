@@ -1,0 +1,1129 @@
+# Interpreter IR referensi (semantik oracle).
+# Seluruh state runtime hidup di daftar_int dalam Ctx (tidak ada state global
+# mutable). Memakai semantik nilai agregat, arena string, dan panic terstruktur.
+
+state I_ROW: int = 0;
+state I_IP: int = 1;
+state I_FB: int = 2;
+state I_ST: int = 3;
+state IP_TOKBASE: int = 4;
+
+fungsi ip_ctl(c: Ctx, i: int) -> int { kembali daftar_ambil(c.ip_ctl, i); }
+fungsi ip_ctl_set(c: Ctx, i: int, x: int) -> int {
+    daftar_ubah(c.ip_ctl, i, x);
+    kembali x;
+}
+
+fungsi ip_kode_nama(code: int) -> teks {
+    jika (code == PK_OVERFLOW) { kembali "overflow"; }
+    jika (code == PK_BAGI_NOL) { kembali "bagi-nol"; }
+    jika (code == PK_MOD_NOL) { kembali "modulo-nol"; }
+    jika (code == PK_INDEKS) { kembali "indeks"; }
+    jika (code == PK_RENTANG) { kembali "rentang"; }
+    jika (code == PK_ARGUMEN) { kembali "argumen"; }
+    jika (code == PK_ALOKASI) { kembali "alokasi"; }
+    kembali "panic";
+}
+
+fungsi ip_kode_pesan(code: int) -> teks {
+    jika (code == PK_OVERFLOW) { kembali "overflow aritmetika int"; }
+    jika (code == PK_BAGI_NOL) { kembali "pembagian dengan nol"; }
+    jika (code == PK_MOD_NOL) { kembali "modulo dengan nol"; }
+    jika (code == PK_INDEKS) { kembali "indeks di luar batas"; }
+    jika (code == PK_RENTANG) { kembali "nilai di luar rentang"; }
+    jika (code == PK_ARGUMEN) { kembali "argumen di luar batas"; }
+    jika (code == PK_ALOKASI) { kembali "alokasi arena gagal"; }
+    kembali "panic eksplisit";
+}
+
+fungsi ip_panic(c: Ctx, code: int, line: int, col: int) -> int {
+    tulis_galat("alir panic [");
+    tulis_galat(ip_kode_nama(code));
+    tulis_galat("]: ");
+    tulis_galat(ip_kode_pesan(code));
+    tulis_galat(" (baris ");
+    tulis_galat_int(line);
+    tulis_galat(", kolom ");
+    tulis_galat_int(col);
+    tulis_galat(")\n");
+    keluar(70);
+    kembali 0;
+}
+
+# ---------------------------------------------------------------------------
+# Pool string: handle 0 = kosong; baris i punya offset & panjang di sbytes.
+# ---------------------------------------------------------------------------
+fungsi ip_slen(c: Ctx, h: int) -> int {
+    jika (h <= 0) { kembali 0; }
+    kembali daftar_ambil(c.ip_sinfo, h * 2 + 1);
+}
+
+fungsi ip_sbyte(c: Ctx, h: int, i: int) -> int {
+    state start: int = daftar_ambil(c.ip_sinfo, h * 2);
+    kembali daftar_ambil(c.ip_sbytes, start + i);
+}
+
+fungsi ip_str_new(c: Ctx, bytes: daftar_int, line: int, col: int) -> int {
+    state len: int = daftar_panjang(bytes);
+    state start: int = daftar_panjang(c.ip_sbytes);
+    state i: int = 0;
+    state row: int = 0;
+    jika (len < 0) {
+        ip_panic(c, PK_ALOKASI, line, col);
+    }
+    selama (i < len) {
+        daftar_dorong(c.ip_sbytes, daftar_ambil(bytes, i));
+        i = i + 1;
+    }
+    row = daftar_panjang(c.ip_sinfo) / 2;
+    daftar_dorong(c.ip_sinfo, start);
+    daftar_dorong(c.ip_sinfo, len);
+    kembali row;
+}
+
+fungsi ip_str_eq(c: Ctx, h1: int, h2: int) -> bool {
+    state l1: int = ip_slen(c, h1);
+    state l2: int = ip_slen(c, h2);
+    state i: int = 0;
+    jika (h1 == h2) { kembali benar; }
+    jika (l1 != l2) { kembali salah; }
+    selama (i < l1) {
+        jika (ip_sbyte(c, h1, i) != ip_sbyte(c, h2, i)) { kembali salah; }
+        i = i + 1;
+    }
+    kembali benar;
+}
+
+fungsi ip_tokstr(c: Ctx, tok: int) -> int {
+    state h: int = -1;
+    state bytes: daftar_int = daftar_baru();
+    jika (tok < 0) { kembali 0; }
+    h = daftar_ambil(c.ip_ctl, IP_TOKBASE + tok);
+    jika (h >= 0) { kembali h; }
+    bytes = tok_bytes(c, tok);
+    h = ip_str_new(c, bytes, tk_line(c, tok), tk_col(c, tok));
+    daftar_ubah(c.ip_ctl, IP_TOKBASE + tok, h);
+    kembali h;
+}
+
+fungsi ip_str_of_teks(c: Ctx, s: teks) -> int {
+    state bytes: daftar_int = daftar_baru();
+    state n: int = panjang(s);
+    state i: int = 0;
+    selama (i < n) {
+        daftar_dorong(bytes, byte_teks(s, i));
+        i = i + 1;
+    }
+    kembali ip_str_new(c, bytes, 0, 0);
+}
+
+fungsi ip_arg_add(c: Ctx, s: teks) -> int {
+    state h: int = ip_str_of_teks(c, s);
+    daftar_dorong(c.ip_argv, h);
+    kembali 0;
+}
+
+# ---------------------------------------------------------------------------
+# Objek agregat: baris ip_objs stride 3 (ty, start_cell, count); handle = row+1
+# Sel agregat berisi handle anak; sel scalar berisi nilai/id string.
+# Slice adalah deskriptor (ty slice, start_cell, count) yang menunjuk sel array.
+# ---------------------------------------------------------------------------
+fungsi ip_is_agg(c: Ctx, ty: int) -> bool {
+    state k: int = ty_kind(c, ty);
+    kembali k == TYK_ARRAY || k == TYK_STRUCT;
+}
+
+fungsi ip_slot_count(c: Ctx, ty: int) -> int {
+    state k: int = ty_kind(c, ty);
+    state sidx: int = 0;
+    jika (k == TYK_ARRAY) { kembali ty_len(c, ty); }
+    jika (k == TYK_STRUCT) {
+        sidx = ty_a(c, ty);
+        kembali vg(c.structs, sidx, 2, 5);
+    }
+    kembali 0;
+}
+
+fungsi ip_elem_ty(c: Ctx, ty: int, i: int) -> int {
+    state k: int = ty_kind(c, ty);
+    state sidx: int = 0;
+    state fstart: int = 0;
+    jika (k == TYK_ARRAY) { kembali ty_a(c, ty); }
+    jika (k == TYK_STRUCT) {
+        sidx = ty_a(c, ty);
+        fstart = vg(c.structs, sidx, 1, 5);
+        kembali vg(c.sfields, fstart + i, 2, 3);
+    }
+    kembali T_INT;
+}
+
+fungsi ip_obj_ty(c: Ctx, h: int) -> int {
+    kembali vg(c.ip_objs, h - 1, 0, 3);
+}
+
+fungsi ip_obj_start(c: Ctx, h: int) -> int {
+    kembali vg(c.ip_objs, h - 1, 1, 3);
+}
+
+fungsi ip_obj_count(c: Ctx, h: int) -> int {
+    jika (h <= 0) { kembali 0; }
+    kembali vg(c.ip_objs, h - 1, 2, 3);
+}
+
+fungsi ip_slice_new(c: Ctx, ty: int, srch: int) -> int {
+    state row: int = vnew(c.ip_objs, 3);
+    state srow: int = srch - 1;
+    vs(c.ip_objs, row, 0, 3, ty);
+    vs(c.ip_objs, row, 1, 3, vg(c.ip_objs, srow, 1, 3));
+    vs(c.ip_objs, row, 2, 3, vg(c.ip_objs, srow, 2, 3));
+    kembali row + 1;
+}
+
+fungsi ip_obj_new(c: Ctx, ty: int) -> int {
+    state row: int = vnew(c.ip_objs, 3);
+    state cnt: int = ip_slot_count(c, ty);
+    state start: int = daftar_panjang(c.ip_cells);
+    state i: int = 0;
+    state et: int = T_INT;
+    state child: int = 0;
+    vs(c.ip_objs, row, 0, 3, ty);
+    vs(c.ip_objs, row, 1, 3, start);
+    vs(c.ip_objs, row, 2, 3, cnt);
+    selama (i < cnt) {
+        daftar_dorong(c.ip_cells, 0);
+        i = i + 1;
+    }
+    i = 0;
+    selama (i < cnt) {
+        et = ip_elem_ty(c, ty, i);
+        jika (ip_is_agg(c, et)) {
+            child = ip_obj_new(c, et);
+            daftar_ubah(c.ip_cells, start + i, child);
+        }
+        i = i + 1;
+    }
+    kembali row + 1;
+}
+
+fungsi ip_copy_into(c: Ctx, dh: int, sh: int) -> int {
+    state ty: int = T_ERR;
+    state dst: int = 0;
+    state sst: int = 0;
+    state cnt: int = 0;
+    state i: int = 0;
+    state et: int = T_INT;
+    state dv: int = 0;
+    state sv: int = 0;
+    state ch: int = 0;
+    jika (dh == sh || dh <= 0 || sh <= 0) { kembali 0; }
+    ty = ip_obj_ty(c, dh);
+    dst = ip_obj_start(c, dh);
+    sst = ip_obj_start(c, sh);
+    cnt = ip_obj_count(c, dh);
+    i = 0;
+    selama (i < cnt) {
+        et = ip_elem_ty(c, ty, i);
+        sv = daftar_ambil(c.ip_cells, sst + i);
+        jika (ip_is_agg(c, et)) {
+            dv = daftar_ambil(c.ip_cells, dst + i);
+            jika (dv > 0) {
+                ip_copy_into(c, dv, sv);
+            } selain {
+                ch = ip_obj_new(c, et);
+                ip_copy_into(c, ch, sv);
+                daftar_ubah(c.ip_cells, dst + i, ch);
+            }
+        } selain {
+            daftar_ubah(c.ip_cells, dst + i, sv);
+        }
+        i = i + 1;
+    }
+    kembali 0;
+}
+
+fungsi ip_clone(c: Ctx, src: int) -> int {
+    state ty: int = ip_obj_ty(c, src);
+    state h: int = ip_obj_new(c, ty);
+    ip_copy_into(c, h, src);
+    kembali h;
+}
+
+fungsi ip_slot_handle(c: Ctx, h: int, idx: int) -> int {
+    state st: int = ip_obj_start(c, h);
+    kembali daftar_ambil(c.ip_cells, st + idx);
+}
+
+# ---------------------------------------------------------------------------
+# Aritmetika terperiksa & wrapping (deterministik, bebas UB host)
+# ---------------------------------------------------------------------------
+fungsi ip_add_chk(c: Ctx, a: int, b: int, line: int, col: int) -> int {
+    jika (m_add_ovf(a, b)) { ip_panic(c, PK_OVERFLOW, line, col); }
+    kembali a + b;
+}
+
+fungsi ip_sub_chk(c: Ctx, a: int, b: int, line: int, col: int) -> int {
+    jika (m_sub_ovf(a, b)) { ip_panic(c, PK_OVERFLOW, line, col); }
+    kembali a - b;
+}
+
+fungsi ip_mul_chk(c: Ctx, a: int, b: int, line: int, col: int) -> int {
+    jika (m_mul_ovf(a, b)) { ip_panic(c, PK_OVERFLOW, line, col); }
+    kembali a * b;
+}
+
+fungsi ip_div_chk(c: Ctx, a: int, b: int, is_mod: int, line: int, col: int) -> int {
+    state res: int = 0;
+    jika (b == 0) {
+        jika (is_mod == 1) { ip_panic(c, PK_MOD_NOL, line, col); }
+        ip_panic(c, PK_BAGI_NOL, line, col);
+    }
+    jika (a == 0 - 9223372036854775807 - 1 && b == 0 - 1) {
+        ip_panic(c, PK_OVERFLOW, line, col);
+    }
+    jika (is_mod == 1) { res = a % b; } selain { res = a / b; }
+    kembali res;
+}
+
+fungsi ip_neg_chk(c: Ctx, a: int, line: int, col: int) -> int {
+    jika (a == 0 - 9223372036854775807 - 1) {
+        ip_panic(c, PK_OVERFLOW, line, col);
+    }
+    kembali 0 - a;
+}
+
+# ---------------------------------------------------------------------------
+# Output dan konversi
+# ---------------------------------------------------------------------------
+fungsi ip_put_str(c: Ctx, h: int, to_err: int) -> int {
+    state len: int = ip_slen(c, h);
+    state i: int = 0;
+    state r: int = 0;
+    jika (to_err == 0) {
+        selama (i < len) {
+            tulis_byte(ip_sbyte(c, h, i));
+            i = i + 1;
+        }
+        kembali 0;
+    }
+    selama (i < len) {
+        r = galat_byte(ip_sbyte(c, h, i));
+        i = i + 1;
+    }
+    kembali 0;
+}
+
+fungsi ip_put_err_int(c: Ctx, x: int) -> int {
+    state v: int = x;
+    state neg: int = 0;
+    state d: int = 0;
+    state n: int = 0;
+    state i: int = 0;
+    state rev: int[32];
+    state out: int[32];
+    state s: teks = "";
+    jika (v < 0) { neg = 1; }
+    jika (v == 0) {
+        out[0] = 48;
+        s = teks_dari_arr(out, 0, 1);
+        tulis_galat(s);
+        kembali 0;
+    }
+    selama (v != 0) {
+        d = v % 10;
+        jika (d < 0) { d = 0 - d; }
+        rev[n] = 48 + d;
+        n = n + 1;
+        v = v / 10;
+    }
+    i = 0;
+    jika (neg == 1) {
+        out[i] = 45;
+        i = i + 1;
+    }
+    selama (n > 0) {
+        n = n - 1;
+        out[i] = rev[n];
+        i = i + 1;
+    }
+    s = teks_dari_arr(out, 0, i);
+    tulis_galat(s);
+    kembali 0;
+}
+
+fungsi ip_read_file_builtin(c: Ctx, ph: int, arrh: int, cap: int) -> int {
+    state pathbuf: int[8192];
+    state plen: int = ip_slen(c, ph);
+    state i: int = 0;
+    state astart: int = 0;
+    state acount: int = 0;
+    state readcap: int = 0;
+    state n: int = 0;
+    state p: teks = "";
+    jika (arrh <= 0) { kembali -1; }
+    astart = ip_obj_start(c, arrh);
+    acount = ip_obj_count(c, arrh);
+    jika (cap < 0 || cap > acount) { kembali -1; }
+    jika (plen > 8192) { kembali -1; }
+    selama (i < plen) {
+        pathbuf[i] = ip_sbyte(c, ph, i);
+        i = i + 1;
+    }
+    p = teks_dari_arr(pathbuf, 0, plen);
+    readcap = cap;
+    jika (readcap > IO_MAX) { readcap = IO_MAX; }
+    n = baca_file(p, rawsrc, readcap);
+    jika (n < 0) { kembali -1; }
+    i = 0;
+    selama (i < n) {
+        daftar_ubah(c.ip_cells, astart + i, rawsrc[i]);
+        i = i + 1;
+    }
+    kembali n;
+}
+
+
+# ---------------------------------------------------------------------------
+# Daftar int (mode kompat v0.2): baris ip_objs ber-ty negatif = -2 - kapasitas.
+# ---------------------------------------------------------------------------
+fungsi ip_list_fail(msg: teks) -> int {
+    tulis_galat("alir: ");
+    tulis_galat(msg);
+    tulis_galat("\n");
+    keluar(1);
+    kembali 0;
+}
+
+fungsi ip_list_row(c: Ctx, h: int) -> int {
+    state row: int = h - 1;
+    jika (h <= 0 || h > vrows(c.ip_objs, 3)) {
+        ip_list_fail("daftar tidak dikenal");
+    }
+    jika (vg(c.ip_objs, row, 0, 3) > -2) {
+        ip_list_fail("daftar tidak dikenal");
+    }
+    kembali row;
+}
+
+fungsi ip_list_new(c: Ctx) -> int {
+    state row: int = vnew(c.ip_objs, 3);
+    vs(c.ip_objs, row, 0, 3, -2);
+    vs(c.ip_objs, row, 1, 3, daftar_panjang(c.ip_cells));
+    vs(c.ip_objs, row, 2, 3, 0);
+    kembali row + 1;
+}
+
+fungsi ip_list_ensure(c: Ctx, row: int, need: int) -> int {
+    state ty: int = vg(c.ip_objs, row, 0, 3);
+    state cap: int = -2 - ty;
+    state ncap: int = cap;
+    state oldstart: int = vg(c.ip_objs, row, 1, 3);
+    state cnt: int = vg(c.ip_objs, row, 2, 3);
+    state newstart: int = 0;
+    state i: int = 0;
+    jika (need <= cap) { kembali 0; }
+    jika (ncap < 4) { ncap = 4; }
+    selama (ncap < need) {
+        jika (ncap > 1000000000) { ip_list_fail("daftar terlalu besar"); }
+        ncap = ncap * 2;
+    }
+    newstart = daftar_panjang(c.ip_cells);
+    selama (i < ncap) {
+        daftar_dorong(c.ip_cells, 0);
+        i = i + 1;
+    }
+    i = 0;
+    selama (i < cnt) {
+        daftar_ubah(c.ip_cells, newstart + i, daftar_ambil(c.ip_cells, oldstart + i));
+        i = i + 1;
+    }
+    vs(c.ip_objs, row, 0, 3, 0 - 2 - ncap);
+    vs(c.ip_objs, row, 1, 3, newstart);
+    kembali 0;
+}
+
+# ---------------------------------------------------------------------------
+# Builtin
+# ---------------------------------------------------------------------------
+fungsi ip_argreg(c: Ctx, start: int, i: int) -> int {
+    kembali daftar_ambil(c.ir_args, start + i);
+}
+
+fungsi ip_builtin(c: Ctx, bid: int, start: int, argc: int, dest: int,
+                  line: int, col: int) -> int {
+    state rr: int = 0;
+    state res: int = 0;
+    state v0: int = 0;
+    state v1: int = 0;
+    state v2: int = 0;
+    state h: int = 0;
+    state h2: int = 0;
+    state bytes: daftar_int = daftar_baru();
+    state i: int = 0;
+    state n: int = 0;
+    state st: int = 0;
+    state cnt: int = 0;
+    state b: int = 0;
+    state ty: int = T_ERR;
+    state startv: int = 0;
+    state lenv: int = 0;
+    state av: int = 0;
+
+    jika (bid == B_CETAK) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        out_int(v0);
+        tulis_byte(10);
+    } selain jika (bid == B_CETAK_TEKS) {
+        rr = ip_argreg(c, start, 0);
+        h = daftar_ambil(c.ip_regs, rr);
+        ip_put_str(c, h, 0);
+        tulis_byte(10);
+    } selain jika (bid == B_TULIS_TEKS) {
+        rr = ip_argreg(c, start, 0);
+        h = daftar_ambil(c.ip_regs, rr);
+        ip_put_str(c, h, 0);
+    } selain jika (bid == B_TULIS_GALAT) {
+        rr = ip_argreg(c, start, 0);
+        h = daftar_ambil(c.ip_regs, rr);
+        ip_put_str(c, h, 1);
+    } selain jika (bid == B_TULIS_GALAT_INT) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        ip_put_err_int(c, v0);
+    } selain jika (bid == B_TULIS_BYTE) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        jika (v0 < 0 || v0 > 255) {
+            ip_panic(c, PK_RENTANG, line, col);
+        }
+        tulis_byte(v0);
+    } selain jika (bid == B_TULIS_ARR) {
+        rr = ip_argreg(c, start, 0);
+        h = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 1);
+        startv = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 2);
+        lenv = daftar_ambil(c.ip_regs, rr);
+        jika (h <= 0) { ip_panic(c, PK_INDEKS, line, col); }
+        st = ip_obj_start(c, h);
+        cnt = ip_obj_count(c, h);
+        jika (startv < 0 || lenv < 0 || startv > cnt || lenv > cnt - startv) {
+            ip_panic(c, PK_INDEKS, line, col);
+        }
+        i = 0;
+        selama (i < lenv) {
+            b = daftar_ambil(c.ip_cells, st + startv + i);
+            b = b % 256;
+            jika (b < 0) { b = b + 256; }
+            tulis_byte(b);
+            i = i + 1;
+        }
+    } selain jika (bid == B_PANJANG) {
+        rr = ip_argreg(c, start, 0);
+        ty = reg_ty(c, rr);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        jika (ty == T_TEKS) {
+            res = ip_slen(c, v0);
+        } selain {
+            res = ip_obj_count(c, v0);
+        }
+    } selain jika (bid == B_BYTE_TEKS) {
+        rr = ip_argreg(c, start, 0);
+        h = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 1);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        n = ip_slen(c, h);
+        jika (v0 < 0 || v0 >= n) {
+            ip_panic(c, PK_INDEKS, line, col);
+        }
+        res = ip_sbyte(c, h, v0);
+    } selain jika (bid == B_TEKS_EQ) {
+        rr = ip_argreg(c, start, 0);
+        h = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 1);
+        h2 = daftar_ambil(c.ip_regs, rr);
+        res = 0;
+        jika (ip_str_eq(c, h, h2)) { res = 1; }
+    } selain jika (bid == B_BACA_FILE) {
+        rr = ip_argreg(c, start, 0);
+        h = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 1);
+        v1 = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 2);
+        v2 = daftar_ambil(c.ip_regs, rr);
+        res = ip_read_file_builtin(c, h, v1, v2);
+    } selain jika (bid == B_ARGC) {
+        res = daftar_panjang(c.ip_argv);
+    } selain jika (bid == B_ARG) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        n = daftar_panjang(c.ip_argv);
+        jika (v0 < 0 || v0 >= n) {
+            ip_panic(c, PK_ARGUMEN, line, col);
+        }
+        res = daftar_ambil(c.ip_argv, v0);
+    } selain jika (bid == B_KELUAR) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        # Sama dengan runtime C: kode di luar 0..255 panic 'rentang'.
+        jika (v0 < 0 || v0 > 255) {
+            ip_panic(c, PK_RENTANG, line, col);
+        }
+        keluar(v0);
+    } selain jika (bid == B_ALOKASI_TEKS) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        jika (v0 < 0) { ip_panic(c, PK_ALOKASI, line, col); }
+        bytes = daftar_baru();
+        i = 0;
+        # Mode kompat v0.2 mempertahankan panjang efektif 0 (isi nol).
+        jika (rget(c, R_COMPAT) == 0) {
+            selama (i < v0) {
+                daftar_dorong(bytes, 0);
+                i = i + 1;
+            }
+        }
+        res = ip_str_new(c, bytes, line, col);
+    } selain jika (bid == B_TEKS_SALIN) {
+        rr = ip_argreg(c, start, 0);
+        h = daftar_ambil(c.ip_regs, rr);
+        bytes = daftar_baru();
+        i = 0;
+        n = ip_slen(c, h);
+        selama (i < n) {
+            daftar_dorong(bytes, ip_sbyte(c, h, i));
+            i = i + 1;
+        }
+        res = ip_str_new(c, bytes, line, col);
+    } selain jika (bid == B_TEKS_GABUNG) {
+        rr = ip_argreg(c, start, 0);
+        h = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 1);
+        h2 = daftar_ambil(c.ip_regs, rr);
+        bytes = daftar_baru();
+        i = 0;
+        n = ip_slen(c, h);
+        selama (i < n) {
+            daftar_dorong(bytes, ip_sbyte(c, h, i));
+            i = i + 1;
+        }
+        i = 0;
+        n = ip_slen(c, h2);
+        selama (i < n) {
+            daftar_dorong(bytes, ip_sbyte(c, h2, i));
+            i = i + 1;
+        }
+        res = ip_str_new(c, bytes, line, col);
+    } selain jika (bid == B_TEKS_DARI_ARR) {
+        rr = ip_argreg(c, start, 0);
+        h = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 1);
+        startv = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 2);
+        lenv = daftar_ambil(c.ip_regs, rr);
+        jika (h <= 0) { ip_panic(c, PK_INDEKS, line, col); }
+        st = ip_obj_start(c, h);
+        cnt = ip_obj_count(c, h);
+        jika (startv < 0 || lenv < 0 || startv > cnt || lenv > cnt - startv) {
+            ip_panic(c, PK_INDEKS, line, col);
+        }
+        bytes = daftar_baru();
+        i = 0;
+        selama (i < lenv) {
+            av = daftar_ambil(c.ip_cells, st + startv + i);
+            jika (av < 0 || av > 255) {
+                ip_panic(c, PK_RENTANG, line, col);
+            }
+            daftar_dorong(bytes, av);
+            i = i + 1;
+        }
+        res = ip_str_new(c, bytes, line, col);
+    } selain jika (bid == B_BEBAS_TEKS) {
+        res = 0;
+    } selain jika (bid == B_EXT_WRITE) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 1);
+        h = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 2);
+        v1 = daftar_ambil(c.ip_regs, rr);
+        res = 0 - 1;
+        jika (v1 >= 0 && v1 <= ip_slen(c, h)) {
+            jika (v0 == 1) {
+                i = 0;
+                selama (i < v1) {
+                    tulis_byte(ip_sbyte(c, h, i));
+                    i = i + 1;
+                }
+                res = v1;
+            } selain jika (v0 == 2) {
+                i = 0;
+                selama (i < v1) {
+                    b = galat_byte(ip_sbyte(c, h, i));
+                    i = i + 1;
+                }
+                res = v1;
+            }
+        }
+    } selain jika (bid == B_DAFTAR_BARU) {
+        res = ip_list_new(c);
+    } selain jika (bid == B_DAFTAR_PANJANG) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        st = ip_list_row(c, v0);
+        res = vg(c.ip_objs, st, 2, 3);
+    } selain jika (bid == B_DAFTAR_DORONG) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 1);
+        v1 = daftar_ambil(c.ip_regs, rr);
+        st = ip_list_row(c, v0);
+        cnt = vg(c.ip_objs, st, 2, 3);
+        ip_list_ensure(c, st, cnt + 1);
+        startv = vg(c.ip_objs, st, 1, 3);
+        daftar_ubah(c.ip_cells, startv + cnt, v1);
+        vs(c.ip_objs, st, 2, 3, cnt + 1);
+        res = v1;
+    } selain jika (bid == B_DAFTAR_AMBIL) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 1);
+        v1 = daftar_ambil(c.ip_regs, rr);
+        st = ip_list_row(c, v0);
+        cnt = vg(c.ip_objs, st, 2, 3);
+        jika (v1 < 0 || v1 >= cnt) { ip_list_fail("indeks daftar di luar batas"); }
+        startv = vg(c.ip_objs, st, 1, 3);
+        res = daftar_ambil(c.ip_cells, startv + v1);
+    } selain jika (bid == B_DAFTAR_UBAH) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 1);
+        v1 = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 2);
+        v2 = daftar_ambil(c.ip_regs, rr);
+        st = ip_list_row(c, v0);
+        cnt = vg(c.ip_objs, st, 2, 3);
+        jika (v1 < 0 || v1 >= cnt) { ip_list_fail("indeks daftar di luar batas"); }
+        startv = vg(c.ip_objs, st, 1, 3);
+        daftar_ubah(c.ip_cells, startv + v1, v2);
+        res = v2;
+    } selain jika (bid == B_DAFTAR_BEBAS) {
+        res = 0;
+    } selain {
+        ir_bug("builtin tidak dikenal saat interpretasi");
+    }
+    jika (dest >= 0) {
+        daftar_ubah(c.ip_regs, dest, res);
+    }
+    kembali 0;
+}
+
+# ---------------------------------------------------------------------------
+# Loop eksekusi utama
+# ---------------------------------------------------------------------------
+fungsi ip_slot_store(c: Ctx, h: int, slot: int, val: int, ty: int, is_set: int) -> int {
+    state st: int = ip_obj_start(c, h);
+    state pos: int = st + slot;
+    state cur: int = 0;
+    state ch: int = 0;
+    jika (is_set == 1) {
+        jika (ip_is_agg(c, ty)) {
+            cur = daftar_ambil(c.ip_cells, pos);
+            jika (cur > 0) {
+                ip_copy_into(c, cur, val);
+            } selain {
+                ch = ip_clone(c, val);
+                daftar_ubah(c.ip_cells, pos, ch);
+            }
+        } selain {
+            daftar_ubah(c.ip_cells, pos, val);
+        }
+    }
+    kembali 0;
+}
+
+fungsi ip_get_idx(c: Ctx, base: int, idx: int, line: int, col: int) -> int {
+    state ostart: int = 0;
+    state ocnt: int = 0;
+    jika (base <= 0) { ip_panic(c, PK_INDEKS, line, col); }
+    ostart = ip_obj_start(c, base);
+    ocnt = ip_obj_count(c, base);
+    jika (idx < 0 || idx >= ocnt) { ip_panic(c, PK_INDEKS, line, col); }
+    kembali daftar_ambil(c.ip_cells, ostart + idx);
+}
+
+fungsi ip_set_idx(c: Ctx, base: int, idx: int, val: int, ety: int,
+                  line: int, col: int) -> int {
+    state ostart: int = 0;
+    state ocnt: int = 0;
+    state pos: int = 0;
+    state cur: int = 0;
+    state ch: int = 0;
+    jika (base <= 0) { ip_panic(c, PK_INDEKS, line, col); }
+    ostart = ip_obj_start(c, base);
+    ocnt = ip_obj_count(c, base);
+    jika (idx < 0 || idx >= ocnt) { ip_panic(c, PK_INDEKS, line, col); }
+    pos = ostart + idx;
+    jika (ip_is_agg(c, ety)) {
+        cur = daftar_ambil(c.ip_cells, pos);
+        jika (cur > 0) {
+            ip_copy_into(c, cur, val);
+        } selain {
+            ch = ip_clone(c, val);
+            daftar_ubah(c.ip_cells, pos, ch);
+        }
+    } selain {
+        daftar_ubah(c.ip_cells, pos, val);
+    }
+    kembali 0;
+}
+
+fungsi ip_stack_need(c: Ctx, need: int) -> int {
+    selama (daftar_panjang(c.ip_stack) < need) {
+        daftar_dorong(c.ip_stack, 0);
+    }
+    kembali 0;
+}
+
+fungsi interp_run(c: Ctx, argbase: int) -> Ctx {
+    state running: int = 1;
+    state row: int = 0;
+    state ip: int = 0;
+    state fb: int = -1;
+    state st: int = 0;
+    state ins: int = 0;
+    state op: int = 0;
+    state line: int = 0;
+    state col: int = 0;
+    state d: int = -1;
+    state a: int = -1;
+    state b: int = -1;
+    state x: int = -1;
+    state aux: int = -1;
+    state ra: int = 0;
+    state rb: int = 0;
+    state va: int = 0;
+    state vb: int = 0;
+    state vx: int = 0;
+    state base: int = 0;
+    state nr: int = 0;
+    state np: int = 0;
+    state target: int = 0;
+    state newfb: int = 0;
+    state need: int = 0;
+    state i: int = 0;
+    state n: int = 0;
+    state h: int = 0;
+    state ty: int = T_ERR;
+    state str_ty: int = T_ERR;
+    state sidx: int = 0;
+    state fstart: int = 0;
+    state got: int = 0;
+    state cond: int = 0;
+    state bound: int = 0;
+    state gid: int = 0;
+    state retval: int = 0;
+    state ret_ip: int = 0;
+    state ret_dest: int = -1;
+    state prev_row: int = 0;
+    state callee_row: int = 0;
+    state prev_fb: int = -1;
+    state srow: int = 0;
+    state curh: int = 0;
+    state gty: int = T_ERR;
+
+    # Inisialisasi tabel runtime.
+    i = 0;
+    selama (i < 4) { daftar_dorong(c.ip_ctl, 0); i = i + 1; }
+    daftar_dorong(c.ip_sinfo, 0);
+    daftar_dorong(c.ip_sinfo, 0);
+    n = tk_n(c);
+    i = 0;
+    selama (i < n) { daftar_dorong(c.ip_ctl, -1); i = i + 1; }
+    # argv program yang diinterpretasi: argv[0] = path sumber, lalu argumen
+    # target yang diberikan setelah pemisah '--' (indeks proses argbase).
+    ip_arg_add(c, c.path);
+    jika (argbase >= 0) {
+        i = argbase;
+        n = argc();
+        selama (i < n) {
+            ip_arg_add(c, arg(i));
+            i = i + 1;
+        }
+    }
+    n = vrows(c.ir_globals, 2);
+    i = 0;
+    selama (i < n) {
+        gty = vg(c.ir_globals, i, 1, 2);
+        jika (ip_is_agg(c, gty)) {
+            daftar_dorong(c.ip_globals, ip_obj_new(c, gty));
+        } selain {
+            daftar_dorong(c.ip_globals, 0);
+        }
+        i = i + 1;
+    }
+    n = daftar_panjang(c.ir_regty);
+    i = 0;
+    selama (i < n) { daftar_dorong(c.ip_regs, 0); i = i + 1; }
+    row = irfn_n(c) - 1;
+    jika (row < 0) { ir_bug("IR tanpa fungsi init"); }
+    ip = iff(c, row, 1);
+    fb = -1;
+    st = 0;
+
+    selama (running == 1) {
+        ins = ip;
+        op = ii(c, ins, 0);
+        line = ii(c, ins, 6);
+        col = ii(c, ins, 7);
+        d = ii(c, ins, 1);
+        a = ii(c, ins, 2);
+        b = ii(c, ins, 3);
+        x = ii(c, ins, 4);
+        aux = ii(c, ins, 5);
+        jika (op == O_CONST) {
+            daftar_ubah(c.ip_regs, d, aux);
+            ip = ip + 1;
+        } selain jika (op == O_CONST_TEKS) {
+            daftar_ubah(c.ip_regs, d, ip_tokstr(c, aux));
+            ip = ip + 1;
+        } selain jika (op == O_MOV) {
+            daftar_ubah(c.ip_regs, d, daftar_ambil(c.ip_regs, a));
+            ip = ip + 1;
+        } selain jika (op == O_NEW) {
+            daftar_ubah(c.ip_regs, d, ip_obj_new(c, aux));
+            ip = ip + 1;
+        } selain jika (op == O_CLONE) {
+            daftar_ubah(c.ip_regs, d, ip_clone(c, daftar_ambil(c.ip_regs, a)));
+            ip = ip + 1;
+        } selain jika (op == O_COPY_INTO) {
+            ip_copy_into(c, daftar_ambil(c.ip_regs, d), daftar_ambil(c.ip_regs, a));
+            ip = ip + 1;
+        } selain jika (op == O_SLICE_MAKE) {
+            daftar_ubah(c.ip_regs, d, ip_slice_new(c, aux, daftar_ambil(c.ip_regs, a)));
+            ip = ip + 1;
+        } selain jika (op == O_ADD) {
+            daftar_ubah(c.ip_regs, d, ip_add_chk(c, daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b), line, col));
+            ip = ip + 1;
+        } selain jika (op == O_SUB) {
+            daftar_ubah(c.ip_regs, d, ip_sub_chk(c, daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b), line, col));
+            ip = ip + 1;
+        } selain jika (op == O_MUL) {
+            daftar_ubah(c.ip_regs, d, ip_mul_chk(c, daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b), line, col));
+            ip = ip + 1;
+        } selain jika (op == O_DIV) {
+            daftar_ubah(c.ip_regs, d, ip_div_chk(c, daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b), 0, line, col));
+            ip = ip + 1;
+        } selain jika (op == O_MOD) {
+            daftar_ubah(c.ip_regs, d, ip_div_chk(c, daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b), 1, line, col));
+            ip = ip + 1;
+        } selain jika (op == O_NEG) {
+            daftar_ubah(c.ip_regs, d, ip_neg_chk(c, daftar_ambil(c.ip_regs, a), line, col));
+            ip = ip + 1;
+        } selain jika (op == O_WADD || op == O_RADD) {
+            daftar_ubah(c.ip_regs, d, m_wadd(daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b)));
+            ip = ip + 1;
+        } selain jika (op == O_WSUB || op == O_RSUB) {
+            daftar_ubah(c.ip_regs, d, m_wsub(daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b)));
+            ip = ip + 1;
+        } selain jika (op == O_WMUL || op == O_RMUL) {
+            daftar_ubah(c.ip_regs, d, m_wmul(daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b)));
+            ip = ip + 1;
+        } selain jika (op == O_WNEG || op == O_RNEG) {
+            daftar_ubah(c.ip_regs, d, m_wneg(daftar_ambil(c.ip_regs, a)));
+            ip = ip + 1;
+        } selain jika (op == O_RDIV) {
+            daftar_ubah(c.ip_regs, d, ip_div_chk(c, daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b), 0, line, col));
+            ip = ip + 1;
+        } selain jika (op == O_RMOD) {
+            daftar_ubah(c.ip_regs, d, ip_div_chk(c, daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b), 1, line, col));
+            ip = ip + 1;
+        } selain jika (op == O_LT || op == O_LE || op == O_GT || op == O_GE) {
+            va = daftar_ambil(c.ip_regs, a);
+            vb = daftar_ambil(c.ip_regs, b);
+            got = 0;
+            jika (op == O_LT && va < vb) { got = 1; }
+            jika (op == O_LE && va <= vb) { got = 1; }
+            jika (op == O_GT && va > vb) { got = 1; }
+            jika (op == O_GE && va >= vb) { got = 1; }
+            daftar_ubah(c.ip_regs, d, got);
+            ip = ip + 1;
+        } selain jika (op == O_EQ || op == O_NE) {
+            va = daftar_ambil(c.ip_regs, a);
+            vb = daftar_ambil(c.ip_regs, b);
+            got = 0;
+            jika (aux == T_TEKS) {
+                jika (ip_str_eq(c, va, vb)) { got = 1; }
+            } selain {
+                jika (va == vb) { got = 1; }
+            }
+            jika (op == O_NE) { got = 1 - got; }
+            daftar_ubah(c.ip_regs, d, got);
+            ip = ip + 1;
+        } selain jika (op == O_NOT) {
+            va = daftar_ambil(c.ip_regs, a);
+            got = 1;
+            jika (va != 0) { got = 0; }
+            daftar_ubah(c.ip_regs, d, got);
+            ip = ip + 1;
+        } selain jika (op == O_CHK_BOUNDS) {
+            va = daftar_ambil(c.ip_regs, a);
+            vb = daftar_ambil(c.ip_regs, b);
+            bound = aux;
+            jika (bound < 0) {
+                ty = reg_ty(c, b);
+                jika (ty == T_TEKS) {
+                    bound = ip_slen(c, vb);
+                } selain {
+                    bound = ip_obj_count(c, vb);
+                }
+            }
+            jika (va < 0 || va >= bound) {
+                ip_panic(c, PK_INDEKS, line, col);
+            }
+            daftar_ubah(c.ip_regs, d, va);
+            ip = ip + 1;
+        } selain jika (op == O_CHK_RANGE) {
+            va = daftar_ambil(c.ip_regs, a);
+            jika (va < b || va > x) {
+                ip_panic(c, PK_RENTANG, line, col);
+            }
+            daftar_ubah(c.ip_regs, d, va);
+            ip = ip + 1;
+        } selain jika (op == O_IDX_GET || op == O_RAW_IDX_GET) {
+            va = daftar_ambil(c.ip_regs, a);
+            vb = daftar_ambil(c.ip_regs, b);
+            ty = reg_ty(c, a);
+            jika (ty == T_TEKS) {
+                n = ip_slen(c, va);
+                jika (vb < 0 || vb >= n) { ip_panic(c, PK_INDEKS, line, col); }
+                got = ip_sbyte(c, va, vb);
+            } selain {
+                got = ip_get_idx(c, va, vb, line, col);
+            }
+            daftar_ubah(c.ip_regs, d, got);
+            ip = ip + 1;
+        } selain jika (op == O_IDX_SET || op == O_RAW_IDX_SET) {
+            va = daftar_ambil(c.ip_regs, a);
+            vb = daftar_ambil(c.ip_regs, b);
+            vx = daftar_ambil(c.ip_regs, x);
+            ip_set_idx(c, va, vb, vx, aux, line, col);
+            ip = ip + 1;
+        } selain jika (op == O_FLD_GET) {
+            va = daftar_ambil(c.ip_regs, a);
+            ty = reg_ty(c, a);
+            sidx = ty_a(c, ty);
+            fstart = vg(c.structs, sidx, 1, 5);
+            got = ip_slot_handle(c, va, aux - fstart);
+            daftar_ubah(c.ip_regs, d, got);
+            ip = ip + 1;
+        } selain jika (op == O_FLD_SET) {
+            va = daftar_ambil(c.ip_regs, a);
+            vx = daftar_ambil(c.ip_regs, x);
+            ty = reg_ty(c, a);
+            sidx = ty_a(c, ty);
+            fstart = vg(c.structs, sidx, 1, 5);
+            str_ty = vg(c.sfields, aux, 2, 3);
+            ip_slot_store(c, va, aux - fstart, vx, str_ty, 1);
+            ip = ip + 1;
+        } selain jika (op == O_CALL) {
+            target = aux;
+            jika (target < 0 || target >= irfn_n(c) || iff(c, target, 0) != aux) {
+                target = vfind_fnrow(c, aux);
+            }
+            jika (target < 0) { ir_bug("target call tidak ditemukan"); }
+            base = iff(c, target, 4);
+            nr = iff(c, target, 3);
+            np = iff(c, target, 5);
+            newfb = st;
+            need = newfb + 7 + nr + np;
+            ip_stack_need(c, need);
+            daftar_ubah(c.ip_stack, newfb, ip + 1);
+            daftar_ubah(c.ip_stack, newfb + 1, d);
+            daftar_ubah(c.ip_stack, newfb + 2, row);
+            daftar_ubah(c.ip_stack, newfb + 3, target);
+            daftar_ubah(c.ip_stack, newfb + 4, fb);
+            daftar_ubah(c.ip_stack, newfb + 5, nr);
+            daftar_ubah(c.ip_stack, newfb + 6, np);
+            i = 0;
+            selama (i < nr) {
+                daftar_ubah(c.ip_stack, newfb + 7 + i, daftar_ambil(c.ip_regs, base + i));
+                i = i + 1;
+            }
+            i = 0;
+            selama (i < np) {
+                ra = daftar_ambil(c.ir_args, a + i);
+                daftar_ubah(c.ip_stack, newfb + 7 + nr + i, daftar_ambil(c.ip_regs, ra));
+                i = i + 1;
+            }
+            i = 0;
+            selama (i < np) {
+                daftar_ubah(c.ip_regs, base + i, daftar_ambil(c.ip_stack, newfb + 7 + nr + i));
+                i = i + 1;
+            }
+            fb = newfb;
+            st = newfb + 7 + nr + np;
+            row = target;
+            ip = iff(c, target, 1);
+        } selain jika (op == O_BUILTIN) {
+            ip_builtin(c, aux, a, b, d, line, col);
+            ip = ip + 1;
+        } selain jika (op == O_JUMP) {
+            ip = aux;
+        } selain jika (op == O_JZ) {
+            cond = daftar_ambil(c.ip_regs, a);
+            jika (cond == 0) { ip = aux; } selain { ip = ip + 1; }
+        } selain jika (op == O_LABEL) {
+            ip = ip + 1;
+        } selain jika (op == O_RET || op == O_RET_VOID) {
+            retval = 0;
+            jika (op == O_RET) { retval = daftar_ambil(c.ip_regs, a); }
+            jika (fb < 0) {
+                running = 0;
+            } selain {
+                ret_ip = daftar_ambil(c.ip_stack, fb);
+                ret_dest = daftar_ambil(c.ip_stack, fb + 1);
+                prev_row = daftar_ambil(c.ip_stack, fb + 2);
+                callee_row = daftar_ambil(c.ip_stack, fb + 3);
+                prev_fb = daftar_ambil(c.ip_stack, fb + 4);
+                nr = daftar_ambil(c.ip_stack, fb + 5);
+                base = iff(c, callee_row, 4);
+                i = 0;
+                selama (i < nr) {
+                    daftar_ubah(c.ip_regs, base + i, daftar_ambil(c.ip_stack, fb + 7 + i));
+                    i = i + 1;
+                }
+                jika (ret_dest >= 0) {
+                    daftar_ubah(c.ip_regs, ret_dest, retval);
+                }
+                st = fb;
+                fb = prev_fb;
+                row = prev_row;
+                ip = ret_ip;
+            }
+        } selain jika (op == O_PANIC) {
+            ip_panic(c, aux, line, col);
+            ip = ip + 1;
+        } selain jika (op == O_GLOAD) {
+            got = daftar_ambil(c.ip_globals, aux);
+            daftar_ubah(c.ip_regs, d, got);
+            ip = ip + 1;
+        } selain jika (op == O_GSTORE) {
+            va = daftar_ambil(c.ip_regs, a);
+            gty = vg(c.ir_globals, aux, 1, 2);
+            jika (ip_is_agg(c, gty)) {
+                ip_copy_into(c, daftar_ambil(c.ip_globals, aux), va);
+            } selain {
+                daftar_ubah(c.ip_globals, aux, va);
+            }
+            ip = ip + 1;
+        } selain {
+            ir_bug("opcode IR tidak dikenal oleh interpreter");
+        }
+        ip_ctl_set(c, I_ROW, row);
+        ip_ctl_set(c, I_IP, ip);
+        ip_ctl_set(c, I_FB, fb);
+        ip_ctl_set(c, I_ST, st);
+    }
+    kembali c;
+}

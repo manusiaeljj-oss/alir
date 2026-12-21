@@ -1,0 +1,2 @@
+state x: int = 1;
+state y: int = x + benar;

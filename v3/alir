@@ -1,0 +1,286 @@
+#!/usr/bin/env bash
+# Alir v3 tooling inti: build / run / test / fmt + manifest alir.toml.
+# Compiler inti tetap ditulis dalam Alir (compiler.alir) dan dibangun dari seed.
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$here/compiler.alir" ]; then
+    root="$here"
+else
+    root="$(cd "$here/.." && pwd)"
+fi
+bin="${ALIR_BIN:-$root/build/alir-v3}"
+cc="${CC:-cc}"
+
+usage() {
+    cat >&2 <<'EOF'
+pemakaian: alir <perintah> [opsi] [arg...]
+  alir run   [opsi] [berkas.alir] [-- argumen...]
+  alir build [opsi] [direktori|berkas.alir]
+  alir test  [direktori]
+  alir fmt   berkas.alir...
+  alir <opsi> berkas.alir [-- argumen...]   (penerusan langsung ke compiler)
+manifest alir.toml: nama = "...", utama = "...", uji = "..." (opsional)
+EOF
+}
+
+tmp_file() {
+    local base="${TMPDIR:-}"
+    if [ -z "$base" ] || [ ! -d "$base" ]; then
+        if [ -n "${PREFIX:-}" ] && [ -d "$PREFIX/tmp" ]; then
+            base="$PREFIX/tmp"
+        else
+            base="/tmp"
+        fi
+    fi
+    mktemp "$base/alir.XXXXXX"
+}
+
+ensure_bin() {
+    if [ ! -x "$bin" ]; then
+        if [ -x "$here/build/seed" ] || [ -f "$here/../selfhost/compiler.c" ]; then
+            make -C "$root" compiler >/dev/null
+        else
+            echo "alir: compiler v3 belum dibangun (jalankan make -C $here compiler)" >&2
+            exit 2
+        fi
+    fi
+}
+
+manifest_get() {
+    local dir="$1" key="$2" mf="$1/alir.toml"
+    [ -f "$mf" ] || return 1
+    awk -v key="$key" '
+        /^[[:space:]]*#/ { next }
+        /^[[:space:]]*\[/ { next }
+        {
+            line=$0
+            sub(/^[[:space:]]+/, "", line)
+            if (index(line, key) == 1) {
+                rest=substr(line, length(key)+1)
+                if (rest ~ /^[[:space:]]*=/) {
+                    sub(/^[[:space:]]*=[[:space:]]*/, "", rest)
+                    if (rest ~ /^"/) {
+                        rest=substr(rest, 2)
+                        q=index(rest, "\"")
+                        if (q > 0) { print substr(rest, 1, q-1); exit }
+                    }
+                }
+            }
+        }' "$mf"
+}
+
+project_entry() {
+    local dir="$1" utama nama
+    utama="$(manifest_get "$dir" utama || true)"
+    nama="$(manifest_get "$dir" nama || true)"
+    if [ -z "$utama" ]; then
+        if [ -f "$dir/main.alir" ]; then
+            utama="main.alir"
+        elif [ -f "$dir/src/main.alir" ]; then
+            utama="src/main.alir"
+        else
+            echo "alir: tidak menemukan alir.toml (utama=...) atau main.alir di $dir" >&2
+            exit 2
+        fi
+    fi
+    if [ -z "$nama" ]; then
+        nama="$(basename "$(cd "$dir" && pwd)")"
+        nama="${nama//[^A-Za-z0-9_]/_}"
+        [ -n "$nama" ] || nama="program"
+    fi
+    printf '%s\n%s\n' "$utama" "$nama"
+}
+
+cmd_build() {
+    ensure_bin
+    local flags=() dir="." entry="" name="" a
+    while [ $# -gt 0 ]; do
+        a="$1"
+        if [ "$a" = "--limit" ]; then
+            [ $# -ge 2 ] || { echo "alir: --limit butuh nama=nilai" >&2; exit 2; }
+            flags+=("$a" "$2"); shift 2; continue
+        fi
+        if [[ "$a" == -* ]]; then flags+=("$a"); shift; continue; fi
+        break
+    done
+    if [ $# -gt 0 ]; then
+        if [ -f "$1" ]; then
+            entry="$1"
+            dir="$(dirname "$entry")"
+            name="$(basename "$entry" .alir)"
+        else
+            dir="$1"
+        fi
+    fi
+    if [ -z "$entry" ]; then
+        local info utama nama
+        info="$(project_entry "$dir")"
+        utama="$(printf '%s\n' "$info" | sed -n '1p')"
+        nama="$(printf '%s\n' "$info" | sed -n '2p')"
+        entry="$dir/$utama"
+        name="$nama"
+    fi
+    if [ ! -f "$entry" ]; then
+        echo "alir: berkas utama tidak ditemukan: $entry" >&2
+        exit 2
+    fi
+    local dir_abs entry_abs cfile out
+    dir_abs="$(cd "$dir" && pwd)"
+    entry_abs="$(cd "$(dirname "$entry")" && pwd)/$(basename "$entry")"
+    mkdir -p "$dir_abs/build"
+    cfile="$dir_abs/build/$name.c"
+    out="$dir_abs/build/$name"
+    ( cd "$root" && "$bin" ${flags[@]+"${flags[@]}"} --emit-c "$entry_abs" > "$cfile" )
+    "$cc" -std=c11 -O2 -w "$cfile" -o "$out"
+    printf '%s\n' "$out"
+}
+
+cmd_run() {
+    ensure_bin
+    local args=("$@")
+    local i=0 have=0
+    while [ $i -lt ${#args[@]} ]; do
+        local a="${args[$i]}"
+        if [ "$a" = "--" ]; then break; fi
+        if [ "$a" = "--limit" ]; then i=$((i + 2)); continue; fi
+        if [[ "$a" == -* ]]; then i=$((i + 1)); continue; fi
+        have=1; break
+    done
+    if [ "$have" -eq 0 ]; then
+        local info utama
+        info="$(project_entry ".")"
+        utama="$(printf '%s\n' "$info" | sed -n '1p')"
+        local before=() after=()
+        i=0
+        while [ $i -lt ${#args[@]} ]; do
+            if [ "${args[$i]}" = "--" ]; then after=("${args[@]:$((i + 1))}"); break; fi
+            before+=("${args[$i]}")
+            i=$((i + 1))
+        done
+        if [ ${#after[@]} -gt 0 ]; then
+            exec "$bin" "${before[@]}" "$utama" -- "${after[@]}"
+        else
+            exec "$bin" "${before[@]}" "$utama"
+        fi
+    fi
+    exec "$bin" "$@"
+}
+
+run_uji_file() {
+    local f="$1" exp="${1%.alir}.expected"
+    local tmp rc=0
+    tmp="$(tmp_file)"
+    set +e
+    "$bin" "$f" > "$tmp" 2>/dev/null
+    rc=$?
+    set -e
+    if [ -f "$exp" ]; then
+        if [ "$rc" -eq 0 ] && cmp -s "$exp" "$tmp"; then rm -f "$tmp"; return 0; fi
+    else
+        if [ "$rc" -eq 0 ]; then rm -f "$tmp"; return 0; fi
+    fi
+    rm -f "$tmp"
+    return 1
+}
+
+cmd_test() {
+    ensure_bin
+    local dir="${1:-.}" uji
+    uji="$(manifest_get "$dir" uji || true)"
+    if [ -n "$uji" ]; then
+        if [ -x "$dir/$uji" ] && [ ! -d "$dir/$uji" ]; then
+            ( cd "$dir" && "./$uji" )
+            return
+        fi
+        dir="$dir/$uji"
+    fi
+    if [ -f "$dir/tests/run.sh" ] && [ -x "$dir/tests/run.sh" ]; then
+        ( cd "$dir" && "./tests/run.sh" )
+        return
+    fi
+    if [ -f "$dir/run.sh" ] && [ -x "$dir/run.sh" ]; then
+        ( cd "$dir" && "./run.sh" )
+        return
+    fi
+    if [ ! -d "$dir" ]; then
+        echo "alir: direktori uji tidak ditemukan: $dir" >&2
+        exit 2
+    fi
+    local pass=0 fail=0 f total=0
+    while IFS= read -r f; do
+        total=$((total + 1))
+        if run_uji_file "$f"; then pass=$((pass + 1)); else echo "GAGAL: $f" >&2; fail=$((fail + 1)); fi
+    done < <(find "$dir" -maxdepth 1 -type f -name '*.alir' | sort)
+    if [ "$total" -eq 0 ]; then
+        echo "alir: tidak ada uji .alir di $dir" >&2
+        exit 2
+    fi
+    echo "alir test: $pass lulus, $fail gagal"
+    [ "$fail" -eq 0 ]
+}
+
+fmt_file() {
+    local f="$1" tmp
+    [ -f "$f" ] || { echo "alir: berkas tidak ditemukan: $f" >&2; exit 2; }
+    tmp="$(tmp_file)"
+    awk '
+        BEGIN { depth=0; inblk=0 }
+        {
+            line=$0
+            sub(/\r$/, "", line)
+            sub(/[ \t]+$/, "", line)
+            if (line == "") { print ""; next }
+            # hitung kurung kurawal di luar string/komentar
+            d=0; first=1; tmp=line; out=""
+            n=length(tmp); i=1
+            while (i <= n) {
+                c=substr(tmp, i, 1); c2=(i < n ? substr(tmp, i, 2) : "")
+                if (inblk) {
+                    out=out c
+                    if (c2 == "*/") { out=out "/"; i+=2; inblk=0 } else i++
+                    continue
+                }
+                if (c == "\"") {
+                    out=out c; i++
+                    while (i <= n) {
+                        ch=substr(tmp, i, 1); out=out ch
+                        if (ch == "\\" && i < n) { i++; out=out substr(tmp, i, 1); i++; continue }
+                        i++
+                        if (ch == "\"") break
+                    }
+                    continue
+                }
+                if (c2 == "//" || c == "#") { out=out substr(tmp, i); break }
+                if (c2 == "/*") { out=out "/*"; i+=2; inblk=1; continue }
+                if (c == "{") d++
+                if (c == "}") d--
+                out=out c; i++
+            }
+            cur=depth
+            trim=out; sub(/^[ \t]+/, "", trim)
+            if (substr(trim, 1, 1) == "}") cur=depth-1
+            if (cur < 0) cur=0
+            pad=""; for (k=0; k<cur*2; k++) pad=pad " "
+            print pad trim
+            depth += d
+            if (depth < 0) depth=0
+        }' "$f" > "$tmp"
+    mv "$tmp" "$f"
+}
+
+cmd_fmt() {
+    [ $# -gt 0 ] || { echo "alir: fmt butuh berkas.alir" >&2; exit 2; }
+    local f
+    for f in "$@"; do fmt_file "$f"; done
+}
+
+case "${1:-}" in
+    run) shift; cmd_run "$@" ;;
+    build) shift; cmd_build "$@" ;;
+    test) shift; cmd_test "$@" ;;
+    fmt) shift; cmd_fmt "$@" ;;
+    -h|--help) usage; exit 0 ;;
+    "") usage; exit 2 ;;
+    *) ensure_bin; exec "$bin" "$@" ;;
+esac

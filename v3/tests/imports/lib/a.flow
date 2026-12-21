@@ -1,0 +1,3 @@
+fungsi nilai_a() -> int {
+    kembali 20;
+}

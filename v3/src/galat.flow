@@ -1,0 +1,13 @@
+# Penulis byte galat untuk interpreter referensi.
+# Seed v0.2 mengompilasi `write` sebagai FFI libc; compiler v3 (mode
+# --kompat-v02) mengenali `write` sebagai builtin dan mengabaikan deklarasi
+# ekstern di bawah saat ekspansi sumber.
+ekstern fungsi write(fd: int, buf: teks, n: int) -> int;
+
+fungsi galat_byte(b: int) -> int {
+    state a: int[1];
+    state t: teks = "";
+    a[0] = b;
+    t = teks_dari_arr(a, 0, 1);
+    kembali write(2, t, 1);
+}

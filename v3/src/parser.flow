@@ -1,0 +1,837 @@
+# Parser Alir v3 — recursive descent atas tabel token, menghasilkan AST
+# (tabel nodes, stride 9) yang akarnya disimpan di Ctx.root.
+#
+# Node field (a,b,c,d) per kind:
+#   N_INT a=nilai; N_BOOL a=0/1; N_TEKS tok=string; N_IDENT tok=nama
+#   N_UNARY a=op, b=operand; N_BINARY a=op, b=kiri, c=kanan
+#   N_CALL tok=nama, a=arg pertama, d=jumlah arg
+#   N_FIELD tok=nama field, a=objek; N_INDEX a=objek, b=indeks
+#   N_INIT a=elemen pertama, d=jumlah
+#   N_BLOCK a=stmt pertama, d=jumlah
+#   N_DECL/N_PARAM tok=nama, a=anotasi, b=init (-1)
+#   N_ASSIGN a=target, b=nilai, c=op; N_EXPR a=ekspresi
+#   N_IF a=kondisi, b=blok then, c=else (-1/blok/if)
+#   N_WHILE a=kondisi, b=blok; N_RETURN a=ekspresi (-1)
+#   N_UNCHECKED tok=string alasan, a=blok
+#   N_FUNGSI tok=nama, a=param pertama, b=anotasi balik (-1), c=blok, d=jumlah param
+#   N_STRUKTUR tok=nama, a=field pertama, d=jumlah
+#   N_FIELD_DECL tok=nama, a=anotasi
+#   N_ENUM tok=nama, a=varian pertama, d=jumlah; N_VARIANT tok=nama
+#   N_IMPOR tok=string path, a=token alias (-1)
+
+fungsi pcur(c: Ctx) -> int {
+    state p: int = rget(c, R_POS);
+    state n: int = tk_n(c);
+    jika (p < 0) { kembali 0; }
+    jika (p >= n) { kembali n - 1; }
+    kembali p;
+}
+
+fungsi pset(c: Ctx, p: int) -> int {
+    kembali rset(c, R_POS, p);
+}
+
+fungsi ptk(c: Ctx) -> int {
+    kembali tk_kind(c, pcur(c));
+}
+
+fungsi pnxt(c: Ctx) -> int {
+    state p: int = pcur(c) + 1;
+    state n: int = tk_n(c);
+    jika (p >= n) { p = n - 1; }
+    kembali tk_kind(c, p);
+}
+
+fungsi padv(c: Ctx) -> int {
+    state p: int = rget(c, R_POS);
+    state n: int = tk_n(c);
+    jika (p < n - 1) {
+        rset(c, R_POS, p + 1);
+    }
+    kembali 0;
+}
+
+fungsi p_at(c: Ctx, kind: int) -> bool {
+    kembali ptk(c) == kind;
+}
+
+fungsi p_expect(c: Ctx, kind: int) -> int {
+    state t: int = pcur(c);
+    jika (ptk(c) != kind) {
+        state msg: teks = teks_gabung("diharapkan ", tok_desc(kind));
+        msg = teks_gabung(msg, ", ditemukan ");
+        msg = teks_gabung(msg, tok_desc(ptk(c)));
+        diag_tok(c, t, "E2002", msg, "periksa ejaan atau tanda baca di sekitar sini");
+    }
+    padv(c);
+    kembali t;
+}
+
+fungsi p_at_name(c: Ctx) -> bool {
+    kembali ptk(c) == K_IDENT || (rget(c, R_COMPAT) == 1 && ptk(c) == K_KOSONG);
+}
+
+fungsi p_name(c: Ctx) -> int {
+    state t: int = pcur(c);
+    jika (!p_at_name(c)) {
+        diag_tok(c, t, "E2003", "diharapkan nama (identifier)",
+                 "nama diawali huruf/garis bawah dan bukan kata kunci");
+    }
+    padv(c);
+    kembali t;
+}
+
+fungsi p_enter(c: Ctx) -> int {
+    state d: int = rget(c, R_EXPR_DEPTH) + 1;
+    jika (d > rget(c, R_LIMIT_DEPTH)) {
+        diag_tok(c, pcur(c), "E2004", "kedalaman AST melebihi batas",
+                 "sederhanakan ekspresi/blok atau naikkan --limit kedalaman-ast");
+    }
+    kembali rset(c, R_EXPR_DEPTH, d);
+}
+
+fungsi p_leave(c: Ctx) -> int {
+    kembali rdec(c, R_EXPR_DEPTH);
+}
+
+# Node AST dengan nilai awal standar.
+fungsi nd_make(c: Ctx, kind: int, tok: int, fa: int, fb: int, fc: int, fd: int) -> int {
+    state i: int = nd_new(c, kind, tok);
+    nd_set(c, i, 2, fa);
+    nd_set(c, i, 3, fb);
+    nd_set(c, i, 4, fc);
+    nd_set(c, i, 5, fd);
+    kembali i;
+}
+
+fungsi nd_left(c: Ctx, kind: int, tok: int) -> int {
+    kembali nd_make(c, kind, tok, -1, -1, -1, 0);
+}
+
+# ---------------------------------------------------------------------------
+# Literal integer: nilai bertanda; neg=true bila didahului unary '-'.
+# ---------------------------------------------------------------------------
+fungsi lit_digit(ch: int) -> int {
+    jika (ch >= 48 && ch <= 57) { kembali ch - 48; }
+    jika (ch >= 65 && ch <= 70) { kembali ch - 55; }
+    jika (ch >= 97 && ch <= 102) { kembali ch - 87; }
+    kembali 99;
+}
+
+fungsi p_int_value(c: Ctx, tok: int, neg: bool) -> int {
+    state off: int = tk_off(c, tok);
+    state len: int = tk_len(c, tok);
+    state i: int = 0;
+    state base: int = 10;
+    state ch: int = 0;
+    state d: int = 0;
+    state acc: int = 0;
+    state batas: int = 9223372036854775807;
+    state special: bool = salah;
+    state prev: int = 0;
+    state next: int = 0;
+    state firsti: int = 0;
+
+    jika (len >= 2 && byte_teks(c.src, off) == 48) {
+        ch = byte_teks(c.src, off + 1);
+        jika (ch == 120) {
+            base = 16;
+            i = 2;
+        } selain jika (ch == 98) {
+            base = 2;
+            i = 2;
+        }
+    }
+    firsti = 0;
+    jika (base == 16 || base == 2) { firsti = 2; }
+    selama (i < len) {
+        ch = byte_teks(c.src, off + i);
+        i = i + 1;
+        jika (ch == 95) {
+            jika (i - 2 < firsti || i >= len) {
+                diag_tok(c, tok, "E2001", "literal integer tidak valid: pemisah '_' harus di antara digit",
+                         "contoh: 1_000 atau 0xFF_FF");
+            }
+            prev = byte_teks(c.src, off + i - 2);
+            next = byte_teks(c.src, off + i);
+            jika (base == 10) {
+                jika (!(prev >= 48 && prev <= 57) || !(next >= 48 && next <= 57)) {
+                    diag_tok(c, tok, "E2001", "literal integer tidak valid: pemisah '_' harus di antara digit",
+                             "contoh: 1_000 atau 0xFF_FF");
+                }
+            } selain jika (base == 16) {
+                jika (!((prev >= 48 && prev <= 57) || (prev >= 65 && prev <= 70) || (prev >= 97 && prev <= 102)) ||
+                    !((next >= 48 && next <= 57) || (next >= 65 && next <= 70) || (next >= 97 && next <= 102))) {
+                    diag_tok(c, tok, "E2001", "literal integer tidak valid: pemisah '_' harus di antara digit",
+                             "contoh: 1_000 atau 0xFF_FF");
+                }
+            } selain {
+                jika (!(prev == 48 || prev == 49) || !(next == 48 || next == 49)) {
+                    diag_tok(c, tok, "E2001", "literal integer tidak valid: pemisah '_' harus di antara digit",
+                             "contoh: 1_000 atau 0xFF_FF");
+                }
+            }
+        } selain {
+            d = lit_digit(ch);
+            jika (special) {
+                diag_tok(c, tok, "E2001", "literal integer di luar rentang int64",
+                         "rentang: -9223372036854775808..9223372036854775807");
+            }
+            jika (acc > (batas - d) / base) {
+                jika (neg && (base == 10 || base == 16 || base == 2) &&
+                    acc == (batas - d) / base + 1 && (batas - d) % base == base - 1) {
+                    special = benar;
+                } selain {
+                    diag_tok(c, tok, "E2001", "literal integer di luar rentang int64",
+                             "rentang: -9223372036854775808..9223372036854775807");
+                }
+            } selain {
+                acc = acc * base + d;
+            }
+        }
+    }
+    jika (special) {
+        kembali 0 - 9223372036854775807 - 1;
+    }
+    jika (neg) {
+        kembali 0 - acc;
+    }
+    kembali acc;
+}
+
+# ---------------------------------------------------------------------------
+# Anotasi tipe: IDENT ('[' (INT)? ']')*
+# ---------------------------------------------------------------------------
+fungsi p_ann(c: Ctx) -> int {
+    state t: int = pcur(c);
+    state ann: int = -1;
+    state ntok: int = -1;
+    state sz: int = 0;
+    jika (p_at(c, K_KOSONG)) {
+        padv(c);
+    } selain {
+        t = p_name(c);
+    }
+    ann = an_new(c, AN_BASE, t, -1, 0);
+    selama (p_at(c, K_LBRACKET)) {
+        padv(c);
+        jika (p_at(c, K_RBRACKET)) {
+            padv(c);
+            ann = an_new(c, AN_SLICE, 0, ann, 0);
+        } selain {
+            ntok = pcur(c);
+            jika (ptk(c) != K_INT) {
+                diag_tok(c, ntok, "E2005", "ukuran array harus literal integer positif",
+                         "contoh: int[16]; slice: int[]");
+            }
+            padv(c);
+            sz = p_int_value(c, ntok, salah);
+            jika (sz <= 0) {
+                diag_tok(c, ntok, "E2005", "ukuran array harus lebih besar dari nol",
+                         "gunakan bilangan positif, mis. int[16]");
+            }
+            p_expect(c, K_RBRACKET);
+            ann = an_new(c, AN_ARRAY, 0, ann, sz);
+        }
+    }
+    kembali ann;
+}
+
+# ---------------------------------------------------------------------------
+# Ekspresi
+# ---------------------------------------------------------------------------
+fungsi p_bin(c: Ctx, op: int, tok: int, lhs: int, rhs: int) -> int {
+    state n: int = nd_make(c, N_BINARY, tok, op, lhs, rhs, 0);
+    kembali n;
+}
+
+fungsi p_or(c: Ctx) -> int {
+    p_enter(c);
+    state tok: int = pcur(c);
+    state left: int = p_and(c);
+    state op: int = 0;
+    state right: int = -1;
+    selama (p_at(c, K_OROR)) {
+        op = ptk(c);
+        tok = pcur(c);
+        padv(c);
+        right = p_and(c);
+        left = p_bin(c, op, tok, left, right);
+    }
+    p_leave(c);
+    kembali left;
+}
+
+fungsi p_and(c: Ctx) -> int {
+    state tok: int = pcur(c);
+    state left: int = p_eq(c);
+    state op: int = 0;
+    state right: int = -1;
+    selama (p_at(c, K_ANDAND)) {
+        op = ptk(c);
+        tok = pcur(c);
+        padv(c);
+        right = p_eq(c);
+        left = p_bin(c, op, tok, left, right);
+    }
+    kembali left;
+}
+
+fungsi p_eq(c: Ctx) -> int {
+    state tok: int = pcur(c);
+    state left: int = p_rel(c);
+    state op: int = 0;
+    state right: int = -1;
+    selama (p_at(c, K_EQEQ) || p_at(c, K_NEQ)) {
+        op = ptk(c);
+        tok = pcur(c);
+        padv(c);
+        right = p_rel(c);
+        left = p_bin(c, op, tok, left, right);
+    }
+    kembali left;
+}
+
+fungsi p_rel(c: Ctx) -> int {
+    state tok: int = pcur(c);
+    state left: int = p_add(c);
+    state op: int = 0;
+    state right: int = -1;
+    selama (p_at(c, K_LT) || p_at(c, K_LE) || p_at(c, K_GT) || p_at(c, K_GE)) {
+        op = ptk(c);
+        tok = pcur(c);
+        padv(c);
+        right = p_add(c);
+        left = p_bin(c, op, tok, left, right);
+    }
+    kembali left;
+}
+
+fungsi p_add(c: Ctx) -> int {
+    state tok: int = pcur(c);
+    state left: int = p_mul(c);
+    state op: int = 0;
+    state right: int = -1;
+    selama (p_at(c, K_PLUS) || p_at(c, K_MINUS) || p_at(c, K_PLUSP) || p_at(c, K_MINUSP)) {
+        op = ptk(c);
+        tok = pcur(c);
+        padv(c);
+        right = p_mul(c);
+        left = p_bin(c, op, tok, left, right);
+    }
+    kembali left;
+}
+
+fungsi p_mul(c: Ctx) -> int {
+    state tok: int = pcur(c);
+    state left: int = p_unary(c);
+    state op: int = 0;
+    state right: int = -1;
+    selama (p_at(c, K_STAR) || p_at(c, K_SLASH) || p_at(c, K_PERCENT) || p_at(c, K_STARP)) {
+        op = ptk(c);
+        tok = pcur(c);
+        padv(c);
+        right = p_unary(c);
+        left = p_bin(c, op, tok, left, right);
+    }
+    kembali left;
+}
+
+fungsi p_unary(c: Ctx) -> int {
+    state t: int = pcur(c);
+    state k: int = ptk(c);
+    state neg: int = -1;
+    state operand: int = -1;
+    state r: int = -1;
+    p_enter(c);
+    jika (k == K_MINUS || k == K_MINUSP || k == K_BANG) {
+        padv(c);
+        jika (k == K_MINUS && p_at(c, K_INT)) {
+            neg = pcur(c);
+            padv(c);
+            r = nd_make(c, N_INT, neg, p_int_value(c, neg, benar), -1, -1, 0);
+            p_leave(c);
+            kembali r;
+        }
+        operand = p_unary(c);
+        r = nd_make(c, N_UNARY, t, k, operand, -1, 0);
+        p_leave(c);
+        kembali r;
+    }
+    r = p_postfix(c);
+    p_leave(c);
+    kembali r;
+}
+
+fungsi p_call_args(c: Ctx) -> int {
+    # panggil setelah '(' dikonsumsi; p_expect(')') di sini
+    state head: int = -1;
+    state tail: int = -1;
+    state e: int = -1;
+    state n: int = 0;
+    jika (!p_at(c, K_RPAREN)) {
+        selama (benar) {
+            e = p_or(c);
+            n = n + 1;
+            jika (head < 0) { head = e; } selain { nd_set(c, tail, 8, e); }
+            tail = e;
+            jika (p_at(c, K_COMMA)) {
+                padv(c);
+            } selain {
+                # selesai
+                p_expect(c, K_RPAREN);
+                rset(c, R_TMPA, n);
+                kembali head;
+            }
+        }
+    }
+    p_expect(c, K_RPAREN);
+    rset(c, R_TMPA, 0);
+    kembali -1;
+}
+
+fungsi p_postfix(c: Ctx) -> int {
+    state t: int = pcur(c);
+    state e: int = p_primary(c);
+    state args: int = -1;
+    state argc_v: int = 0;
+    state idx: int = -1;
+    selama (benar) {
+        jika (p_at(c, K_LPAREN)) {
+            jika (nd_kind(c, e) != N_IDENT) {
+                diag_tok(c, pcur(c), "E2006", "hanya nama fungsi yang dapat dipanggil",
+                         "panggil fungsi dengan nama langsung, mis. f(x)");
+            }
+            padv(c);
+            args = p_call_args(c);
+            argc_v = rget(c, R_TMPA);
+            nd_set(c, e, 0, N_CALL);
+            nd_set(c, e, 2, args);
+            nd_set(c, e, 5, argc_v);
+            nd_set(c, e, 3, -1);
+        } selain jika (p_at(c, K_LBRACKET)) {
+            t = pcur(c);
+            padv(c);
+            idx = p_or(c);
+            p_expect(c, K_RBRACKET);
+            e = nd_make(c, N_INDEX, t, e, idx, -1, 0);
+        } selain jika (p_at(c, K_DOT)) {
+            padv(c);
+            t = pcur(c);
+            jika (ptk(c) != K_IDENT) {
+                diag_tok(c, t, "E2007", "diharapkan nama field setelah '.'",
+                         "contoh: titik.x");
+            }
+            padv(c);
+            e = nd_make(c, N_FIELD, t, e, -1, -1, 0);
+        } selain {
+            kembali e;
+        }
+    }
+    kembali e;
+}
+
+fungsi p_primary(c: Ctx) -> int {
+    state t: int = pcur(c);
+    state k: int = ptk(c);
+    state e: int = -1;
+    jika (k == K_INT) {
+        padv(c);
+        kembali nd_make(c, N_INT, t, p_int_value(c, t, salah), -1, -1, 0);
+    }
+    jika (k == K_BENAR) {
+        padv(c);
+        kembali nd_make(c, N_BOOL, t, 1, -1, -1, 0);
+    }
+    jika (k == K_SALAH) {
+        padv(c);
+        kembali nd_make(c, N_BOOL, t, 0, -1, -1, 0);
+    }
+    jika (k == K_TEKS) {
+        padv(c);
+        kembali nd_make(c, N_TEKS, t, -1, -1, -1, 0);
+    }
+    jika (k == K_IDENT) {
+        padv(c);
+        kembali nd_make(c, N_IDENT, t, -1, -1, -1, 0);
+    }
+    jika (k == K_KOSONG && rget(c, R_COMPAT) == 1) {
+        padv(c);
+        kembali nd_make(c, N_IDENT, t, -1, -1, -1, 0);
+    }
+    jika (k == K_LPAREN) {
+        padv(c);
+        e = p_or(c);
+        p_expect(c, K_RPAREN);
+        kembali e;
+    }
+    diag_tok(c, t, "E2008", "diharapkan ekspresi", "periksa token di sekitar sini");
+    kembali -1;
+}
+
+# ---------------------------------------------------------------------------
+# Inisialisasi agregat: '{' (init (',' init)* ','?)? '}'
+# ---------------------------------------------------------------------------
+fungsi p_init(c: Ctx) -> int {
+    state lt: int = pcur(c);
+    state head: int = -1;
+    state tail: int = -1;
+    state e: int = -1;
+    state n: int = 0;
+    state r: int = -1;
+    p_enter(c);
+    jika (!p_at(c, K_LBRACE)) {
+        r = p_or(c);
+        p_leave(c);
+        kembali r;
+    }
+    padv(c);
+    jika (p_at(c, K_RBRACE)) {
+        padv(c);
+        r = nd_make(c, N_INIT, lt, -1, -1, -1, 0);
+        p_leave(c);
+        kembali r;
+    }
+    state jalan: bool = benar;
+    selama (jalan) {
+        e = p_init(c);
+        n = n + 1;
+        jika (head < 0) { head = e; } selain { nd_set(c, tail, 8, e); }
+        tail = e;
+        jika (p_at(c, K_COMMA)) {
+            padv(c);
+            jika (p_at(c, K_RBRACE)) {
+                padv(c);
+                jalan = salah;
+            }
+        } selain {
+            p_expect(c, K_RBRACE);
+            jalan = salah;
+        }
+    }
+    r = nd_make(c, N_INIT, lt, head, -1, -1, n);
+    p_leave(c);
+    kembali r;
+}
+
+# ---------------------------------------------------------------------------
+# Pernyataan
+# ---------------------------------------------------------------------------
+fungsi p_block(c: Ctx) -> int {
+    p_enter(c);
+    state lt: int = pcur(c);
+    state blk: int = -1;
+    state head: int = -1;
+    state tail: int = -1;
+    state st: int = -1;
+    state n: int = 0;
+    p_expect(c, K_LBRACE);
+    selama (!p_at(c, K_RBRACE) && !p_at(c, K_EOF)) {
+        st = p_stmt(c);
+        n = n + 1;
+        jika (head < 0) { head = st; } selain { nd_set(c, tail, 8, st); }
+        tail = st;
+    }
+    p_expect(c, K_RBRACE);
+    blk = nd_make(c, N_BLOCK, lt, head, -1, -1, n);
+    p_leave(c);
+    kembali blk;
+}
+
+fungsi p_state_decl(c: Ctx) -> int {
+    state kt: int = pcur(c);
+    state name: int = -1;
+    state ann: int = -1;
+    state init: int = -1;
+    p_expect(c, K_STATE);
+    name = p_name(c);
+    p_expect(c, K_COLON);
+    ann = p_ann(c);
+    jika (p_at(c, K_ASSIGN)) {
+        padv(c);
+        init = p_init(c);
+    }
+    p_expect(c, K_SEMI);
+    kembali nd_make(c, N_DECL, name, ann, init, -1, 0);
+}
+
+fungsi p_if(c: Ctx) -> int {
+    state kt: int = pcur(c);
+    state node: int = -1;
+    state cond: int = -1;
+    state thn: int = -1;
+    state el: int = -1;
+    p_expect(c, K_JIKA);
+    node = nd_left(c, N_IF, kt);
+    p_expect(c, K_LPAREN);
+    cond = p_or(c);
+    p_expect(c, K_RPAREN);
+    thn = p_block(c);
+    nd_set(c, node, 2, cond);
+    nd_set(c, node, 3, thn);
+    jika (p_at(c, K_SELAIN)) {
+        padv(c);
+        jika (p_at(c, K_JIKA)) {
+            el = p_if(c);
+        } selain {
+            el = p_block(c);
+        }
+        nd_set(c, node, 4, el);
+    }
+    kembali node;
+}
+
+fungsi p_stmt_tail(c: Ctx) -> int {
+    state lt: int = pcur(c);
+    state op: int = ptk(c);
+    state target: int = -1;
+    state val: int = -1;
+    state node: int = -1;
+    state t: int = -1;
+    state cond: int = -1;
+    state body: int = -1;
+    state k: int = ptk(c);
+
+    jika (k == K_SEMI) {
+        padv(c);
+        kembali nd_left(c, N_EMPTY, lt);
+    }
+    jika (k == K_KEMBALI) {
+        padv(c);
+        jika (p_at(c, K_SEMI)) {
+            p_expect(c, K_SEMI);
+            kembali nd_make(c, N_RETURN, lt, -1, -1, -1, 0);
+        }
+        val = p_or(c);
+        p_expect(c, K_SEMI);
+        kembali nd_make(c, N_RETURN, lt, val, -1, -1, 0);
+    }
+    jika (k == K_JIKA) {
+        kembali p_if(c);
+    }
+    jika (k == K_SELAMA) {
+        padv(c);
+        node = nd_left(c, N_WHILE, lt);
+        p_expect(c, K_LPAREN);
+        cond = p_or(c);
+        p_expect(c, K_RPAREN);
+        body = p_block(c);
+        nd_set(c, node, 2, cond);
+        nd_set(c, node, 3, body);
+        kembali node;
+    }
+    jika (k == K_HENTI) {
+        padv(c);
+        p_expect(c, K_SEMI);
+        kembali nd_left(c, N_BREAK, lt);
+    }
+    jika (k == K_LANJUT) {
+        padv(c);
+        p_expect(c, K_SEMI);
+        kembali nd_left(c, N_CONTINUE, lt);
+    }
+    jika (k == K_UNCHECKED) {
+        padv(c);
+        t = pcur(c);
+        jika (!p_at(c, K_TEKS)) {
+            diag_tok(c, t, "E2009", "blok unchecked wajib punya alasan tertulis",
+                     "tulis: unchecked \"alasan singkat\" { ... }");
+        }
+        jika (tk_len(c, t) <= 2) {
+            diag_tok(c, t, "E2009", "alasan blok unchecked tidak boleh kosong",
+                     "tulis alasan singkat di antara tanda kutip");
+        }
+        padv(c);
+        body = p_block(c);
+        kembali nd_make(c, N_UNCHECKED, t, body, -1, -1, 0);
+    }
+
+    # ekspresi atau assignment
+    target = p_or(c);
+    k = ptk(c);
+    jika (k == K_ASSIGN || k == K_PLUSEQ || k == K_MINUSEQ || k == K_STAREQ || k == K_SLASHEQ || k == K_PERCENTEQ) {
+        op = k;
+        t = pcur(c);
+        padv(c);
+        val = p_or(c);
+        p_expect(c, K_SEMI);
+        kembali nd_make(c, N_ASSIGN, t, target, val, op, 0);
+    }
+    p_expect(c, K_SEMI);
+    kembali nd_make(c, N_EXPR, lt, target, -1, -1, 0);
+}
+
+fungsi p_stmt(c: Ctx) -> int {
+    state k: int = ptk(c);
+    jika (k == K_STATE) {
+        kembali p_state_decl(c);
+    }
+    jika (k == K_LBRACE) {
+        kembali p_block(c);
+    }
+    kembali p_stmt_tail(c);
+}
+
+# ---------------------------------------------------------------------------
+# Item tingkat atas
+# ---------------------------------------------------------------------------
+fungsi p_params(c: Ctx) -> int {
+    state head: int = -1;
+    state tail: int = -1;
+    state name: int = -1;
+    state ann: int = -1;
+    state prm: int = -1;
+    state n: int = 0;
+    p_expect(c, K_LPAREN);
+    jika (p_at(c, K_RPAREN)) {
+        padv(c);
+        rset(c, R_TMPA, 0);
+        kembali -1;
+    }
+    selama (benar) {
+        name = p_name(c);
+        p_expect(c, K_COLON);
+        ann = p_ann(c);
+        prm = nd_make(c, N_PARAM, name, ann, -1, -1, 0);
+        n = n + 1;
+        jika (head < 0) { head = prm; } selain { nd_set(c, tail, 8, prm); }
+        tail = prm;
+        jika (p_at(c, K_COMMA)) {
+            padv(c);
+        } selain {
+            p_expect(c, K_RPAREN);
+            rset(c, R_TMPA, n);
+            kembali head;
+        }
+    }
+    kembali head;
+}
+
+fungsi p_fungsi_decl(c: Ctx) -> int {
+    state kt: int = pcur(c);
+    state name: int = -1;
+    state params: int = -1;
+    state np: int = 0;
+    state ret: int = -1;
+    state body: int = -1;
+    p_expect(c, K_FUNGSI);
+    name = p_name(c);
+    params = p_params(c);
+    np = rget(c, R_TMPA);
+    jika (p_at(c, K_ARROW)) {
+        padv(c);
+        ret = p_ann(c);
+    }
+    body = p_block(c);
+    kembali nd_make(c, N_FUNGSI, name, params, ret, body, np);
+}
+
+fungsi p_struktur_decl(c: Ctx) -> int {
+    state kt: int = pcur(c);
+    state name: int = -1;
+    state head: int = -1;
+    state tail: int = -1;
+    state fn: int = -1;
+    state ann: int = -1;
+    state n: int = 0;
+    p_expect(c, K_STRUKTUR);
+    name = p_name(c);
+    p_expect(c, K_LBRACE);
+    selama (!p_at(c, K_RBRACE) && !p_at(c, K_EOF)) {
+        fn = p_name(c);
+        p_expect(c, K_COLON);
+        ann = p_ann(c);
+        p_expect(c, K_SEMI);
+        fn = nd_make(c, N_FIELD_DECL, fn, ann, -1, -1, 0);
+        n = n + 1;
+        jika (head < 0) { head = fn; } selain { nd_set(c, tail, 8, fn); }
+        tail = fn;
+    }
+    p_expect(c, K_RBRACE);
+    kembali nd_make(c, N_STRUKTUR, name, head, -1, -1, n);
+}
+
+fungsi p_enum_decl(c: Ctx) -> int {
+    state kt: int = pcur(c);
+    state name: int = -1;
+    state head: int = -1;
+    state tail: int = -1;
+    state vt: int = -1;
+    state vn: int = -1;
+    state n: int = 0;
+    p_expect(c, K_ENUM);
+    name = p_name(c);
+    p_expect(c, K_LBRACE);
+    selama (!p_at(c, K_RBRACE) && !p_at(c, K_EOF)) {
+        vt = p_name(c);
+        vn = nd_left(c, N_VARIANT, vt);
+        n = n + 1;
+        jika (head < 0) { head = vn; } selain { nd_set(c, tail, 8, vn); }
+        tail = vn;
+        jika (p_at(c, K_COMMA)) {
+            padv(c);
+        } selain {
+            # selesai; '}' diharapkan di bawah
+            jika (!p_at(c, K_RBRACE)) {
+                p_expect(c, K_RBRACE);
+            }
+        }
+    }
+    p_expect(c, K_RBRACE);
+    kembali nd_make(c, N_ENUM, name, head, -1, -1, n);
+}
+
+fungsi p_impor_decl(c: Ctx) -> int {
+    state kt: int = pcur(c);
+    state path: int = -1;
+    state alias: int = -1;
+    p_expect(c, K_IMPOR);
+    path = pcur(c);
+    jika (!p_at(c, K_TEKS)) {
+        diag_tok(c, path, "E2010", "impor butuh path string",
+                 "contoh: impor \"lib.alir\"; atau impor \"lib.alir\" sebagai lib;");
+    }
+    padv(c);
+    jika (p_at(c, K_SEBAGAI)) {
+        padv(c);
+        alias = p_name(c);
+    }
+    p_expect(c, K_SEMI);
+    kembali nd_make(c, N_IMPOR, path, alias, -1, -1, 0);
+}
+
+fungsi p_item(c: Ctx) -> int {
+    state pub: int = 0;
+    state k: int = 0;
+    jika (p_at(c, K_PUBLIK)) {
+        pub = 1;
+        padv(c);
+    }
+    k = ptk(c);
+    jika (k == K_FUNGSI) { kembali p_fungsi_decl(c); }
+    jika (k == K_STRUKTUR) { kembali p_struktur_decl(c); }
+    jika (k == K_ENUM) { kembali p_enum_decl(c); }
+    jika (k == K_STATE) { kembali p_state_decl(c); }
+    jika (k == K_IMPOR) { kembali p_impor_decl(c); }
+    jika (pub == 1) {
+        diag_tok(c, pcur(c), "E2011", "'publik' hanya untuk deklarasi tingkat atas",
+                 "pindahkan ke tingkat atas atau hapus 'publik'");
+    }
+    kembali p_stmt(c);
+}
+
+fungsi parse_module(c: Ctx) -> Ctx {
+    state head: int = -1;
+    state tail: int = -1;
+    state it: int = -1;
+    state n: int = 0;
+    pset(c, 0);
+    selama (!p_at(c, K_EOF)) {
+        it = p_item(c);
+        n = n + 1;
+        jika (head < 0) { head = it; } selain { nd_set(c, tail, 8, it); }
+        tail = it;
+    }
+    c.root = head;
+    kembali c;
+}

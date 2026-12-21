@@ -1,0 +1,544 @@
+#!/usr/bin/env bash
+# Harness uji Alir v3 — dokumen, regresi seed v0.2, frontend, interpreter
+# referensi vs backend C11, optimizer/--explain-checks, batas resource,
+# impor, kompatibilitas daftar_int, dan fixpoint self-host.
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+v3="$(cd "$here/.." && pwd)"
+root="$(cd "$v3/.." && pwd)"
+cc="${CC:-gcc}"
+tmp="$(mktemp -d)"
+tmp="$(cd "$tmp" && pwd)"
+trap 'rm -rf "$tmp"' EXIT
+
+fail=0
+pass=0
+ok()   { pass=$((pass + 1)); }
+bad()  { echo "FAIL: $*" >&2; fail=$((fail + 1)); }
+
+diff_ri=0
+
+# Jalankan program dengan interpreter referensi dan biner hasil --emit-c,
+# lalu bandingkan stdout, stderr, dan kode keluar. Argumen sebelum '--'
+# adalah flag compiler; sesudah '--' adalah argumen program.
+run_diff() {
+    local src="$1"; shift
+    local flags=() pargs=() saw=0 a
+    for a in "$@"; do
+        if [ "$a" = "--" ] && [ "$saw" -eq 0 ]; then
+            saw=1
+            continue
+        fi
+        if [ "$saw" -eq 0 ]; then flags+=("$a"); else pargs+=("$a"); fi
+    done
+
+    set +e
+    "$alir" ${flags[@]+"${flags[@]}"} "$src" -- ${pargs[@]+"${pargs[@]}"} \
+        > "$tmp/di.out" 2> "$tmp/di.err"
+    diff_ri=$?
+    set -e
+
+    if ! "$alir" ${flags[@]+"${flags[@]}"} --emit-c "$src" \
+        > "$tmp/di.c" 2> "$tmp/di.ce"; then
+        bad "differential $src: --emit-c gagal"
+        head -8 "$tmp/di.ce" >&2
+        return 1
+    fi
+    if ! "$cc" -std=c11 -O0 -w "$tmp/di.c" -o "$tmp/di.bin" 2> "$tmp/di.gcc"; then
+        bad "differential $src: C hasil tidak dikompilasi"
+        head -8 "$tmp/di.gcc" >&2
+        return 1
+    fi
+
+    set +e
+    bash -c 'exec -a "$1" "$2" "${@:3}"' _ "$src" "$tmp/di.bin" \
+        ${pargs[@]+"${pargs[@]}"} > "$tmp/di.cout" 2> "$tmp/di.cerr"
+    local rc=$?
+    set -e
+
+    if [ "$diff_ri" -ne "$rc" ]; then
+        bad "differential $src: kode keluar interp=$diff_ri C=$rc"
+        return 1
+    fi
+    if ! cmp -s "$tmp/di.out" "$tmp/di.cout"; then
+        bad "differential $src: stdout berbeda"
+        diff -u "$tmp/di.out" "$tmp/di.cout" | head -20 >&2 || true
+        return 1
+    fi
+    if ! cmp -s "$tmp/di.err" "$tmp/di.cerr"; then
+        bad "differential $src: stderr berbeda"
+        diff -u "$tmp/di.err" "$tmp/di.cerr" | head -20 >&2 || true
+        return 1
+    fi
+    return 0
+}
+
+check_valid() {
+    local src="$1"; shift
+    local exp="${src%.alir}.expected"
+    if run_diff "$src" "$@"; then
+        if cmp -s "$exp" "$tmp/di.out"; then
+            ok
+        else
+            bad "output $src tidak cocok dengan $(basename "$exp")"
+            diff -u "$exp" "$tmp/di.out" | head -20 >&2 || true
+        fi
+    fi
+}
+
+check_panic() {
+    local src="$1" code="$2"
+    if run_diff "$src"; then
+        if [ "$diff_ri" -eq 70 ] && grep -qF "alir panic [$code]" "$tmp/di.err"; then
+            ok
+        else
+            bad "panic $src: kode keluar $diff_ri atau kode panic '$code' tidak cocok"
+            head -4 "$tmp/di.err" >&2
+        fi
+    fi
+}
+
+check_limit() {
+    local lim="$1" src="$2" pat="$3"; shift 3
+    set +e
+    "$alir" --limit "$lim" "$@" "$src" > "$tmp/lim.out" 2> "$tmp/lim.err"
+    local rc=$?
+    set -e
+    if [ "$rc" -eq 1 ] && grep -qF "$pat" "$tmp/lim.err"; then
+        ok
+    else
+        bad "limit $lim: kode keluar $rc atau pola '$pat' tidak ditemukan"
+        head -4 "$tmp/lim.err" >&2
+    fi
+}
+
+cli_rc2() {
+    local desc="$1"; shift
+    set +e
+    "$alir" "$@" > "$tmp/cli.out" 2> "$tmp/cli.err"
+    local rc=$?
+    set -e
+    if [ "$rc" -eq 2 ]; then
+        ok
+    else
+        bad "$desc: kode keluar $rc (harus 2)"
+    fi
+}
+
+# --- Fase 0: kelengkapan dokumen ------------------------------------------
+for f in docs/spec.md \
+         docs/adr/0001-model-memori-dan-error.md \
+         docs/adr/0002-bahasa-implementasi-dan-bootstrap.md \
+         docs/adr/0003-ir-verifier-optimizer.md \
+         docs/adr/0004-budget-dan-batas-resource.md; do
+    if [ -s "$v3/$f" ]; then ok; else bad "dokumen hilang/kosong: $f"; fi
+done
+
+# --- Seed v0.2 (dibekukan) ------------------------------------------------
+seed="$tmp/seed"
+if "$cc" -std=c11 -O2 -Wall -Wextra -Wno-unused-function \
+    "$root/selfhost/compiler.c" -o "$seed" 2>"$tmp/seed.err"; then
+    ok
+else
+    bad "seed v0.2 gagal dibangun"
+    cat "$tmp/seed.err" >&2
+fi
+
+if [ -x "$seed" ]; then
+    # Fixpoint seed v0.2: compiler.c == v0.2(compiler.alir)
+    if "$seed" "$root/selfhost/compiler.alir" > "$tmp/compiler.c" 2>"$tmp/fp.err"; then
+        if cmp -s "$root/selfhost/compiler.c" "$tmp/compiler.c"; then
+            ok
+        else
+            bad "fixpoint seed v0.2 tidak byte-identik"
+        fi
+    else
+        bad "seed gagal mengompilasi compiler.alir"
+        cat "$tmp/fp.err" >&2
+    fi
+
+    # Korpus regresi v0.2 (oracle: *.expected)
+    for src in "$root"/selfhost/examples/v02/*.flow; do
+        name="$(basename "$src" .flow)"
+        expected="$root/selfhost/examples/v02/$name.expected"
+        cout="$tmp/$name.c"
+        if ! "$seed" "$src" > "$cout" 2>"$tmp/$name.cerr"; then
+            bad "v0.2 $name: seed menolak"
+            cat "$tmp/$name.cerr" >&2
+            continue
+        fi
+        if ! "$cc" -std=c11 -O0 -w "$cout" -o "$tmp/$name.bin" 2>"$tmp/$name.gcc"; then
+            bad "v0.2 $name: C hasil tidak dikompilasi"
+            cat "$tmp/$name.gcc" >&2
+            continue
+        fi
+        "$tmp/$name.bin" > "$tmp/$name.out" 2>"$tmp/$name.rerr" || true
+        if cmp -s "$expected" "$tmp/$name.out"; then
+            ok
+        else
+            bad "v0.2 $name: stdout berbeda dari $name.expected"
+        fi
+    done
+fi
+
+# --- Fase 1: bangun compiler v3 dari seed lalu uji frontend -----------------
+alir="$tmp/alir-v3"
+if [ -x "$seed" ]; then
+    if (cd "$v3" && "$seed" compiler.alir > "$tmp/alir-v3.c" 2>"$tmp/alir-v3.cerr") &&
+       "$cc" -std=c11 -O2 -w "$tmp/alir-v3.c" -o "$alir" 2>"$tmp/alir-v3.ccerr"; then
+        ok
+    else
+        bad "compiler v3 gagal dibangun dari seed"
+        cat "$tmp/alir-v3.cerr" "$tmp/alir-v3.ccerr" >&2 2>/dev/null || true
+    fi
+fi
+
+if [ -x "$alir" ]; then
+    arith="$v3/tests/programs/arith.alir"
+    opt_branch="$v3/tests/programs/opt_branch.alir"
+    loop_checks="$v3/tests/programs/loop_checks.alir"
+
+    # Korpus v0.2: interpreter referensi + backend C harus cocok dengan
+    # oracle *.expected pada mode kompatibilitas.
+    for src in "$root"/selfhost/examples/v02/*.flow; do
+        name="$(basename "$src" .flow)"
+        exp="$root/selfhost/examples/v02/$name.expected"
+        if run_diff "$src" --kompat-v02; then
+            if cmp -s "$exp" "$tmp/di.out"; then
+                ok
+            else
+                bad "korpus v02 $name: stdout tidak cocok expected"
+                diff -u "$exp" "$tmp/di.out" | head -10 >&2 || true
+            fi
+        fi
+    done
+
+    # Program v3 positif (termasuk slice param, unchecked beralasan, teks ==).
+    if "$alir" "$v3/tests/frontend/ok_v3.alir" > /dev/null 2>"$tmp/ok_v3.err"; then
+        ok
+    else
+        bad "v3 frontend menolak tests/frontend/ok_v3.alir"
+        cat "$tmp/ok_v3.err" >&2
+    fi
+
+    # Diagnostik negatif: kode keluar 1, lokasi berkas:baris:kolom, snippet,
+    # dan saran harus tercetak.
+    for src in "$v3"/tests/frontend/neg/*.alir; do
+        name="$(basename "$src")"
+        expect="$(cat "${src%.alir}.expect")"
+        set +e
+        "$alir" "$src" > "$tmp/$name.out" 2> "$tmp/$name.err"
+        rc=$?
+        set -e
+        if [ "$rc" -ne 1 ]; then
+            bad "negatif $name: kode keluar $rc (harus 1)"
+        elif ! grep -qF "$expect" "$tmp/$name.err"; then
+            bad "negatif $name: tidak memuat '$expect'"
+            head -6 "$tmp/$name.err" >&2
+        elif ! grep -q "= saran:" "$tmp/$name.err" || ! grep -q "|" "$tmp/$name.err"; then
+            bad "negatif $name: snippet/saran tidak lengkap"
+        else
+            ok
+        fi
+    done
+
+    # Mode frontend/IR.
+    for mode in --tokens --parse --typecheck --dump-ir; do
+        if "$alir" "$mode" "$arith" > /dev/null 2>"$tmp/mode.err"; then
+            ok
+        else
+            bad "mode $mode gagal pada arith.alir"
+            head -6 "$tmp/mode.err" >&2
+        fi
+    done
+
+    # Program v3: output expected + differential interpreter vs C.
+    for name in arith arith_literals struct_values opt_branch loop_checks \
+                unchecked_checks builtins shortcircuit zero_values strings \
+                stdlib_teks stdlib_json nul_stderr; do
+        check_valid "$v3/tests/programs/$name.alir"
+    done
+    check_valid "$v3/tests/programs/argv.alir" -- satu dua
+    check_valid "$v3/tests/programs/daftar.alir" --kompat-v02
+    check_valid "$v3/tests/imports/main.alir"
+    check_valid "$v3/tests/imports/komentar/main.alir"
+
+    # tulis_galat harus menulis byte NUL apa adanya (bukan berhenti di NUL).
+    set +e
+    "$alir" "$v3/tests/programs/nul_stderr.alir" > "$tmp/nul.out" 2> "$tmp/nul.err"
+    rc=$?
+    set -e
+    if [ "$rc" -eq 0 ] && [ "$(od -An -t u1 "$tmp/nul.err" | tr -d ' \n')" = "65066" ]; then
+        ok
+    else
+        bad "tulis_galat memotong byte NUL (rc=$rc)"
+        od -An -t u1 "$tmp/nul.err" >&2
+    fi
+
+    # --no-opt tetap semantik sama dan mempertahankan semua cek.
+    for name in arith opt_branch loop_checks shortcircuit strings; do
+        check_valid "$v3/tests/programs/$name.alir" --no-opt
+    done
+
+    # Subperintah `run` setara mode default (termasuk argumen setelah --).
+    if "$alir" run "$arith" > "$tmp/run.out" 2>"$tmp/run.err" &&
+       cmp -s "$v3/tests/programs/arith.expected" "$tmp/run.out"; then
+        ok
+    else
+        bad "subperintah run gagal pada arith.alir"
+        cat "$tmp/run.err" >&2
+    fi
+    if "$alir" run "$v3/tests/programs/argv.alir" -- satu dua > "$tmp/run2.out" 2>"$tmp/run2.err" &&
+       cmp -s "$v3/tests/programs/argv.expected" "$tmp/run2.out"; then
+        ok
+    else
+        bad "subperintah run -- argumen gagal pada argv.alir"
+        cat "$tmp/run2.err" >&2
+    fi
+
+    # Panic runtime: kode keluar 70 dan format pesan sama di kedua backend.
+    check_panic "$v3/tests/programs/panic_overflow.alir" overflow
+    check_panic "$v3/tests/programs/panic_div.alir" bagi-nol
+    check_panic "$v3/tests/programs/panic_mod.alir" modulo-nol
+    check_panic "$v3/tests/programs/panic_min_div.alir" overflow
+    check_panic "$v3/tests/programs/panic_index.alir" indeks
+    check_panic "$v3/tests/programs/panic_range.alir" rentang
+    check_panic "$v3/tests/programs/panic_arg.alir" argumen
+    check_panic "$v3/tests/programs/panic_alloc.alir" alokasi
+    check_panic "$v3/tests/programs/panic_exit.alir" rentang
+    check_panic "$v3/tests/programs/panic_tulisarr.alir" indeks
+    check_panic "$v3/tests/programs/panic_byteseks.alir" indeks
+
+    # --explain-checks: keputusan, bukti, dan daftar unchecked.
+    if "$alir" --explain-checks "$opt_branch" > "$tmp/branch.explain" 2>"$tmp/br.err" &&
+       grep -qF "chk_div dieliminasi bukti=[100,100] pk=6" "$tmp/branch.explain" &&
+       grep -qF "chk_mul dieliminasi bukti=[0,100] pk=5" "$tmp/branch.explain" &&
+       grep -qF "chk_add dieliminasi bukti=[0,1000] pk=3" "$tmp/branch.explain" &&
+       grep -qF "chk_div dipertahankan" "$tmp/branch.explain"; then
+        ok
+    else
+        bad "--explain-checks opt_branch tidak memuat keputusan/bukti yang diharapkan"
+        head -10 "$tmp/branch.explain" >&2
+    fi
+
+    if "$alir" --explain-checks "$loop_checks" > "$tmp/loop.explain" 2>"$tmp/lp.err" &&
+       grep -qF "chk_bounds dieliminasi bukti=[0,4] pk=1" "$tmp/loop.explain" &&
+       grep -qF "chk_sub dieliminasi bukti=[0,4] pk=4" "$tmp/loop.explain"; then
+        ok
+    else
+        bad "--explain-checks loop_checks tidak membuktikan bounds/sub loop"
+        head -20 "$tmp/loop.explain" >&2
+    fi
+
+    if "$alir" --explain-checks "$v3/tests/programs/unchecked_checks.alir" \
+           > "$tmp/uc.explain" 2>"$tmp/uc.err" &&
+       grep -qF 'unchecked "akses terjamin oleh pemanggil"' "$tmp/uc.explain" &&
+       grep -qF "cek-dilepas=1" "$tmp/uc.explain"; then
+        ok
+    else
+        bad "--explain-checks tidak mencatat blok unchecked + jumlah cek"
+        cat "$tmp/uc.explain" >&2
+    fi
+
+    # && / || dalam kondisi: fakta cabang membuktikan bounds di jalur benar
+    # untuk kedua operator.
+    if "$alir" --explain-checks "$v3/tests/programs/shortcircuit.alir" \
+           > "$tmp/sc.explain" 2>"$tmp/sc.err" &&
+       grep -qF "chk_bounds dieliminasi bukti=[0,4] pk=1" "$tmp/sc.explain"; then
+        # baris 44 (akses via ||) dan baris 50 (akses via &&)
+        if grep -qE 'shortcircuit\.alir:44:[0-9]+ chk_bounds dieliminasi bukti=\[0,4\] pk=1' "$tmp/sc.explain" &&
+           grep -qE 'shortcircuit\.alir:50:[0-9]+ chk_bounds dieliminasi bukti=\[0,4\] pk=1' "$tmp/sc.explain"; then
+            ok
+        else
+            bad "--explain-checks shortcircuit tidak membuktikan bounds pada && dan ||"
+            grep 'shortcircuit' "$tmp/sc.explain" | tail -8 >&2
+        fi
+    else
+        bad "--explain-checks shortcircuit gagal"
+        cat "$tmp/sc.err" >&2
+    fi
+
+    if "$alir" --no-opt --explain-checks "$opt_branch" > "$tmp/noopt.explain" 2>"$tmp/no.err" &&
+       grep -qF "chk_div dipertahankan" "$tmp/noopt.explain" &&
+       ! grep -q "dieliminasi" "$tmp/noopt.explain"; then
+        ok
+    else
+        bad "--no-opt --explain-checks masih mengeliminasi cek"
+        cat "$tmp/noopt.explain" >&2
+    fi
+
+    if "$alir" --no-opt --explain-checks "$v3/tests/programs/unchecked_checks.alir" \
+           > "$tmp/ucno.explain" 2>"$tmp/ucno.err" &&
+       grep -qF "chk_bounds dipertahankan" "$tmp/ucno.explain" &&
+       grep -qF "cek-dilepas=1" "$tmp/ucno.explain"; then
+        ok
+    else
+        bad "--no-opt --explain-checks unchecked tidak sesuai"
+        cat "$tmp/ucno.explain" >&2
+    fi
+
+    # Impor: siklus ditolak.
+    set +e
+    "$alir" "$v3/tests/imports/cycle.alir" >/dev/null 2>"$tmp/cyc.err"
+    rc=$?
+    set -e
+    if [ "$rc" -eq 1 ] && grep -qF "siklus impor" "$tmp/cyc.err"; then
+        ok
+    else
+        bad "impor siklus: kode keluar $rc atau pesan tidak ditemukan"
+        head -4 "$tmp/cyc.err" >&2
+    fi
+
+    # Batas resource (CLI --limit) harus diagnostik jelas, keluar 1.
+    check_limit "token=5" "$arith" "batas token"
+    check_limit "input-bytes=8" "$v3/tests/imports/main.alir" "input-bytes"
+    check_limit "total-sumber-bytes=50" "$v3/tests/imports/main.alir" "total-sumber-bytes"
+    check_limit "kedalaman-ast=2" "$v3/tests/programs/deep_expr.alir" "kedalaman AST"
+    check_limit "jumlah-fungsi=1" "$v3/tests/frontend/ok_v3.alir" "jumlah fungsi"
+    check_limit "jumlah-global=1" "$arith" "jumlah variabel global"
+    check_limit "jumlah-simbol-scope=1" "$v3/tests/frontend/ok_v3.alir" "satu scope"
+    check_limit "instruksi-ir=2" "$arith" "instruksi IR"
+    check_limit "output-bytes=100" "$arith" "output-bytes" --emit-c
+    check_limit "modul=2" "$v3/tests/imports/main.alir" "batas modul"
+    check_limit "arena-bytes=100" "$arith" "batas arena terlampaui"
+
+    # Batas dari lingkungan dan prioritas --limit (CLI menimpa env).
+    set +e
+    ALIR_LIMIT_TOKEN=5 "$alir" "$arith" >/dev/null 2>"$tmp/env.err"
+    rc=$?
+    set -e
+    if [ "$rc" -eq 1 ] && grep -qF "batas token" "$tmp/env.err"; then
+        ok
+    else
+        bad "ALIR_LIMIT_TOKEN tidak diterapkan (rc=$rc)"
+        head -4 "$tmp/env.err" >&2
+    fi
+    if ALIR_LIMIT_TOKEN=5 "$alir" --limit token=1000 "$arith" >/dev/null 2>"$tmp/env2.err"; then
+        ok
+    else
+        bad "--limit tidak menimpa ALIR_LIMIT_TOKEN"
+        head -4 "$tmp/env2.err" >&2
+    fi
+
+    # Backend C harus bersih pada -Wall -Wextra -Werror.
+    if "$alir" --emit-c "$arith" > "$tmp/wall.c" 2>"$tmp/wall.e" &&
+       "$cc" -std=c11 -O2 -Wall -Wextra -Wno-unused-function -Werror \
+           "$tmp/wall.c" -o "$tmp/wall.bin" 2>"$tmp/wall.gcc"; then
+        ok
+    else
+        bad "C hasil generate tidak bersih pada -Wall -Wextra -Werror"
+        head -8 "$tmp/wall.gcc" >&2
+    fi
+
+    # Tooling inti: manifest alir.toml, build, test, fmt.
+    mkdir -p "$tmp/proj/src" "$tmp/proj/tests"
+    printf 'nama = "uji_app"\nutama = "src/main.alir"\nuji = "tests"\n' > "$tmp/proj/alir.toml"
+    printf 'cetak(20 + 22);\n' > "$tmp/proj/src/main.alir"
+    printf 'cetak(1 + 2);\n' > "$tmp/proj/tests/satu.alir"
+    printf '3\n' > "$tmp/proj/tests/satu.expected"
+    set +e
+    ALIR_BIN="$alir" "$v3/alir" build "$tmp/proj" > "$tmp/build.out" 2>"$tmp/build.err"
+    rc=$?
+    set -e
+    if [ "$rc" -eq 0 ] && [ -x "$tmp/proj/build/uji_app" ] &&
+       "$tmp/proj/build/uji_app" > "$tmp/proj.run" 2>/dev/null &&
+       [ "$(cat "$tmp/proj.run")" = "42" ]; then
+        ok
+    else
+        bad "alir build gagal (rc=$rc)"
+        cat "$tmp/build.err" >&2
+    fi
+    if ALIR_BIN="$alir" "$v3/alir" run "$tmp/proj/src/main.alir" \
+           > "$tmp/proj.run2" 2>"$tmp/proj.run2err" &&
+       [ "$(cat "$tmp/proj.run2")" = "42" ]; then
+        ok
+    else
+        bad "alir run gagal"
+        cat "$tmp/proj.run2err" >&2
+    fi
+    if ALIR_BIN="$alir" "$v3/alir" test "$tmp/proj" > "$tmp/proj.test" 2>"$tmp/proj.testerr" &&
+       grep -qF "1 lulus, 0 gagal" "$tmp/proj.test"; then
+        ok
+    else
+        bad "alir test gagal"
+        cat "$tmp/proj.testerr" >&2
+    fi
+    printf 'fungsi f() -> int {\n kembali 1;\n}\ncetak(f());\n' > "$tmp/proj/fmt.alir"
+    if ALIR_BIN="$alir" "$v3/alir" fmt "$tmp/proj/fmt.alir" &&
+       "$alir" "$tmp/proj/fmt.alir" > "$tmp/proj.fmtout" 2>"$tmp/proj.fmterr" &&
+       [ "$(cat "$tmp/proj.fmtout")" = "1" ]; then
+        ok
+    else
+        bad "alir fmt merusak program"
+        cat "$tmp/proj.fmterr" >&2
+    fi
+
+    # Fuzzing deterministik: differential interpreter vs C dan mutasi compiler.
+    if TMPDIR="$tmp" python3 "$v3/tests/fuzz_diff.py" "$alir" 4 1 > "$tmp/fuzzdiff.out" 2>"$tmp/fuzzdiff.err" &&
+       grep -qF "0 gagal" "$tmp/fuzzdiff.out"; then
+        ok
+    else
+        bad "fuzz differential gagal"
+        cat "$tmp/fuzzdiff.out" "$tmp/fuzzdiff.err" >&2
+    fi
+    if TMPDIR="$tmp" python3 "$v3/tests/fuzz_compiler.py" "$alir" 15 1 > "$tmp/fuzzmut.out" 2>"$tmp/fuzzmut.err" &&
+       grep -qF "0 gagal" "$tmp/fuzzmut.out"; then
+        ok
+    else
+        bad "fuzz mutasi compiler gagal"
+        cat "$tmp/fuzzmut.out" "$tmp/fuzzmut.err" >&2
+    fi
+
+    # Kesalahan pemakaian CLI harus keluar 2.
+    cli_rc2 "tanpa argumen"
+    cli_rc2 "opsi tak dikenal" --opsi-aneh "$arith"
+    cli_rc2 "limit tanpa nilai" --limit token "$arith"
+    cli_rc2 "limit nilai bukan angka" --limit token=abc "$arith"
+    cli_rc2 "argumen posisional berlebih" "$arith" ekstra
+    if "$alir" --help >/dev/null 2>"$tmp/help.err"; then ok; else bad "--help gagal"; fi
+
+    # Definisi seed v3: compiler.c kanonik = hasil v3 compile compiler.alir.
+    # CI membangun stage-1 dari seed v0.2, membandingkan keluarannya dengan
+    # v3/compiler.c, lalu membuktikan fixpoint dari compiler.c tersebut.
+    if (cd "$v3" && "$alir" --kompat-v02 --emit-c compiler.alir > "$tmp/stage2.c" 2>"$tmp/st2.err"); then
+        ok
+        if cmp -s "$v3/compiler.c" "$tmp/stage2.c"; then
+            ok
+        else
+            bad "v3/compiler.c kanonik tidak sama dengan hasil v3 compile compiler.alir"
+        fi
+        if "$cc" -std=c11 -O2 -w "$v3/compiler.c" -o "$tmp/alir-stage2" 2>"$tmp/st2.gcc"; then
+            ok
+            if (cd "$v3" && "$tmp/alir-stage2" --kompat-v02 --typecheck compiler.alir >/dev/null 2>"$tmp/st2tc.err"); then
+                ok
+            else
+                bad "stage2 menolak typecheck compiler.alir"
+                head -8 "$tmp/st2tc.err" >&2
+            fi
+            if (cd "$v3" && "$tmp/alir-stage2" --kompat-v02 --emit-c compiler.alir > "$tmp/stage3.c" 2>"$tmp/st3.err") &&
+               cmp -s "$v3/compiler.c" "$tmp/stage3.c"; then
+                ok
+            else
+                bad "fixpoint v3 compiler.c != stage3.c"
+                head -8 "$tmp/st3.err" >&2
+            fi
+            if (cd "$v3" && "$tmp/alir-stage2" tests/programs/arith.alir > "$tmp/st2out" 2>"$tmp/st2run.err") &&
+               cmp -s "$v3/tests/programs/arith.expected" "$tmp/st2out"; then
+                ok
+            else
+                bad "stage2 gagal menjalankan arith.alir dengan output benar"
+                head -8 "$tmp/st2run.err" >&2
+            fi
+        else
+            bad "C kanonik v3/compiler.c gagal dikompilasi"
+            head -8 "$tmp/st2.gcc" >&2
+        fi
+    else
+        bad "stage1 gagal emit-c compiler.alir"
+        head -8 "$tmp/st2.err" >&2
+    fi
+fi
+
+echo "v3 harness: $pass lulus, $fail gagal"
+[ "$fail" -eq 0 ]

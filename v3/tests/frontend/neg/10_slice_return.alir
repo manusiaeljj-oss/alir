@@ -1,0 +1,1 @@
+fungsi f(x: int[]) -> int[] { kembali x; }

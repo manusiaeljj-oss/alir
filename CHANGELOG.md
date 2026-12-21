@@ -7,6 +7,65 @@ dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
 (belum ada)
 
+## v3.0.0 - 2026-12-21
+
+Rilis besar pertama **Alir v3.0**: bahasa sistem kecil yang aman secara
+konstruksi, deterministik, dan self-hosted, dengan compiler inti di `v3/`
+ditulis dalam dialek Alir v0.x dan dibangun dari seed v0.2 yang dibekukan.
+Compiler v0.2 dan korpus regresinya tetap dipertahankan. Ringkasan semua
+perubahan dan daftar wajib ganti dari v0.2.9 ke v3.0 ada di
+[`MIGRATION.md`](MIGRATION.md).
+
+### Bahasa dan compiler v3
+- Tipe `int` checked 64-bit, `bool`, `teks` byte-panjang eksplisit, `kosong`,
+  `struktur`, `enum`, array tetap `T[N]`, dan slice parameter `T[]`.
+- Aritmetika checked (`overflow`, `bagi-nol`, `modulo-nol`, `INT64_MIN / -1`),
+  wrapping eksplisit `+%`, `-%`, `*%`, `-%x`, serta semantik nilai untuk
+  struktur/array/teks.
+- `unchecked "alasan" { ... }` melepas pemeriksaan dengan alasan wajib dan
+  pencatatan jumlah cek di `--explain-checks`.
+- Pipeline: lexer+span -> parser/AST -> resolver/typechecker -> IR tiga-alamat
+  -> verifier independen -> optimizer interval/bukti -> backend C11, ditambah
+  interpreter referensi IR dan differential test.
+- Optimizer: constant folding sadar overflow, copy propagation, analisis
+  interval per blok, fakta cabang `&&`/`||`/`jika`/`selain`, pembuktian cek,
+  dan `--explain-checks` / `--no-opt`.
+- Batas resource ADR 0004 lengkap (`--limit nama=nilai` dan
+  `ALIR_LIMIT_<NAMA>`), diagnostik `berkas:baris:kolom` + snippet + saran,
+  panic terstruktur kode keluar 70.
+- Impor pra-lex dengan dedup/siklus/batas, alias `sebagai` (`alias.nama`
+  ditulis ulang ke `nama`), mode `--kompat-v02`, dan `tulis_galat` menulis
+  byte NUL apa adanya.
+- `v3/compiler.c` kanonik = hasil v3 compile `compiler.alir`; CI memeriksa
+  `stage2.c == stage3.c == v3/compiler.c`.
+- Visibilitas `publik` lintas-modul **belum ditegakkan** dan klaimnya sudah
+  dibuang dari spesifikasi/README; `publik` hanya dekorasi.
+- `alir migrate` diputuskan tidak dibuat: korpus v0.2 diterima lewat
+  `--kompat-v02` dan lulus differential test.
+
+### Tooling dan pengujian
+- Subperintah `alir run`, `alir build`, `alir test`, `alir fmt` lewat
+  `v3/alir` + manifest `alir.toml`.
+- Port pustaka standar `stdlib/teks.alir` dan `stdlib/json.alir` ke
+  `v3/stdlib/` (tanpa `bebas_teks`, arena runtime) beserta uji differential.
+- Harness `v3/tests/run.sh`: frontend negatif, korpus v0.2 differential,
+  panic, optimizer, `--explain-checks`, limit CLI/env, impor/alias, tooling,
+  fuzzing deterministik, fixpoint kanonik.
+- `v3/tests/sanitize.sh` (ASan/UBSan compiler + C hasil generate) dan
+  `v3/tests/fuzz_diff.py` / `fuzz_compiler.py` terhubung ke target Make dan CI.
+- Paket rilis `alir-3.0.0.tar.gz` memuat sumber v3, `v3/compiler.c`
+  kanonik, seed v0.2, dokumen, dan tes.
+
+### Catatan batas ADR 0004 (direvisi)
+- Profiling: `--tokens` ~233 ms, `--typecheck` ~310 ms, `--no-opt --emit-c`
+  ~430 ms, `--emit-c` ~727 ms; seed bootstrap ~166 ms; binary stage-1 `-O2`
+  stripped ~430 KiB (`-Oz` ~265 KiB) untuk 8.837 LOC. Batas lama 256 KiB /
+  100 ms @ `-O2` tidak realistis tanpa membuang fitur inti.
+- Revisi tertulis di ADR 0004: LOC ≤10.000 (target 9.000), seed bootstrap
+  ≤500 ms (target 300 ms), self-host kanonik ≤2.000 ms (target 1.000 ms),
+  binary stage-1 `-O2` ≤512 KiB (target 450 KiB), `compiler.c` ≤3 MiB
+  (target 2 MiB), fixpoint CI ≤60 dtk (target 20 dtk).
+
 ## v0.2.9 - 2026-12-19
 
 Rilis ini memuat perbaikan soundness yang belum ada di v0.2.8; pengguna v0.2.8

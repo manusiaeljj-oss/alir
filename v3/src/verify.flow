@@ -1,0 +1,771 @@
+# Verifier IR independen. Memeriksa bentuk, rentang register, tipe operand,
+# target label, definisi-sebelum-pakai, builtin, serta bukti cek yang
+# dieliminasi optimizer. Kegagalan = galat internal compiler (kode 3).
+
+fungsi vfail(c: Ctx, msg: teks, ins: int) -> int {
+    tulis_galat("alir-v3: verifikasi IR gagal: ");
+    tulis_galat(msg);
+    jika (ins >= 0) {
+        tulis_galat(" (instruksi #");
+        tulis_galat_int(ins);
+        tulis_galat(" baris ");
+        tulis_galat_int(ii(c, ins, 6));
+        tulis_galat(", kolom ");
+        tulis_galat_int(ii(c, ins, 7));
+        tulis_galat(")");
+    }
+    tulis_galat("\n");
+    keluar(3);
+    kembali 0;
+}
+
+fungsi vtype(c: Ctx, t: int, ins: int, msg: teks) -> int {
+    state ok: bool = salah;
+    jika (t >= 0 && t < 4) { ok = benar; }
+    jika (t >= 5 && t - 5 < vrows(c.types, 3)) { ok = benar; }
+    jika (!ok) { vfail(c, msg, ins); }
+    kembali 0;
+}
+
+fungsi vreg(c: Ctx, r: int, base: int, n: int, ins: int, msg: teks) -> int {
+    jika (r < base || r >= base + n) {
+        vfail(c, msg, ins);
+    }
+    vtype(c, reg_ty(c, r), ins, msg);
+    kembali 0;
+}
+
+fungsi vuse(c: Ctx, def: daftar_int, r: int, base: int, n: int, ins: int, msg: teks) -> int {
+    vreg(c, r, base, n, ins, msg);
+    jika (daftar_ambil(def, r) != 1) {
+        vfail(c, msg, ins);
+    }
+    kembali 0;
+}
+
+fungsi vdef(c: Ctx, def: daftar_int, r: int, base: int, n: int, ins: int, msg: teks) -> int {
+    vreg(c, r, base, n, ins, msg);
+    daftar_ubah(def, r, 1);
+    kembali 0;
+}
+
+fungsi vagg(c: Ctx, t: int) -> bool {
+    state k: int = ty_kind(c, t);
+    kembali k == TYK_ARRAY || k == TYK_STRUCT;
+}
+
+fungsi varrorlice(c: Ctx, t: int) -> bool {
+    state k: int = ty_kind(c, t);
+    kembali k == TYK_ARRAY || k == TYK_SLICE;
+}
+
+fungsi vis_intarr(c: Ctx, t: int) -> bool {
+    jika (!varrorlice(c, t)) { kembali salah; }
+    kembali ty_eq(c, ty_a(c, t), T_INT);
+}
+
+fungsi varg(c: Ctx, def: daftar_int, base: int, n: int, ins: int,
+            start: int, kmax: int, k: int) -> int {
+    state pos: int = start + k;
+    state r: int = -1;
+    jika (pos < 0 || pos >= daftar_panjang(c.ir_args)) {
+        vfail(c, "argumen di luar tabel ir_args", ins);
+    }
+    r = daftar_ambil(c.ir_args, pos);
+    vuse(c, def, r, base, n, ins, "register argumen tidak valid/belum didefinisikan");
+    kembali r;
+}
+
+fungsi v_need_type(c: Ctx, got: int, want: int, ins: int, msg: teks) -> int {
+    jika (!ty_eq(c, got, want)) { vfail(c, msg, ins); }
+    kembali 0;
+}
+
+# Cari baris ir_fns untuk fidx sema.
+fungsi vfind_fnrow(c: Ctx, fidx: int) -> int {
+    state i: int = 0;
+    state n: int = irfn_n(c);
+    selama (i < n) {
+        jika (iff(c, i, 0) == fidx) { kembali i; }
+        i = i + 1;
+    }
+    kembali -1;
+}
+
+fungsi vproof(c: Ctx, ins: int, op: int) -> int {
+    state n: int = vrows(c.ir_proofs, 8);
+    state i: int = 0;
+    state found: int = -1;
+    state cnt: int = 0;
+    state pk: int = 0;
+    state want: int = 0;
+    state lo1: int = 0;
+    state hi1: int = 0;
+    state lo2: int = 0;
+    state hi2: int = 0;
+    state src: int = 0;
+    state bound: int = -1;
+    state rlo: int = 0;
+    state rhi: int = 0;
+    state b: int = 0;
+    state cc: int = 0;
+
+    selama (i < n) {
+        jika (vg(c.ir_proofs, i, 0, 8) == ins) {
+            found = i;
+            cnt = cnt + 1;
+        }
+        i = i + 1;
+    }
+    jika (cnt != 1) {
+        vfail(c, "cek eliminated tanpa tepat satu bukti", ins);
+    }
+    pk = vg(c.ir_proofs, found, 1, 8);
+    lo1 = vg(c.ir_proofs, found, 2, 8);
+    hi1 = vg(c.ir_proofs, found, 3, 8);
+    lo2 = vg(c.ir_proofs, found, 4, 8);
+    hi2 = vg(c.ir_proofs, found, 5, 8);
+    src = vg(c.ir_proofs, found, 6, 8);
+    bound = vg(c.ir_proofs, found, 7, 8);
+
+    jika (src < 1 || src > 4) { vfail(c, "sumber bukti tidak valid", ins); }
+    jika (lo1 > hi1) { vfail(c, "interval bukti pertama terbalik", ins); }
+
+    jika (op == O_CHK_BOUNDS) { want = 1; }
+    selain jika (op == O_CHK_RANGE) { want = 2; }
+    selain jika (op == O_ADD) { want = 3; }
+    selain jika (op == O_SUB) { want = 4; }
+    selain jika (op == O_MUL) { want = 5; }
+    selain jika (op == O_DIV) { want = 6; }
+    selain jika (op == O_MOD) { want = 7; }
+    selain jika (op == O_NEG) { want = 8; }
+    selain { vfail(c, "flag eliminated pada operasi yang bukan cek", ins); }
+    jika (pk != want) { vfail(c, "jenis bukti tidak cocok dengan instruksi", ins); }
+
+    jika (pk == 1) {
+        b = ii(c, ins, 5);
+        jika (b == -1) { vfail(c, "bukti batas dinamis tidak didukung", ins); }
+        jika (b < 0) { vfail(c, "batas bukti negatif", ins); }
+        jika (lo1 < 0 || hi1 >= b) { vfail(c, "interval indeks di luar batas", ins); }
+        kembali 0;
+    }
+    jika (pk == 2) {
+        b = ii(c, ins, 3);
+        cc = ii(c, ins, 4);
+        jika (b > cc) { vfail(c, "rentang chk_range terbalik", ins); }
+        jika (lo1 < b || hi1 > cc) { vfail(c, "interval nilai di luar rentang", ins); }
+        kembali 0;
+    }
+    jika (lo2 > hi2) { vfail(c, "interval bukti kedua terbalik", ins); }
+    jika (pk == 3) {
+        jika (m_add_ovf(lo1, lo2) || m_add_ovf(hi1, hi2)) {
+            vfail(c, "bukti penjumlahan masih dapat overflow", ins);
+        }
+        kembali 0;
+    }
+    jika (pk == 4) {
+        jika (m_sub_ovf(lo1, hi2) || m_sub_ovf(hi1, lo2)) {
+            vfail(c, "bukti pengurangan masih dapat overflow", ins);
+        }
+        kembali 0;
+    }
+    jika (pk == 5) {
+        jika (m_mul_ovf(lo1, lo2) || m_mul_ovf(lo1, hi2) ||
+            m_mul_ovf(hi1, lo2) || m_mul_ovf(hi1, hi2)) {
+            vfail(c, "bukti perkalian masih dapat overflow", ins);
+        }
+        kembali 0;
+    }
+    jika (pk == 6 || pk == 7) {
+        jika (!(lo2 > 0 || hi2 < 0)) {
+            vfail(c, "bukti pembagian/modulo masih dapat nol", ins);
+        }
+        jika (lo1 <= 0 - 9223372036854775807 - 1 && lo2 <= 0 - 1 && hi2 >= 0 - 1) {
+            vfail(c, "bukti INT64_MIN / -1 tidak dijamin", ins);
+        }
+        kembali 0;
+    }
+    jika (pk == 8) {
+        jika (lo1 <= 0 - 9223372036854775807 - 1) {
+            vfail(c, "bukti negasi masih dapat INT64_MIN", ins);
+        }
+        kembali 0;
+    }
+    vfail(c, "bukti tidak dikenal", ins);
+    kembali 0;
+}
+
+fungsi vflags(c: Ctx, ins: int, op: int) -> int {
+    state fl: int = ii(c, ins, 8);
+    jika (fl < 0) { vfail(c, "flag instruksi negatif", ins); }
+    jika (fl != 0 && fl != F_UC && fl != F_ELIM && fl != (F_UC + F_ELIM)) {
+        vfail(c, "flag instruksi tidak dikenal", ins);
+    }
+    jika (op == O_RAW_IDX_GET || op == O_RAW_IDX_SET) {
+        jika (fl != F_UC && fl != F_UC + F_ELIM) {
+            vfail(c, "operasi raw wajib ditandai unchecked", ins);
+        }
+    }
+    jika (fl == F_ELIM || fl == F_UC + F_ELIM) {
+        vproof(c, ins, op);
+    }
+    kembali fl;
+}
+
+fungsi vbin_int(c: Ctx, def: daftar_int, base: int, n: int, ins: int, dest: int) -> int {
+    state a: int = -1;
+    state b: int = -1;
+    vdef(c, def, dest, base, n, ins, "dest aritmetika tidak valid");
+    a = ii(c, ins, 2);
+    b = ii(c, ins, 3);
+    vuse(c, def, a, base, n, ins, "operan kiri aritmetika belum terdefinisi");
+    vuse(c, def, b, base, n, ins, "operan kanan aritmetika belum terdefinisi");
+    v_need_type(c, reg_ty(c, dest), T_INT, ins, "dest aritmetika harus int");
+    v_need_type(c, reg_ty(c, a), T_INT, ins, "operan kiri harus int");
+    v_need_type(c, reg_ty(c, b), T_INT, ins, "operan kanan harus int");
+    kembali 0;
+}
+
+fungsi vbuiltin(c: Ctx, def: daftar_int, base: int, n: int, ins: int,
+                bid: int, start: int, argc: int, dest: int) -> int {
+    state r0: int = -1;
+    state r1: int = -1;
+    state r2: int = -1;
+    state t0: int = T_ERR;
+    state t1: int = T_ERR;
+    state t2: int = T_ERR;
+    state want_ret: int = T_UNIT;
+    state want_argc: int = 0;
+    state a0t: int = T_ERR;
+    state a1t: int = T_ERR;
+    state a2t: int = T_ERR;
+
+    jika (bid == B_CETAK) {
+        want_argc = 1; want_ret = T_UNIT; a0t = T_INT;
+    } selain jika (bid == B_TULIS_GALAT_INT || bid == B_TULIS_BYTE || bid == B_KELUAR) {
+        want_argc = 1; want_ret = T_UNIT; a0t = T_INT;
+    } selain jika (bid == B_ALOKASI_TEKS) {
+        want_argc = 1; want_ret = T_TEKS; a0t = T_INT;
+    } selain jika (bid == B_ARG) {
+        want_argc = 1; want_ret = T_TEKS; a0t = T_INT;
+    } selain jika (bid == B_CETAK_TEKS || bid == B_TULIS_TEKS || bid == B_TULIS_GALAT || bid == B_BEBAS_TEKS) {
+        want_argc = 1; want_ret = T_UNIT; a0t = T_TEKS;
+    } selain jika (bid == B_TEKS_SALIN) {
+        want_argc = 1; want_ret = T_TEKS; a0t = T_TEKS;
+    } selain jika (bid == B_PANJANG) {
+        want_argc = 1; want_ret = T_INT; a0t = -1;
+    } selain jika (bid == B_TULIS_ARR) {
+        want_argc = 3; want_ret = T_UNIT; a0t = -2; a1t = T_INT; a2t = T_INT;
+    } selain jika (bid == B_BYTE_TEKS) {
+        want_argc = 2; want_ret = T_INT; a0t = T_TEKS; a1t = T_INT;
+    } selain jika (bid == B_TEKS_EQ) {
+        want_argc = 2; want_ret = T_BOOL; a0t = T_TEKS; a1t = T_TEKS;
+    } selain jika (bid == B_BACA_FILE) {
+        want_argc = 3; want_ret = T_INT; a0t = T_TEKS; a1t = -2; a2t = T_INT;
+    } selain jika (bid == B_ARGC) {
+        want_argc = 0; want_ret = T_INT;
+    } selain jika (bid == B_TEKS_GABUNG) {
+        want_argc = 2; want_ret = T_TEKS; a0t = T_TEKS; a1t = T_TEKS;
+    } selain jika (bid == B_TEKS_DARI_ARR) {
+        want_argc = 3; want_ret = T_TEKS; a0t = -2; a1t = T_INT; a2t = T_INT;
+    } selain jika (bid == B_EXT_WRITE) {
+        want_argc = 3; want_ret = T_INT; a0t = T_INT; a1t = T_TEKS; a2t = T_INT;
+    } selain jika (bid == B_DAFTAR_BARU) {
+        want_argc = 0; want_ret = -3; a0t = -3;
+    } selain jika (bid == B_DAFTAR_PANJANG) {
+        want_argc = 1; want_ret = T_INT; a0t = -3;
+    } selain jika (bid == B_DAFTAR_AMBIL) {
+        want_argc = 2; want_ret = T_INT; a0t = -3; a1t = T_INT;
+    } selain jika (bid == B_DAFTAR_DORONG) {
+        want_argc = 2; want_ret = T_INT; a0t = -3; a1t = T_INT;
+    } selain jika (bid == B_DAFTAR_UBAH) {
+        want_argc = 3; want_ret = T_INT; a0t = -3; a1t = T_INT; a2t = T_INT;
+    } selain jika (bid == B_DAFTAR_BEBAS) {
+        want_argc = 1; want_ret = T_INT; a0t = -3;
+    } selain {
+        vfail(c, "id builtin tidak dikenal di IR", ins);
+    }
+    jika (argc != want_argc) { vfail(c, "jumlah argumen builtin IR tidak cocok", ins); }
+    jika (dest != -1) { vdef(c, def, dest, base, n, ins, "dest builtin tidak valid"); }
+    jika (want_ret == T_UNIT) {
+        jika (dest != -1) { vfail(c, "builtin unit tidak boleh punya dest", ins); }
+    } selain {
+        jika (dest == -1) { vfail(c, "builtin non-unit wajib punya dest", ins); }
+        jika (want_ret == -3) {
+            jika (ty_kind(c, reg_ty(c, dest)) != TYK_DAFTAR) {
+                vfail(c, "tipe hasil builtin daftar_int salah", ins);
+            }
+        } selain {
+            v_need_type(c, reg_ty(c, dest), want_ret, ins, "tipe hasil builtin salah");
+        }
+    }
+    jika (want_argc >= 1) {
+        r0 = varg(c, def, base, n, ins, start, want_argc, 0);
+        t0 = reg_ty(c, r0);
+        jika (a0t == -2) {
+            jika (!vis_intarr(c, t0)) { vfail(c, "argumen array int builtin salah", ins); }
+        } selain jika (a0t == -3) {
+            jika (ty_kind(c, t0) != TYK_DAFTAR) { vfail(c, "argumen daftar_int builtin salah", ins); }
+        } selain jika (a0t == -1) {
+            jika (!(t0 == T_TEKS || varrorlice(c, t0))) {
+                vfail(c, "argumen panjang() harus teks/array/slice", ins);
+            }
+        } selain {
+            v_need_type(c, t0, a0t, ins, "tipe argumen pertama builtin salah");
+        }
+    }
+    jika (want_argc >= 2) {
+        r1 = varg(c, def, base, n, ins, start, want_argc, 1);
+        t1 = reg_ty(c, r1);
+        jika (a1t == -2) {
+            jika (!vis_intarr(c, t1)) { vfail(c, "argumen array int builtin salah", ins); }
+        } selain {
+            v_need_type(c, t1, a1t, ins, "tipe argumen kedua builtin salah");
+        }
+    }
+    jika (want_argc >= 3) {
+        r2 = varg(c, def, base, n, ins, start, want_argc, 2);
+        t2 = reg_ty(c, r2);
+        v_need_type(c, t2, a2t, ins, "tipe argumen ketiga builtin salah");
+    }
+    kembali 0;
+}
+
+fungsi verify_instruction(c: Ctx, def: daftar_int, ins: int, base: int, n: int,
+                          retty: int, fs0: int, fe0: int) -> int {
+    state op: int = ii(c, ins, 0);
+    state dest: int = ii(c, ins, 1);
+    state a: int = ii(c, ins, 2);
+    state b: int = ii(c, ins, 3);
+    state x: int = ii(c, ins, 4);
+    state aux: int = ii(c, ins, 5);
+    state fl: int = 0;
+    state dt: int = T_ERR;
+    state at: int = T_ERR;
+    state bt: int = T_ERR;
+    state tt: int = T_ERR;
+    state row: int = -1;
+    state target: int = -1;
+    state sidx: int = 0;
+    state fstart: int = 0;
+    state fcnt: int = 0;
+    state fty: int = T_ERR;
+    state nparams: int = 0;
+    state pstart: int = 0;
+    state pty: int = T_ERR;
+    state ar: int = -1;
+    state i: int = 0;
+    state nargs: int = 0;
+    state gid: int = -1;
+    state gty: int = T_ERR;
+    state st: int = 0;
+    state toks: int = 0;
+    state ek: int = 0;
+    state elem: int = T_ERR;
+
+    jika (ii(c, ins, 6) < 0 || ii(c, ins, 7) < 0) {
+        vfail(c, "lokasi instruksi negatif", ins);
+    }
+    fl = vflags(c, ins, op);
+
+    jika (op == O_CONST) {
+        vdef(c, def, dest, base, n, ins, "dest O_CONST tidak valid");
+        dt = reg_ty(c, dest);
+        jika (!(dt == T_INT || dt == T_BOOL || ty_kind(c, dt) == TYK_ENUM)) {
+            vfail(c, "O_CONST hanya untuk int/bool/enum", ins);
+        }
+        jika (dt == T_BOOL && !(aux == 0 || aux == 1)) {
+            vfail(c, "konstanta bool harus 0/1", ins);
+        }
+        kembali 0;
+    }
+    jika (op == O_CONST_TEKS) {
+        vdef(c, def, dest, base, n, ins, "dest O_CONST_TEKS tidak valid");
+        v_need_type(c, reg_ty(c, dest), T_TEKS, ins, "O_CONST_TEKS harus teks");
+        jika (aux != -1 && (aux < 0 || aux >= tk_n(c))) {
+            vfail(c, "token teks konstanta tidak valid", ins);
+        }
+        kembali 0;
+    }
+    jika (op == O_MOV) {
+        vuse(c, def, a, base, n, ins, "sumber O_MOV belum terdefinisi");
+        vdef(c, def, dest, base, n, ins, "dest O_MOV tidak valid");
+        v_need_type(c, reg_ty(c, dest), reg_ty(c, a), ins, "tipe O_MOV tidak cocok");
+        kembali 0;
+    }
+    jika (op == O_NEW) {
+        vdef(c, def, dest, base, n, ins, "dest O_NEW tidak valid");
+        vtype(c, aux, ins, "tipe O_NEW tidak valid");
+        jika (!vagg(c, aux)) { vfail(c, "O_NEW hanya untuk array/struktur", ins); }
+        v_need_type(c, reg_ty(c, dest), aux, ins, "tipe dest O_NEW tidak cocok");
+        kembali 0;
+    }
+    jika (op == O_CLONE) {
+        vuse(c, def, a, base, n, ins, "sumber O_CLONE belum terdefinisi");
+        vdef(c, def, dest, base, n, ins, "dest O_CLONE tidak valid");
+        vtype(c, aux, ins, "tipe O_CLONE tidak valid");
+        jika (!vagg(c, aux)) { vfail(c, "O_CLONE hanya untuk array/struktur", ins); }
+        v_need_type(c, reg_ty(c, dest), aux, ins, "tipe dest O_CLONE salah");
+        v_need_type(c, reg_ty(c, a), aux, ins, "tipe sumber O_CLONE salah");
+        kembali 0;
+    }
+    jika (op == O_COPY_INTO) {
+        vuse(c, def, a, base, n, ins, "sumber O_COPY_INTO belum terdefinisi");
+        vuse(c, def, dest, base, n, ins, "dest O_COPY_INTO belum terdefinisi");
+        vtype(c, aux, ins, "tipe O_COPY_INTO tidak valid");
+        jika (!vagg(c, aux)) { vfail(c, "O_COPY_INTO hanya untuk agregat", ins); }
+        v_need_type(c, reg_ty(c, dest), aux, ins, "tipe dest O_COPY_INTO salah");
+        v_need_type(c, reg_ty(c, a), aux, ins, "tipe sumber O_COPY_INTO salah");
+        kembali 0;
+    }
+    jika (op == O_ADD || op == O_SUB || op == O_MUL || op == O_DIV || op == O_MOD) {
+        vbin_int(c, def, base, n, ins, dest);
+        kembali 0;
+    }
+    jika (op == O_WADD || op == O_WSUB || op == O_WMUL ||
+         op == O_RADD || op == O_RSUB || op == O_RMUL || op == O_RDIV || op == O_RMOD) {
+        vbin_int(c, def, base, n, ins, dest);
+        kembali 0;
+    }
+    jika (op == O_NEG || op == O_WNEG || op == O_RNEG) {
+        vuse(c, def, a, base, n, ins, "operan negasi belum terdefinisi");
+        vdef(c, def, dest, base, n, ins, "dest negasi tidak valid");
+        v_need_type(c, reg_ty(c, dest), T_INT, ins, "dest negasi harus int");
+        v_need_type(c, reg_ty(c, a), T_INT, ins, "operan negasi harus int");
+        kembali 0;
+    }
+    jika (op == O_LT || op == O_LE || op == O_GT || op == O_GE) {
+        vuse(c, def, a, base, n, ins, "operan kiri pembanding belum terdefinisi");
+        vuse(c, def, b, base, n, ins, "operan kanan pembanding belum terdefinisi");
+        vdef(c, def, dest, base, n, ins, "dest pembanding tidak valid");
+        v_need_type(c, reg_ty(c, a), T_INT, ins, "operan pembanding harus int");
+        v_need_type(c, reg_ty(c, b), T_INT, ins, "operan pembanding harus int");
+        v_need_type(c, reg_ty(c, dest), T_BOOL, ins, "dest pembanding harus bool");
+        kembali 0;
+    }
+    jika (op == O_EQ || op == O_NE) {
+        vuse(c, def, a, base, n, ins, "operan kiri kesamaan belum terdefinisi");
+        vuse(c, def, b, base, n, ins, "operan kanan kesamaan belum terdefinisi");
+        vdef(c, def, dest, base, n, ins, "dest kesamaan tidak valid");
+        at = reg_ty(c, a);
+        bt = reg_ty(c, b);
+        v_need_type(c, at, bt, ins, "operan kesamaan harus bertipe sama");
+        jika (!(at == T_INT || at == T_BOOL || at == T_TEKS || ty_kind(c, at) == TYK_ENUM)) {
+            vfail(c, "kesamaan hanya untuk int/bool/teks/enum", ins);
+        }
+        v_need_type(c, reg_ty(c, dest), T_BOOL, ins, "dest kesamaan harus bool");
+        kembali 0;
+    }
+    jika (op == O_NOT) {
+        vuse(c, def, a, base, n, ins, "operan ! belum terdefinisi");
+        vdef(c, def, dest, base, n, ins, "dest ! tidak valid");
+        v_need_type(c, reg_ty(c, a), T_BOOL, ins, "operan ! harus bool");
+        v_need_type(c, reg_ty(c, dest), T_BOOL, ins, "dest ! harus bool");
+        kembali 0;
+    }
+    jika (op == O_CHK_BOUNDS) {
+        vuse(c, def, a, base, n, ins, "indeks chk_bounds belum terdefinisi");
+        vuse(c, def, b, base, n, ins, "basis chk_bounds belum terdefinisi");
+        vdef(c, def, dest, base, n, ins, "dest chk_bounds tidak valid");
+        v_need_type(c, reg_ty(c, a), T_INT, ins, "indeks chk_bounds harus int");
+        v_need_type(c, reg_ty(c, dest), T_INT, ins, "dest chk_bounds harus int");
+        bt = reg_ty(c, b);
+        jika (!(bt == T_TEKS || varrorlice(c, bt))) {
+            vfail(c, "basis chk_bounds harus array/slice/teks", ins);
+        }
+        jika (aux < -1) { vfail(c, "batas chk_bounds tidak valid", ins); }
+        jika (x != -1) { vfail(c, "operand c chk_bounds harus -1", ins); }
+        kembali 0;
+    }
+    jika (op == O_CHK_RANGE) {
+        vuse(c, def, a, base, n, ins, "nilai chk_range belum terdefinisi");
+        vdef(c, def, dest, base, n, ins, "dest chk_range tidak valid");
+        v_need_type(c, reg_ty(c, a), T_INT, ins, "nilai chk_range harus int");
+        v_need_type(c, reg_ty(c, dest), T_INT, ins, "dest chk_range harus int");
+        jika (b > x) { vfail(c, "rentang chk_range terbalik", ins); }
+        kembali 0;
+    }
+    jika (op == O_IDX_GET || op == O_RAW_IDX_GET) {
+        vuse(c, def, a, base, n, ins, "basis indeks belum terdefinisi");
+        vuse(c, def, b, base, n, ins, "indeks belum terdefinisi");
+        vdef(c, def, dest, base, n, ins, "dest indeks tidak valid");
+        v_need_type(c, reg_ty(c, b), T_INT, ins, "indeks harus int");
+        bt = reg_ty(c, a);
+        dt = reg_ty(c, dest);
+        jika (bt == T_TEKS) {
+            v_need_type(c, aux, T_INT, ins, "aux indeks teks harus int");
+            v_need_type(c, dt, T_INT, ins, "hasil indeks teks harus int");
+        } selain jika (varrorlice(c, bt)) {
+            elem = ty_a(c, bt);
+            v_need_type(c, aux, elem, ins, "aux elemen indeks salah");
+            v_need_type(c, dt, elem, ins, "tipe hasil indeks salah");
+        } selain {
+            vfail(c, "basis indeks harus array/slice/teks", ins);
+        }
+        kembali 0;
+    }
+    jika (op == O_IDX_SET || op == O_RAW_IDX_SET) {
+        vuse(c, def, a, base, n, ins, "basis indeks set belum terdefinisi");
+        vuse(c, def, b, base, n, ins, "indeks set belum terdefinisi");
+        vuse(c, def, x, base, n, ins, "nilai indeks set belum terdefinisi");
+        jika (dest != -1) { vfail(c, "IDX_SET tidak boleh punya dest", ins); }
+        v_need_type(c, reg_ty(c, b), T_INT, ins, "indeks set harus int");
+        bt = reg_ty(c, a);
+        jika (!varrorlice(c, bt)) { vfail(c, "basis IDX_SET harus array/slice", ins); }
+        elem = ty_a(c, bt);
+        v_need_type(c, aux, elem, ins, "aux elemen IDX_SET salah");
+        v_need_type(c, reg_ty(c, x), elem, ins, "nilai IDX_SET salah");
+        kembali 0;
+    }
+    jika (op == O_FLD_GET) {
+        vuse(c, def, a, base, n, ins, "basis field belum terdefinisi");
+        vdef(c, def, dest, base, n, ins, "dest field tidak valid");
+        bt = reg_ty(c, a);
+        jika (ty_kind(c, bt) != TYK_STRUCT) { vfail(c, "akses field bukan struktur", ins); }
+        sidx = ty_a(c, bt);
+        jika (sidx < 0 || sidx >= vrows(c.structs, 5)) { vfail(c, "indeks struktur tidak valid", ins); }
+        fstart = vg(c.structs, sidx, 1, 5);
+        fcnt = vg(c.structs, sidx, 2, 5);
+        jika (aux < fstart || aux >= fstart + fcnt) { vfail(c, "baris field di luar struktur", ins); }
+        fty = vg(c.sfields, aux, 2, 3);
+        v_need_type(c, reg_ty(c, dest), fty, ins, "tipe hasil field salah");
+        kembali 0;
+    }
+    jika (op == O_FLD_SET) {
+        vuse(c, def, a, base, n, ins, "basis field set belum terdefinisi");
+        vuse(c, def, x, base, n, ins, "nilai field set belum terdefinisi");
+        jika (dest != -1) { vfail(c, "FLD_SET tidak boleh punya dest", ins); }
+        bt = reg_ty(c, a);
+        jika (ty_kind(c, bt) != TYK_STRUCT) { vfail(c, "akses field set bukan struktur", ins); }
+        sidx = ty_a(c, bt);
+        fstart = vg(c.structs, sidx, 1, 5);
+        fcnt = vg(c.structs, sidx, 2, 5);
+        jika (aux < fstart || aux >= fstart + fcnt) { vfail(c, "baris field set di luar struktur", ins); }
+        fty = vg(c.sfields, aux, 2, 3);
+        v_need_type(c, reg_ty(c, x), fty, ins, "tipe nilai FLD_SET salah");
+        kembali 0;
+    }
+    jika (op == O_SLICE_MAKE) {
+        vuse(c, def, a, base, n, ins, "sumber slice belum terdefinisi");
+        vdef(c, def, dest, base, n, ins, "dest slice tidak valid");
+        vtype(c, aux, ins, "tipe slice tidak valid");
+        jika (ty_kind(c, aux) != TYK_SLICE) { vfail(c, "O_SLICE_MAKE butuh tipe slice", ins); }
+        v_need_type(c, reg_ty(c, dest), aux, ins, "dest slice tidak cocok");
+        at = reg_ty(c, a);
+        jika (!varrorlice(c, at)) { vfail(c, "sumber O_SLICE_MAKE harus array/slice", ins); }
+        v_need_type(c, ty_a(c, at), ty_a(c, aux), ins, "elemen slice tidak cocok");
+        kembali 0;
+    }
+    jika (op == O_CALL) {
+        vtype(c, retty, ins, "tipe balik fungsi tidak valid");
+        jika (aux < 0) { vfail(c, "O_CALL target fungsi tidak valid", ins); }
+        row = vfind_fnrow(c, aux);
+        jika (row < 0) { vfail(c, "O_CALL target tidak ditemukan", ins); }
+        jika (b != vg(c.fns, aux, 3, 8)) { vfail(c, "jumlah argumen O_CALL salah", ins); }
+        nparams = vg(c.fns, aux, 3, 8);
+        pstart = vg(c.fns, aux, 4, 8);
+        tt = vg(c.fns, aux, 2, 8);
+        jika (!ty_eq(c, tt, iff(c, row, 6))) { vfail(c, "ret_ty call tidak cocok target", ins); }
+        jika (tt == T_UNIT) {
+            jika (dest != -1) { vfail(c, "call unit tidak boleh punya dest", ins); }
+        } selain {
+            vdef(c, def, dest, base, n, ins, "dest call tidak valid");
+            v_need_type(c, reg_ty(c, dest), tt, ins, "tipe dest call salah");
+        }
+        i = 0;
+        selama (i < nparams) {
+            ar = varg(c, def, base, n, ins, a, nparams, i);
+            pty = vg(c.fnpt, pstart + i, 1, 3);
+            v_need_type(c, reg_ty(c, ar), pty, ins, "tipe argumen call tidak cocok parameter");
+            i = i + 1;
+        }
+        kembali 0;
+    }
+    jika (op == O_BUILTIN) {
+        vbuiltin(c, def, base, n, ins, aux, a, b, dest);
+        kembali 0;
+    }
+    jika (op == O_JUMP) {
+        jika (dest != -1) { vfail(c, "JUMP tidak boleh punya dest", ins); }
+        target = aux;
+        jika (target < fs0 || target >= fe0 || ii(c, target, 0) != O_LABEL) {
+            vfail(c, "target JUMP bukan label dalam fungsi", ins);
+        }
+        kembali 0;
+    }
+    jika (op == O_JZ) {
+        vuse(c, def, a, base, n, ins, "kondisi JZ belum terdefinisi");
+        jika (dest != -1) { vfail(c, "JZ tidak boleh punya dest", ins); }
+        jika (reg_ty(c, a) == T_BOOL) {
+        } selain jika (reg_ty(c, a) == T_INT && rget(c, R_COMPAT) == 1) {
+        } selain {
+            vfail(c, "kondisi JZ harus bool", ins);
+        }
+        target = aux;
+        jika (target < fs0 || target >= fe0 || ii(c, target, 0) != O_LABEL) {
+            vfail(c, "target JZ bukan label dalam fungsi", ins);
+        }
+        kembali 0;
+    }
+    jika (op == O_LABEL) {
+        jika (dest != -1) { vfail(c, "LABEL tidak boleh punya dest", ins); }
+        kembali 0;
+    }
+    jika (op == O_RET) {
+        jika (dest != -1) { vfail(c, "RET tidak boleh punya dest", ins); }
+        jika (retty == T_UNIT) { vfail(c, "RET nilai di fungsi kosong", ins); }
+        vuse(c, def, a, base, n, ins, "nilai RET belum terdefinisi");
+        v_need_type(c, reg_ty(c, a), retty, ins, "tipe nilai RET salah");
+        kembali 0;
+    }
+    jika (op == O_RET_VOID) {
+        jika (dest != -1) { vfail(c, "RET_VOID tidak boleh punya dest", ins); }
+        jika (retty != T_UNIT) { vfail(c, "RET_VOID di fungsi non-kosong", ins); }
+        kembali 0;
+    }
+    jika (op == O_PANIC) {
+        jika (dest != -1) { vfail(c, "PANIC tidak boleh punya dest", ins); }
+        jika (aux < PK_OVERFLOW || aux > PK_PANIC) { vfail(c, "kode panic tidak valid", ins); }
+        kembali 0;
+    }
+    jika (op == O_GLOAD) {
+        vdef(c, def, dest, base, n, ins, "dest GLOAD tidak valid");
+        gid = aux;
+        jika (gid < 0 || gid >= vrows(c.ir_globals, 2)) {
+            vfail(c, "global GLOAD tidak valid", ins);
+        }
+        gty = vg(c.ir_globals, gid, 1, 2);
+        v_need_type(c, reg_ty(c, dest), gty, ins, "tipe dest GLOAD salah");
+        kembali 0;
+    }
+    jika (op == O_GSTORE) {
+        jika (dest != -1) { vfail(c, "GSTORE tidak boleh punya dest", ins); }
+        vuse(c, def, a, base, n, ins, "nilai GSTORE belum terdefinisi");
+        gid = aux;
+        jika (gid < 0 || gid >= vrows(c.ir_globals, 2)) {
+            vfail(c, "global GSTORE tidak valid", ins);
+        }
+        gty = vg(c.ir_globals, gid, 1, 2);
+        v_need_type(c, reg_ty(c, a), gty, ins, "tipe nilai GSTORE salah");
+        kembali 0;
+    }
+    vfail(c, "opcode IR tidak dikenal", ins);
+    kembali 0;
+}
+
+fungsi verify_module(c: Ctx) -> Ctx {
+    state nfn: int = irfn_n(c);
+    state ni: int = ins_n(c);
+    state nreg: int = daftar_panjang(c.ir_regty);
+    state def: daftar_int = daftar_baru();
+    state i: int = 0;
+    state row: int = 0;
+    state base: int = 0;
+    state nr: int = 0;
+    state start: int = 0;
+    state end: int = 0;
+    state expi: int = 0;
+    state expr: int = 0;
+    state retty: int = T_ERR;
+    state sf: int = 0;
+    state gsym: int = -1;
+    state gty: int = T_ERR;
+    state uc_n: int = 0;
+    state utok: int = -1;
+    state ucnt: int = 0;
+    state pr_n: int = 0;
+
+    jika (nfn < 1) { vfail(c, "modul tanpa fungsi (init hilang)", -1); }
+    i = 0;
+    selama (i < nreg) {
+        daftar_dorong(def, 0);
+        i = i + 1;
+    }
+    i = 0;
+    selama (i < nreg) {
+        state rt: int = daftar_ambil(c.ir_regty, i);
+        vtype(c, rt, -1, "tipe register tidak valid");
+        i = i + 1;
+    }
+    # Global & bukti yang tidak terpakai tetap harus berbentuk valid.
+    i = 0;
+    selama (i < vrows(c.ir_globals, 2)) {
+        gsym = vg(c.ir_globals, i, 0, 2);
+        gty = vg(c.ir_globals, i, 1, 2);
+        vtype(c, gty, -1, "tipe global tidak valid");
+        jika (gty == T_UNIT) { vfail(c, "global bertipe kosong", -1); }
+        i = i + 1;
+    }
+    i = 0;
+    selama (i < vrows(c.ir_proofs, 8)) {
+        state pins: int = vg(c.ir_proofs, i, 0, 8);
+        state ppk: int = vg(c.ir_proofs, i, 1, 8);
+        state psrc: int = vg(c.ir_proofs, i, 6, 8);
+        state plo: int = vg(c.ir_proofs, i, 2, 8);
+        state phi: int = vg(c.ir_proofs, i, 3, 8);
+        jika (pins < 0 || pins >= ni) { vfail(c, "baris bukti menunjuk instruksi liar", -1); }
+        jika (ppk < 1 || ppk > 8) { vfail(c, "jenis bukti tidak valid", pins); }
+        jika (psrc < 1 || psrc > 4) { vfail(c, "sumber bukti tidak valid", pins); }
+        jika (plo > phi) { vfail(c, "interval bukti terbalik", pins); }
+        i = i + 1;
+    }
+    uc_n = vrows(c.uc, 4);
+    i = 0;
+    selama (i < uc_n) {
+        utok = vg(c.uc, i, 0, 4);
+        ucnt = vg(c.uc, i, 2, 4);
+        jika (utok < 0 || utok >= tk_n(c)) { vfail(c, "token alasan unchecked tidak valid", -1); }
+        jika (tk_kind(c, utok) != K_TEKS) { vfail(c, "alasan unchecked bukan literal teks", -1); }
+        jika (ucnt < 0 || vg(c.uc, i, 3, 4) < 0) { vfail(c, "hitungan unchecked negatif", -1); }
+        i = i + 1;
+    }
+
+    expi = 0;
+    expr = 0;
+    row = 0;
+    selama (row < nfn) {
+        base = iff(c, row, 4);
+        nr = iff(c, row, 3);
+        start = iff(c, row, 1);
+        end = iff(c, row, 2);
+        sf = iff(c, row, 0);
+        retty = iff(c, row, 6);
+        jika (base != expr) { vfail(c, "rentang register fungsi tidak berurutan", -1); }
+        jika (nr < 0 || base + nr > nreg) { vfail(c, "rentang register fungsi di luar tabel", -1); }
+        jika (start != expi) { vfail(c, "rentang instruksi fungsi tidak berurutan", -1); }
+        jika (end < start || end > ni) { vfail(c, "rentang instruksi fungsi tidak valid", -1); }
+        vtype(c, retty, -1, "tipe balik fungsi tidak valid");
+        jika (row == nfn - 1) {
+            jika (sf != -1) { vfail(c, "fungsi init sintetis harus terakhir", -1); }
+        } selain {
+            jika (sf < 0 || sf >= vrows(c.fns, 8)) { vfail(c, "sema_fidx fungsi tidak valid", -1); }
+            jika (!ty_eq(c, retty, vg(c.fns, sf, 2, 8))) {
+                vfail(c, "ret_ty fungsi tidak cocok sema", -1);
+            }
+            jika (iff(c, row, 5) != vg(c.fns, sf, 3, 8)) {
+                vfail(c, "nparams fungsi tidak cocok sema", -1);
+            }
+        }
+        jika (iff(c, row, 5) < 0 || iff(c, row, 5) > nr) {
+            vfail(c, "nparams melebihi jumlah register", -1);
+        }
+        # Parameter register di awal rentang fungsi.
+        i = 0;
+        selama (i < iff(c, row, 5)) {
+            vreg(c, base + i, base, nr, -1, "register parameter tidak valid");
+            daftar_ubah(def, base + i, 1);
+            i = i + 1;
+        }
+        i = start;
+        selama (i < end) {
+            verify_instruction(c, def, i, base, nr, retty, start, end);
+            i = i + 1;
+        }
+        expi = end;
+        expr = base + nr;
+        row = row + 1;
+    }
+    jika (expi != ni) { vfail(c, "ada instruksi IR di luar fungsi", -1); }
+    jika (expr != nreg) { vfail(c, "ada register IR di luar fungsi", -1); }
+    kembali c;
+}

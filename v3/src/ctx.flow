@@ -1,0 +1,998 @@
+# Alir v3 frontend — konteks sesi, tabel dinamis (flat daftar_int), diagnostik.
+# Ditulis dalam Alir v0.2 (seed selfhost/compiler.c). Tidak ada state global
+# mutable antar-sesi: seluruh data sesi hidup di struktur Ctx yang dioper
+# sebagai nilai; handle daftar_int di dalamnya menunjuk tabel milik sesi.
+
+# ---------------------------------------------------------------------------
+# Konstanta token (read-only; diinisialisasi sekali di main)
+# ---------------------------------------------------------------------------
+state K_EOF: int = 0;
+state K_IDENT: int = 1;
+state K_INT: int = 2;
+state K_TEKS: int = 3;
+state K_STATE: int = 10;
+state K_FUNGSI: int = 11;
+state K_KEMBALI: int = 12;
+state K_JIKA: int = 13;
+state K_SELAIN: int = 14;
+state K_SELAMA: int = 15;
+state K_STRUKTUR: int = 16;
+state K_ENUM: int = 17;
+state K_BENAR: int = 18;
+state K_SALAH: int = 19;
+state K_IMPOR: int = 20;
+state K_UNCHECKED: int = 21;
+state K_PUBLIK: int = 22;
+state K_SEBAGAI: int = 23;
+state K_KOSONG: int = 24;
+state K_HENTI: int = 25;
+state K_LANJUT: int = 26;
+state K_LPAREN: int = 30;
+state K_RPAREN: int = 31;
+state K_LBRACE: int = 32;
+state K_RBRACE: int = 33;
+state K_LBRACKET: int = 34;
+state K_RBRACKET: int = 35;
+state K_COMMA: int = 36;
+state K_SEMI: int = 37;
+state K_COLON: int = 38;
+state K_ARROW: int = 39;
+state K_DOT: int = 40;
+state K_PLUS: int = 50;
+state K_MINUS: int = 51;
+state K_STAR: int = 52;
+state K_SLASH: int = 53;
+state K_PERCENT: int = 54;
+state K_PLUSP: int = 55;
+state K_MINUSP: int = 56;
+state K_STARP: int = 57;
+state K_EQEQ: int = 58;
+state K_BANG: int = 59;
+state K_LT: int = 60;
+state K_LE: int = 61;
+state K_GT: int = 62;
+state K_GE: int = 63;
+state K_ANDAND: int = 64;
+state K_OROR: int = 65;
+state K_ASSIGN: int = 66;
+state K_PLUSEQ: int = 67;
+state K_MINUSEQ: int = 68;
+state K_STAREQ: int = 69;
+state K_SLASHEQ: int = 70;
+state K_PERCENTEQ: int = 71;
+state K_NEQ: int = 72;
+
+# ---------------------------------------------------------------------------
+# Tipe semantik: id < 5 adalah primitif; id >= 5 menunjuk baris tabel types.
+# ---------------------------------------------------------------------------
+state T_INT: int = 0;
+state T_BOOL: int = 1;
+state T_TEKS: int = 2;
+state T_UNIT: int = 3;
+state T_ERR: int = 4;
+state TYK_ARRAY: int = 10;
+state TYK_SLICE: int = 11;
+state TYK_STRUCT: int = 12;
+state TYK_ENUM: int = 13;
+state TYK_DAFTAR: int = 14;
+
+# Anotasi tipe sintaks (tabel anns, stride 4: kind, tok, elem, len)
+state AN_BASE: int = 1;
+state AN_ARRAY: int = 2;
+state AN_SLICE: int = 3;
+
+# ---------------------------------------------------------------------------
+# Node AST (tabel nodes, stride 9: kind, tok, a, b, c, d, ty, sym, next)
+# ---------------------------------------------------------------------------
+state N_INT: int = 1;
+state N_BOOL: int = 2;
+state N_TEKS: int = 3;
+state N_IDENT: int = 4;
+state N_UNARY: int = 5;
+state N_BINARY: int = 6;
+state N_CALL: int = 7;
+state N_FIELD: int = 8;
+state N_INDEX: int = 9;
+state N_INIT: int = 10;
+state N_BLOCK: int = 20;
+state N_DECL: int = 21;
+state N_PARAM: int = 22;
+state N_ASSIGN: int = 23;
+state N_EXPR: int = 24;
+state N_IF: int = 25;
+state N_WHILE: int = 26;
+state N_RETURN: int = 27;
+state N_BREAK: int = 28;
+state N_CONTINUE: int = 29;
+state N_UNCHECKED: int = 30;
+state N_FUNGSI: int = 40;
+state N_STRUKTUR: int = 41;
+state N_ENUM: int = 42;
+state N_VARIANT: int = 43;
+state N_FIELD_DECL: int = 44;
+state N_IMPOR: int = 45;
+state N_EMPTY: int = 46;
+
+# ---------------------------------------------------------------------------
+# Simbol (tabel syms, stride 8: off, len, ty, kind, scope, next, slot, extra)
+# ---------------------------------------------------------------------------
+state S_GLOBAL: int = 1;
+state S_LOCAL: int = 2;
+state S_PARAM: int = 3;
+state S_VARIANT: int = 4;
+state S_FN: int = 5;
+state S_TYPE: int = 6;
+
+# Builtin (id >= 1). Nama dicocokkan di sema.
+state B_CETAK: int = 1;
+state B_CETAK_TEKS: int = 2;
+state B_TULIS_TEKS: int = 3;
+state B_TULIS_GALAT: int = 4;
+state B_TULIS_GALAT_INT: int = 5;
+state B_TULIS_BYTE: int = 6;
+state B_TULIS_ARR: int = 7;
+state B_PANJANG: int = 8;
+state B_BYTE_TEKS: int = 9;
+state B_TEKS_EQ: int = 10;
+state B_BACA_FILE: int = 11;
+state B_ARGC: int = 12;
+state B_ARG: int = 13;
+state B_KELUAR: int = 14;
+state B_ALOKASI_TEKS: int = 15;
+state B_TEKS_SALIN: int = 16;
+state B_TEKS_GABUNG: int = 17;
+state B_TEKS_DARI_ARR: int = 18;
+state B_BEBAS_TEKS: int = 19;
+state B_TULIS_GALAT_TEKS: int = 20;
+state B_DAFTAR_BARU: int = 21;
+state B_DAFTAR_DORONG: int = 22;
+state B_DAFTAR_PANJANG: int = 23;
+state B_DAFTAR_AMBIL: int = 24;
+state B_DAFTAR_UBAH: int = 25;
+state B_DAFTAR_BEBAS: int = 26;
+state B_EXT_WRITE: int = 27;
+
+# ---------------------------------------------------------------------------
+# Register sesi (c.r)
+# ---------------------------------------------------------------------------
+state R_POS: int = 0;
+state R_COMPAT: int = 1;
+state R_LIMIT_IN: int = 2;
+state R_LIMIT_TOK: int = 3;
+state R_LIMIT_DEPTH: int = 4;
+state R_CUR_FN: int = 5;
+state R_CUR_SCOPE: int = 6;
+state R_LOOP_DEPTH: int = 7;
+state R_EXPR_DEPTH: int = 8;
+state R_TMPA: int = 9;
+state R_TMPB: int = 10;
+state R_CUR_RET: int = 11;
+state R_UNCHECKED: int = 12;
+state R_BRKHEAD: int = 13;
+state R_CONT: int = 14;
+state R_UC_CUR: int = 15;
+state R_LIMIT_TOT: int = 16;
+state R_LIMIT_FN: int = 17;
+state R_LIMIT_GLOB: int = 18;
+state R_LIMIT_SYM: int = 19;
+state R_LIMIT_IR: int = 20;
+state R_LIMIT_OUT: int = 21;
+state R_LIMIT_MOD: int = 22;
+state R_LIMIT_ARENA: int = 23;
+state R_IR_FNSTART: int = 24;
+state R_LVKIND: int = 25;
+state R_LVREG: int = 26;
+state R_LVAUX: int = 27;
+state R_LVOBJ: int = 28;
+state R_UC_NEXT: int = 29;
+state R_NREGS: int = 32;
+
+# Batas default (lihat docs/adr/0004-budget-dan-batas-resource.md)
+state LIM_IN_DEFAULT: int = 8388608;
+state LIM_TOK_DEFAULT: int = 2000000;
+state LIM_DEPTH_DEFAULT: int = 256;
+state LIM_TOT_DEFAULT: int = 67108864;
+state LIM_FN_DEFAULT: int = 65536;
+state LIM_GLOB_DEFAULT: int = 65536;
+state LIM_SYM_DEFAULT: int = 4096;
+state LIM_IR_DEFAULT: int = 2000000;
+state LIM_OUT_DEFAULT: int = 67108864;
+state LIM_MOD_DEFAULT: int = 256;
+state LIM_ARENA_DEFAULT: int = 536870912;
+state IO_MAX: int = 8388608;
+
+# Buffer baca berkas mentah (satu-satunya array besar; dipakai baca_file).
+# Ini bukan state sesi: hanya buffer I/O yang diisi ulang per sesi.
+state rawsrc: int[8388608];
+
+# ---------------------------------------------------------------------------
+# Struktur konteks sesi
+# ---------------------------------------------------------------------------
+struktur Ctx {
+    src: teks;
+    path: teks;
+    r: daftar_int;
+    toks: daftar_int;
+    anns: daftar_int;
+    nodes: daftar_int;
+    types: daftar_int;
+    scopes: daftar_int;
+    syms: daftar_int;
+    fns: daftar_int;
+    fnpt: daftar_int;
+    structs: daftar_int;
+    sfields: daftar_int;
+    enums: daftar_int;
+    variants: daftar_int;
+    uc: daftar_int;
+    root: int;
+    ir_fns: daftar_int;
+    ir_ins: daftar_int;
+    ir_args: daftar_int;
+    ir_regty: daftar_int;
+    ir_globals: daftar_int;
+    ir_proofs: daftar_int;
+    ip_regs: daftar_int;
+    ip_objs: daftar_int;
+    ip_cells: daftar_int;
+    ip_globals: daftar_int;
+    ip_sbytes: daftar_int;
+    ip_sinfo: daftar_int;
+    ip_stack: daftar_int;
+    ip_ctl: daftar_int;
+    ip_argv: daftar_int;
+}
+
+fungsi ctx_baru(src0: teks, path0: teks) -> Ctx {
+    state c: Ctx;
+    c.src = src0;
+    c.path = path0;
+    c.r = daftar_baru();
+    c.toks = daftar_baru();
+    c.anns = daftar_baru();
+    c.nodes = daftar_baru();
+    c.types = daftar_baru();
+    c.scopes = daftar_baru();
+    c.syms = daftar_baru();
+    c.fns = daftar_baru();
+    c.fnpt = daftar_baru();
+    c.structs = daftar_baru();
+    c.sfields = daftar_baru();
+    c.enums = daftar_baru();
+    c.variants = daftar_baru();
+    c.uc = daftar_baru();
+    c.root = -1;
+    c.ir_fns = daftar_baru();
+    c.ir_ins = daftar_baru();
+    c.ir_args = daftar_baru();
+    c.ir_regty = daftar_baru();
+    c.ir_globals = daftar_baru();
+    c.ir_proofs = daftar_baru();
+    c.ip_regs = daftar_baru();
+    c.ip_objs = daftar_baru();
+    c.ip_cells = daftar_baru();
+    c.ip_globals = daftar_baru();
+    c.ip_sbytes = daftar_baru();
+    c.ip_sinfo = daftar_baru();
+    c.ip_stack = daftar_baru();
+    c.ip_ctl = daftar_baru();
+    c.ip_argv = daftar_baru();
+    state i: int = 0;
+    selama (i < R_NREGS) {
+        daftar_dorong(c.r, 0);
+        i = i + 1;
+    }
+    kembali c;
+}
+
+# ---------------------------------------------------------------------------
+# Helper vektor flat
+# ---------------------------------------------------------------------------
+fungsi vg(v: daftar_int, i: int, f: int, stride: int) -> int {
+    kembali daftar_ambil(v, i * stride + f);
+}
+
+fungsi vs(v: daftar_int, i: int, f: int, stride: int, x: int) -> int {
+    daftar_ubah(v, i * stride + f, x);
+    kembali x;
+}
+
+fungsi vrows(v: daftar_int, stride: int) -> int {
+    kembali daftar_panjang(v) / stride;
+}
+
+# Tambah baris berisi nilai awal (semua nol); mengembalikan indeks baris.
+fungsi vnew(v: daftar_int, stride: int) -> int {
+    state i: int = 0;
+    selama (i < stride) {
+        daftar_dorong(v, 0);
+        i = i + 1;
+    }
+    kembali vrows(v, stride) - 1;
+}
+
+fungsi rget(c: Ctx, i: int) -> int {
+    kembali daftar_ambil(c.r, i);
+}
+
+fungsi rset(c: Ctx, i: int, x: int) -> int {
+    daftar_ubah(c.r, i, x);
+    kembali x;
+}
+
+fungsi rinc(c: Ctx, i: int) -> int {
+    daftar_ubah(c.r, i, daftar_ambil(c.r, i) + 1);
+    kembali 0;
+}
+
+fungsi rdec(c: Ctx, i: int) -> int {
+    daftar_ubah(c.r, i, daftar_ambil(c.r, i) - 1);
+    kembali 0;
+}
+
+# ---------------------------------------------------------------------------
+# Helper token (stride 5: kind, off, len, line, col)
+# ---------------------------------------------------------------------------
+fungsi tk_kind(c: Ctx, i: int) -> int { kembali vg(c.toks, i, 0, 5); }
+fungsi tk_off(c: Ctx, i: int) -> int { kembali vg(c.toks, i, 1, 5); }
+fungsi tk_len(c: Ctx, i: int) -> int { kembali vg(c.toks, i, 2, 5); }
+fungsi tk_line(c: Ctx, i: int) -> int { kembali vg(c.toks, i, 3, 5); }
+fungsi tk_col(c: Ctx, i: int) -> int { kembali vg(c.toks, i, 4, 5); }
+
+fungsi tk_new(c: Ctx, k: int, off: int, len: int, ln: int, cl: int) -> int {
+    state i: int = vrows(c.toks, 5);
+    daftar_dorong(c.toks, k);
+    daftar_dorong(c.toks, off);
+    daftar_dorong(c.toks, len);
+    daftar_dorong(c.toks, ln);
+    daftar_dorong(c.toks, cl);
+    kembali i;
+}
+
+fungsi tk_n(c: Ctx) -> int {
+    kembali vrows(c.toks, 5);
+}
+
+# ---------------------------------------------------------------------------
+# Helper anotasi (stride 4: kind, tok, elem, len)
+# ---------------------------------------------------------------------------
+fungsi an_kind(c: Ctx, i: int) -> int { kembali vg(c.anns, i, 0, 4); }
+fungsi an_tok(c: Ctx, i: int) -> int { kembali vg(c.anns, i, 1, 4); }
+fungsi an_elem(c: Ctx, i: int) -> int { kembali vg(c.anns, i, 2, 4); }
+fungsi an_len(c: Ctx, i: int) -> int { kembali vg(c.anns, i, 3, 4); }
+
+fungsi an_new(c: Ctx, k: int, tok: int, elem: int, len: int) -> int {
+    state i: int = vrows(c.anns, 4);
+    daftar_dorong(c.anns, k);
+    daftar_dorong(c.anns, tok);
+    daftar_dorong(c.anns, elem);
+    daftar_dorong(c.anns, len);
+    kembali i;
+}
+
+# ---------------------------------------------------------------------------
+# Helper node (stride 9: kind, tok, a, b, c, d, ty, sym, next)
+# ---------------------------------------------------------------------------
+fungsi nd_kind(c: Ctx, i: int) -> int { kembali vg(c.nodes, i, 0, 9); }
+fungsi nd_tok(c: Ctx, i: int) -> int { kembali vg(c.nodes, i, 1, 9); }
+fungsi nd_a(c: Ctx, i: int) -> int { kembali vg(c.nodes, i, 2, 9); }
+fungsi nd_b(c: Ctx, i: int) -> int { kembali vg(c.nodes, i, 3, 9); }
+fungsi nd_c(c: Ctx, i: int) -> int { kembali vg(c.nodes, i, 4, 9); }
+fungsi nd_d(c: Ctx, i: int) -> int { kembali vg(c.nodes, i, 5, 9); }
+fungsi nd_ty(c: Ctx, i: int) -> int { kembali vg(c.nodes, i, 6, 9); }
+fungsi nd_sym(c: Ctx, i: int) -> int { kembali vg(c.nodes, i, 7, 9); }
+fungsi nd_next(c: Ctx, i: int) -> int { kembali vg(c.nodes, i, 8, 9); }
+
+fungsi nd_set(c: Ctx, i: int, f: int, x: int) -> int {
+    kembali vs(c.nodes, i, f, 9, x);
+}
+
+fungsi nd_new(c: Ctx, kind: int, tok: int) -> int {
+    state i: int = vnew(c.nodes, 9);
+    nd_set(c, i, 0, kind);
+    nd_set(c, i, 1, tok);
+    nd_set(c, i, 6, T_ERR);
+    nd_set(c, i, 7, -1);
+    nd_set(c, i, 8, -1);
+    kembali i;
+}
+
+fungsi nd_n(c: Ctx) -> int {
+    kembali vrows(c.nodes, 9);
+}
+
+# ---------------------------------------------------------------------------
+# Helper tipe semantik (tabel types, stride 3: kind, a, len)
+# ---------------------------------------------------------------------------
+fungsi ty_kind(c: Ctx, t: int) -> int {
+    jika (t < 0) { kembali T_ERR; }
+    jika (t < 5) { kembali t; }
+    kembali vg(c.types, t - 5, 0, 3);
+}
+
+fungsi ty_a(c: Ctx, t: int) -> int {
+    jika (t < 5) { kembali 0; }
+    kembali vg(c.types, t - 5, 1, 3);
+}
+
+fungsi ty_len(c: Ctx, t: int) -> int {
+    jika (t < 5) { kembali 0; }
+    kembali vg(c.types, t - 5, 2, 3);
+}
+
+fungsi ty_new(c: Ctx, k: int, a: int, len: int) -> int {
+    state r: int = vnew(c.types, 3);
+    vs(c.types, r, 0, 3, k);
+    vs(c.types, r, 1, 3, a);
+    vs(c.types, r, 2, 3, len);
+    kembali r + 5;
+}
+
+# ---------------------------------------------------------------------------
+# Perbandingan irisan teks sumber
+# ---------------------------------------------------------------------------
+fungsi byte_at(c: Ctx, off: int) -> int {
+    kembali byte_teks(c.src, off);
+}
+
+fungsi slice_is(c: Ctx, off: int, len: int, lit: teks) -> bool {
+    state i: int = 0;
+    jika (len != panjang(lit)) {
+        kembali salah;
+    }
+    selama (i < len) {
+        jika (byte_teks(c.src, off + i) != byte_teks(lit, i)) {
+            kembali salah;
+        }
+        i = i + 1;
+    }
+    kembali benar;
+}
+
+fungsi slice_eq(c: Ctx, o1: int, l1: int, o2: int, l2: int) -> bool {
+    state i: int = 0;
+    jika (l1 != l2) {
+        kembali salah;
+    }
+    selama (i < l1) {
+        jika (byte_teks(c.src, o1 + i) != byte_teks(c.src, o2 + i)) {
+            kembali salah;
+        }
+        i = i + 1;
+    }
+    kembali benar;
+}
+
+# Nama token i sama dengan nama token j?
+fungsi tok_name_eq(c: Ctx, i: int, j: int) -> bool {
+    kembali slice_eq(c, tk_off(c, i), tk_len(c, i), tk_off(c, j), tk_len(c, j));
+}
+
+# ---------------------------------------------------------------------------
+# Diagnostik: berkas:baris:kolom + snippet + saran; keluar(1)
+# ---------------------------------------------------------------------------
+fungsi isi_galat(x: int) -> int {
+    tulis_galat_int(x);
+    kembali 0;
+}
+
+fungsi spasi_galat(n: int) -> int {
+    state i: int = 0;
+    selama (i < n) {
+        tulis_galat(" ");
+        i = i + 1;
+    }
+    kembali 0;
+}
+
+# Cetak potongan baris sumber ke stderr memakai rawsrc (byte yang sama dengan c.src).
+fungsi baris_sumber(c: Ctx, line: int) -> int {
+    state n: int = panjang(c.src);
+    state p: int = 0;
+    state ln: int = 1;
+    state s: int = 0;
+    state e: int = 0;
+    state arr: int[1];
+    selama (p < n) {
+        jika (ln == line) {
+            s = p;
+            selama (p < n && byte_teks(c.src, p) != 10) {
+                p = p + 1;
+            }
+            e = p;
+            jika (e > s && byte_teks(c.src, e - 1) == 13) {
+                e = e - 1;
+            }
+            state q: int = s;
+            state w: int = 0;
+            selama (q < e && w < IO_MAX) {
+                rawsrc[w] = byte_teks(c.src, q);
+                w = w + 1;
+                q = q + 1;
+            }
+            tulis_galat(teks_dari_arr(rawsrc, 0, w));
+            kembali 0;
+        }
+        jika (byte_teks(c.src, p) == 10) {
+            ln = ln + 1;
+        }
+        p = p + 1;
+    }
+    kembali 0;
+}
+
+fungsi diag_loc(c: Ctx, line: int, col: int, code: teks, msg: teks, hint: teks) -> int {
+    tulis_galat(c.path);
+    tulis_galat(":");
+    isi_galat(line);
+    tulis_galat(":");
+    isi_galat(col);
+    tulis_galat(": error[");
+    tulis_galat(code);
+    tulis_galat("]: ");
+    tulis_galat(msg);
+    tulis_galat("\n");
+    tulis_galat("  ");
+    isi_galat(line);
+    tulis_galat(" | ");
+    baris_sumber(c, line);
+    tulis_galat("\n  ");
+    state w: int = 1;
+    state tmp: int = line;
+    selama (tmp >= 10) {
+        tmp = tmp / 10;
+        w = w + 1;
+    }
+    spasi_galat(w + 2);
+    tulis_galat("| ");
+    spasi_galat(col - 1);
+    tulis_galat("^\n");
+    jika (panjang(hint) > 0) {
+        tulis_galat("  = saran: ");
+        tulis_galat(hint);
+        tulis_galat("\n");
+    }
+    keluar(1);
+    kembali 0;
+}
+
+fungsi diag_tok(c: Ctx, tok: int, code: teks, msg: teks, hint: teks) -> int {
+    state t: int = tok;
+    jika (t < 0 || t >= tk_n(c)) {
+        t = tk_n(c) - 1;
+    }
+    jika (t < 0) {
+        kembali diag_loc(c, 1, 1, code, msg, hint);
+    }
+    kembali diag_loc(c, tk_line(c, t), tk_col(c, t), code, msg, hint);
+}
+
+# ---------------------------------------------------------------------------
+# Util output: kirim irisan sumber ke stdout (untuk dump / codegen)
+# ---------------------------------------------------------------------------
+fungsi out_slice(c: Ctx, off: int, len: int) -> int {
+    state i: int = 0;
+    selama (i < len) {
+        tulis_byte(byte_teks(c.src, off + i));
+        i = i + 1;
+    }
+    kembali 0;
+}
+
+fungsi out_tok(c: Ctx, tok: int) -> int {
+    kembali out_slice(c, tk_off(c, tok), tk_len(c, tok));
+}
+
+fungsi out_cetak_int(x: int) -> int {
+    cetak(x);
+    kembali 0;
+}
+
+# Cetak integer ke stdout tanpa newline (aman untuk INT64_MIN).
+fungsi out_int(x: int) -> int {
+    state v: int = x;
+    state tmp: int = 0;
+    state p: int = 1;
+    jika (v < 0) {
+        tulis_byte(45);
+        jika (v == 0 - 9223372036854775807 - 1) {
+            tulis_teks("9223372036854775808");
+            kembali 0;
+        }
+        v = 0 - v;
+    }
+    jika (v == 0) {
+        tulis_byte(48);
+        kembali 0;
+    }
+    tmp = v;
+    selama (tmp >= 10) {
+        tmp = tmp / 10;
+        p = p * 10;
+    }
+    selama (p >= 1) {
+        tulis_byte(48 + (v / p) % 10);
+        v = v % p;
+        p = p / 10;
+    }
+    kembali 0;
+}
+
+# ---------------------------------------------------------------------------
+# Nama token untuk diagnosa (dipakai parser: diharapkan ...)
+# ---------------------------------------------------------------------------
+fungsi tok_desc(kind: int) -> teks {
+    jika (kind == K_EOF) { kembali "akhir berkas"; }
+    jika (kind == K_IDENT) { kembali "identifier"; }
+    jika (kind == K_INT) { kembali "literal integer"; }
+    jika (kind == K_TEKS) { kembali "literal teks"; }
+    jika (kind == K_STATE) { kembali "'state'"; }
+    jika (kind == K_FUNGSI) { kembali "'fungsi'"; }
+    jika (kind == K_KEMBALI) { kembali "'kembali'"; }
+    jika (kind == K_JIKA) { kembali "'jika'"; }
+    jika (kind == K_SELAIN) { kembali "'selain'"; }
+    jika (kind == K_SELAMA) { kembali "'selama'"; }
+    jika (kind == K_STRUKTUR) { kembali "'struktur'"; }
+    jika (kind == K_ENUM) { kembali "'enum'"; }
+    jika (kind == K_BENAR) { kembali "'benar'"; }
+    jika (kind == K_SALAH) { kembali "'salah'"; }
+    jika (kind == K_IMPOR) { kembali "'impor'"; }
+    jika (kind == K_UNCHECKED) { kembali "'unchecked'"; }
+    jika (kind == K_PUBLIK) { kembali "'publik'"; }
+    jika (kind == K_SEBAGAI) { kembali "'sebagai'"; }
+    jika (kind == K_KOSONG) { kembali "'kosong'"; }
+    jika (kind == K_HENTI) { kembali "'henti'"; }
+    jika (kind == K_LANJUT) { kembali "'lanjut'"; }
+    jika (kind == K_LPAREN) { kembali "'('"; }
+    jika (kind == K_RPAREN) { kembali "')'"; }
+    jika (kind == K_LBRACE) { kembali "'{'"; }
+    jika (kind == K_RBRACE) { kembali "'}'"; }
+    jika (kind == K_LBRACKET) { kembali "'['"; }
+    jika (kind == K_RBRACKET) { kembali "']'"; }
+    jika (kind == K_COMMA) { kembali "','"; }
+    jika (kind == K_SEMI) { kembali "';'"; }
+    jika (kind == K_COLON) { kembali "':'"; }
+    jika (kind == K_ARROW) { kembali "'->'"; }
+    jika (kind == K_DOT) { kembali "'.'"; }
+    jika (kind == K_PLUS) { kembali "'+'"; }
+    jika (kind == K_MINUS) { kembali "'-'"; }
+    jika (kind == K_STAR) { kembali "'*'"; }
+    jika (kind == K_SLASH) { kembali "'/'"; }
+    jika (kind == K_PERCENT) { kembali "'%'"; }
+    jika (kind == K_PLUSP) { kembali "'+%'"; }
+    jika (kind == K_MINUSP) { kembali "'-%'"; }
+    jika (kind == K_STARP) { kembali "'*%'"; }
+    jika (kind == K_EQEQ) { kembali "'=='"; }
+    jika (kind == K_NEQ) { kembali "'!='"; }
+    jika (kind == K_BANG) { kembali "'!'"; }
+    jika (kind == K_LT) { kembali "'<'"; }
+    jika (kind == K_LE) { kembali "'<='"; }
+    jika (kind == K_GT) { kembali "'>'"; }
+    jika (kind == K_GE) { kembali "'>='"; }
+    jika (kind == K_ANDAND) { kembali "'&&'"; }
+    jika (kind == K_OROR) { kembali "'||'"; }
+    jika (kind == K_ASSIGN) { kembali "'='"; }
+    jika (kind == K_PLUSEQ) { kembali "'+='"; }
+    jika (kind == K_MINUSEQ) { kembali "'-='"; }
+    jika (kind == K_STAREQ) { kembali "'*='"; }
+    jika (kind == K_SLASHEQ) { kembali "'/='"; }
+    jika (kind == K_PERCENTEQ) { kembali "'%='"; }
+    kembali "token";
+}
+
+# ---------------------------------------------------------------------------
+# IR tiga-alamat (tabel ir_ins stride 10: op,dest,a,b,c,aux,line,col,flags,extra)
+# ir_fns stride 8: sema_fidx,start,end,nregs,reg_base,nparams,ret_ty,name_tok
+# ir_globals stride 2: sym,ty ; ir_args: flat reg ; ir_regty: flat type per reg
+# ---------------------------------------------------------------------------
+state O_CONST: int = 1;
+state O_CONST_TEKS: int = 2;
+state O_MOV: int = 3;
+state O_NEW: int = 4;
+state O_CLONE: int = 5;
+state O_COPY_INTO: int = 6;
+state O_ADD: int = 10;
+state O_SUB: int = 11;
+state O_MUL: int = 12;
+state O_DIV: int = 13;
+state O_MOD: int = 14;
+state O_NEG: int = 15;
+state O_WADD: int = 20;
+state O_WSUB: int = 21;
+state O_WMUL: int = 22;
+state O_WNEG: int = 23;
+state O_RADD: int = 25;
+state O_RSUB: int = 26;
+state O_RMUL: int = 27;
+state O_RDIV: int = 28;
+state O_RMOD: int = 29;
+state O_RNEG: int = 30;
+state O_EQ: int = 31;
+state O_NE: int = 32;
+state O_LT: int = 33;
+state O_LE: int = 34;
+state O_GT: int = 35;
+state O_GE: int = 36;
+state O_NOT: int = 37;
+state O_CHK_BOUNDS: int = 40;
+state O_CHK_RANGE: int = 41;
+state O_IDX_GET: int = 42;
+state O_IDX_SET: int = 43;
+state O_RAW_IDX_GET: int = 44;
+state O_RAW_IDX_SET: int = 45;
+state O_FLD_GET: int = 46;
+state O_FLD_SET: int = 47;
+state O_SLICE_MAKE: int = 48;
+state O_CALL: int = 50;
+state O_BUILTIN: int = 51;
+state O_JUMP: int = 60;
+state O_JZ: int = 61;
+state O_LABEL: int = 62;
+state O_RET: int = 63;
+state O_RET_VOID: int = 64;
+state O_PANIC: int = 65;
+state O_GLOAD: int = 70;
+state O_GSTORE: int = 71;
+
+state F_UC: int = 1;
+state F_ELIM: int = 2;
+
+state PK_OVERFLOW: int = 1;
+state PK_BAGI_NOL: int = 2;
+state PK_MOD_NOL: int = 3;
+state PK_INDEKS: int = 4;
+state PK_RENTANG: int = 5;
+state PK_ARGUMEN: int = 6;
+state PK_ALOKASI: int = 7;
+state PK_PANIC: int = 8;
+
+# ---------------------------------------------------------------------------
+# Aritmetika aman untuk compiler (tanpa overflow host): cek overflow dan
+# wrapping dua-komplemen. Dipakai verifier, interpreter, dan optimizer.
+# ---------------------------------------------------------------------------
+state M_INT_MIN: int = 0 - 9223372036854775807 - 1;
+state M_INT_MAX: int = 9223372036854775807;
+
+fungsi m_add_ovf(a: int, b: int) -> bool {
+    jika (b > 0) {
+        kembali a > 9223372036854775807 - b;
+    }
+    jika (b < 0) {
+        kembali a < (0 - 9223372036854775807 - 1) - b;
+    }
+    kembali salah;
+}
+
+fungsi m_sub_ovf(a: int, b: int) -> bool {
+    jika (b > 0) {
+        kembali a < (0 - 9223372036854775807 - 1) + b;
+    }
+    jika (b < 0) {
+        kembali a > 9223372036854775807 + b;
+    }
+    kembali salah;
+}
+
+fungsi m_mul_ovf(a: int, b: int) -> bool {
+    jika (a == 0 || b == 0) {
+        kembali salah;
+    }
+    jika (a == 0 - 1 && b == 0 - 9223372036854775807 - 1) {
+        kembali benar;
+    }
+    jika (a == 0 - 9223372036854775807 - 1 && b == 0 - 1) {
+        kembali benar;
+    }
+    jika (a > 0) {
+        jika (b > 0) {
+            kembali a > 9223372036854775807 / b;
+        }
+        kembali b < (0 - 9223372036854775807 - 1) / a;
+    }
+    jika (b > 0) {
+        kembali a < (0 - 9223372036854775807 - 1) / b;
+    }
+    kembali a < 9223372036854775807 / b;
+}
+
+fungsi m_wadd(a: int, b: int) -> int {
+    state t: int = 0;
+    state u: int = 0;
+    state d: int = 0;
+    jika (m_add_ovf(a, b)) {
+        jika (b > 0) {
+            t = 9223372036854775807 - b;
+            d = a - t;
+            kembali (0 - 9223372036854775807 - 1) + (d - 1);
+        }
+        u = (0 - 9223372036854775807 - 1) - b;
+        jika (u == 0) {
+            jika (a == 0 - 9223372036854775807 - 1) {
+                kembali 0;
+            }
+            d = 0 - a;
+            kembali (9223372036854775807 - d) + 1;
+        }
+        d = u - a;
+        kembali (9223372036854775807 - d) + 1;
+    }
+    kembali a + b;
+}
+
+fungsi m_wneg(a: int) -> int {
+    jika (a == 0 - 9223372036854775807 - 1) {
+        kembali a;
+    }
+    kembali 0 - a;
+}
+
+fungsi m_wsub(a: int, b: int) -> int {
+    jika (b == 0 - 9223372036854775807 - 1) {
+        kembali m_wadd(a, b);
+    }
+    kembali m_wadd(a, 0 - b);
+}
+
+fungsi m_wmul(a: int, b: int) -> int {
+    state da: int[4];
+    state db: int[4];
+    state dc: int[4];
+    state i: int = 0;
+    state q: int = 0;
+    state r: int = 0;
+    state k: int = 0;
+    state j: int = 0;
+    state acc: int = 0;
+    state carry: int = 0;
+    state p0: int = 0;
+    state p1: int = 0;
+    state p2: int = 0;
+    state p3: int = 0;
+    state hi: int = 0;
+    state x: int = 0;
+    x = a;
+    i = 0;
+    selama (i < 4) {
+        r = x % 65536;
+        q = x / 65536;
+        jika (r < 0) {
+            r = r + 65536;
+            q = q - 1;
+        }
+        da[i] = r;
+        x = q;
+        i = i + 1;
+    }
+    x = b;
+    i = 0;
+    selama (i < 4) {
+        r = x % 65536;
+        q = x / 65536;
+        jika (r < 0) {
+            r = r + 65536;
+            q = q - 1;
+        }
+        db[i] = r;
+        x = q;
+        i = i + 1;
+    }
+    carry = 0;
+    k = 0;
+    selama (k < 4) {
+        acc = carry;
+        i = 0;
+        selama (i <= k) {
+            j = k - i;
+            jika (i < 4 && j < 4) {
+                acc = acc + da[i] * db[j];
+            }
+            i = i + 1;
+        }
+        dc[k] = acc % 65536;
+        carry = acc / 65536;
+        k = k + 1;
+    }
+    p0 = dc[0];
+    p1 = dc[1] * 65536;
+    p2 = dc[2] * 4294967296;
+    hi = dc[3];
+    jika (hi >= 32768) {
+        hi = hi - 65536;
+    }
+    p3 = hi * 281474976710656;
+    kembali m_wadd(m_wadd(m_wadd(p0, p1), p2), p3);
+}
+
+
+# ---------------------------------------------------------------------------
+# Dekode literal teks (token K_TEKS) menjadi daftar byte setelah escape.
+# ---------------------------------------------------------------------------
+fungsi hex_digit(c: Ctx, off: int) -> int {
+    state ch: int = byte_teks(c.src, off);
+    jika (ch >= 48 && ch <= 57) { kembali ch - 48; }
+    jika (ch >= 97 && ch <= 102) { kembali ch - 97 + 10; }
+    jika (ch >= 65 && ch <= 70) { kembali ch - 65 + 10; }
+    kembali 0;
+}
+
+fungsi tok_bytes(c: Ctx, tok: int) -> daftar_int {
+    state out: daftar_int = daftar_baru();
+    state off: int = tk_off(c, tok);
+    state n: int = tk_len(c, tok);
+    state i: int = 1;
+    state last: int = n - 1;
+    state ch: int = 0;
+    state nx: int = 0;
+    state val: int = 0;
+    selama (i < last) {
+        ch = byte_teks(c.src, off + i);
+        jika (ch == 92 && i + 1 < last) {
+            nx = byte_teks(c.src, off + i + 1);
+            val = -1;
+            jika (nx == 110) { val = 10; i = i + 2; }
+            selain jika (nx == 114) { val = 13; i = i + 2; }
+            selain jika (nx == 116) { val = 9; i = i + 2; }
+            selain jika (nx == 92) { val = 92; i = i + 2; }
+            selain jika (nx == 34) { val = 34; i = i + 2; }
+            selain jika (nx == 48) { val = 0; i = i + 2; }
+            selain jika (nx == 120 && i + 3 < last) {
+                val = hex_digit(c, off + i + 2) * 16 + hex_digit(c, off + i + 3);
+                i = i + 4;
+            } selain {
+                val = nx;
+                i = i + 2;
+            }
+            daftar_dorong(out, val);
+        } selain {
+            daftar_dorong(out, ch);
+            i = i + 1;
+        }
+    }
+    kembali out;
+}
+
+
+# Perkiraan pemakaian arena sesi (byte) dari seluruh tabel Ctx + sumber.
+# Batas dapat dikonfigurasi lewat --limit arena-bytes / ALIR_LIMIT_ARENA_BYTES.
+fungsi ctx_arena_bytes(c: Ctx) -> int {
+    state n: int = 0;
+    n = n + daftar_panjang(c.r) * 8;
+    n = n + daftar_panjang(c.toks) * 8;
+    n = n + daftar_panjang(c.anns) * 8;
+    n = n + daftar_panjang(c.nodes) * 8;
+    n = n + daftar_panjang(c.types) * 8;
+    n = n + daftar_panjang(c.scopes) * 8;
+    n = n + daftar_panjang(c.syms) * 8;
+    n = n + daftar_panjang(c.fns) * 8;
+    n = n + daftar_panjang(c.fnpt) * 8;
+    n = n + daftar_panjang(c.structs) * 8;
+    n = n + daftar_panjang(c.sfields) * 8;
+    n = n + daftar_panjang(c.enums) * 8;
+    n = n + daftar_panjang(c.variants) * 8;
+    n = n + daftar_panjang(c.uc) * 8;
+    n = n + daftar_panjang(c.ir_fns) * 8;
+    n = n + daftar_panjang(c.ir_ins) * 8;
+    n = n + daftar_panjang(c.ir_args) * 8;
+    n = n + daftar_panjang(c.ir_regty) * 8;
+    n = n + daftar_panjang(c.ir_globals) * 8;
+    n = n + daftar_panjang(c.ir_proofs) * 8;
+    n = n + daftar_panjang(c.ip_regs) * 8;
+    n = n + daftar_panjang(c.ip_objs) * 8;
+    n = n + daftar_panjang(c.ip_cells) * 8;
+    n = n + daftar_panjang(c.ip_globals) * 8;
+    n = n + daftar_panjang(c.ip_sbytes) * 8;
+    n = n + daftar_panjang(c.ip_sinfo) * 8;
+    n = n + daftar_panjang(c.ip_stack) * 8;
+    n = n + daftar_panjang(c.ip_ctl) * 8;
+    n = n + daftar_panjang(c.ip_argv) * 8;
+    n = n + panjang(c.src) + panjang(c.path);
+    kembali n;
+}
+
+fungsi ctx_arena_check(c: Ctx) -> int {
+    jika (ctx_arena_bytes(c) > rget(c, R_LIMIT_ARENA)) {
+        diag_loc(c, 1, 1, "E3031", "batas arena terlampaui pada sesi kompilasi",
+                 "naikkan --limit arena-bytes atau perkecil sumber");
+    }
+    kembali 0;
+}

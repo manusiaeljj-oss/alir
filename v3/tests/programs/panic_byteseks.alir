@@ -1,0 +1,3 @@
+state s: teks = "ab";
+state i: int = 2;
+cetak(byte_teks(s, i));

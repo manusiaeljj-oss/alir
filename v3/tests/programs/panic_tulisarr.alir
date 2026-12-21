@@ -1,0 +1,2 @@
+state a: int[2] = {65, 66};
+tulis_arr(a, 1, 5);

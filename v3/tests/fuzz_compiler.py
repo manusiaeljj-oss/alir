@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Fuzzing mutasi input compiler: tidak boleh crash/hang; error harus rapi.
+
+Input diambil dari korpus tests/ dan dimutasi (potong, ganti byte, sisip byte,
+acak). Kode keluar yang diterima: 0 (sukses), 1 (galat compile), 2 (I/O/CLI).
+Crash (sinyal / kode 3 / kode lain) dianggap kegagalan.
+"""
+import os
+import random
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ALIR = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "build", "alir-v3")
+N = int(sys.argv[2]) if len(sys.argv) > 2 else 30
+SEED = int(sys.argv[3]) if len(sys.argv) > 3 else 1
+HERE = Path(__file__).resolve().parent
+V3 = HERE.parent
+
+rng = random.Random(SEED)
+corpus = sorted((V3 / "tests").rglob("*.alir")) + sorted((V3 / "tests").rglob("*.flow"))
+corpus = [p for p in corpus if p.is_file()]
+if not corpus:
+    print("fuzz compiler: korpus kosong", file=sys.stderr)
+    sys.exit(1)
+
+base = os.environ.get("TMPDIR") or None
+work = Path(tempfile.mkdtemp(prefix="alir-mut-", dir=base if base and os.path.isdir(base) else None))
+fails = 0
+junk = b"{}()[];:,\"'\\@#$%^&*0123456789abcdef \n\t"
+valid_rc = {0, 1, 2}
+try:
+    for k in range(N):
+        sample = corpus[rng.randrange(len(corpus))]
+        data = bytearray(sample.read_bytes())
+        mode = rng.randrange(5)
+        if mode == 0 and data:
+            data = data[: rng.randrange(len(data) + 1)]
+        elif mode == 1 and data:
+            for _ in range(rng.randrange(1, 5)):
+                data[rng.randrange(len(data))] = junk[rng.randrange(len(junk))]
+        elif mode == 2 and data:
+            pos = rng.randrange(len(data) + 1)
+            data[pos:pos] = bytes(junk[rng.randrange(len(junk))] for _ in range(rng.randrange(1, 8)))
+        elif mode == 3 and data:
+            a = rng.randrange(len(data))
+            b = min(len(data), a + rng.randrange(1, 16))
+            del data[a:b]
+        else:
+            data = bytearray(bytes(junk[rng.randrange(len(junk))] for _ in range(rng.randrange(0, 64))))
+        target = work / "mut.alir"
+        target.write_bytes(data)
+        cmd = [ALIR, "--typecheck", str(target)]
+        if rng.random() < 0.25:
+            cmd = [ALIR, "--emit-c", str(target)]
+        try:
+            p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=10,
+                               env={**os.environ, "ALIR_LIMIT_KEDALAMAN_AST": "128"})
+        except subprocess.TimeoutExpired:
+            print("FUZZ COMPILER TIMEOUT case", k, "from", sample, file=sys.stderr)
+            fails += 1
+            continue
+        if p.returncode not in valid_rc:
+            print("FUZZ COMPILER CRASH case", k, "rc", p.returncode, "from", sample, file=sys.stderr)
+            print(data[:400], file=sys.stderr)
+            print(p.stderr[:400], file=sys.stderr)
+            fails += 1
+            if fails >= 3:
+                break
+        if p.returncode == 1 and b"error[" not in p.stderr and b"alir:" not in p.stderr:
+            print("FUZZ COMPILER DIAGNOSTIK HILANG case", k, "from", sample, file=sys.stderr)
+            print(p.stderr[:300], file=sys.stderr)
+            fails += 1
+finally:
+    shutil.rmtree(work, ignore_errors=True)
+print("fuzz compiler: %d mutasi, %d gagal (seed %d)" % (N, fails, SEED))
+sys.exit(1 if fails else 0)

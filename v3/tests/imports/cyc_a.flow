@@ -1,0 +1,2 @@
+impor "cyc_b.flow";
+cetak(1);

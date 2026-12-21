@@ -1,0 +1,23 @@
+# Induksi loop: batas array dibuktikan untuk arah naik dan turun.
+fungsi jumlah() -> int {
+    state a: int[5] = {1, 2, 3, 4, 5};
+    state i: int = 0;
+    state t: int = 0;
+    selama (i < 5) {
+        t = t + a[i];
+        i = i + 1;
+    }
+    kembali t;
+}
+fungsi mundur() -> int {
+    state a: int[5] = {10, 20, 30, 40, 50};
+    state i: int = 4;
+    state t: int = 0;
+    selama (i >= 0) {
+        t = t + a[i];
+        i = i - 1;
+    }
+    kembali t;
+}
+cetak(jumlah());
+cetak(mundur());

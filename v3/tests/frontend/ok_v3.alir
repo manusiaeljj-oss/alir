@@ -1,0 +1,34 @@
+# v3 positive frontend test
+struktur Titik { x: int; y: int; }
+enum Warna { Merah, Hijau }
+fungsi tanpa_nilai(a: int) {
+    jika (a == 0) {
+        kembali;
+    }
+    cetak(a +% 1);
+}
+fungsi jumlah(s: int[]) -> int {
+    state i: int = 0;
+    state t: int = 0;
+    selama (i < panjang(s)) {
+        t = t + s[i];
+        i = i + 1;
+    }
+    kembali t;
+}
+fungsi pakai_arr(xs: int[3]) -> int {
+    kembali jumlah(xs);
+}
+fungsi main_uji() -> int {
+    state a: int[3] = {1, 2, 3};
+    state p: Titik = {4, 5};
+    state w: Warna = Hijau;
+    state s: teks = "abc";
+    tanpa_nilai(0);
+    cetak(pakai_arr(a));
+    cetak(p.x * 10 + p.y);
+    jika (w == Hijau && s == "abc") { cetak(1); }
+    unchecked "alasan uji" { cetak(a[0] - 1); }
+    kembali 0;
+}
+main_uji();

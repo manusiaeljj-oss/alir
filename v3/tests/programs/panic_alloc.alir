@@ -1,0 +1,2 @@
+state t: teks = alokasi_teks(-1);
+cetak(panjang(t));

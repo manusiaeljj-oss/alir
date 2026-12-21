@@ -1,0 +1,67 @@
+# && dan || dalam kondisi: short-circuit kiri-ke-kanan + bukti cabang.
+state panggil: int = 0;
+
+fungsi inc() -> int {
+    panggil = panggil + 1;
+    kembali panggil;
+}
+
+fungsi cek_and() -> int {
+    panggil = 0;
+    jika (inc() > 5 && inc() > 0) { cetak(100); } selain { cetak(200); }
+    kembali panggil;
+}
+
+fungsi cek_or() -> int {
+    panggil = 0;
+    jika (inc() > 0 || inc() > 5) { cetak(300); } selain { cetak(400); }
+    kembali panggil;
+}
+
+fungsi cek_or2() -> int {
+    panggil = 0;
+    jika (inc() > 5 || inc() > 0) { cetak(500); } selain { cetak(600); }
+    kembali panggil;
+}
+
+fungsi nilai_and() -> bool {
+    panggil = 0;
+    state b: bool = inc() > 5 && inc() > 0;
+    kembali b;
+}
+
+fungsi nilai_or() -> bool {
+    panggil = 0;
+    state b: bool = inc() > 0 || inc() > 5;
+    kembali b;
+}
+
+fungsi akses(i: int) -> int {
+    state a: int[5] = {10, 20, 30, 40, 50};
+    jika (i < 0 || i >= 5) {
+        kembali -1;
+    }
+    kembali a[i];
+}
+
+fungsi akses2(i: int) -> int {
+    state a: int[5] = {10, 20, 30, 40, 50};
+    jika (i >= 0 && i < 5) {
+        kembali a[i];
+    }
+    kembali -1;
+}
+
+cetak(cek_and());
+cetak(cek_or());
+cetak(cek_or2());
+jika (nilai_and()) { cetak(1); } selain { cetak(0); }
+cetak(panggil);
+jika (nilai_or()) { cetak(1); } selain { cetak(0); }
+cetak(panggil);
+cetak(akses(-1));
+cetak(akses(2));
+cetak(akses(5));
+cetak(akses2(-1));
+cetak(akses2(3));
+cetak(akses2(5));

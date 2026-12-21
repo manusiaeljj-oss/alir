@@ -1,7 +1,19 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v0.2.9** (lihat `CHANGELOG.md`). Compiler v0.2 sudah
+Status saat ini: rilis **v3.0.0** (lihat `CHANGELOG.md` dan
+`MIGRATION.md`); garis v0.2 terakhir bertag **v0.2.9**. Compiler v0.2 tetap
 self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
+
+## Strategi cabang v3.0.0
+
+- Garis v0.2 ditutup dengan tag `v0.2.9`; seed v0.2 (`selfhost/compiler.c`)
+  dibekukan dan tidak diubah.
+- Pengembangan v3 dilakukan di branch `v3`, lalu masuk `main` sebagai
+  `v3.0.0` dengan `VERSION=3.0.0`, `v3/compiler.c` kanonik, tag `v3.0.0`,
+  paket `dist/alir-3.0.0.tar.gz`, dan CHANGELOG/MIGRATION tersendiri.
+- Utang yang masih terbuka pada v3.0.0: budget ADR 0004 sudah direvisi
+  tertulis; penegakan visibilitas `publik` dibuang dari klaim (kata kunci
+  hanya dekorasi); `alir migrate` tidak diperlukan karena `--kompat-v02`.
 
 ## Selesai
 

@@ -1,0 +1,2 @@
+state z: int = 0;
+cetak(10 / z);

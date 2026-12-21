@@ -1,0 +1,156 @@
+# Migrasi Alir v0.2.9 → v3.0.0
+
+Dokumen ini merangkum **semua yang diterapkan/diubah** pada rilis v3.0.0 dan
+**apa yang wajib diganti** saat naik dari garis v0.2.9. Compiler v0.2 tetap
+tersedia sebagai seed beku dan suite regresi; produksi baru memakai `v3/`.
+
+## 1. Wajib diganti (checklist upgrade)
+
+### Compiler dan build
+- **Ganti compiler produksi:** jangan memakai `selfhost/compiler.c` sebagai
+  compiler utama. `selfhost/compiler.c` adalah **seed v0.2 beku** hanya untuk
+  bootstrap stage-1. Compiler v3 kanonik adalah `v3/compiler.c` (hasil v3
+  compile `v3/compiler.alir`):
+  ```bash
+  cc -std=c11 -O2 -w v3/compiler.c -o alir-v3
+  # atau bootstrap penuh dari seed:
+  make -C v3 all
+  make -C v3 check     # stage2.c == stage3.c == v3/compiler.c
+  ```
+- **Ganti invokasi CLI lama:** perintah compiler v3 adalah
+  `alir-v3 [run] [opsi] berkas.alir [-- arg...]`; mode `--emit-c`,
+  `--run` (default), `--tokens`, `--parse`, `--typecheck`, `--dump-ir`,
+  `--explain-checks`, `--no-opt`, `--limit`, `--kompat-v02`.
+- **Ganti tooling projekt:** gunakan `v3/alir build|run|test|fmt` dengan
+  manifest `alir.toml` (`nama`, `utama`, `uji`); hasil build ada di
+  `build/<nama>`.
+- **Ganti pipeline C:** C hasil `--emit-c` adalah C11 mandiri dengan runtime
+  sendiri; kompilasi dengan `cc -std=c11 -O2 -w prog.c -o prog`.
+- **Ganti gate budget CI** mengikuti revisi ADR 0004 (lihat §5). Batas lama
+  binary 256 KiB / self-host 100 ms @ `-O2` tidak berlaku lagi.
+
+### Bahasa dan semantik yang wajib disesuaikan
+- **Kondisi `int` tidak lagi implisit:** `jika (x)`/`selama (x)` wajib
+  `bool`; tulis `x != 0`, atau compile dengan `--kompat-v02` untuk korpus
+  v0.2.
+- **`--fast` dihapus:** ganti dengan blok eksplisit
+  `unchecked "alasan" { ... }`. Alasan wajib (tidak boleh kosong), jumlah
+  cek yang dilepas dicatat di `--explain-checks`; di luar blok itu semua
+  overflow/bagi-nol/modulo-nol/indeks diperiksa dan panic terstruktur.
+- **`bebas_teks` / free manual dihapus dari bahasa aman:** teks/agregat
+  dialokasikan di arena runtime tanpa free. Di mode `--kompat-v02`,
+  `bebas_teks` hanya no-op. Hapus pemanggilan free saat memakai v3 native.
+- **Pointer/FFI mentah bukan bagian permukaan v3 aman:** `ptr`, `alok`,
+  `bebas`, `ptr_set`, `ptr_byte`, `ekstern`, `sertakan` tidak dipakai kode
+  pengguna v3 aman. `daftar_int`/`daftar_*` hanya tersedia di
+  `--kompat-v02` (dipakai untuk bootstrap compiler). Gunakan array tetap
+  `T[N]` dan slice parameter `T[]` untuk kode baru.
+- **`teks ==` dan `teks !=` sah langsung** di v3 (perbandingan isi);
+  `teks_eq` tetap ada untuk kompatibilitas.
+- **Fungsi tanpa `->` bertipe `kosong`**; gunakan `kembali;` tanpa nilai.
+  Fungsi non-`kosong` wajib menjamin `kembali` di semua jalur (statis).
+- **Array/slice:** `T[N]` ukuran literal `1..1<<30`; `T[]` hanya parameter
+  fungsi (read-only, tidak boleh disimpan/dikembalikan); argumen `T[N]`
+  otomatis menjadi slice saat dikirim ke `T[]`. Struct boleh berisi field
+  skalar, teks, enum, struct sebelumnya, array tetap; forward/self struct
+  ditolak.
+- **Literal dan index:** rentang `-9223372036854775808..9223372036854775807`
+  (termasuk `-0x8000...`/`-0b100...`), `_` hanya di antara digit; indeks
+  literal array/teks di luar batas ditolak saat compile (termasuk di
+  `unchecked`).
+- **Override wrapping eksplisit:** `+%`, `-%`, `*%`, `-%x` untuk aritmetika
+  dua komplemen terdefinisi; operator biasa selalu checked.
+- **Format error/panic baru:**
+  - compile: `berkas:baris:kolom: error[KODE]: pesan` + snippet + baris
+    `= saran: ...`, keluar **1**;
+  - pemakaian CLI salah: keluar **2**;
+  - galat internal compiler: keluar **3**;
+  - panic runtime: `alir panic [<kode>]: <pesan> (baris N, kolom M)`,
+    keluar **70** dengan kode `overflow`, `bagi-nol`, `modulo-nol`,
+    `indeks`, `rentang`, `argumen`, `alokasi`, `panic`.
+- **Impor:** `impor "path.alir";` relatif terhadap berkas pengimpor,
+  dideduplikasi per path, siklus ditolak, impor hanya di tingkat atas
+  (nested ditolak), batas `modul`/`total-sumber-bytes`. Bentuk
+  `impor "path" sebagai alias;` menulis ulang akses `alias.nama` menjadi
+  `nama`. **Visibilitas `publik` tidak ditegakkan**: `publik` hanya dekorasi
+  dan seluruh deklarasi modul berbagi ruang nama; jangan andalkan pembatasan
+  akses.
+- **`alir migrate` tidak dibuat:** sintaks v0.2 tetap diterima lewat
+  `--kompat-v02`; korpus v0.2 lulus differential test. Perbedaan sintaks
+  yang disengaja cukup ditangani flag tersebut atau perubahan kecil di atas.
+
+### Pustaka standar
+- **Ganti `stdlib/teks.alir` dan `stdlib/json.alir` dengan port v3:**
+  gunakan `v3/stdlib/teks.alir` dan `v3/stdlib/json.alir`. API tetap sama,
+  tetapi seluruh `bebas_teks` dihapus (arena runtime) dan `json.alir`
+  mengimpor `teks.alir` dari direktori `v3/stdlib/`. Perbarui path impor
+  proyek Anda; hapus pemanggilan `bebas_teks` pada nilai hasil stdlib.
+
+## 2. Semua yang diterapkan/diubah di v3.0.0
+
+### Bahasa dan runtime
+- Tipe `int`/`bool`/`teks`/`kosong`/`struktur`/`enum`/`T[N]`/`T[]`, teks
+  byte-panjang eksplisit (termasuk NUL), semantik nilai untuk teks, array,
+  struct, parameter, dan nilai balik.
+- Aritmetika checked + wrapping eksplisit + pembagian/modulo C truncate
+  toward zero; panic terstruktur kode keluar 70; semantik `tulis_galat`
+  byte-penuh termasuk NUL.
+- `unchecked` beralasan, pengecekan statis return, shadowing scope, enum
+  varian unik, struktur tanpa rekursi/forward, initializer agregat
+  posisional dengan zero-fill.
+- `tulis_*`, `panjang`, `byte_teks`, `teks_eq`, `baca_file`, `argc/arg`,
+  `keluar`, `alokasi_teks`, `teks_salin`, `teks_gabung`, `teks_dari_arr`;
+  `daftar_int` dan `bebas_teks` hanya di `--kompat-v02`.
+
+### Compiler v3 dan pipeline
+- Lexer + span `berkas:baris:kolom`, parser AST, resolver/typechecker.
+- IR tiga-alamat dengan register per fungsi, global, label, argumen flat;
+  verifier independen memeriksa bentuk, def-use, tipe, target label, flag,
+  dan syarat bukti interval.
+- Optimizer: folding sadar overflow, copy propagation per blok, dataflow
+  interval, fakta cabang `jika`/`selain`/`&&`/`||` dan loop (widen),
+  elisi `chk_*` hanya dengan bukti valid; `--explain-checks` mencetak id,
+  lokasi, keputusan, bukti `[lo,hi]`, `pk`, sumber, dan daftar `unchecked`;
+  `--no-opt` mempertahankan semua cek.
+- Interpreter referensi IR dan backend C11 dengan runtime arena/objek/slice/
+  teks; differential test keduanya.
+- Pre-lex import expander (komentar `//`/`/* */`/`#`, alias, dedup, siklus,
+  batas), `--kompat-v02` untuk korpus v0.2.
+- Batas resource ADR 0004 (11 limit, default sama):
+  `input-bytes`, `total-sumber-bytes`, `token`, `kedalaman-ast`,
+  `jumlah-fungsi`, `jumlah-global`, `jumlah-simbol-scope`, `instruksi-ir`,
+  `output-bytes`, `modul`, `arena-bytes`; atur via `--limit nama=nilai`
+  atau `ALIR_LIMIT_<NAMA>` (nama huruf besar, `-`→`_`). Melebihi limit =
+  diagnostik kode keluar 1; berkas root tidak terbaca = kode keluar 2.
+- Seed/kanonik: `selfhost/compiler.c` seed v0.2 beku; `v3/compiler.c`
+  kanonik = hasil v3 compile `v3/compiler.alir`; CI memeriksa
+  `stage2.c == stage3.c == v3/compiler.c` dan typecheck/run program uji.
+- Tooling `v3/alir`: `build`, `run`, `test`, `fmt`, manifest `alir.toml`,
+  `run` subperintah di compiler.
+
+### Pengujian dan CI
+- Harness `v3/tests/run.sh`: **137 cek lulus** — frontend negatif, korpus
+  v0.2 differential, panic, optimizer/`--explain-checks`, batas CLI/env,
+  impor/alias, stdlib, tooling, fuzzing deterministik, fixpoint kanonik.
+- `v3/tests/sanitize.sh`: ASan+UBSan untuk compiler v3 dan C hasil generate.
+- `v3/tests/fuzz_diff.py` + `fuzz_compiler.py`: fuzzing differential dan
+  mutasi korpus; target Make `test-fuzz` dan job CI `v3`.
+- Paket rilis `alir-3.0.0.tar.gz` memuat sumber v3, `v3/compiler.c`
+  kanonik, seed v0.2, dokumen, stdlib v3, dan tes.
+
+## 3. Bekas v0.2.9 yang tetap dipertahankan
+- `selfhost/compiler.c`, `selfhost/compiler.alir`, `selfhost/stage0.c`,
+  `selfhost/examples/v02/` (18 program + expected), `stdlib/` v0.2, dan
+  seluruh suite v0.2 tetap sebagai oracle/regresi; tidak diubah.
+- Korpus v0.2 lulus di v3 dengan `--kompat-v02` (differential interpreter
+  vs backend C, 0 mismatch).
+
+## 4. Catatan batas/batasan v3.0.0
+- Budget ADR 0004 sudah direvisi tertulis: LOC 8.837 (hard 10.000),
+  `v3/compiler.c` 1.300.859 B (hard 3 MiB/target 2 MiB), binary stage-1
+  `-O2` stripped 429.824 B (hard 512 KiB/target 450 KiB), seed bootstrap
+  ~166 ms (hard 500 ms), self-host kanonik ~727 ms (hard 2.000 ms). Batas
+  lama 256 KiB/100 ms @ `-O2` tidak tercapai dan bukan lagi gate CI.
+- `publik` belum ditegakkan (klaim sudah dihapus dari spesifikasi).
+- `alir fmt` merapikan indentasi spasi di luar string/komentar; formatter
+  kanonik penuh belum ada. Build inkremental tetap non-goal.

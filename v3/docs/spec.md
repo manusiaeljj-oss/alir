@@ -1,0 +1,283 @@
+# Spesifikasi Bahasa Alir v3.0
+
+Status: **v3.0.0 (2026-12-21)**.
+Dokumen ini adalah sumber kebenaran untuk implementasi compiler `v3/`.
+
+Keputusan arsitektur ada di `adr/`:
+- `0001-model-memori-dan-error.md` — arena, kepemilikan, panic.
+- `0002-bahasa-implementasi-dan-bootstrap.md` — compiler ditulis dalam Alir v0.x, seed `compiler.c`.
+- `0003-ir-verifier-optimizer.md` — IR, verifier, bukti, `--explain-checks`.
+- `0004-budget-dan-batas-resource.md` — budget kecil dan batas yang dapat dikonfigurasi.
+
+## 0. Visi dan non-goals
+
+Alir v3.0 adalah bahasa sistem kecil yang aman by-construction,
+deterministik, self-hosted, dan cukup dibangun dengan GCC + libc. Kode C hasil
+compiler bebas UB kecuali di blok `unchecked` yang eksplisit.
+
+**Non-goals v3.0** (sengaja ditunda): LSP, WASM/LLVM, REPL, `alir lint`,
+`alir doc`, generics, konkurensi, `Result`/`Opsi`, build inkremental.
+Dibahas lagi setelah v3.0 stabil.
+
+## 1. Prinsip
+
+1. **Aman secara konstruksi.** Program v3 yang valid di luar `unchecked` tidak
+   boleh mengalami *undefined behavior*: overflow, bagi/modulo nol, indeks di
+   luar batas, dan pointer liar menjadi panic terstruktur yang deterministik.
+2. **Eksplisit.** Tidak ada konversi tipe implisit. Wrapping ditulis `+%`,
+   `-%`, `*%`, `-%x`. Optimasi yang menghilangkan pemeriksaan wajib disertai
+   bukti di IR yang diperiksa ulang verifier.
+3. **Deterministik.** Urutan evaluasi kiri-ke-kanan; variabel lokal nol;
+   pesan panic memuat kode, baris, kolom.
+4. **Kecil dan portabel.** Target utama C11 + libc, tanpa runtime eksternal.
+
+## 2. Leksikal
+
+- Sumber adalah byte; identifier ASCII `[A-Za-z_][A-Za-z0-9_]*`.
+- Komentar: `# ...`, `// ...`, dan `/* ... */` (tidak bersarang).
+- Kata kunci: `state`, `fungsi`, `kembali`, `jika`, `selain`, `selama`,
+  `struktur`, `enum`, `benar`, `salah`, `impor`, `unchecked`, `publik`,
+  `sebagai`, `kosong`, `henti`, `lanjut`.
+- Literal integer: desimal, `0x` heksadesimal, `0b` biner; `_` sebagai
+  pemisah. Rentang `-9223372036854775808..9223372036854775807`; literal di
+  luar rentang ditolak saat kompilasi.
+- Literal teks: `"..."`; escape `\n \r \t \\ \" \0 \xHH`. NUL dan byte biner
+  diperbolehkan karena panjang disimpan eksplisit.
+- Operator dan tanda baca:
+  `+ - * / % +% -% *% == != < <= > >= && || ! = += -= *= /= %=`
+  `( ) { } [ ] , ; : -> .`
+- Setiap token membawa lokasi `berkas:baris:kolom`.
+
+## 3. Tipe
+
+| Tipe | Arti |
+|---|---|
+| `int` | integer 64-bit bertanda, dua komplemen. |
+| `bool` | `benar` / `salah`. |
+| `teks` | untai byte immutable dengan panjang eksplisit. |
+| `kosong` | tipe unit; hanya nilai balik fungsi. |
+| `T[N]` | array tetap berukuran `N` (literal > 0, ≤ `1<<30`), tipe nilai. |
+| `T[]` | slice `(ptr, panjang)`; hanya boleh tipe parameter fungsi. |
+| `struktur Nama` | rekaman tipe nilai. |
+| `enum Nama` | varian bernomor nol. |
+
+Aturan:
+
+- Tidak ada pointer bebas di level bahasa. Hanya `teks` dan slice yang
+  membawa pointer, dan keduanya membawa panjang.
+- `teks` dan `T[N]` bersemantik nilai saat disalin/dikembalikan/dioper.
+  Data heap teks dialokasikan di arena runtime (ADR 0001), tidak pernah
+  dibebaskan manual.
+- **Slice** hanya boleh menjadi tipe parameter fungsi. Tidak boleh disimpan
+  (global/lokal/field/elemen), tidak boleh dikembalikan. Argumen `T[N]` atau
+  slice otomatis menjadi slice saat dikirim ke parameter `T[]`.
+- `struktur` boleh berisi field skalar, `teks`, enum, struktur lain yang
+  dideklarasikan lebih dulu, atau array tetap. Struct rekursif/forward ditolak.
+- `enum Nama { Varian, ... }`: varian adalah nama polos, unik, bernomor
+  0,1,2,...; minimal satu varian.
+- Tipe harus dideklarasikan sebelum dipakai, kecuali fungsi yang boleh saling
+  memanggil dan `state` global yang boleh dirujuk dari fungsi.
+- Tidak ada konversi implisit antar tipe (termasuk `int` ↔ `bool`).
+
+## 4. Ekspresi
+
+Prioritas dari longgar ke ketat: `||`, `&&`, `== !=`, `< <= > >=`,
+`+ - +% -%`, `* / % *%`, unary `- ! -%`, lalu postfix (panggilan, indeks,
+field).
+
+- Aritmetika terperiksa: `a + b`, `a - b`, `a * b` panic `overflow` bila
+  hasil tidak muat di `int`; `a / b` dan `a % b` panic `bagi-nol`/`modulo-nol`
+  bila `b == 0`, dan `overflow` untuk `INT64_MIN / -1` serta `INT64_MIN % -1`.
+  Pembagian memotong ke nol; tanda `%` mengikuti dividen (seperti C).
+- Wrapping (dua komplemen, selalu terdefinisi): `+%`, `-%`, `*%`, `-%x`.
+  Contoh: `9223372036854775807 +% 1 == -9223372036854775808`.
+- `< <= > >=` hanya untuk `int`; hasil `bool`.
+- `== !=` untuk `int`, `bool`, `teks` (perbandingan isi), dan enum bertipe
+  sama.
+- `&& || !` hanya untuk `bool`; `&&`/`||` short-circuit kiri-ke-kanan.
+- `a[i]`: `i: int`; untuk array, slice, dan teks (menghasilkan byte 0..255).
+  Di luar `0..panjang-1` panic `indeks`; indeks literal konstan di luar batas
+  ditolak saat kompilasi.
+- `s.f`: `s` struktur yang memiliki field `f`.
+- Panggilan: jumlah dan tipe argumen persis sama dengan parameter.
+- Urutan evaluasi operand, argumen, dan elemen initializer kiri-ke-kanan.
+
+## 5. Pernyataan dan program
+
+```
+state x: T = ekspresi;      # deklarasi; inisialisasi opsional (nol)
+state a: T[N];
+state a: int[3] = {1, 2};   # initializer posisional; sisanya nol
+x = ekspresi;
+x += ekspresi;              # += -= *= /= %= ; terperiksa
+ekspresi;                   # hanya panggilan
+jika (kondisi) { ... } selain jika (kondisi) { ... } selain { ... }
+selama (kondisi) { ... }
+henti;
+lanjut;
+kembali ekspresi;           # atau `kembali;` di fungsi kosong
+unchecked "alasan" { ... }  # melepas pemeriksaan runtime (lihat §7)
+{ ... }
+```
+
+- Kondisi `jika`/`selama` harus `bool`; mode `--kompat-v02` menerima `int`
+  dengan arti `!= 0`.
+- Variabel lokal nol bila tanpa inisialisasi.
+- Initializer agregat hanya pada deklarasi `state`; elemen boleh bersarang
+  untuk field struktur/array; kelebihan elemen ditolak.
+- Target assignment adalah lvalue: variabel, indeks, atau field dari lvalue.
+- `kembali` harus cocok tipe balik. Fungsi non-`kosong` wajib menjamin
+  `kembali` di semua jalur (diperiksa statis).
+- Semua deklarasi `state` wajib beranotasi tipe.
+
+### 5.1 Program dan eksekusi
+
+Berkas `.alir` adalah modul. Pernyataan tingkat atas yang dapat dieksekusi
+(termasuk `state` global beserta inisialisasinya) dijalankan sesuai urutan
+sumber saat program mulai. `fungsi`, `struktur`, `enum` tidak dieksekusi.
+Proses selesai normal dengan kode keluar 0 (kecuali `keluar(kode)`).
+
+Fungsi boleh merujuk `state` global yang dideklarasikan belakangan dan saling
+memanggil.
+
+## 6. Builtin
+
+| Builtin | Tipe | Arti |
+|---|---|---|
+| `cetak(x)` | `int -> kosong` | integer + newline ke stdout |
+| `cetak_teks(s)` | `teks -> kosong` | teks + newline |
+| `tulis_teks(s)` | `teks -> kosong` | teks tanpa newline |
+| `tulis_galat(s)` | `teks -> kosong` | teks ke stderr |
+| `tulis_galat_int(x)` | `int -> kosong` | integer ke stderr |
+| `tulis_byte(x)` | `int -> kosong` | satu byte; di luar 0..255 panic `rentang` |
+| `tulis_arr(a, mulai, panjang)` | `(int[], int, int) -> kosong` | tulis byte `a[mulai..mulai+panjang)` |
+| `panjang(x)` | `teks`/`T[N]`/`T[]` -> `int` | panjang dalam byte/elemen |
+| `byte_teks(s, i)` | `(teks, int) -> int` | byte ke-`i`, terperiksa |
+| `teks_eq(a, b)` | `(teks, teks) -> bool` | kesamaan isi (kompatibilitas v0.2) |
+| `baca_file(path, a, kapasitas)` | `(teks, int[], int) -> int` | baca ke `a`; jumlah byte atau -1 |
+| `argc()` | `() -> int` | jumlah argumen proses |
+| `arg(i)` | `int -> teks` | argumen ke-`i`; di luar batas panic `argumen` |
+| `keluar(kode)` | `int -> kosong` | keluar proses |
+
+Pustaka standar port v3 tersedia di `v3/stdlib/teks.alir` dan
+`v3/stdlib/json.alir` (API sama dengan `stdlib/` v0.2 tanpa `bebas_teks`;
+dialokasikan di arena). `tulis_galat` menulis seluruh byte `teks`, termasuk
+byte NUL, ke stderr.
+
+Teks dinamis (dialokasikan di arena runtime, tanpa free manual):
+
+| Builtin | Tipe |
+|---|---|
+| `alokasi_teks(n)` | `int -> teks` (isi byte nol) |
+| `teks_salin(s)` | `teks -> teks` |
+| `teks_gabung(a, b)` | `(teks, teks) -> teks` |
+| `teks_dari_arr(a, mulai, panjang)` | `(int[], int, int) -> teks` |
+
+`bebas_teks`, `alok`, `bebas`, `ptr_set`, `ptr_byte`, `daftar_*` (FFI/pointer
+mentah v0.2) bukan bagian dari bahasa aman v3.0.
+
+## 7. `unchecked`
+
+`unchecked "alasan" { ... }` menonaktifkan pemeriksaan runtime (overflow, bagi
+nol, batas indeks) di dalam blok. Alasan wajib berupa literal teks dan dicatat
+di keluaran `--explain-checks` beserta lokasi dan jumlah cek yang dilepas.
+Blok ini satu-satunya tempat program dapat memicu UB; optimizer tidak memberi
+jaminan keamanan di dalamnya dan tidak mengubah cek di dalamnya.
+
+## 8. Panic runtime
+
+```
+alir panic [<kode>]: <pesan> (baris <N>, kolom <M>)
+```
+
+Kode: `overflow`, `bagi-nol`, `modulo-nol`, `indeks`, `rentang`, `argumen`,
+`alokasi`, `panic`. Kode keluar proses: **70**. Tidak ada unwinding.
+
+## 9. Optimizer dan justifikasi
+
+Lihat ADR 0003. Ringkas: lowering selalu menghasilkan `chk_*`; verifier
+memeriksa IR dan setiap `eliminated` wajib punya bukti interval; optimizer
+melipat konstanta yang aman, copy propagation, analisis interval per-blok,
+dan elisi cek berbukti; `--explain-checks` mencetak keputusan + bukti + blok
+`unchecked`; `--no-opt` mempertahankan semua cek.
+
+## 10. Implementasi, bootstrap, dan kompatibilitas
+
+- Compiler v3 ditulis dalam **Alir v0.x** dan dibangun dari seed
+  `selfhost/compiler.c`; bukan dalam C. Jalur inkremental v0.2 → v0.3
+  (namespace, tabel benchmark) → v0.4 (slice, arena) → v3.0 (ADR 0002).
+- Seed v0.2 dibekukan sampai interpreter referensi lulus; oracle Rust
+  dipertahankan.
+- Kompatibilitas v0.2: keyword/sintaks v0.2 diterima. Perbedaan yang disengaja:
+  kondisi `int` butuh `--kompat-v02`; `==` pada `teks` kini sah; fungsi tanpa
+  `->` bertipe `kosong`; heap string memakai arena (tanpa `bebas_teks`).
+- **Keputusan `alir migrate`:** tidak dibuat pada v3.0.0. Sintaks v0.2
+  tetap diterima lewat `--kompat-v02` dan seluruh korpus v0.2 lulus
+  differential test interpreter vs backend C; perbedaan yang disengaja
+  (kondisi `int` butuh flag, `teks ==`, `tulis_galat` byte-penuh, tanpa
+  `bebas_teks` efektif) terdokumentasi di atas dan diuji harness.
+- Korpus v0.2 (`selfhost/examples/v02`) menjadi suite regresi.
+
+## 11. Batas resource
+
+Default dan nama limit ada di ADR 0004; semuanya dapat diubah lewat
+`--limit nama=nilai` atau `ALIR_LIMIT_<NAMA>`. Melebihi batas = diagnostik
+kompilasi yang jelas, bukan crash/OOM liar.
+
+## 12. Tooling inti (fase 5)
+
+`alir build`, `alir run`, `alir test`, `alir fmt`; manifest `alir.toml`;
+`impor "berkas.alir";` dan `impor "berkas.alir" sebagai alias;`; diagnostik
+`berkas:baris:kolom` + snippet + saran. **Visibilitas `publik` lintas-modul
+belum ditegakkan** pada v3.0; kata kunci `publik` hanya diterima sebagai
+dekorasi deklarasi tingkat atas dan tidak membatasi akses. Build inkremental
+menyusul setelah fase 5.
+
+Implementasi v3.0:
+
+- `v3/alir` adalah pembungkus tipis; compiler inti tetap `v3/compiler.alir`
+  yang dibangun dari seed (`make -C v3 compiler` menghasilkan `build/alir`
+  dan `build/alir-v3`). `v3/compiler.c` adalah C kanonik hasil v3 compile
+  `compiler.alir` (lihat ADR 0002) dan diperiksa CI; `make -C v3 check`
+  membuktikan `stage2.c == stage3.c == v3/compiler.c`.
+- `alir run [opsi] [berkas.alir] [-- arg...]` menjalankan program lewat
+  interpreter referensi; tanpa berkas, entri diambil dari `alir.toml`
+  (`utama`) atau `main.alir`/`src/main.alir`.
+- `alir build [opsi] [direktori|berkas.alir]` menghasilkan C lalu biner
+  `build/<nama>` di direktori proyek (default nama = `nama` manifest atau
+  nama direktori).
+- `alir test [direktori]` menjalankan `uji` manifest (berkas skrip atau
+  direktori berisi `*.alir`), atau `tests/run.sh` bila ada; berkas uji
+  `.alir` dibandingkan dengan `.expected` bila tersedia.
+- `alir fmt berkas...` merapikan indentasi spasi di luar string/komentar
+  (tidak mengubah token); format kanonik penuh dapat menyusul.
+- `alir.toml` memakai pasangan `kunci = "nilai"`: `nama`, `utama`, dan
+  `uji` (opsional); baris komentar `#` diabaikan.
+- Impor diekspansi secara tekstual sebelum lexer (relatif terhadap berkas
+  pengimpor, dedup path, tolak siklus, batas `modul` dan
+  `total-sumber-bytes`); `sebagai alias` menulis ulang akses `alias.nama`
+  menjadi `nama` (termasuk tipe/struktur). Kata kunci `publik` diterima
+  sebagai dekorasi tanpa penegakan; seluruh deklarasi modul yang diimpor
+  berbagi ruang nama program.
+
+## 13. Tata bahasa ringkas (EBNF)
+
+```
+program   := item*
+item      := struktur | enum | fungsi | state_decl | impor | stmt
+struktur  := "struktur" IDENT "{" (IDENT ":" type ";")* "}"
+enum      := "enum" IDENT "{" IDENT ("," IDENT)* ","? "}"
+fungsi    := "fungsi" IDENT "(" params? ")" ("->" type)? block
+params    := param ("," param)*
+param     := IDENT ":" type
+type      := base_type array_suffix?
+base_type := "int" | "bool" | "teks" | "kosong" | IDENT
+array_suffix := "[" INT? "]"
+state_decl:= "state" IDENT ":" type ("=" init)? ";"
+init      := expr | "{" (init ("," init)*)? ","? "}"
+stmt      := state_decl | "kembali" expr? ";" | "jika" ...
+           | "selama" "(" expr ")" block | "henti" ";" | "lanjut" ";"
+           | "unchecked" STRING block | block
+           | lvalue assign_op expr ";" | expr ";"
+block     := "{" stmt* "}"
+```

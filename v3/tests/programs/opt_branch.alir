@@ -1,0 +1,40 @@
+# Fakta cabang + interval: elisi bounds/div/mul/add.
+fungsi div_pos(b: int) -> int {
+    jika (b > 0) {
+        kembali 100 / b;
+    }
+    kembali 0;
+}
+fungsi div_neg(b: int) -> int {
+    jika (b < 0) {
+        kembali 100 / b;
+    }
+    kembali 0;
+}
+fungsi kuadrat(x: int) -> int {
+    jika (x >= 0) {
+        jika (x <= 100) {
+            kembali x * x;
+        }
+    }
+    kembali 0;
+}
+fungsi tambah(x: int) -> int {
+    jika (x >= 0) {
+        jika (x <= 1000) {
+            kembali x + 5;
+        }
+    }
+    kembali 0;
+}
+fungsi tetap(b: int) -> int {
+    kembali 100 / b;
+}
+cetak(div_pos(4));
+cetak(div_pos(0));
+cetak(div_neg(-5));
+cetak(div_neg(2));
+cetak(kuadrat(7));
+cetak(kuadrat(-1));
+cetak(tambah(10));
+cetak(tetap(5));

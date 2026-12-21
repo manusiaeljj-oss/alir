@@ -1,0 +1,2 @@
+state x: int = 1;
+jika (x) { cetak(1); }

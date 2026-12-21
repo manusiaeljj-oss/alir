@@ -1,0 +1,82 @@
+# Nilai nol bawaan, urutan eksekusi global, mutual recursion, scope, break/continue.
+struktur Pasangan { a: int; b: bool; }
+struktur Wadah { p: Pasangan; arr: int[3]; t: teks; }
+
+state urut: int = 0;
+state g1: int = 7;
+state g2: int = g1 + 3;
+state ga: int[3];
+state gt: teks;
+state gs: Wadah;
+
+fungsi saling_a(n: int) -> int {
+    jika (n <= 0) { kembali 0; }
+    kembali n + saling_b(n - 1);
+}
+
+fungsi saling_b(n: int) -> int {
+    jika (n <= 0) { kembali 1; }
+    kembali n + saling_a(n - 1);
+}
+
+fungsi lokal() -> int {
+    state p: Pasangan;
+    state w: Wadah;
+    state x: int;
+    state b: bool;
+    state t: teks;
+    state e: int[2];
+    cetak(p.a);
+    jika (p.b) { cetak(1); } selain { cetak(0); }
+    cetak(w.p.a);
+    cetak(w.arr[2]);
+    cetak(panjang(w.t));
+    cetak(x);
+    jika (b) { cetak(1); } selain { cetak(0); }
+    cetak(panjang(t));
+    cetak(e[1]);
+    kembali 1;
+}
+
+fungsi loop() -> int {
+    state x: int = 0;
+    state i: int = 0;
+    state s: int = 0;
+    selama (i < 10) {
+        i = i + 1;
+        jika (i % 2 == 0) { lanjut; }
+        jika (i > 7) { henti; }
+        s = s + i;
+    }
+    x = s;
+    state j: int = 0;
+    selama (j < 3) {
+        state k: int = 0;
+        selama (k < 2) {
+            x = x + 1;
+            k = k + 1;
+        }
+        j = j + 1;
+    }
+    kembali x;
+}
+
+fungsi shadow(x: int) -> int {
+    state y: int = x;
+    jika (benar) {
+        state y: int = 99;
+        cetak(y);
+    }
+    kembali y;
+}
+
+urut = urut + 1;
+cetak(urut);
+cetak(g2);
+cetak(ga[1]);
+cetak(panjang(gt));
+cetak(gs.p.a);
+cetak(saling_a(4));
+lokal();
+cetak(loop());
+cetak(shadow(5));

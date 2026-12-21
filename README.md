@@ -8,11 +8,17 @@ dua jalur input:
 - **v0.1 pipeline** — jalur demo lama: integer, stage `tambah/kurang/kali/bagi`,
   teks, daftar, dan `baca_lipat`.
 - **v0.2 native** — subset imperatif dengan `state`, array, fungsi, `jika`,
-  `selama`, `struktur`, dan `enum`. Ini fokus pengembangan saat ini.
+  `selama`, `struktur`, dan `enum`; tetap dipertahankan sebagai seed dan
+  suite regresi.
+- **v3.0** — bahasa sistem kecil aman-by-construction di [`v3/`](v3/README.md):
+  `int` checked, `teks` byte-panjang, array/slice, `struktur`/`enum`, IR dengan
+  verifier + optimizer berbasis bukti, interpreter referensi, backend C11,
+  `unchecked` beralasan, dan tooling `run/build/test/fmt`.
 
 Compiler v0.2 sudah **self-hosting**: `selfhost/compiler.alir` ditulis dalam
 Alir v0.2 dan `selfhost/compiler.c` adalah artefak C yang dihasilkan dirinya
-sendiri. Build standalone hanya membutuhkan GCC.
+sendiri. Compiler v3.0 juga self-hosted dan dibangun dari seed v0.2; lihat
+[`v3/README.md`](v3/README.md) dan [`v3/docs/spec.md`](v3/docs/spec.md).
 
 ## Status
 
@@ -280,10 +286,13 @@ compiler v0.2.
 
 ## Rilis
 
-Rilis terbaru: **v0.2.9**. Versi ada di `VERSION`. Rilis ini memuat perbaikan
-soundness elisi cek indeks (guard `||`/`==` pada kondisi loop dan assignment
-ber-kurung di body loop) yang belum ada di v0.2.8; pengguna v0.2.8 disarankan
-naik. Daftar lengkap ada di [`CHANGELOG.md`](CHANGELOG.md).
+Rilis terbaru: **v3.0.0** (`VERSION`, tag `v3.0.0`); rilis v0.2 terakhir:
+**v0.2.9** (tag `v0.2.9`). v3.0 menghadirkan compiler Alir v3.0 di
+[`v3/`](v3/README.md) (bahasa aman, IR + verifier + optimizer bukti,
+interpreter referensi + backend C11, tooling inti, self-host, stdlib
+`teks`/`json` port) sambil mempertahankan compiler dan korpus regresi v0.2.9.
+Daftar lengkap perubahan dan panduan wajib ganti ada di [`CHANGELOG.md`](CHANGELOG.md)
+dan [`MIGRATION.md`](MIGRATION.md).
 
 Paket rilis (compiler +
 `Makefile` + contoh + lisensi) dibuat dengan:
@@ -296,6 +305,7 @@ Paket rilis (compiler +
 
 | Path | Isi |
 |---|---|
+| `v3/` | compiler, spesifikasi, ADR, tooling, dan tes Alir v3.0 |
 | `bootstrap.c`, `bootstrap.flow` | compiler/demo pipeline v0.1 |
 | `transpiler.js`, `transpiler.test.js` | transpiler JavaScript lama |
 | `selfhost/stage0.c` | bootstrap C untuk membangun compiler v0.2 |

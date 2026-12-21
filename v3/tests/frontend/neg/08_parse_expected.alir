@@ -1,0 +1,3 @@
+fungsi f(a: int -> int {
+    kembali a;
+}

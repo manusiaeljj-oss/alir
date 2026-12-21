@@ -1,0 +1,25 @@
+# Builtin teks, array, I/O, dan baca_file (path hilang).
+state buf: int[16];
+state n: int = baca_file("/tidak/ada/alir-v3", buf, 16);
+cetak(n);
+state t: teks = "a\x41\n";
+cetak(panjang(t));
+cetak(byte_teks(t, 1));
+state u: teks = teks_gabung(t, "b");
+cetak(panjang(u));
+state v: teks = teks_salin(u);
+jika (teks_eq(v, "aA\nb")) { cetak(1); }
+jika (v == "aA\nb") { cetak(1); }
+state z: teks = alokasi_teks(4);
+cetak(panjang(z));
+cetak(byte_teks(z, 3));
+state a: int[4] = {65, 66, 67, 10};
+state w: teks = teks_dari_arr(a, 0, 4);
+cetak(panjang(w));
+tulis_teks("ok");
+tulis_byte(10);
+tulis_arr(a, 0, 3);
+tulis_byte(10);
+cetak_teks("baris");
+tulis_galat_int(7);
+tulis_galat("\n");

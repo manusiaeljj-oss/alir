@@ -1,0 +1,5 @@
+# Impor relatif, nested, dan deduplikasi.
+impor "lib/a.flow";
+impor "lib/b.flow";
+impor "lib/a.flow";
+cetak(nilai_b());

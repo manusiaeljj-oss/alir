@@ -1,0 +1,4 @@
+// impor "tidak-ada.flow";
+/* impor "juga-tidak-ada.flow"; */
+impor "lib.flow" sebagai lib;
+cetak(lib.lima());

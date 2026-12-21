@@ -1,0 +1,300 @@
+# Lexer Alir v3 — menghasilkan tabel token di Ctx (toks, stride 5).
+# Semua lokasi sumber dicatat sebagai baris/kolom 1-based.
+
+fungsi is_alpha(ch: int) -> bool {
+    kembali (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || ch == 95;
+}
+
+fungsi is_digit(ch: int) -> bool {
+    kembali ch >= 48 && ch <= 57;
+}
+
+fungsi is_hex(ch: int) -> bool {
+    kembali (ch >= 48 && ch <= 57) || (ch >= 65 && ch <= 70) || (ch >= 97 && ch <= 102);
+}
+
+fungsi is_ident_cont(ch: int) -> bool {
+    kembali is_alpha(ch) || is_digit(ch);
+}
+
+fungsi lpeek(c: Ctx, n: int, p: int) -> int {
+    jika (p >= n || p < 0) {
+        kembali -1;
+    }
+    kembali byte_teks(c.src, p);
+}
+
+fungsi kw_lookup(c: Ctx, off: int, len: int) -> int {
+    jika (slice_is(c, off, len, "state")) { kembali K_STATE; }
+    jika (slice_is(c, off, len, "fungsi")) { kembali K_FUNGSI; }
+    jika (slice_is(c, off, len, "kembali")) { kembali K_KEMBALI; }
+    jika (slice_is(c, off, len, "jika")) { kembali K_JIKA; }
+    jika (slice_is(c, off, len, "selain")) { kembali K_SELAIN; }
+    jika (slice_is(c, off, len, "selama")) { kembali K_SELAMA; }
+    jika (slice_is(c, off, len, "struktur")) { kembali K_STRUKTUR; }
+    jika (slice_is(c, off, len, "enum")) { kembali K_ENUM; }
+    jika (slice_is(c, off, len, "benar")) { kembali K_BENAR; }
+    jika (slice_is(c, off, len, "salah")) { kembali K_SALAH; }
+    jika (slice_is(c, off, len, "impor")) { kembali K_IMPOR; }
+    jika (slice_is(c, off, len, "unchecked")) { kembali K_UNCHECKED; }
+    jika (slice_is(c, off, len, "publik")) { kembali K_PUBLIK; }
+    jika (slice_is(c, off, len, "sebagai")) { kembali K_SEBAGAI; }
+    jika (slice_is(c, off, len, "kosong")) { kembali K_KOSONG; }
+    jika (slice_is(c, off, len, "henti")) { kembali K_HENTI; }
+    jika (slice_is(c, off, len, "lanjut")) { kembali K_LANJUT; }
+    kembali K_IDENT;
+}
+
+fungsi ladd(c: Ctx, k: int, off: int, len: int, ln: int, cl: int) -> int {
+    jika (tk_n(c) >= rget(c, R_LIMIT_TOK)) {
+        diag_loc(c, ln, cl, "E1006", "terlalu banyak token (batas token terlampaui)",
+                 "naikkan batas lewat --limit token=N");
+    }
+    kembali tk_new(c, k, off, len, ln, cl);
+}
+
+# Operator dan tanda baca; mengembalikan kind, atau -1 bila tidak dikenal.
+# Panjang token ditulis ke reg? Tidak: pemanggil tahu panjang dari daftar.
+fungsi lex_op1(ch: int) -> int {
+    jika (ch == 40) { kembali K_LPAREN; }
+    jika (ch == 41) { kembali K_RPAREN; }
+    jika (ch == 123) { kembali K_LBRACE; }
+    jika (ch == 125) { kembali K_RBRACE; }
+    jika (ch == 91) { kembali K_LBRACKET; }
+    jika (ch == 93) { kembali K_RBRACKET; }
+    jika (ch == 44) { kembali K_COMMA; }
+    jika (ch == 59) { kembali K_SEMI; }
+    jika (ch == 58) { kembali K_COLON; }
+    jika (ch == 46) { kembali K_DOT; }
+    jika (ch == 43) { kembali K_PLUS; }
+    jika (ch == 45) { kembali K_MINUS; }
+    jika (ch == 42) { kembali K_STAR; }
+    jika (ch == 47) { kembali K_SLASH; }
+    jika (ch == 37) { kembali K_PERCENT; }
+    jika (ch == 61) { kembali K_ASSIGN; }
+    jika (ch == 60) { kembali K_LT; }
+    jika (ch == 62) { kembali K_GT; }
+    jika (ch == 33) { kembali K_BANG; }
+    kembali -1;
+}
+
+fungsi lex_token(c: Ctx, n: int) -> int {
+    state pos: int;
+    state line: int;
+    state col: int;
+    state start: int;
+    state sl: int;
+    state sc: int;
+    state ch: int;
+    state nx: int;
+    state nx2: int;
+    state kind: int;
+    state len: int;
+    state ws: bool;
+    state jalan: bool;
+    state tutup: bool;
+    state hexp: int;
+    state ada: bool;
+    state has: bool;
+
+    pos = 0;
+    line = 1;
+    col = 1;
+    jalan = benar;
+    selama (jalan) {
+        ws = benar;
+        selama (ws) {
+            ch = lpeek(c, n, pos);
+            jika (pos >= n) {
+                ws = salah;
+            } selain jika (ch == 32 || ch == 9 || ch == 13) {
+                pos = pos + 1;
+                col = col + 1;
+            } selain jika (ch == 10) {
+                pos = pos + 1;
+                line = line + 1;
+                col = 1;
+            } selain jika (ch == 35) {
+                selama (pos < n && lpeek(c, n, pos) != 10) {
+                    pos = pos + 1;
+                    col = col + 1;
+                }
+            } selain jika (ch == 47 && lpeek(c, n, pos + 1) == 47) {
+                selama (pos < n && lpeek(c, n, pos) != 10) {
+                    pos = pos + 1;
+                    col = col + 1;
+                }
+            } selain jika (ch == 47 && lpeek(c, n, pos + 1) == 42) {
+                sl = line;
+                sc = col;
+                pos = pos + 2;
+                col = col + 2;
+                tutup = salah;
+                selama (pos < n && !tutup) {
+                    jika (lpeek(c, n, pos) == 42 && lpeek(c, n, pos + 1) == 47) {
+                        pos = pos + 2;
+                        col = col + 2;
+                        tutup = benar;
+                    } selain jika (lpeek(c, n, pos) == 10) {
+                        pos = pos + 1;
+                        line = line + 1;
+                        col = 1;
+                    } selain {
+                        pos = pos + 1;
+                        col = col + 1;
+                    }
+                }
+                jika (!tutup) {
+                    diag_loc(c, sl, sc, "E1004", "komentar blok tidak ditutup", "tambahkan '*/'");
+                }
+            } selain {
+                ws = salah;
+            }
+        }
+        jika (pos >= n) {
+            jalan = salah;
+        } selain {
+            start = pos;
+            sl = line;
+            sc = col;
+            ch = lpeek(c, n, pos);
+            nx = lpeek(c, n, pos + 1);
+
+            jika (is_alpha(ch)) {
+                pos = pos + 1;
+                col = col + 1;
+                selama (pos < n && is_ident_cont(lpeek(c, n, pos))) {
+                    pos = pos + 1;
+                    col = col + 1;
+                }
+                kind = kw_lookup(c, start, pos - start);
+                ladd(c, kind, start, pos - start, sl, sc);
+
+            } selain jika (is_digit(ch)) {
+                pos = pos + 1;
+                col = col + 1;
+                ada = benar;
+                jika (ch == 48 && (nx == 120 || nx == 98)) {
+                    hexp = nx;
+                    pos = pos + 1;
+                    col = col + 1;
+                    ada = salah;
+                    has = benar;
+                    selama (has && pos < n) {
+                        nx = lpeek(c, n, pos);
+                        jika (nx == 95) {
+                            pos = pos + 1;
+                            col = col + 1;
+                        } selain jika (hexp == 120 && is_hex(nx)) {
+                            ada = benar;
+                            pos = pos + 1;
+                            col = col + 1;
+                        } selain jika (hexp == 98 && (nx == 48 || nx == 49)) {
+                            ada = benar;
+                            pos = pos + 1;
+                            col = col + 1;
+                        } selain {
+                            has = salah;
+                        }
+                    }
+                    jika (!ada) {
+                        diag_loc(c, sl, sc, "E1005", "literal integer tidak valid: butuh digit setelah 0x/0b",
+                                 "contoh: 0x1F atau 0b1010");
+                    }
+                } selain {
+                    selama (pos < n && (is_digit(lpeek(c, n, pos)) || lpeek(c, n, pos) == 95)) {
+                        pos = pos + 1;
+                        col = col + 1;
+                    }
+                }
+                jika (pos < n && is_ident_cont(lpeek(c, n, pos))) {
+                    diag_loc(c, sl, sc, "E1005", "karakter tidak valid setelah literal integer",
+                             "gunakan pemisah spasi atau operator");
+                }
+                ladd(c, K_INT, start, pos - start, sl, sc);
+
+            } selain jika (ch == 34) {
+                pos = pos + 1;
+                col = col + 1;
+                tutup = salah;
+                selama (pos < n && !tutup) {
+                    ch = lpeek(c, n, pos);
+                    jika (ch == 34) {
+                        pos = pos + 1;
+                        col = col + 1;
+                        tutup = benar;
+                    } selain jika (ch == 10) {
+                        diag_loc(c, sl, sc, "E1002", "literal teks tidak ditutup",
+                                 "tambahkan tanda kutip penutup '\"'");
+                    } selain jika (ch == 92) {
+                        nx = lpeek(c, n, pos + 1);
+                        jika (nx == 110 || nx == 114 || nx == 116 || nx == 92 || nx == 34 || nx == 48) {
+                            pos = pos + 2;
+                            col = col + 2;
+                        } selain jika (nx == 120) {
+                            jika (is_hex(lpeek(c, n, pos + 2)) && is_hex(lpeek(c, n, pos + 3))) {
+                                pos = pos + 4;
+                                col = col + 4;
+                            } selain {
+                                diag_loc(c, line, col, "E1003", "escape \\x butuh dua digit heksadesimal",
+                                         "contoh: \\x41");
+                            }
+                        } selain {
+                            diag_loc(c, line, col, "E1003", "escape tidak dikenal",
+                                     "yang didukung: \\n \\r \\t \\\\ \\\" \\0 \\xHH");
+                        }
+                    } selain jika (ch < 32) {
+                        diag_loc(c, line, col, "E1002", "byte kontrol harus ditulis sebagai escape",
+                                 "gunakan \\n \\t atau \\xHH");
+                    } selain {
+                        pos = pos + 1;
+                        col = col + 1;
+                    }
+                }
+                jika (!tutup) {
+                    diag_loc(c, sl, sc, "E1002", "literal teks tidak ditutup",
+                             "tambahkan tanda kutip penutup '\"'");
+                }
+                ladd(c, K_TEKS, start, pos - start, sl, sc);
+
+            } selain {
+                nx2 = lpeek(c, n, pos + 2);
+                kind = -1;
+                len = 1;
+                jika (ch == 43 && nx == 37) { kind = K_PLUSP; len = 2; }
+                selain jika (ch == 43 && nx == 61) { kind = K_PLUSEQ; len = 2; }
+                selain jika (ch == 45 && nx == 62) { kind = K_ARROW; len = 2; }
+                selain jika (ch == 45 && nx == 37) { kind = K_MINUSP; len = 2; }
+                selain jika (ch == 45 && nx == 61) { kind = K_MINUSEQ; len = 2; }
+                selain jika (ch == 42 && nx == 37) { kind = K_STARP; len = 2; }
+                selain jika (ch == 42 && nx == 61) { kind = K_STAREQ; len = 2; }
+                selain jika (ch == 47 && nx == 61) { kind = K_SLASHEQ; len = 2; }
+                selain jika (ch == 37 && nx == 61) { kind = K_PERCENTEQ; len = 2; }
+                selain jika (ch == 61 && nx == 61) { kind = K_EQEQ; len = 2; }
+                selain jika (ch == 33 && nx == 61) { kind = K_NEQ; len = 2; }
+                selain jika (ch == 60 && nx == 61) { kind = K_LE; len = 2; }
+                selain jika (ch == 62 && nx == 61) { kind = K_GE; len = 2; }
+                selain jika (ch == 38 && nx == 38) { kind = K_ANDAND; len = 2; }
+                selain jika (ch == 124 && nx == 124) { kind = K_OROR; len = 2; }
+                selain {
+                    kind = lex_op1(ch);
+                }
+                jika (kind < 0) {
+                    diag_loc(c, sl, sc, "E1001", "karakter tidak dikenal",
+                             "periksa tanda baca/operator (lihat spesifikasi bagian 2)");
+                }
+                ladd(c, kind, start, len, sl, sc);
+                pos = pos + len;
+                col = col + len;
+            }
+        }
+    }
+    ladd(c, K_EOF, n, 0, line, col);
+    kembali 0;
+}
+
+fungsi lex_all(c: Ctx) -> Ctx {
+    state n: int = panjang(c.src);
+    lex_token(c, n);
+    kembali c;
+}

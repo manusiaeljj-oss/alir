@@ -1,0 +1,29 @@
+# Port stdlib json ke v3 (arena, tanpa bebas_teks).
+impor "../../stdlib/json.alir";
+
+fungsi utama() {
+    state b: teks = json_objek_awal();
+    b = json_tambah_int(b, "x", 42);
+    b = json_tambah_teks(b, "s", "hi\"\\\n\x01");
+    b = json_tambah_bool(b, "ok", benar);
+    b = json_objek_tutup(b);
+    cetak_teks(b);
+    jika (json_valid_objek(b)) { cetak(1); } selain { cetak(0); }
+    state h: HasilJsonInt = json_ambil_int(b, "x");
+    jika (h.ditemukan) { cetak(1); } selain { cetak(0); }
+    cetak(h.nilai);
+    state ht: HasilJsonTeks = json_ambil_teks(b, "s");
+    jika (ht.ditemukan) { cetak(1); } selain { cetak(0); }
+    cetak_teks(ht.nilai);
+    cetak(panjang(ht.nilai));
+    state miss: HasilJsonInt = json_ambil_int(b, "tidak");
+    jika (miss.ditemukan) { cetak(1); } selain { cetak(0); }
+    cetak(miss.nilai);
+    cetak_teks(json_escape("a\"b\\c"));
+    cetak_teks(json_unescape_slice("\"a\\u0041\\n\"", 1, 10));
+    jika (json_valid_objek("{\"a\":1}") && !json_valid_objek("{\"a\":}") &&
+          json_valid_objek("{\"a\":[1,2,{\"b\":true}]}")) {
+        cetak(1);
+    } selain { cetak(0); }
+}
+utama();
