@@ -28,7 +28,7 @@ tidak diubah. `--kompat-v02` dan `--no-unboxed` tetap memakai tabel lama.
 - `alir run` mengompilasi ke C dengan `cc` ke berkas sementara, menjalankan
   dengan `argv[0]`/argumen/stdin/kode keluar/format panic yang sama seperti
   jalur interpreter, dan fallback ke interpreter bila `cc` tidak ada.
-  `--interp` memaksa interpreter; `alir-v3 berkas.alir` tetap interprete
+  `--interp` memaksa interpreter; `alir-v3 berkas.alir` tetap interpreter
   referensi yang lambat dan boros memori.
 
 ### Fase 2–5 — nilai C
