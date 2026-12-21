@@ -380,6 +380,33 @@ PY
         cat "$tmp/run2.err" >&2
     fi
 
+    # Fase 1 v3.1: `alir run` lewat C, --interp memaksa interpreter, dan
+    # fallback interpreter bila cc tidak tersedia. Output/kode keluar sama.
+    if ALIR_BIN="$alir" "$v3/alir" run "$arith" > "$tmp/rc.out" 2> "$tmp/rc.err" &&
+       ALIR_BIN="$alir" "$v3/alir" run --interp "$arith" > "$tmp/ri.out" 2> "$tmp/ri.err" &&
+       cmp -s "$tmp/rc.out" "$tmp/ri.out" && cmp -s "$tmp/rc.err" "$tmp/ri.err"; then
+        ok
+    else
+        bad "alir run lewat C berbeda dari --interp pada arith.alir"
+    fi
+    set +e
+    ALIR_BIN="$alir" "$v3/alir" run "$v3/tests/programs/panic_div.alir" > /dev/null 2> "$tmp/rp1.err"
+    rp1=$?
+    ALIR_BIN="$alir" "$v3/alir" run --interp "$v3/tests/programs/panic_div.alir" > /dev/null 2> "$tmp/rp2.err"
+    rp2=$?
+    set -e
+    if [ "$rp1" -eq 70 ] && [ "$rp2" -eq 70 ] && cmp -s "$tmp/rp1.err" "$tmp/rp2.err"; then
+        ok
+    else
+        bad "alir run/--interp panic tidak identik (rc=$rp1/$rp2)"
+    fi
+    if CC=tidak-ada-cc ALIR_BIN="$alir" "$v3/alir" run "$arith" > "$tmp/rf.out" 2> "$tmp/rf.err" &&
+       cmp -s "$v3/tests/programs/arith.expected" "$tmp/rf.out"; then
+        ok
+    else
+        bad "fallback interpreter alir run gagal saat cc tidak ada"
+    fi
+
     # Panic runtime: kode keluar 70 dan format pesan sama di kedua backend.
     check_panic "$v3/tests/programs/panic_overflow.alir" overflow
     check_panic "$v3/tests/programs/panic_div.alir" bagi-nol
