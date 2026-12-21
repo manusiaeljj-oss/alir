@@ -19,23 +19,14 @@ check_case() {
     expected_err="$4"
     src="$tmp/$name.flow"
     cat > "$src"
-    for compiler in alir-compiler stage0; do
+    for compiler in alir-compiler; do
         count=$((count + 1))
-        if [ "$compiler" = stage0 ]; then
-            "$here/stage0" "$src" "$tmp/$name.$compiler.c" \
-                2>"$tmp/$name.$compiler.cerr" || {
-                echo "FAIL $name/$compiler: compile"
-                failures=$((failures + 1))
-                continue
-            }
-        else
-            "$here/alir-compiler" "$src" >"$tmp/$name.$compiler.c" \
-                2>"$tmp/$name.$compiler.cerr" || {
-                echo "FAIL $name/$compiler: compile"
-                failures=$((failures + 1))
-                continue
-            }
-        fi
+        "$here/alir-compiler" "$src" >"$tmp/$name.$compiler.c" \
+            2>"$tmp/$name.$compiler.cerr" || {
+            echo "FAIL $name/$compiler: compile"
+            failures=$((failures + 1))
+            continue
+        }
         if ! "$cc" -std=c11 -O2 -Wall -Wextra -Werror \
             "$tmp/$name.$compiler.c" -o "$tmp/$name.$compiler" \
             2>"$tmp/$name.$compiler.gcc"; then
@@ -156,19 +147,12 @@ cat > "$src" <<'EOF'
 state a: int = 1;
 cetak(a + 2);
 EOF
-for compiler in alir-compiler stage0; do
+for compiler in alir-compiler; do
     count=$((count + 1))
-    if [ "$compiler" = stage0 ]; then
-        "$here/stage0" "$src" "$tmp/modes.$compiler.def.c" \
-            2>"$tmp/modes.$compiler.err"
-        "$here/stage0" --fast "$src" "$tmp/modes.$compiler.fast.c" \
-            2>>"$tmp/modes.$compiler.err"
-    else
-        "$here/alir-compiler" "$src" >"$tmp/modes.$compiler.def.c" \
-            2>"$tmp/modes.$compiler.err"
-        "$here/alir-compiler" --fast "$src" >"$tmp/modes.$compiler.fast.c" \
-            2>>"$tmp/modes.$compiler.err"
-    fi
+    "$here/alir-compiler" "$src" >"$tmp/modes.$compiler.def.c" \
+        2>"$tmp/modes.$compiler.err"
+    "$here/alir-compiler" --fast "$src" >"$tmp/modes.$compiler.fast.c" \
+        2>>"$tmp/modes.$compiler.err"
     if ! grep -q '_Thread_local int64_t alir_baris' \
             "$tmp/modes.$compiler.def.c" ||
        ! grep -q 'alir_baris = 2;' "$tmp/modes.$compiler.def.c"; then

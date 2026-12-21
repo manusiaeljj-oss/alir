@@ -252,15 +252,4 @@ if [ "$out" != "$expected" ]; then
     exit 1
 fi
 
-# Pastikan stage0 (jika ada) juga menghasilkan output identik
-if [ -x "$root/selfhost/stage0" ]; then
-    "$root/selfhost/stage0" "$tmp/test_json.alir" "$tmp/test_json_st0.c"
-    "$cc" -std=c11 -O1 -Wall -Wextra -Werror $san "$tmp/test_json_st0.c" -o "$tmp/test_json_st0"
-    out_st0="$("$tmp/test_json_st0" 2>"$tmp/test_json_st0.err")"
-    if [ "$out_st0" != "$expected" ] || grep -qE "AddressSanitizer|LeakSanitizer|runtime error" "$tmp/test_json_st0.err"; then
-        echo "FAIL stdlib/json stage0 mismatch or sanitizer error"
-        exit 1
-    fi
-fi
-
 echo "PASS stdlib/json (all checks + $san_label)"

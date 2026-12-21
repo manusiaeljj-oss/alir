@@ -5,7 +5,7 @@ Target akhirnya: sebuah compiler Alir yang ditulis dalam Alir, yang bisa mengomp
 source Alir (termasuk source dirinya sendiri) tanpa host JS/C.
 
 Status singkat: **compiler sudah self-hosting (M3)**, tetapi C masih menjadi
-target dan `stage0.c` masih bootstrap. `compiler.alir` (ditulis dalam Alir v0.2)
+target dan bootstrap awal (`stage0.c`) sudah dipensiunkan ke `legacy/stage0/`; build sekarang di-seed dari `compiler.c`. `compiler.alir` (ditulis dalam Alir v0.2)
 mengompilasi seluruh subset v0.2, mengompilasi dirinya sendiri, dan mencapai
 fixpoint: keluaran stage-1 == stage-2. Baseline pipeline Alir v0.1 + compiler
 bootstrap C (`../legacy/v0.1/bootstrap.c`) tetap ada di repo (diarsipkan di `legacy/v0.1/`).
@@ -261,7 +261,7 @@ Compiler harus bisa menulis C. v0.2 menyediakan output byte langsung:
 - `teks_eq(a, b)` — kesamaan dua `teks`, menghasilkan `bool`.
 - `baca_file(path, arr, kapasitas)` — `path` bertipe `teks`, `arr` array `int`.
 
-Setiap builtin diperiksa statis oleh kedua compiler: aritas dan tipe argumen.
+Setiap builtin diperiksa statis oleh compiler: aritas dan tipe argumen.
 `cetak`, `tulis_byte`, `tulis_galat_int`, dan `keluar` menerima `int`;
 `tulis_teks`, `cetak_teks`, `tulis_galat`, `panjang`, dan `teks_eq` menerima
 `teks` pada posisi yang sesuai; `byte_teks` menerima `teks, int`; `argc()`
@@ -353,15 +353,13 @@ Nama-nama ini dicadangkan; fungsi pengguna tidak boleh memakainya.
 - Kondisi `jika`/`selama` menerima `int` atau `bool`; perbandingan dan operator
   logika menghasilkan `bool`. `int` masih diterima agar korpus lama dan pola
   `while (1)` tetap valid.
-- Kedua compiler membatasi kedalaman ekspresi (256); input bersarang dalam
-  ditolak dengan diagnostic, bukan stack overflow. Batas kapasitas lain belum
-  seluruhnya setara antara `stage0` dan compiler self-hosted; empat perbedaan
-  yang diketahui (jumlah fungsi, variabel lokal, ekspresi datar maksimum 127
-  suku pada `compiler.alir`, dan rantai `selain jika`) dicatat eksplisit di
-  README dan dikunci `test-capacity.sh`. Perbedaan ini konsekuensi dari dua
-  implementasi terpisah dengan tabel statis berbeda, sehingga setiap perubahan
-  kapasitas/semantik harus dicerminkan dan diuji di kedua compiler (biaya
-  perawatan ganda).
+- Compiler membatasi kedalaman ekspresi (256); input bersarang dalam ditolak
+  dengan diagnostic, bukan stack overflow. Batas kapasitas lain (512 fungsi,
+  ekspresi datar maksimum 127 suku, tabel simbol 8192) dicatat di README dan
+  dikunci `test-capacity.sh`. Sejak `stage0` dipensiunkan hanya ada satu
+  implementasi yang dirawat, sehingga perubahan kapasitas atau semantik cukup
+  diterapkan dan diuji di satu tempat; pembanding independen yang tersisa
+  adalah `make rust-oracle` dan file `.expected`.
 - Kode C hasil generate memakai ekstensi GNU: statement expression `({ ... })`
   untuk temporer evaluasi kiri-ke-kanan dan `__attribute__((...))` pada runtime.
   Target kompilasi membutuhkan frontend kompatibel GCC/Clang; C ISO ketat tanpa
@@ -375,7 +373,11 @@ Nama-nama ini dicadangkan; fungsi pengguna tidak boleh memakainya.
 
 ## 6. Rencana bootstrap bertahap
 
-### Stage 0 — host sementara (sekarang)
+### Stage 0 — host sementara (dipensiunkan)
+
+**Status: dipensiunkan.** `stage0.c` diarsipkan di `legacy/stage0/` (dibekukan,
+tidak dibangun dan tidak diuji). Build normal di-seed dari `compiler.c`. Teks
+di bawah dipertahankan sebagai catatan sejarah bootstrap.
 
 `stage0.c` (C) menerjemahkan Alir v0.2 ke C. Ini *bukan* bagian akhir; ia hanya
 membuat bahasa bisa dijalankan untuk menulis stage-1. `stage0.c` adalah jalur
@@ -450,8 +452,8 @@ target yang wajar untuk sementara.
 ## 8. Yang sudah diimplementasikan di folder ini
 
 - `DESIGN.md` — dokumen ini.
-- `stage0.c` — bootstrap C untuk Alir v0.2 (parser + codegen ke C); identifier
-  user di-prefix `u_` sama seperti `compiler.alir`.
+- `../legacy/stage0/stage0.c` — (arsip) bootstrap C lama untuk Alir v0.2;
+  dipensiunkan, tidak lagi dibangun maupun diuji.
 - `compiler.alir` — **compiler yang ditulis dalam Alir v0.2**. Mem-parse penuh
   subset v0.2 (`state`, array, `struktur`, `enum`, ekspresi, `jika/selain jika/selain`,
   `selama`, `fungsi` berparameter + `kembali`, builtin) dan meng-emit C. Identifier user
@@ -459,25 +461,25 @@ target yang wajar untuk sementara.
   Jalur pipeline v0.1 (`tambah/kurang/kali/bagi`) dipertahankan untuk
   kompatibilitas.
 - `compiler.c` — artefak bootstrap C yang dihasilkan `compiler.alir` sendiri.
-  Di-commit agar build standalone tidak memerlukan `stage0.c` atau JS.
+  Di-commit sebagai seed build; build standalone tidak memerlukan JS.
 - `examples/program.flow` + `examples/program.expected` — input/keluaran uji v0.1.
 - `examples/bad.flow` — input invalid untuk uji penolakan.
 - `examples/v02/*.flow` + `*.expected` — korpus uji v0.2 (17 program): state,
   if/else-if/else, while, fungsi/recursion, array, teks, logika, byte.
 - `build.sh`, `test.sh` — build dan uji pipeline v0.1.
-- `test-v02.sh` — uji korpus v0.2: kompilasi dengan `alir-compiler` dan `stage0`,
-  build keduanya dengan `-Werror`, bandingkan stdout dan `.expected`.
+- `test-v02.sh` — uji korpus v0.2: kompilasi dengan `alir-compiler`, build
+  dengan `-Werror`, bandingkan stdout dengan `.expected`.
 - `test-m4.sh` — uji batas runtime (array, `byte_teks`, `tulis_arr`,
-  `baca_file`) dan penolakan indeks konstan saat kompilasi pada kedua compiler;
+  `baca_file`) dan penolakan indeks konstan saat kompilasi;
   memeriksa exit status, stdout, stderr, serta nomor baris diagnostik.
 - `test-arith.sh` — uji aritmetika diperiksa: overflow tambah/kurang/kali,
   bagi/modulo nol, `INT64_MIN / -1`, `INT64_MIN % -1`, negasi `INT64_MIN`, dan
   kasus valid.
 - `test-eval-order.sh` — uji urutan evaluasi operand/argumen kiri-ke-kanan
   (perbandingan/equality, call bertingkat, struct/ptr/daftar, argumen array dan
-  builtin) pada kedua compiler, mode default/`--fast`, dan `-O0`..`-O3`.
-- `test-capacity.sh` — mengunci empat perbedaan batas kapasitas yang
-  didokumentasikan antara `compiler.alir` dan `stage0`.
+  builtin) pada mode default/`--fast`, dan `-O0`..`-O3`.
+- `test-capacity.sh` — mengunci batas kapasitas `compiler.alir` yang
+  didokumentasikan.
 - `standalone.sh` — build standalone dari `compiler.c` dengan GCC saja, lalu
   memeriksa fixpoint terhadap `compiler.c`.
 - `test-standalone.sh` — menyalin hanya `compiler.alir`, `compiler.c`, dan
@@ -487,8 +489,8 @@ target yang wajar untuk sementara.
 Alur:
 
 ```
-stage0.c --gcc--> stage0
-compiler.alir --stage0--> build/compiler.dev.c --gcc--> alir-compiler  (dev)
+compiler.c (seed) --gcc--> build/alir-seed
+compiler.alir --alir-seed--> build/compiler.dev.c --gcc--> alir-compiler  (dev)
 compiler.c --gcc--> alir-standalone
 alir-standalone compiler.alir -> compiler2.c   (harus == compiler.c)
 contoh.flow --alir-standalone--> hasil.c --gcc--> program
@@ -507,10 +509,10 @@ contoh.flow --alir-standalone--> hasil.c --gcc--> program
 2. **Belum ada backend selain C.** "Bebas dari C" baru tercapai di Stage 3;
    sekarang C masih target. `stage0.c` tidak lagi dipakai oleh build normal
    (M5), hanya sebagai jalur regenerasi/bootstrap awal.
-3. **Pesan galat sudah menyertakan nomor baris** di kedua compiler
+3. **Pesan galat sudah menyertakan nomor baris** di compiler
    (`compiler: line N: ...`), dan diagnostik runtime mode default juga
    diakhiri `(baris N)` lewat `_Thread_local alir_baris` (tanpa biaya di
-   `--fast`). Arity dan tipe builtin diperiksa di kedua compiler, begitu juga
+   `--fast`). Arity dan tipe builtin diperiksa di compiler, begitu juga
    arity/tipe fungsi pengguna.
 4. **Deteksi mode input heuristik.** Program v0.2 yang diawali digit bisa
    disalahartikan sebagai pipeline v0.1.

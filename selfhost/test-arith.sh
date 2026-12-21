@@ -19,23 +19,14 @@ check_case() {
     expected_err="$4"
     src="$tmp/$name.flow"
     cat > "$src"
-    for compiler in alir-compiler stage0; do
+    for compiler in alir-compiler; do
         count=$((count + 1))
-        if [ "$compiler" = stage0 ]; then
-            "$here/stage0" "$src" "$tmp/$name.$compiler.c" \
-                2>"$tmp/$name.$compiler.cerr" || {
-                echo "FAIL $name/$compiler: compile"
-                failures=$((failures + 1))
-                continue
-            }
-        else
-            "$here/alir-compiler" "$src" >"$tmp/$name.$compiler.c" \
-                2>"$tmp/$name.$compiler.cerr" || {
-                echo "FAIL $name/$compiler: compile"
-                failures=$((failures + 1))
-                continue
-            }
-        fi
+        "$here/alir-compiler" "$src" >"$tmp/$name.$compiler.c" \
+            2>"$tmp/$name.$compiler.cerr" || {
+            echo "FAIL $name/$compiler: compile"
+            failures=$((failures + 1))
+            continue
+        }
         if ! "$cc" -std=c11 -O2 -Wall -Wextra -Werror \
             "$tmp/$name.$compiler.c" -o "$tmp/$name.$compiler" \
             2>"$tmp/$name.$compiler.gcc"; then
@@ -149,25 +140,15 @@ positive_min="$tmp/positive-min.flow"
 cat > "$positive_min" <<'EOF'
 cetak(9223372036854775808);
 EOF
-for compiler in alir-compiler stage0; do
+for compiler in alir-compiler; do
     count=$((count + 1))
-    if [ "$compiler" = stage0 ]; then
-        "$here/stage0" "$positive_min" "$tmp/positive-min.stage0.c" \
-            2>"$tmp/positive-min.stage0.err" && {
-            echo "FAIL positive-min-rejected/$compiler: compiler accepted out-of-range literal"
-            failures=$((failures + 1))
-            continue
-        }
-        echo "PASS positive-min-rejected/$compiler"
-    else
-        "$here/alir-compiler" "$positive_min" >"$tmp/positive-min.alir-compiler.c" \
-            2>"$tmp/positive-min.alir-compiler.err" && {
-            echo "FAIL positive-min-rejected/$compiler: compiler accepted out-of-range literal"
-            failures=$((failures + 1))
-            continue
-        }
-        echo "PASS positive-min-rejected/$compiler"
-    fi
+    "$here/alir-compiler" "$positive_min" >"$tmp/positive-min.alir-compiler.c" \
+        2>"$tmp/positive-min.alir-compiler.err" && {
+        echo "FAIL positive-min-rejected/$compiler: compiler accepted out-of-range literal"
+        failures=$((failures + 1))
+        continue
+    }
+    echo "PASS positive-min-rejected/$compiler"
 done
 
 # P2 regression: operands that call functions must evaluate left-to-right in
@@ -185,43 +166,25 @@ fungsi g() -> int {
 }
 cetak(f() + g());
 EOF
-for compiler in alir-compiler stage0; do
+for compiler in alir-compiler; do
     for mode in default fast; do
         count=$((count + 1))
-        if [ "$compiler" = stage0 ]; then
-            if [ "$mode" = fast ]; then
-                "$here/stage0" --fast "$eval_src" "$tmp/eval.$compiler.$mode.c" \
-                    2>"$tmp/eval.$compiler.$mode.cerr" || {
-                    echo "FAIL eval-order/$compiler/$mode: compile"
-                    failures=$((failures + 1))
-                    continue
-                }
-            else
-                "$here/stage0" "$eval_src" "$tmp/eval.$compiler.$mode.c" \
-                    2>"$tmp/eval.$compiler.$mode.cerr" || {
-                    echo "FAIL eval-order/$compiler/$mode: compile"
-                    failures=$((failures + 1))
-                    continue
-                }
-            fi
+        if [ "$mode" = fast ]; then
+            "$here/alir-compiler" --fast "$eval_src" \
+                > "$tmp/eval.$compiler.$mode.c" \
+                2>"$tmp/eval.$compiler.$mode.cerr" || {
+                echo "FAIL eval-order/$compiler/$mode: compile"
+                failures=$((failures + 1))
+                continue
+            }
         else
-            if [ "$mode" = fast ]; then
-                "$here/alir-compiler" --fast "$eval_src" \
-                    > "$tmp/eval.$compiler.$mode.c" \
-                    2>"$tmp/eval.$compiler.$mode.cerr" || {
-                    echo "FAIL eval-order/$compiler/$mode: compile"
-                    failures=$((failures + 1))
-                    continue
-                }
-            else
-                "$here/alir-compiler" "$eval_src" \
-                    > "$tmp/eval.$compiler.$mode.c" \
-                    2>"$tmp/eval.$compiler.$mode.cerr" || {
-                    echo "FAIL eval-order/$compiler/$mode: compile"
-                    failures=$((failures + 1))
-                    continue
-                }
-            fi
+            "$here/alir-compiler" "$eval_src" \
+                > "$tmp/eval.$compiler.$mode.c" \
+                2>"$tmp/eval.$compiler.$mode.cerr" || {
+                echo "FAIL eval-order/$compiler/$mode: compile"
+                failures=$((failures + 1))
+                continue
+            }
         fi
         mode_ok=1
         for opt in -O0 -O1 -O2 -O3; do

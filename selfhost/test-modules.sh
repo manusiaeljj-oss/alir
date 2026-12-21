@@ -12,7 +12,7 @@ trap 'rm -rf "$tmp"' EXIT
 failures=0
 count=0
 
-compile_pair() {
+compile_ok() {
     local name="$1"
     local flow="$2"
     if ! "$here/alir-compiler" "$flow" > "$tmp/$name.alir.c" 2> "$tmp/$name.alir.err"; then
@@ -20,28 +20,12 @@ compile_pair() {
         cat "$tmp/$name.alir.err"
         return 1
     fi
-    if ! "$here/stage0" "$flow" "$tmp/$name.stage0.c" 2> "$tmp/$name.stage0.err"; then
-        echo "FAIL $name: stage0 could not compile"
-        cat "$tmp/$name.stage0.err"
-        return 1
-    fi
     if ! "$cc" -std=c11 -O2 -Wall -Wextra -Werror "$tmp/$name.alir.c" -o "$tmp/$name.alir" 2> "$tmp/$name.alir.cc"; then
         echo "FAIL $name: gcc rejected alir-compiler output"
         cat "$tmp/$name.alir.cc"
         return 1
     fi
-    if ! "$cc" -std=c11 -O2 -Wall -Wextra -Werror "$tmp/$name.stage0.c" -o "$tmp/$name.stage0" 2> "$tmp/$name.stage0.cc"; then
-        echo "FAIL $name: gcc rejected stage0 output"
-        cat "$tmp/$name.stage0.cc"
-        return 1
-    fi
     "$tmp/$name.alir" > "$tmp/$name.alir.out"
-    "$tmp/$name.stage0" > "$tmp/$name.stage0.out"
-    if ! diff -u "$tmp/$name.stage0.out" "$tmp/$name.alir.out" > "$tmp/$name.diff"; then
-        echo "FAIL $name: stdout differs (stage0 vs alir-compiler)"
-        cat "$tmp/$name.diff"
-        return 1
-    fi
     return 0
 }
 
@@ -50,27 +34,16 @@ expect_error() {
     local flow="$2"
     local pattern="$3"
     local rc_alir=0
-    local rc_stage0=0
 
     "$here/alir-compiler" "$flow" > "$tmp/$name.alir.c" 2> "$tmp/$name.alir.err" || rc_alir=$?
-    "$here/stage0" "$flow" "$tmp/$name.stage0.c" 2> "$tmp/$name.stage0.err" || rc_stage0=$?
 
     if [ "$rc_alir" -eq 0 ]; then
         echo "FAIL $name: alir-compiler unexpectedly succeeded"
         return 1
     fi
-    if [ "$rc_stage0" -eq 0 ]; then
-        echo "FAIL $name: stage0 unexpectedly succeeded"
-        return 1
-    fi
     if ! grep -Fq "$pattern" "$tmp/$name.alir.err"; then
         echo "FAIL $name: alir-compiler error missing '$pattern'"
         cat "$tmp/$name.alir.err"
-        return 1
-    fi
-    if ! grep -Fq "$pattern" "$tmp/$name.stage0.err"; then
-        echo "FAIL $name: stage0 error missing '$pattern'"
-        cat "$tmp/$name.stage0.err"
         return 1
     fi
     return 0
@@ -81,7 +54,7 @@ run_ok() {
     local flow="$2"
     local expected="$3"
     count=$((count + 1))
-    if ! compile_pair "$name" "$flow"; then
+    if ! compile_ok "$name" "$flow"; then
         failures=$((failures + 1))
         return
     fi
@@ -137,15 +110,11 @@ mkdir -p "$tmp/missing"
 printf 'impor "RAHASIA_IMPOR_7f3.flow";\ncetak(1);\n' > "$tmp/missing/main.flow"
 count=$((count + 1))
 missing_ok=1
-for pair in "alir-compiler:$tmp/missing.main.alir" "stage0:$tmp/missing.main.stage0"; do
+for pair in "alir-compiler:$tmp/missing.main.alir"; do
     tool="${pair%%:*}"
     base="${pair#*:}"
     rc_missing=0
-    if [ "$tool" = stage0 ]; then
-        "$here/stage0" "$tmp/missing/main.flow" "$base.c" 2> "$base.err" || rc_missing=$?
-    else
-        "$here/alir-compiler" "$tmp/missing/main.flow" > "$base.c" 2> "$base.err" || rc_missing=$?
-    fi
+    "$here/alir-compiler" "$tmp/missing/main.flow" > "$base.c" 2> "$base.err" || rc_missing=$?
     if [ "$rc_missing" -eq 0 ] ||
        ! grep -Fq "impor tidak bisa membaca file" "$base.err" ||
        grep -Fq "RAHASIA_IMPOR_7f3" "$base.err"; then
