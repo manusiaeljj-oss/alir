@@ -7,6 +7,70 @@ dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
 (belum ada)
 
+## v3.1.0 - 2026-12-21
+
+Rilis nilai agregat: backend C native merepresentasikan array/struktur kecil
+sebagai nilai C asli (stack/statis) alih-alih handle ke tabel global. Tidak
+ada perubahan semantik/sintaks bahasa; interpreter referensi dan `selfhost/`
+tidak diubah. `--kompat-v02` dan `--no-unboxed` tetap memakai tabel lama.
+
+### Fase 0 — alat ukur
+- Flag `--mem-stats` menanamkan `ALIR_STATS` dan mencetak puncak
+  `obj/cell/sbyte/sinfo` runtime ke stderr (deterministik, nol overhead saat
+  mati). Batas memori runtime opsional lewat `ALIR_MEM_LIMIT_BYTES` (alias
+  `ALIR_RUNTIME_LIMIT_BYTES`); melewati batas = panic `alokasi` kode 70.
+- `v3/bench/` berisi `gabung_loop`, `panggil_teks_kecil`,
+  `panggil_array_lokal`, `array_isi_jumlah`, `struct_loop`, `fib40` dan
+  target `make -C v3 bench`; baseline v3.0.1 di
+  `v3/bench/BASELINE-v3.0.1.md`.
+
+### Fase 1 — `alir run` lewat C
+- `alir run` mengompilasi ke C dengan `cc` ke berkas sementara, menjalankan
+  dengan `argv[0]`/argumen/stdin/kode keluar/format panic yang sama seperti
+  jalur interpreter, dan fallback ke interpreter bila `cc` tidak ada.
+  `--interp` memaksa interpreter; `alir-v3 berkas.alir` tetap interprete
+  referensi yang lambat dan boros memori.
+
+### Fase 2–5 — nilai C
+- ADR 0005 mendokumentasikan bukti satu-pemilik IR, inventaris op/builtin,
+  slice `AlirSlice{handle,len,ptr}`, global statis, ABI parameter/return,
+  ambang, rekursi dalam, `unchecked`, dan split native/kompat.
+- Array skalar `int/bool/enum/teks` lokal/global, struct flat, lalu agregat
+  bersarang (struct dalam struct, array dalam struct, array of struct, array
+  multidimensi) menjadi nilai C datar `AlirVec<slot>`. Salinan assignment/
+  parameter/return memakai `memcpy`; field/elemen memakai offset slot;
+  initializer nol tetap nol.
+- Ambang: struct/agregat ber-agregat ≤4096 byte; array skalar langsung ≤8192
+  byte (agar `int[1000]` tertutup); total nilai C per frame ≤16384 byte.
+  Tipe yang lintas ambang/berbagi struktur dipaksa tabel agar representasi
+  konsisten; `--explain-memory` melaporkan keputusan dan alasan per variabel/
+  field.
+- `--no-unboxed` tersedia untuk differential: seluruh program aktif harus
+  menghasilkan keluaran identik dengan backend nilai C.
+
+### Fase 6 dan pengujian
+- `--explain-memory` melaporkan `nilai C (stack/statis)` atau `tabel` +
+  alasan (mode, melewati ambang, total frame, lintas ambang/kesamaan).
+- Harness v3: **174 lulus, 0 gagal**; differential interpreter vs C tetap 0
+  mismatch. Fuzz differential diperluas dengan struct/array bersarang,
+  salin/kirim/return. Sanitizer dan fuzzing lulus.
+- Helper cek aritmetika memakai `__builtin_add/sub/mul_overflow` (semantik
+  panic sama) agar target performa array tercapai.
+- `v3/compiler.c` kanonik diregenerasi; fixpoint OK.
+
+### Angka memori (perangkat referensi)
+| Benchmark | v3.0.1 | v3.1.0 |
+|---|---:|---:|
+| `panggil_array_lokal` maxrss | ~137 MiB | ~15 MiB |
+| `array_isi_jumlah` maxrss | ~160 MiB | ~15 MiB |
+| `panggil_array_lokal` waktu | ~0,133 dtk | ~0,012 dtk |
+| `array_isi_jumlah` waktu | ~0,196 dtk | ~0,031–0,042 dtk |
+| `struct_loop` maxrss | ~14,7 MiB | ~15,1 MiB (proses dasar) |
+| `fib40` | ~0,87 dtk | ~0,80 dtk |
+
+Mode interpreter tetap lambat/boros (mis. 2 juta panggilan teks ~956 MiB
+sebelum timeout); ini alasan `alir run` default memakai C.
+
 ## v3.0.1 - 2026-12-21
 
 Patch memori untuk pembangunan `teks` di loop. Tidak ada perubahan semantik

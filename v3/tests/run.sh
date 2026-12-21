@@ -285,10 +285,18 @@ if [ -x "$alir" ]; then
     for name in arith arith_literals struct_values opt_branch loop_checks \
                 unchecked_checks builtins shortcircuit zero_values strings \
                 stdlib_teks stdlib_json nul_stderr \
-                gabung_alias gabung_nul gabung_kosong; do
+                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang; do
         check_valid "$v3/tests/programs/$name.alir"
     done
     check_c_only "$v3/tests/programs/gabung_loop.alir"
+    # Differential representasi: seluruh program aktif harus sama dengan
+    # --no-unboxed (backend tabel lama di mode native).
+    for name in arith arith_literals struct_values opt_branch loop_checks \
+                unchecked_checks builtins shortcircuit zero_values strings \
+                stdlib_teks stdlib_json nul_stderr \
+                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang; do
+        check_valid "$v3/tests/programs/$name.alir" --no-unboxed
+    done
     check_valid "$v3/tests/programs/argv.alir" -- satu dua
     check_valid "$v3/tests/programs/daftar.alir" --kompat-v02
     check_valid "$v3/tests/imports/main.alir"
@@ -326,6 +334,27 @@ PY
         head -8 "$tmp/gabung_mem.ce" "$tmp/gabung_mem.gcc" >&2 2>/dev/null || true
     fi
 
+    # Fase 0 v3.1: --mem-stats deterministik dan batas memori runtime (env).
+    if "$alir" --mem-stats --emit-c "$arith" > "$tmp/stats.c" 2> "$tmp/stats.ce" &&
+       "$cc" -std=c11 -O2 -w "$tmp/stats.c" -o "$tmp/stats.bin" 2> "$tmp/stats.gcc" &&
+       "$tmp/stats.bin" > "$tmp/stats.out" 2> "$tmp/stats.err" &&
+       grep -qE '^alir-stats: obj=[0-9]+ cell=[0-9]+ sbyte=[0-9]+ sinfo=[0-9]+$' "$tmp/stats.err"; then
+        ok
+    else
+        bad "--mem-stats tidak mencetak angka deterministik"
+        head -8 "$tmp/stats.ce" "$tmp/stats.gcc" "$tmp/stats.err" >&2 2>/dev/null || true
+    fi
+    set +e
+    ALIR_MEM_LIMIT_BYTES=16 "$tmp/stats.bin" > /dev/null 2> "$tmp/memlim.err"
+    rc=$?
+    set -e
+    if [ "$rc" -eq 70 ] && grep -qF "alir panic [alokasi]" "$tmp/memlim.err"; then
+        ok
+    else
+        bad "batas memori runtime env tidak panic alokasi (rc=$rc)"
+        head -4 "$tmp/memlim.err" >&2
+    fi
+
     # tulis_galat harus menulis byte NUL apa adanya (bukan berhenti di NUL).
     set +e
     "$alir" "$v3/tests/programs/nul_stderr.alir" > "$tmp/nul.out" 2> "$tmp/nul.err"
@@ -357,6 +386,33 @@ PY
     else
         bad "subperintah run -- argumen gagal pada argv.alir"
         cat "$tmp/run2.err" >&2
+    fi
+
+    # Fase 1 v3.1: `alir run` lewat C, --interp memaksa interpreter, dan
+    # fallback interpreter bila cc tidak tersedia. Output/kode keluar sama.
+    if ALIR_BIN="$alir" "$v3/alir" run "$arith" > "$tmp/rc.out" 2> "$tmp/rc.err" &&
+       ALIR_BIN="$alir" "$v3/alir" run --interp "$arith" > "$tmp/ri.out" 2> "$tmp/ri.err" &&
+       cmp -s "$tmp/rc.out" "$tmp/ri.out" && cmp -s "$tmp/rc.err" "$tmp/ri.err"; then
+        ok
+    else
+        bad "alir run lewat C berbeda dari --interp pada arith.alir"
+    fi
+    set +e
+    ALIR_BIN="$alir" "$v3/alir" run "$v3/tests/programs/panic_div.alir" > /dev/null 2> "$tmp/rp1.err"
+    rp1=$?
+    ALIR_BIN="$alir" "$v3/alir" run --interp "$v3/tests/programs/panic_div.alir" > /dev/null 2> "$tmp/rp2.err"
+    rp2=$?
+    set -e
+    if [ "$rp1" -eq 70 ] && [ "$rp2" -eq 70 ] && cmp -s "$tmp/rp1.err" "$tmp/rp2.err"; then
+        ok
+    else
+        bad "alir run/--interp panic tidak identik (rc=$rp1/$rp2)"
+    fi
+    if CC=tidak-ada-cc ALIR_BIN="$alir" "$v3/alir" run "$arith" > "$tmp/rf.out" 2> "$tmp/rf.err" &&
+       cmp -s "$v3/tests/programs/arith.expected" "$tmp/rf.out"; then
+        ok
+    else
+        bad "fallback interpreter alir run gagal saat cc tidak ada"
     fi
 
     # Panic runtime: kode keluar 70 dan format pesan sama di kedua backend.
@@ -438,6 +494,33 @@ PY
     else
         bad "--no-opt --explain-checks unchecked tidak sesuai"
         cat "$tmp/ucno.explain" >&2
+    fi
+
+    # Fase 6: --explain-memory melaporkan nilai C vs tabel beserta alasan.
+    if "$alir" --explain-memory "$v3/tests/programs/nilai_array.alir" \
+           > "$tmp/mem1.out" 2> "$tmp/mem1.err" &&
+       grep -qF "nilai C (statis)" "$tmp/mem1.out" &&
+       grep -qF "nilai C (stack)" "$tmp/mem1.out"; then
+        ok
+    else
+        bad "--explain-memory tidak melaporkan nilai C stack/statis"
+        head -10 "$tmp/mem1.out" >&2
+    fi
+    if "$alir" --no-unboxed --explain-memory "$v3/tests/programs/nilai_array.alir" \
+           > "$tmp/mem2.out" 2> "$tmp/mem2.err" &&
+       grep -qF "mode --no-unboxed" "$tmp/mem2.out"; then
+        ok
+    else
+        bad "--explain-memory --no-unboxed tidak melaporkan alasan mode"
+        head -10 "$tmp/mem2.out" >&2
+    fi
+    if "$alir" --explain-memory "$v3/tests/programs/nilai_lintas_ambang.alir" \
+           > "$tmp/mem3.out" 2> "$tmp/mem3.err" &&
+       grep -qF "melewati ambang" "$tmp/mem3.out"; then
+        ok
+    else
+        bad "--explain-memory tidak melaporkan agregat melewati ambang"
+        head -10 "$tmp/mem3.out" >&2
     fi
 
     # Impor: siklus ditolak.

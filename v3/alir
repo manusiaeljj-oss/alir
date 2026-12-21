@@ -15,7 +15,7 @@ cc="${CC:-cc}"
 usage() {
     cat >&2 <<'EOF'
 pemakaian: alir <perintah> [opsi] [arg...]
-  alir run   [opsi] [berkas.alir] [-- argumen...]
+  alir run   [opsi] [--interp] [berkas.alir] [-- argumen...]
   alir build [opsi] [direktori|berkas.alir]
   alir test  [direktori]
   alir fmt   berkas.alir...
@@ -139,32 +139,87 @@ cmd_build() {
 cmd_run() {
     ensure_bin
     local args=("$@")
-    local i=0 have=0
-    while [ $i -lt ${#args[@]} ]; do
+    local flags=() pargs=()
+    local path="" force_interp=0
+    local i=0 n=${#args[@]}
+    while [ $i -lt $n ]; do
         local a="${args[$i]}"
-        if [ "$a" = "--" ]; then break; fi
-        if [ "$a" = "--limit" ]; then i=$((i + 2)); continue; fi
-        if [[ "$a" == -* ]]; then i=$((i + 1)); continue; fi
-        have=1; break
+        if [ "$a" = "--" ]; then
+            i=$((i + 1))
+            while [ $i -lt $n ]; do pargs+=("${args[$i]}"); i=$((i + 1)); done
+            break
+        fi
+        if [ "$a" = "--interp" ]; then force_interp=1; i=$((i + 1)); continue; fi
+        if [ "$a" = "--limit" ]; then
+            if [ $((i + 1)) -ge $n ]; then
+                echo "alir: --limit butuh nama=nilai" >&2
+                exit 2
+            fi
+            flags+=("$a" "${args[$((i + 1))]}")
+            i=$((i + 2)); continue
+        fi
+        if [[ "$a" == -* ]]; then flags+=("$a"); i=$((i + 1)); continue; fi
+        if [ -z "$path" ]; then
+            path="$a"
+        else
+            echo "alir: argumen tak terduga: $a (gunakan '--' untuk argumen program)" >&2
+            exit 2
+        fi
+        i=$((i + 1))
     done
-    if [ "$have" -eq 0 ]; then
+    if [ -z "$path" ]; then
         local info utama
         info="$(project_entry ".")"
         utama="$(printf '%s\n' "$info" | sed -n '1p')"
-        local before=() after=()
-        i=0
-        while [ $i -lt ${#args[@]} ]; do
-            if [ "${args[$i]}" = "--" ]; then after=("${args[@]:$((i + 1))}"); break; fi
-            before+=("${args[$i]}")
-            i=$((i + 1))
-        done
-        if [ ${#after[@]} -gt 0 ]; then
-            exec "$bin" "${before[@]}" "$utama" -- "${after[@]}"
-        else
-            exec "$bin" "${before[@]}" "$utama"
-        fi
+        path="$utama"
     fi
-    exec "$bin" "$@"
+    if [ "$force_interp" -eq 1 ]; then
+        if [ ${#pargs[@]} -gt 0 ]; then
+            exec "$bin" ${flags[@]+"${flags[@]}"} "$path" -- "${pargs[@]}"
+        fi
+        exec "$bin" ${flags[@]+"${flags[@]}"} "$path"
+    fi
+    if ! command -v "$cc" >/dev/null 2>&1; then
+        if [ ${#pargs[@]} -gt 0 ]; then
+            exec "$bin" ${flags[@]+"${flags[@]}"} "$path" -- "${pargs[@]}"
+        fi
+        exec "$bin" ${flags[@]+"${flags[@]}"} "$path"
+    fi
+    local ctmp btmp rc=0 crc=0
+    ctmp="$(tmp_file)"
+    btmp="${ctmp}.bin"
+    set +e
+    "$bin" ${flags[@]+"${flags[@]}"} --emit-c "$path" > "$ctmp" 2> "${ctmp}.err"
+    crc=$?
+    set -e
+    if [ "$crc" -ne 0 ]; then
+        cat "${ctmp}.err" >&2
+        rm -f "$ctmp" "${ctmp}.err" "$btmp"
+        exit "$crc"
+    fi
+    rm -f "${ctmp}.err"
+    set +e
+    "$cc" -x c -std=c11 -O2 -w "$ctmp" -o "$btmp" 2> "${ctmp}.ccerr"
+    crc=$?
+    set -e
+    if [ "$crc" -ne 0 ]; then
+        echo "alir: gagal mengompilasi C hasil generate" >&2
+        cat "${ctmp}.ccerr" >&2
+        rm -f "$ctmp" "${ctmp}.ccerr" "$btmp"
+        exit 1
+    fi
+    rm -f "${ctmp}.ccerr"
+    set +e
+    if [ ${#pargs[@]} -gt 0 ]; then
+        bash -c 'exec -a "$1" "$2" "${@:3}"' _ "$path" "$btmp" "${pargs[@]}"
+        rc=$?
+    else
+        bash -c 'exec -a "$1" "$2"' _ "$path" "$btmp"
+        rc=$?
+    fi
+    set -e
+    rm -f "$ctmp" "$btmp"
+    exit "$rc"
 }
 
 run_uji_file() {

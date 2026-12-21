@@ -1,0 +1,22 @@
+fungsi isi_jumlah() -> int {
+    state a: int[1000];
+    state i: int = 0;
+    state s: int = 0;
+    selama (i < 1000) {
+        a[i] = i;
+        i = i + 1;
+    }
+    i = 0;
+    selama (i < 1000) {
+        s = s + a[i];
+        i = i + 1;
+    }
+    kembali s;
+}
+state k: int = 0;
+state t: int = 0;
+selama (k < 20000) {
+    t = t + isi_jumlah();
+    k = k + 1;
+}
+cetak(t);

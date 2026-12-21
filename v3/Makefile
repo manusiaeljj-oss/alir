@@ -8,7 +8,7 @@ CFLAGS  ?= -std=c11 -O2 -Wall -Wextra -Wno-unused-function
 SEED    := build/seed
 SEED_C  := $(ROOT)/selfhost/compiler.c
 
-.PHONY: all seed compiler check test test-sanitize test-fuzz docs clean
+.PHONY: all seed compiler check test test-sanitize test-fuzz bench docs clean
 
 all: seed compiler
 
@@ -50,6 +50,9 @@ test-sanitize: $(SEED)
 test-fuzz: compiler
 	./tests/fuzz_diff.py ./build/alir-v3 40 1
 	./tests/fuzz_compiler.py ./build/alir-v3 80 1
+
+bench: compiler
+	python3 bench/run.py
 
 docs:
 	@for f in docs/spec.md docs/adr/*.md; do \

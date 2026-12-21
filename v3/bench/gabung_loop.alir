@@ -1,0 +1,7 @@
+state s: teks = "";
+state i: int = 0;
+selama (i < 20000) {
+    s = teks_gabung(s, "x");
+    i = i + 1;
+}
+cetak(panjang(s));

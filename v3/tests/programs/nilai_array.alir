@@ -1,0 +1,38 @@
+# Array skalar nilai C: lokal/global, salin, parameter T[N]/T[], return.
+state g: int[5] = {1, 2, 3};
+
+fungsi buat(n: int) -> int[4] {
+    state a: int[4] = {n, n + 1};
+    kembali a;
+}
+fungsi ubah(a: int[4]) -> int {
+    a[0] = 99;
+    kembali a[0] + a[3];
+}
+fungsi total(s: int[]) -> int {
+    state i: int = 0;
+    state t: int = 0;
+    selama (i < panjang(s)) {
+        t = t + s[i];
+        i = i + 1;
+    }
+    kembali t;
+}
+fungsi main_uji() {
+    state a: int[4] = buat(10);
+    state b: int[4] = a;
+    b[0] = 1;
+    cetak(a[0] + a[1] + a[2] + a[3]);
+    cetak(b[0] + b[1] + b[2] + b[3]);
+    cetak(ubah(a));
+    cetak(a[0]);
+    state z: int[4];
+    cetak(z[0] + z[3]);
+    cetak(total(a));
+    cetak(total(g));
+    g[1] = 7;
+    cetak(g[1] + g[4]);
+    state k: int[3] = {4};
+    cetak(total(k));
+}
+main_uji();

@@ -1,0 +1,13 @@
+fungsi pakai_arr(n: int) -> int {
+    state a: int[64];
+    a[0] = n;
+    a[63] = n + 1;
+    kembali a[0] + a[63];
+}
+state i: int = 0;
+state acc: int = 0;
+selama (i < 200000) {
+    acc = acc + pakai_arr(i);
+    i = i + 1;
+}
+cetak(acc);

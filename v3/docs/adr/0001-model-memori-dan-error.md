@@ -1,7 +1,7 @@
 # ADR 0001 — Model memori dan penanganan error
 
 - Status: diterima (diimplementasikan pada v3.0.0; catatan append in-place
-  ditambahkan pada patch v3.0.1)
+  v3.0.1 dan representasi nilai C v3.1.0 ditambahkan)
 - Tanggal: 2026-12-20
 
 ## Konteks
@@ -42,6 +42,15 @@ runtime hasil generate.
   masih tumbuh satu entri per hasil gabung/salin/alokasi, jadi metadata tetap
   O(n) meskipun byte total juga O(n). Bila operand kiri bukan di puncak
   (mis. turunan lama setelah induk ditambah), jalur salin tetap dipakai.
+- **Catatan v3.1.0 (2026-12-21):** agregat kecil (array/struktur hingga
+  4096 byte; array skalar langsung hingga 8192 byte) memakai nilai C datar di
+  stack/statis pada backend native (ADR 0005). Ini menghapus pertumbuhan tabel
+  `alir_objs`/`alir_cells` per pemanggilan untuk agregat lokal dan membuat
+  akses array/field langsung. Agregat di atas ambang, total frame >16 KiB,
+  `--no-unboxed`, dan `--kompat-v02` tetap memakai arena tabel lama.
+  Metadata string `alir_sinfo` tetap tumbuh per hasil teks (ditunda ke v3.2).
+  Rekursi dalam dengan agregat nilai memakai stack C per frame; tidak ada
+  panic kedalaman baru, dan `unchecked` pada array nilai dapat merusak stack.
 - **Compiler** memiliki satu arena per sesi kompilasi (`Ctx`). Semua AST, IR,
   tabel simbol, dan buffer keluaran dialokasikan dari arena sesi dan
   dibebaskan saat sesi selesai. Tidak ada arena global dan tidak ada state

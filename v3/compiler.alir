@@ -25,6 +25,9 @@ state cli_mode: int = 5;
 state cli_compat: int = 0;
 state cli_noopt: int = 0;
 state cli_explain: int = 0;
+state cli_memstats: int = 0;
+state cli_nounbox: int = 0;
+state cli_explain_mem: int = 0;
 state cli_i: int = 0;
 state cli_n: int = 0;
 state cli_narg: int = 0;
@@ -618,7 +621,7 @@ fungsi cli_expand(path: teks) -> teks {
 fungsi cli_usage() -> int {
     tulis_galat("pemakaian: alir-v3 [run] [opsi] berkas.alir [-- argumen-program...]\n");
     tulis_galat("  mode: --tokens | --parse | --typecheck | --emit-c | --dump-ir | --run\n");
-    tulis_galat("  opsi: --kompat-v02 | --no-opt | --explain-checks | --limit nama=nilai\n");
+    tulis_galat("  opsi: --kompat-v02 | --no-opt | --explain-checks | --explain-memory | --mem-stats | --no-unboxed | --limit nama=nilai\n");
     kembali 0;
 }
 
@@ -706,6 +709,12 @@ selama (cli_i < cli_narg) {
         cli_noopt = 1;
     } selain jika (teks_eq(cli_a, "--explain-checks")) {
         cli_explain = 1;
+    } selain jika (teks_eq(cli_a, "--mem-stats")) {
+        cli_memstats = 1;
+    } selain jika (teks_eq(cli_a, "--no-unboxed")) {
+        cli_nounbox = 1;
+    } selain jika (teks_eq(cli_a, "--explain-memory")) {
+        cli_explain_mem = 1;
     } selain jika (teks_eq(cli_a, "--limit")) {
         cli_i = cli_i + 1;
         jika (cli_i >= cli_narg) {
@@ -764,6 +773,9 @@ rset(cli_c, R_LIMIT_OUT, cli_lim_out);
 rset(cli_c, R_LIMIT_MOD, cli_lim_mod);
 rset(cli_c, R_LIMIT_ARENA, cli_lim_arena);
 rset(cli_c, R_COMPAT, cli_compat);
+rset(cli_c, R_MEM_STATS, cli_memstats);
+rset(cli_c, R_NO_UNBOXED, cli_nounbox);
+rset(cli_c, R_EXPLAIN_MEM, cli_explain_mem);
 ctx_arena_check(cli_c);
 
 # --- lexer -----------------------------------------------------------------
@@ -808,6 +820,10 @@ jika (cli_noopt == 0) {
     cli_c = verify_module(cli_c);
 }
 ctx_arena_check(cli_c);
+jika (cli_explain_mem == 1) {
+    cg_explain_memory(cli_c);
+    keluar(0);
+}
 jika (cli_explain == 1) {
     opt_explain(cli_c);
     keluar(0);

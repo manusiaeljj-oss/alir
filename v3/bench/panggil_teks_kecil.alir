@@ -1,0 +1,11 @@
+fungsi kecil(n: int) -> int {
+    state t: teks = teks_gabung("abc", "def");
+    kembali panjang(t) + n;
+}
+state i: int = 0;
+state acc: int = 0;
+selama (i < 2000000) {
+    acc = acc + kecil(i);
+    i = i + 1;
+}
+cetak(acc);
