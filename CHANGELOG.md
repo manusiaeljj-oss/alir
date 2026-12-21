@@ -7,6 +7,34 @@ dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
 (belum ada)
 
+## v3.0.1 - 2026-12-21
+
+Patch memori untuk pembangunan `teks` di loop. Tidak ada perubahan semantik
+bahasa, sintaks, builtin, atau interpreter referensi.
+
+### Perbaikan runtime
+- **`teks_gabung` linear untuk pola `s = teks_gabung(s, x)`.** Bila operand
+  kiri berakhir tepat di puncak tabel byte runtime, byte operand kanan
+  ditambahkan di tempat; entri `alir_sinfo` baru memakai start yang sama
+  dengan panjang gabungan. Handle lama tetap valid karena setiap handle
+  menyimpan panjangnya sendiri. Bila operand kiri bukan di puncak (mis.
+  turunan lama setelah induk ditambah), jalur salin lama tetap dipakai.
+- Aliasing aman: operand kanan dibaca lewat offset setelah `realloc`, jadi
+  `s + s` dan turunan dari induk yang sama tidak memakai pointer basi.
+  Panjang kosong, byte NUL, dan overflow panjang mengikuti jalur panic
+  `alokasi` yang sudah ada. Append pada literal yang di-cache juga tidak
+  mengubah nilai literal tersebut.
+- Maxrss loop 20.000 gabung pada perangkat referensi turun dari ~194 MiB
+  (198.924 KiB) menjadi ~4 MiB (3.792 KiB); loop 50.000 karakter juga linear.
+
+### Pengujian
+- Program regresi baru: `gabung_loop` (50.000 karakter), `gabung_alias`
+  (induk/turunan dan `s + s`), `gabung_nul`, dan `gabung_kosong`.
+- `v3/tests/run.sh` menambah cek maxrss loop 20.000 gabung (<40 MiB) dan
+  `v3/tests/sanitize.sh` menjalankan program gabung baru.
+- `v3/compiler.c` kanonik diregenerasi; fixpoint, differential, sanitizer,
+  dan fuzzing tetap lulus.
+
 ## v3.0.0 - 2026-12-21
 
 Rilis besar pertama **Alir v3.0**: bahasa sistem kecil yang aman secara

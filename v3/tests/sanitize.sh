@@ -30,7 +30,8 @@ done
 "$tmp/alir-san" --explain-checks "$v3/tests/programs/shortcircuit.alir" > /dev/null
 
 # Program hasil generate di bawah ASan/UBSan harus cocok dengan expected.
-for name in arith arith_literals struct_values shortcircuit zero_values strings builtins; do
+for name in arith arith_literals struct_values shortcircuit zero_values strings builtins \
+            gabung_alias gabung_nul gabung_kosong gabung_loop; do
     src="$v3/tests/programs/$name.alir"
     "$tmp/alir-san" --emit-c "$src" > "$tmp/prog.c"
     "$cc" -std=c11 $san -w "$tmp/prog.c" -o "$tmp/prog"

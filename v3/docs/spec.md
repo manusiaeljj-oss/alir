@@ -1,6 +1,7 @@
 # Spesifikasi Bahasa Alir v3.0
 
-Status: **v3.0.0 (2026-12-21)**.
+Status: **v3.0.1 (2026-12-21)**. Patch v3.0.1 hanya mengubah implementasi
+runtime `teks_gabung` (append in-place); semantik di dokumen ini tidak berubah.
 Dokumen ini adalah sumber kebenaran untuk implementasi compiler `v3/`.
 
 Keputusan arsitektur ada di `adr/`:

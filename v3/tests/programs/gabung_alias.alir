@@ -1,0 +1,18 @@
+# Dua turunan dari satu induk: append pada s tidak boleh mengubah t.
+state s: teks = "ab";
+state t: teks = s;
+s = teks_gabung(s, "x");
+state u: teks = teks_gabung(t, "y");
+cetak_teks(s);
+cetak_teks(t);
+cetak_teks(u);
+state v: teks = teks_gabung(s, s);
+cetak_teks(v);
+cetak(panjang(v));
+# teks_salin juga boleh berbagi byte tanpa mengubah isi turunan.
+state a: teks = "pq";
+state b: teks = teks_salin(a);
+a = teks_gabung(a, "r");
+b = teks_gabung(b, "s");
+cetak_teks(a);
+cetak_teks(b);

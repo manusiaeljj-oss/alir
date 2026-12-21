@@ -1,6 +1,7 @@
 # ADR 0001 — Model memori dan penanganan error
 
-- Status: diterima (diimplementasikan pada v3.0.0)
+- Status: diterima (diimplementasikan pada v3.0.0; catatan append in-place
+  ditambahkan pada patch v3.0.1)
 - Tanggal: 2026-12-20
 
 ## Konteks
@@ -32,6 +33,15 @@ runtime hasil generate.
   Program panjang yang membangun teks tanpa batas dalam loop akan memakai
   memori tanpa batas; ini batasan v3.0 yang didokumentasikan. Region per-iterasi
   atau pemilik lain (refcount/GC) ditunda ke v3.x.
+- **Catatan v3.0.1 (2026-12-21):** untuk pola `s = teks_gabung(s, x)` di
+  loop, runtime menambahkan byte operand kanan langsung di puncak tabel byte
+  bila `start(s) + panjang(s)` sama dengan puncak. Total byte yang dibangun
+  menjadi linear terhadap total byte hasil, bukan kuadratik terhadap panjang
+  akhir; handle lama tetap valid karena panjang disimpan per handle dan byte
+  lamanya tidak berubah. Arena tetap tanpa free, dan tabel `alir_sinfo`
+  masih tumbuh satu entri per hasil gabung/salin/alokasi, jadi metadata tetap
+  O(n) meskipun byte total juga O(n). Bila operand kiri bukan di puncak
+  (mis. turunan lama setelah induk ditambah), jalur salin tetap dipakai.
 - **Compiler** memiliki satu arena per sesi kompilasi (`Ctx`). Semua AST, IR,
   tabel simbol, dan buffer keluaran dialokasikan dari arena sesi dan
   dibebaskan saat sesi selesai. Tidak ada arena global dan tidak ada state
