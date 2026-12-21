@@ -1,0 +1,43 @@
+# Struktur flat nilai C: lokal/global, salin, parameter, return, teks/enum/bool.
+enum Warna { Merah, Hijau }
+struktur Titik { x: int; y: int; }
+struktur Catatan { id: int; aktif: bool; nama: teks; warna: Warna; }
+
+state gs: Titik = {3, 4};
+state gc: Catatan = {7, benar, "ab", Hijau};
+
+fungsi buat(n: int) -> Titik {
+    state p: Titik = {n, n + 1};
+    kembali p;
+}
+fungsi ubah(p: Titik) -> int {
+    p.x = 99;
+    kembali p.x + p.y;
+}
+fungsi baca(c: Catatan) -> int {
+    jika (c.aktif && c.warna == Hijau) {
+        kembali c.id + panjang(c.nama);
+    }
+    kembali -1;
+}
+fungsi main_uji() {
+    state a: Titik = buat(10);
+    state b: Titik = a;
+    b.x = 1;
+    cetak(a.x + a.y);
+    cetak(b.x + b.y);
+    cetak(ubah(a));
+    cetak(a.x);
+    state z: Titik;
+    cetak(z.x + z.y);
+    cetak(gs.x + gs.y);
+    gs.x = 8;
+    cetak(gs.x);
+    cetak(baca(gc));
+    state c: Catatan = gc;
+    c.nama = "xy";
+    c.id = 2;
+    cetak(baca(c));
+    cetak(baca(gc));
+}
+main_uji();

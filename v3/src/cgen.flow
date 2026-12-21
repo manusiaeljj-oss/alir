@@ -69,6 +69,8 @@ fungsi cg_i64(c: Ctx, ctr: daftar_int, x: int) -> int {
 # --- Representasi nilai C (v3.1) -------------------------------------------
 state cg_flags_g: daftar_int;
 state VAL_MAX_SLOTS: int = 1024;
+state VAL_ARRAY_SLOTS: int = 1024;
+state VAL_STRUCT_SLOTS: int = 512;
 state VAL_FRAME_MAX_SLOTS: int = 2048;
 
 fungsi cg_val_on(c: Ctx) -> bool {
@@ -130,13 +132,34 @@ fungsi cg_type_eligible(c: Ctx, ty: int) -> bool {
     state k: int = ty_kind(c, ty);
     state ek: int = 0;
     state s: int = 0;
+    state sidx: int = 0;
+    state fs: int = 0;
+    state cnt: int = 0;
+    state i: int = 0;
+    state fty: int = T_ERR;
     jika (k == TYK_ARRAY) {
         ek = ty_kind(c, ty_a(c, ty));
         jika (!(ek == T_INT || ek == T_BOOL || ek == T_TEKS || ek == TYK_ENUM)) {
             kembali salah;
         }
-        s = cg_slots_cap(c, ty, VAL_MAX_SLOTS);
-        kembali s >= 1 && s <= VAL_MAX_SLOTS;
+        s = cg_slots_cap(c, ty, VAL_ARRAY_SLOTS);
+        kembali s >= 1 && s <= VAL_ARRAY_SLOTS;
+    }
+    jika (k == TYK_STRUCT) {
+        sidx = ty_a(c, ty);
+        fs = vg(c.structs, sidx, 1, 5);
+        cnt = vg(c.structs, sidx, 2, 5);
+        i = 0;
+        selama (i < cnt) {
+            fty = vg(c.sfields, fs + i, 2, 3);
+            ek = ty_kind(c, fty);
+            jika (!(ek == T_INT || ek == T_BOOL || ek == T_TEKS || ek == TYK_ENUM)) {
+                kembali salah;
+            }
+            i = i + 1;
+        }
+        s = cg_slots_cap(c, ty, VAL_STRUCT_SLOTS);
+        kembali s >= 1 && s <= VAL_STRUCT_SLOTS;
     }
     kembali salah;
 }

@@ -285,7 +285,7 @@ if [ -x "$alir" ]; then
     for name in arith arith_literals struct_values opt_branch loop_checks \
                 unchecked_checks builtins shortcircuit zero_values strings \
                 stdlib_teks stdlib_json nul_stderr \
-                gabung_alias gabung_nul gabung_kosong nilai_array; do
+                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct; do
         check_valid "$v3/tests/programs/$name.alir"
     done
     check_c_only "$v3/tests/programs/gabung_loop.alir"
@@ -294,7 +294,7 @@ if [ -x "$alir" ]; then
     for name in arith arith_literals struct_values opt_branch loop_checks \
                 unchecked_checks builtins shortcircuit zero_values strings \
                 stdlib_teks stdlib_json nul_stderr \
-                gabung_alias gabung_nul gabung_kosong nilai_array; do
+                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct; do
         check_valid "$v3/tests/programs/$name.alir" --no-unboxed
     done
     check_valid "$v3/tests/programs/argv.alir" -- satu dua
