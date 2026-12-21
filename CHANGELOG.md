@@ -16,6 +16,56 @@ Compiler v0.2 dan korpus regresinya tetap dipertahankan. Ringkasan semua
 perubahan dan daftar wajib ganti dari v0.2.9 ke v3.0 ada di
 [`MIGRATION.md`](MIGRATION.md).
 
+### Perubahan repo/compiler v0.2 setelah v0.2.9 (termasuk dalam rilis ini)
+
+### Compiler / build / tes
+- **`stage0` dipensiunkan.** `selfhost/stage0.c` dipindah ke `legacy/stage0/`
+  (dibekukan; tidak dibangun, tidak diuji). `selfhost/build.sh` sekarang
+  di-seed dari `compiler.c` yang di-commit (seed -> `compiler.alir` ->
+  `alir-compiler`; `build/compiler.dev.c` identik dengan `compiler.c`).
+- Seluruh suite tes disederhanakan jadi satu compiler. Tes lintas-compiler
+  (stage0 vs `alir-compiler`) dan tes khusus stage0 (kapasitas yang berbeda,
+  cleanup sanitizer stage0) dihapus; nama tes lain tidak berubah. Pembanding
+  independen yang tersisa: `make rust-oracle` dan file `.expected`.
+- `test-types`, `test-ffi`, `test-daftar` kini selalu memakai `build.sh` dan
+  `alir-compiler` (sebelumnya memilih `build/alir-standalone` bila tanpa stage0).
+- `test-capacity` tidak lagi melewati (skip) tesnya saat `stage0.c` tidak ada.
+
+### Repo
+- File jalur v0.1 (`bootstrap.c`, `bootstrap.flow`, `main.flow`,
+  `transpiler.js`, `transpiler.test.js`) dipindah ke `legacy/v0.1/` dengan
+  `git mv` (riwayat commit tetap). Root repo kini hanya berisi hal yang aktif.
+  Lihat `legacy/README.md`.
+- `make` tanpa argumen sekarang membangun compiler v0.2 (`make selfhost`),
+  bukan bootstrap v0.1. `make demo` dan `make test` tetap bekerja untuk jalur
+  v0.1 dengan path baru; artefak build v0.1 keluar di `legacy/v0.1/`.
+
+### Audit soundness (dari rilis v0.2.3)
+- **Pipeline v0.1.** `read_int` sekarang menangani `-9223372036854775808`
+  (INT64_MIN) dengan benar; mode default mengevaluasi pipeline di waktu
+  kompilasi dengan cek overflow, bagi-nol, dan `INT64_MIN / -1`, menolak
+  masukan invalid dengan pesan `compiler:` yang jelas; mode `--fast` tetap
+  menghasilkan C yang valid untuk INT64_MIN.
+- **Lexer.** Literal integer dengan nol di depan dinormalkan sebelum cek
+  rentang; string yang memuat `??` / trigraph kini di-escape (`\?`) sehingga
+  C yang dihasilkan tidak berubah makna.
+- **Scope fungsi.** Body fungsi kini berbagi scope dengan parameter (sesuai
+  aturan C); mendeklarasikan ulang parameter di body ditolak dengan pesan
+  jelas, sedangkan shadowing di blok bersarang tetap legal.
+- **Lvalue & urutan evaluasi.** Lvalue ber-kurung (`(a)[i]`, `(x) = ...`)
+  dipertahankan; assignment dengan LHS berupa indeks array dievaluasi
+  kiri-ke-kanan (alamat target dihitung sebelum RHS) bahkan ketika RHS
+  memanggil fungsi yang memutasi indeks — mencegah elisi cek batas yang tidak
+  aman sekaligus menjamin semantik kiri-ke-kanan.
+- **Analisis konstanta.** Analisis ekspresi konstanta tidak lagi meluap saat
+  mengalikan ekspresi besar; kedalaman `cc`/`li`/`iv` dibatasi agar masukan
+  yang sangat dalam ditolak alih-alih membuat compiler crash.
+- **Kedalaman & kapasitas token.** Array token diberi padding lookahead; invokasi
+  fungsi memakai `lp_invalidate()` alih-alih `lp_count = 0` agar tidak
+  merusak pelacakan loop.
+- Regresi untuk semua di atas ditambahkan di `selfhost/test-audit.sh` dan
+  dijalankan oleh `make test-all`.
+
 ### Bahasa dan compiler v3
 - Tipe `int` checked 64-bit, `bool`, `teks` byte-panjang eksplisit, `kosong`,
   `struktur`, `enum`, array tetap `T[N]`, dan slice parameter `T[]`.

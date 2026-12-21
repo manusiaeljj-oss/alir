@@ -18,7 +18,7 @@ tambahan. Paket ini hanya butuh **GCC + libc**.
 
 ```bash
 make            # build compiler -> build/alir
-make demo       # build + jalankan contoh -> "Halo, Alir" lalu 7
+make demo       # build + jalankan contoh -> "Halo, Alir" lalu 7 (dua baris)
 ```
 
 ## Memakai di repo lain
@@ -61,8 +61,23 @@ tools/alir --fast src/main.alir > build/main.c
 cmp compiler.c build/self.c && echo "fixpoint OK"
 ```
 
+Atau jalankan semuanya sekaligus (fixpoint + uji perilaku kecil: struct/enum,
+impor, cek runtime, dan galat kompilasi):
+
+```bash
+make check
+```
+
 ## Catatan platform
 
-`compiler.c` portabel (C11). Binary hasil build khusus arsitektur/platform
-build-nya; build ulang di tiap target. Program hasil juga butuh GCC untuk
-menjadi executable.
+`compiler.c` ditulis dalam C11, tetapi kode C yang dihasilkan (dan `compiler.c`
+sendiri) memakai ekstensi GNU (`__attribute__`) dan `_Thread_local`, jadi
+praktisnya butuh **GCC atau Clang**. Binary hasil build khusus
+arsitektur/platform build-nya; build ulang di tiap target. Program hasil juga
+butuh GCC/Clang untuk menjadi executable.
+
+## Catatan builtin cetak
+
+`cetak_teks(x)` mencetak teks **dengan newline di akhir**, sedangkan
+`tulis_teks(x)` mencetak teks apa adanya tanpa newline. Karena itu contoh
+`example/main.alir` memakai `tulis_teks` agar "Halo, Alir" tampil di satu baris.

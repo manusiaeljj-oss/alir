@@ -3,13 +3,8 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cc="${CC:-gcc}"
-if [ -f "$here/stage0.c" ] && [ -x "$here/stage0" ]; then
-    "$here/build.sh" >/dev/null
-    compilers="alir-compiler stage0"
-else
-    "$here/standalone.sh" >/dev/null
-    compilers="build/alir-standalone"
-fi
+"$here/build.sh" >/dev/null
+compilers="alir-compiler"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -18,11 +13,7 @@ count=0
 
 run_compiler() {
     compiler="$1" src="$2" out="$3" err="$4"
-    if [ "$compiler" = stage0 ]; then
-        "$here/stage0" "$src" "$out" 2>"$err"
-    else
-        "$here/$compiler" "$src" >"$out" 2>"$err"
-    fi
+    "$here/$compiler" "$src" >"$out" 2>"$err"
 }
 
 check_accept() {

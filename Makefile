@@ -2,33 +2,41 @@ CC = gcc
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Werror
 PROGRAM_CFLAGS = -std=c11 -O3 -Wall -Wextra -Werror
 
+# Jalur v0.1 (arsip) ada di legacy/v0.1/. Compiler aktif ada di selfhost/.
+LEGACY = legacy/v0.1
+
 .PHONY: all demo test clean selfhost selfhost-test test-all test-sanitize test-stdlib test-http rust-oracle bench
 
-all: alir-bootstrap
+all: selfhost
 
-alir-bootstrap: bootstrap.c
-	$(CC) $(CFLAGS) bootstrap.c -o alir-bootstrap
+# --- Arsip v0.1 (pipeline demo + transpiler JS) ---------------------------
 
-bootstrap-generated.c: alir-bootstrap bootstrap.flow
-	./alir-bootstrap bootstrap.flow bootstrap-generated.c
+$(LEGACY)/alir-bootstrap: $(LEGACY)/bootstrap.c
+	$(CC) $(CFLAGS) $(LEGACY)/bootstrap.c -o $(LEGACY)/alir-bootstrap
 
-bootstrap-program: bootstrap-generated.c
-	$(CC) $(PROGRAM_CFLAGS) bootstrap-generated.c -o bootstrap-program
+$(LEGACY)/bootstrap-generated.c: $(LEGACY)/alir-bootstrap $(LEGACY)/bootstrap.flow
+	$(LEGACY)/alir-bootstrap $(LEGACY)/bootstrap.flow $(LEGACY)/bootstrap-generated.c
 
-demo: bootstrap-program
-	printf 'AAB' | ./bootstrap-program
+$(LEGACY)/bootstrap-program: $(LEGACY)/bootstrap-generated.c
+	$(CC) $(PROGRAM_CFLAGS) $(LEGACY)/bootstrap-generated.c -o $(LEGACY)/bootstrap-program
+
+demo: $(LEGACY)/bootstrap-program
+	printf 'AAB' | $(LEGACY)/bootstrap-program
 
 test:
-	node --test transpiler.test.js
+	node --test $(LEGACY)/transpiler.test.js
 
 clean:
-	rm -f alir-bootstrap bootstrap-generated.c bootstrap-program
+	rm -f $(LEGACY)/alir-bootstrap $(LEGACY)/bootstrap-generated.c $(LEGACY)/bootstrap-program
+
+# --- Compiler aktif (v0.2, self-hosting) ----------------------------------
 
 selfhost:
 	./selfhost/standalone.sh
 
 selfhost-test:
 	./selfhost/test-standalone.sh
+	./selfhost/test-audit.sh
 	./selfhost/test-types.sh
 
 test-all:

@@ -81,7 +81,7 @@ dieliminasi saat kompilasi:
 Sisanya memakai helper checked. Mode unchecked (performa maksimum) tersedia
 lewat `--fast`, yang menghapus semua pemeriksaan runtime
 `alir_idx`/`alir_addsub`/`alir_muldivmod`/`alir_neg` dari kode hasil. Berlaku
-untuk `alir-compiler`, `stage0`, dan binary standalone:
+untuk `alir-compiler` dan binary standalone:
 
 ```bash
 ./selfhost/build/alir-standalone --fast program.flow > program.c
@@ -258,30 +258,30 @@ Suite lengkap dijalankan dari `selfhost/`:
 
 ```bash
 ./test.sh            # v0.1 + fixpoint compiler.c byte-identik
-./test-v02.sh        # 18 program v0.2, stage0 vs alir-compiler vs expected
+./test-v02.sh        # 18 program v0.2 vs expected
 ./test-modules.sh    # impor: basic, nested, siklus, nama ganda
 ./test-arith.sh      # overflow, bagi/modulo nol, INT64_MIN, urutan aritmetika
-./test-eval-order.sh # urutan evaluasi operand/argumen (kedua compiler, O0..O3)
+./test-eval-order.sh # urutan evaluasi operand/argumen (O0..O3)
 ./test-m4.sh         # batas array, byte_teks, tulis_arr, baca_file
 ./test-builtins.sh   # rentang tulis_byte/keluar (0..255), nama reserved, keamanan teks
 ./test-ffi.sh        # FFI pointer, sign-extension, validasi header sertakan
 ./test-daftar.sh     # daftar_int, pertumbuhan, batas, double-free, type confusion
-./test-soundness.sh  # 42 uji soundness interval/bounds-check elision, kedua compiler
+./test-soundness.sh  # 42 uji soundness interval/bounds-check elision
 ./test-types.sh      # 298 cek tipe, arity, struct/enum/nested array/initializer
-./test-capacity.sh   # batas kapasitas kedua compiler yang berbeda
-./test-standalone.sh # tree tanpa stage0.c/JS: fixpoint + korpus penuh
+./test-capacity.sh   # batas kapasitas compiler (dikunci)
+./test-standalone.sh # tree minimal (compiler.alir + compiler.c): fixpoint + korpus penuh
 ./test-sanitize.sh   # compiler + program di bawah ASan/UBSan
 ```
 
 Jalankan semuanya sekaligus dengan `make test-all` (dan `make test-sanitize`).
 Bandingkan performa dengan C/Rust/Go memakai `make bench`.
 
-`test-v02.sh` mengompilasi setiap contoh dengan kedua compiler, membangun
-hasilnya dengan `-Werror`, menjalankan keduanya, lalu membandingkan stdout
-dengan `.expected`. `test-standalone.sh` membuktikan build standalone tidak
-memerlukan `stage0.c` atau JavaScript.
+`test-v02.sh` mengompilasi setiap contoh dengan `alir-compiler`, membangun
+hasilnya dengan `-Werror`, menjalankannya, lalu membandingkan stdout dengan
+`.expected`. `test-standalone.sh` membuktikan build standalone hanya
+memerlukan `compiler.alir`, `compiler.c`, dan GCC (tanpa JavaScript).
 
-`make test` menjalankan tes transpiler JavaScript lama; itu bukan suite
+`make test` menjalankan tes transpiler JavaScript lama (`legacy/v0.1/`); itu bukan suite
 compiler v0.2.
 
 ## Rilis
@@ -305,10 +305,9 @@ Paket rilis (compiler +
 
 | Path | Isi |
 |---|---|
-| `v3/` | compiler, spesifikasi, ADR, tooling, dan tes Alir v3.0 |
-| `bootstrap.c`, `bootstrap.flow` | compiler/demo pipeline v0.1 |
-| `transpiler.js`, `transpiler.test.js` | transpiler JavaScript lama |
-| `selfhost/stage0.c` | bootstrap C untuk membangun compiler v0.2 |
+| `v3/` | compiler, spesifikasi, ADR, tooling, stdlib, dan tes Alir v3.0 |
+| `legacy/v0.1/` | arsip jalur v0.1: `bootstrap.c`, `bootstrap.flow`, `main.flow`, `transpiler.js` + tesnya (lihat `legacy/README.md`) |
+| `legacy/stage0/stage0.c` | arsip bootstrap C lama (dibekukan; tidak dibangun dan tidak diuji) |
 | `selfhost/compiler.alir` | compiler v0.2 yang ditulis dalam Alir |
 | `selfhost/compiler.c` | artefak bootstrap mandiri, dihasilkan compiler sendiri |
 | `selfhost/examples/v02/` | 18 program uji v0.2 + expected |
@@ -326,17 +325,16 @@ rilis terbaru, ada di [`CHANGELOG.md`](CHANGELOG.md).
 
 - Target keluaran C; GCC tetap diperlukan untuk membangun program hasil.
 - Keluaran C memakai ekstensi GNU: GNU statement expression `({ ... })` untuk
-  variabel sementara urutan evaluasi (dihasilkan kedua compiler) dan
+  variabel sementara urutan evaluasi (dihasilkan compiler) dan
   `__attribute__((...))` di runtime hasil generate. Target kompilasi
   memerlukan frontend yang kompatibel GCC/Clang (GCC/Clang dengan `-std=c11`
   masih menerima ekstensi ini); compiler C strict ISO tanpa ekstensi GNU belum
   didukung.
-- `stage0.c` hanya jalur development/regenerasi dan bootstrap awal, bukan
-  syarat build normal, dan tidak ditujukan untuk mengompilasi kode tak
-  tepercaya (sebagian diagnostik masih dapat mengutip token input; pesan error
-  impor tidak mengutip path impor). Pada jalur sukses `stage0` membebaskan
-  seluruh alokasi lexer/parser/AST/output; jalur error keluar lewat `die()` dan
-  diserahkan ke OS.
+- `stage0.c` (bootstrap C lama) sudah dipensiunkan dan diarsipkan di
+  `legacy/stage0/`. Build sekarang di-seed dari `compiler.c` yang di-commit.
+  Compiler tidak ditujukan untuk mengompilasi kode tak tepercaya (sebagian
+  diagnostik masih dapat mengutip token input; pesan error impor tidak
+  mengutip path impor). Jalur error keluar lewat `die()` dan diserahkan ke OS.
 - Array hanya `int[N]` dan `Struct[N]`; belum ada slice atau array
   multidimensi.
 - Belum ada pattern matching atau payload enum.
@@ -348,19 +346,11 @@ rilis terbaru, ada di [`CHANGELOG.md`](CHANGELOG.md).
   indeks konstan di luar batas ditolak saat compile. Rekursi tetap dibatasi
   stack proses, bukan sandbox. Mode `--fast` mematikan pemeriksaan runtime
   tersebut secara eksplisit; jaminan checked hanya berlaku pada mode default.
-- Batas kapasitas kedua compiler belum seragam: `compiler.alir` menolak fungsi
-  ke-513 (`too many functions`, maksimum 512) sedangkan `stage0` menerimanya;
-  `stage0` menolak 2048 variabel lokal (tabel `Checker` 2048 entri,
-  `too many variables`; 2047 diterima) sedangkan `compiler.alir` menerimanya
-  hingga tabel simbol 8192 entri; `compiler.alir` menolak ekspresi datar 128
-  suku dan seterusnya (`expression too complex`, maksimum 127 suku; batas
-  kapasitas buffer per-level juga ada) sedangkan `stage0` menerimanya; dan
-  `stage0` menolak rantai `selain jika` 300 cabang (`block nesting too deep`,
-  batas kedalaman checker 128) sedangkan `compiler.alir` menerimanya. Keduanya
-  tetap membatasi kedalaman ekspresi bersarang 256. Perbedaan ini berasal dari
-  dua implementasi parser/checker/codegen terpisah dengan tabel statis
-  berbeda; setiap perubahan kapasitas atau semantik harus diterapkan dan diuji
-  di kedua compiler (biaya perawatan ganda). Perbedaan dan batasnya
-  didokumentasikan di `selfhost/README.md`/`selfhost/DESIGN.md` dan dikunci
-  oleh `selfhost/test-capacity.sh`.
+- Batas kapasitas `compiler.alir` (dikunci `selfhost/test-capacity.sh`):
+  maksimum 512 fungsi (`too many functions`), ekspresi datar maksimum 127 suku
+  (`expression too complex`), tabel simbol 8192 entri, dan kedalaman ekspresi
+  bersarang 256. Rantai `selain jika` 300 cabang diterima. Sejak `stage0`
+  dipensiunkan, hanya ada satu implementasi yang dirawat; tes lintas-compiler
+  (differential antar dua compiler) tidak ada lagi, jadi pembanding independen
+  tinggal `make rust-oracle` dan file `.expected` per tes.
 - Baru diuji di Linux/GCC; platform dan compiler C lain belum diverifikasi.

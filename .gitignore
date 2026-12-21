@@ -1,8 +1,7 @@
 # Build outputs
-alir-bootstrap
-bootstrap-program
-bootstrap-generated.c
-selfhost/stage0
+legacy/v0.1/alir-bootstrap
+legacy/v0.1/bootstrap-program
+legacy/v0.1/bootstrap-generated.c
 selfhost/alir-compiler
 *.o
 selfhost/build/
