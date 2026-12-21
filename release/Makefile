@@ -19,7 +19,14 @@ build/app: build/main.c
 demo: build/app
 	./build/app
 
+# Verifikasi mandiri: fixpoint self-host + uji perilaku kecil.
+check: $(ALIR)
+	$(ALIR) compiler.alir > build/self.c
+	cmp compiler.c build/self.c
+	@echo "fixpoint OK"
+	./release-check.sh $(ALIR) "$(CC)" "$(PROGRAM_CFLAGS)"
+
 clean:
 	rm -rf build
 
-.PHONY: all demo clean
+.PHONY: all demo check clean

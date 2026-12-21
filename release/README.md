@@ -61,6 +61,13 @@ tools/alir --fast src/main.alir > build/main.c
 cmp compiler.c build/self.c && echo "fixpoint OK"
 ```
 
+Atau jalankan semuanya sekaligus (fixpoint + uji perilaku kecil: struct/enum,
+impor, cek runtime, dan galat kompilasi):
+
+```bash
+make check
+```
+
 ## Catatan platform
 
 `compiler.c` portabel (C11). Binary hasil build khusus arsitektur/platform
