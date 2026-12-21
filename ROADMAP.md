@@ -1,8 +1,8 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v3.0.1** (patch memori `teks_gabung`; lihat
-`CHANGELOG.md`). Ringkasan migrasi v0.2.9 tetap ada di `MIGRATION.md`; garis
-v0.2 terakhir bertag **v0.2.9**. Compiler v0.2 tetap self-hosting dan mandiri
+Status saat ini: rilis **v3.1.0** (nilai agregat C; lihat `CHANGELOG.md`).
+Ringkasan migrasi v0.2.9 tetap ada di `MIGRATION.md`; garis v0.2 terakhir
+bertag **v0.2.9**. Compiler v0.2 tetap self-hosting dan mandiri
 (tidak butuh `stage0.c` atau JavaScript).
 
 ## Strategi cabang v3.0.0

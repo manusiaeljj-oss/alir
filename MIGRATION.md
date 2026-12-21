@@ -4,6 +4,21 @@ Dokumen ini merangkum **semua yang diterapkan/diubah** pada rilis v3.0.0 dan
 **apa yang wajib diganti** saat naik dari garis v0.2.9. Compiler v0.2 tetap
 tersedia sebagai seed beku dan suite regresi; produksi baru memakai `v3/`.
 
+## v3.0.1 → v3.1.0: tidak ada perubahan wajib
+
+v3.1.0 hanya mengubah representasi backend C untuk agregat (array/struktur)
+di mode native. Sintaks, semantik, stdlib, dan kode sumber Alir yang valid
+tidak perlu diubah. Yang perlu diketahui:
+
+- `alir run` kini default mengompilasi ke C lalu menjalankan; gunakan
+  `--interp` bila ingin interpreter referensi (lambat/boros memori).
+- `--no-unboxed` memaksa backend tabel lama; `--explain-memory` menjelaskan
+  keputusan nilai C vs tabel per variabel/field.
+- `--mem-stats` dan `ALIR_MEM_LIMIT_BYTES` tersedia untuk mengukur/membatasi
+  tabel runtime hasil generate.
+- `--kompat-v02`, seed `selfhost/compiler.c`, dan interpreter referensi tetap
+  seperti v3.0.1.
+
 ## 1. Wajib diganti (checklist upgrade)
 
 ### Compiler dan build

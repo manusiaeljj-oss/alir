@@ -1,7 +1,8 @@
-# Spesifikasi Bahasa Alir v3.0
+# Spesifikasi Bahasa Alir v3.1
 
-Status: **v3.0.1 (2026-12-21)**. Patch v3.0.1 hanya mengubah implementasi
-runtime `teks_gabung` (append in-place); semantik di dokumen ini tidak berubah.
+Status: **v3.1.0 (2026-12-21)**. v3.1 menambahkan representasi nilai C untuk
+agregat di backend native; semantik bahasa di dokumen ini tidak berubah.
+ADR 0005 merinci keputusan representasi.
 Dokumen ini adalah sumber kebenaran untuk implementasi compiler `v3/`.
 
 Keputusan arsitektur ada di `adr/`:
@@ -9,6 +10,7 @@ Keputusan arsitektur ada di `adr/`:
 - `0002-bahasa-implementasi-dan-bootstrap.md` — compiler ditulis dalam Alir v0.x, seed `compiler.c`.
 - `0003-ir-verifier-optimizer.md` — IR, verifier, bukti, `--explain-checks`.
 - `0004-budget-dan-batas-resource.md` — budget kecil dan batas yang dapat dikonfigurasi.
+- `0005-representasi-nilai-c.md` — nilai agregat C, slice, ambang, `--no-unboxed`.
 
 ## 0. Visi dan non-goals
 
@@ -175,7 +177,7 @@ Teks dinamis (dialokasikan di arena runtime, tanpa free manual):
 | `teks_dari_arr(a, mulai, panjang)` | `(int[], int, int) -> teks` |
 
 `bebas_teks`, `alok`, `bebas`, `ptr_set`, `ptr_byte`, `daftar_*` (FFI/pointer
-mentah v0.2) bukan bagian dari bahasa aman v3.0.
+mentah v0.2) bukan bagian dari bahasa aman v3.1.
 
 ## 7. `unchecked`
 
@@ -183,7 +185,9 @@ mentah v0.2) bukan bagian dari bahasa aman v3.0.
 nol, batas indeks) di dalam blok. Alasan wajib berupa literal teks dan dicatat
 di keluaran `--explain-checks` beserta lokasi dan jumlah cek yang dilepas.
 Blok ini satu-satunya tempat program dapat memicu UB; optimizer tidak memberi
-jaminan keamanan di dalamnya dan tidak mengubah cek di dalamnya.
+jaminan keamanan di dalamnya dan tidak mengubah cek di dalamnya. Pada v3.1,
+indeks `unchecked` ke array nilai C menjadi akses pointer langsung; indeks di
+luar batas dapat merusak stack C (bukan hanya tabel objek).
 
 ## 8. Panic runtime
 
@@ -228,6 +232,8 @@ kompilasi yang jelas, bukan crash/OOM liar.
 ## 12. Tooling inti (fase 5)
 
 `alir build`, `alir run`, `alir test`, `alir fmt`; manifest `alir.toml`;
+`alir run` default mengompilasi ke C lalu menjalankan (fallback interpreter
+bila `cc` tidak ada); `--interp` memaksa interpreter referensi.
 `impor "berkas.alir";` dan `impor "berkas.alir" sebagai alias;`; diagnostik
 `berkas:baris:kolom` + snippet + saran. **Visibilitas `publik` lintas-modul
 belum ditegakkan** pada v3.0; kata kunci `publik` hanya diterima sebagai
@@ -282,3 +288,20 @@ stmt      := state_decl | "kembali" expr? ";" | "jika" ...
            | lvalue assign_op expr ";" | expr ";"
 block     := "{" stmt* "}"
 ```
+
+## 13. Representasi runtime dan flag v3.1
+
+- Backend native memakai nilai C datar (`AlirVec<slot>`) untuk array/struktur
+  yang memenuhi ambang ADR 0005; agregat besar, `--no-unboxed`, dan
+  `--kompat-v02` memakai tabel `alir_objs`/`alir_cells` lama.
+- `--explain-memory` mencetak keputusan per variabel/field: nilai C
+  (stack/statis) atau tabel, beserta alasan (mode, ambang, total frame,
+  lintas ambang/kesamaan struktur).
+- `--mem-stats` mencetak puncak `obj=`, `cell=`, `sbyte=`, `sinfo=` ke stderr
+  saat keluar (deterministik; `ALIR_STATS` mati secara default).
+- Batas memori runtime opsional: `ALIR_MEM_LIMIT_BYTES` (alias
+  `ALIR_RUNTIME_LIMIT_BYTES`), dihitung dari kapasitas tabel runtime;
+  melewati batas = panic `alokasi` kode 70. Ini terpisah dari
+  `--limit arena-bytes` milik sesi kompilasi.
+- `alir-v3 berkas.alir` tanpa `--emit-c` tetap menjalankan interpreter
+  referensi (lambat/boros memori); gunakan `alir run` untuk jalur C.
