@@ -2,7 +2,6 @@
 legacy/v0.1/alir-bootstrap
 legacy/v0.1/bootstrap-program
 legacy/v0.1/bootstrap-generated.c
-selfhost/stage0
 selfhost/alir-compiler
 *.o
 selfhost/build/

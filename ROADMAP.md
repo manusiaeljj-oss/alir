@@ -73,12 +73,16 @@ self-hosting dan mandiri (tidak butuh `stage0.c` atau JavaScript).
   (statement awal yang gagal, kondisi `jika`/`selama` tiap evaluasi, baris
   callee, dan init `state` global); `--fast` tidak meng-emit pelacakan baris.
   Dikunci `selfhost/test-diagnostics.sh` dan ekspektasi galat suite runtime.
+- `stage0` dipensiunkan: build di-seed dari `compiler.c`, `stage0.c` diarsipkan di
+  `legacy/stage0/`, tes jadi satu-compiler.
 - Rilis v0.2.9: perbaikan soundness elisi cek indeks, urutan evaluasi
   kiri-ke-kanan, diagnostik runtime `(baris N)`, `stdlib/` (`teks`, `json`),
   contoh HTTP server, dan hardening `stage0`; rincian di `CHANGELOG.md`.
 
 ## Berikutnya
 
+- Oracle independen pengganti `stage0` (sekarang tinggal `make rust-oracle` dan
+  `.expected`): mis. interpreter referensi untuk differential test.
 - Error yang bisa dipulihkan (recoverable), bukan langsung `exit`.
 - Elisi indeks untuk stride konstan bukan satu (`i = i + 2`) dengan pelacakan
   langkah.

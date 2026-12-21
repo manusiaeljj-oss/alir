@@ -1,5 +1,5 @@
 # Alir v0.2 compiler: parse the v0.2 subset and emit C.
-# Written in Alir v0.2; built by stage0.c.
+# Written in Alir v0.2; built from the checked-in seed compiler.c.
 
 state src: int[1048576];
 state txt: int[2097152];
@@ -1314,7 +1314,7 @@ fungsi lookup_sym(idx: int) -> int {
 
 # Names that user code may not declare: builtins, C keywords/libc names that
 # the generated C depends on, and the internal "alir_" prefix.
-# Mirrors is_reserved/is_internal_name in stage0.c.
+# Mirrors is_reserved/is_internal_name in legacy/stage0/stage0.c (archived).
 fungsi is_builtin_name(idx: int) -> int {
     jika (is_name(idx, "cetak") == 1 || is_name(idx, "cetak_teks") == 1 || is_name(idx, "tulis_teks") == 1) {
         kembali 1;

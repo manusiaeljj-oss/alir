@@ -19,23 +19,14 @@ check_case() {
     expected_err="$4"
     src="$tmp/$name.flow"
     cat > "$src"
-    for compiler in alir-compiler stage0; do
+    for compiler in alir-compiler; do
         count=$((count + 1))
-        if [ "$compiler" = stage0 ]; then
-            "$here/stage0" "$src" "$tmp/$name.$compiler.c" \
-                2>"$tmp/$name.$compiler.cerr" || {
-                echo "FAIL $name/$compiler: compile"
-                failures=$((failures + 1))
-                continue
-            }
-        else
-            "$here/alir-compiler" "$src" >"$tmp/$name.$compiler.c" \
-                2>"$tmp/$name.$compiler.cerr" || {
-                echo "FAIL $name/$compiler: compile"
-                failures=$((failures + 1))
-                continue
-            }
-        fi
+        "$here/alir-compiler" "$src" >"$tmp/$name.$compiler.c" \
+            2>"$tmp/$name.$compiler.cerr" || {
+            echo "FAIL $name/$compiler: compile"
+            failures=$((failures + 1))
+            continue
+        }
         if ! "$cc" -std=c11 -O2 -Wall -Wextra -Werror \
             "$tmp/$name.$compiler.c" -o "$tmp/$name.$compiler" \
             2>"$tmp/$name.$compiler.gcc"; then
@@ -70,14 +61,10 @@ check_reject() {
     phrase="$2"
     src="$tmp/$name.flow"
     cat > "$src"
-    for compiler in alir-compiler stage0; do
+    for compiler in alir-compiler; do
         count=$((count + 1))
         set +e
-        if [ "$compiler" = stage0 ]; then
-            "$here/stage0" "$src" "$tmp/$name.$compiler.c" 2>"$tmp/$name.$compiler.cerr"
-        else
-            "$here/alir-compiler" "$src" >"$tmp/$name.$compiler.c" 2>"$tmp/$name.$compiler.cerr"
-        fi
+        "$here/alir-compiler" "$src" >"$tmp/$name.$compiler.c" 2>"$tmp/$name.$compiler.cerr"
         rc=$?
         set -e
         if [ "$rc" -eq 0 ]; then

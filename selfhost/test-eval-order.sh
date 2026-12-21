@@ -186,42 +186,24 @@ expected=$'BC\nBC\nB\nOK'
 failures=0
 count=0
 
-for compiler in alir-compiler stage0; do
+for compiler in alir-compiler; do
     for mode in default fast; do
-        if [ "$compiler" = stage0 ]; then
-            if [ "$mode" = fast ]; then
-                "$here/stage0" --fast "$src" "$tmp/eval.$compiler.$mode.c" \
-                    2>"$tmp/eval.$compiler.$mode.cerr" || {
-                    echo "FAIL eval-order/$compiler/$mode: compile"
-                    failures=$((failures + 1))
-                    continue
-                }
-            else
-                "$here/stage0" "$src" "$tmp/eval.$compiler.$mode.c" \
-                    2>"$tmp/eval.$compiler.$mode.cerr" || {
-                    echo "FAIL eval-order/$compiler/$mode: compile"
-                    failures=$((failures + 1))
-                    continue
-                }
-            fi
+        if [ "$mode" = fast ]; then
+            "$here/alir-compiler" --fast "$src" \
+                > "$tmp/eval.$compiler.$mode.c" \
+                2>"$tmp/eval.$compiler.$mode.cerr" || {
+                echo "FAIL eval-order/$compiler/$mode: compile"
+                failures=$((failures + 1))
+                continue
+            }
         else
-            if [ "$mode" = fast ]; then
-                "$here/alir-compiler" --fast "$src" \
-                    > "$tmp/eval.$compiler.$mode.c" \
-                    2>"$tmp/eval.$compiler.$mode.cerr" || {
-                    echo "FAIL eval-order/$compiler/$mode: compile"
-                    failures=$((failures + 1))
-                    continue
-                }
-            else
-                "$here/alir-compiler" "$src" \
-                    > "$tmp/eval.$compiler.$mode.c" \
-                    2>"$tmp/eval.$compiler.$mode.cerr" || {
-                    echo "FAIL eval-order/$compiler/$mode: compile"
-                    failures=$((failures + 1))
-                    continue
-                }
-            fi
+            "$here/alir-compiler" "$src" \
+                > "$tmp/eval.$compiler.$mode.c" \
+                2>"$tmp/eval.$compiler.$mode.cerr" || {
+                echo "FAIL eval-order/$compiler/$mode: compile"
+                failures=$((failures + 1))
+                continue
+            }
         fi
         mode_ok=1
         for opt in -O0 -O1 -O2 -O3; do

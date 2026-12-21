@@ -3,11 +3,6 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-if [ ! -f "$here/stage0.c" ]; then
-    echo "capacity tests skipped (standalone tree has no stage0.c)"
-    exit 0
-fi
-
 "$here/build.sh" >/dev/null
 
 tmp="$(mktemp -d)"
@@ -21,11 +16,7 @@ run_compile() {
     src="$2"
     out="$3"
     err="$4"
-    if [ "$compiler" = stage0 ]; then
-        "$here/stage0" "$src" "$out" 2>"$err"
-    else
-        "$here/alir-compiler" "$src" >"$out" 2>"$err"
-    fi
+    "$here/alir-compiler" "$src" >"$out" 2>"$err"
 }
 
 check_compile() {
@@ -70,9 +61,7 @@ for n in 512 513; do
     }' > "$tmp/funcs$n.flow"
 done
 check_compile funcs-512 alir-compiler "$tmp/funcs512.flow" accept
-check_compile funcs-512 stage0 "$tmp/funcs512.flow" accept
 check_compile funcs-513 alir-compiler "$tmp/funcs513.flow" reject "too many functions"
-check_compile funcs-513 stage0 "$tmp/funcs513.flow" accept
 
 for n in 2047 2048; do
     awk -v n="$n" 'BEGIN {
@@ -88,9 +77,7 @@ for n in 2047 2048; do
     }' > "$tmp/locals$n.flow"
 done
 check_compile locals-2047 alir-compiler "$tmp/locals2047.flow" accept
-check_compile locals-2047 stage0 "$tmp/locals2047.flow" accept
 check_compile locals-2048 alir-compiler "$tmp/locals2048.flow" accept
-check_compile locals-2048 stage0 "$tmp/locals2048.flow" reject "too many variables"
 
 for n in 127 128 300; do
     awk -v n="$n" 'BEGIN {
@@ -104,11 +91,8 @@ for n in 127 128 300; do
     }' > "$tmp/flat$n.flow"
 done
 check_compile flat-127 alir-compiler "$tmp/flat127.flow" accept
-check_compile flat-127 stage0 "$tmp/flat127.flow" accept
 check_compile flat-128 alir-compiler "$tmp/flat128.flow" reject "expression too complex"
-check_compile flat-128 stage0 "$tmp/flat128.flow" accept
 check_compile flat-300 alir-compiler "$tmp/flat300.flow" reject "expression too complex"
-check_compile flat-300 stage0 "$tmp/flat300.flow" accept
 
 awk 'BEGIN {
     print "state x: int = 300;"
@@ -123,7 +107,6 @@ awk 'BEGIN {
     print "}"
 }' > "$tmp/elseif300.flow"
 check_compile elseif-300 alir-compiler "$tmp/elseif300.flow" accept
-check_compile elseif-300 stage0 "$tmp/elseif300.flow" reject "block nesting too deep"
 
 if [ "$failures" -ne 0 ]; then
     echo "$failures of $count capacity checks failed"

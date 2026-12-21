@@ -3,17 +3,15 @@
 This directory contains the path from the Alir v0.1 baseline toward a
 self-hosting Alir compiler.
 
-- `stage0.c` — a small Alir v0.2 to C transpiler written in C. It is the host
-  build stage only; it is not the final compiler and is not intended to compile
-  untrusted input. Its successful compile path frees all lexer/parser/AST and
-  output allocations; error paths exit through `die()` and leave reclamation to
-  the OS. Import error messages do not echo the imported path.
+- Retired: the former C bootstrap `stage0.c` is archived in
+  `../legacy/stage0/` (frozen; not built, not tested). The build is seeded
+  from the checked-in `compiler.c`.
 - `compiler.alir` — a compiler written in Alir v0.2. It parses the full Alir
   v0.2 subset (state, arrays, structs including nested fields, enums,
   expressions, if/else, while, functions, builtins) and emits C. It also still
   accepts the v0.1 integer pipeline language.
 - `compiler.c` — the checked-in bootstrap C produced by `compiler.alir` itself.
-  A standalone build needs only this file plus GCC: no `stage0.c`, no Node.js.
+  A standalone build needs only this file plus GCC: no Node.js.
 - `examples/` — v0.1 pipeline examples (valid + invalid).
 - `examples/v02/` — the v0.2 test corpus (18 programs with expected output).
 
@@ -113,29 +111,29 @@ stages and `cetak`:
 ## Build and test
 
 ```
-./build.sh           # stage0 -> build/compiler.dev.c -> alir-compiler (dev)
-./standalone.sh      # gcc compiler.c -> build/alir-standalone (no stage0/JS)
+./build.sh           # seed compiler.c -> build/compiler.dev.c -> alir-compiler (dev)
+./standalone.sh      # gcc compiler.c -> build/alir-standalone (no JS)
 ./test.sh            # v0.1 pipeline + compiler.c fixpoint
-./test-v02.sh        # v0.2 corpus, compared against stage0
+./test-v02.sh        # v0.2 corpus, compared against .expected
 ./test-m4.sh         # runtime bounds/byte_teks/tulis_arr/baca_file checks
 ./test-diagnostics.sh # runtime errors report source line `(baris N)`
 ./test-builtins.sh   # tulis_byte/keluar range (0..255) and reserved names
 ./test-types.sh      # static int/teks/bool/struct/array type and arity checks
 ./test-arith.sh      # checked add/sub/mul/div/mod and negation
 ./test-eval-order.sh # left-to-right operand/argument evaluation (O0..O3, fast)
-./test-capacity.sh   # documented capacity-limit differences between compilers
-./test-standalone.sh # standalone tree: no stage0.c, no JS, full corpus+checks
+./test-capacity.sh   # locked capacity limits of compiler.alir
+./test-standalone.sh # standalone tree: no JS, full corpus+checks
 ./test-sanitize.sh   # compiler + programs under ASan/UBSan (UBSan-only fallback)
 ```
 
 `make test-all` runs all of the above except the sanitizer pass; `make
 test-sanitize` runs the sanitizer suite.
 
-`test-v02.sh` compiles every `examples/v02/*.flow` with both `alir-compiler`
-and `stage0`, builds both outputs with `-Werror`, runs them, and checks that
-their stdout matches and equals the `.expected` file. `test-m4.sh` checks
+`test-v02.sh` compiles every `examples/v02/*.flow` with `alir-compiler`,
+builds the output with `-Werror`, runs it, and checks that its stdout equals
+the `.expected` file. `test-m4.sh` checks
 runtime bounds failures, compile-time rejection of constant out-of-range
-indices, and valid programs with both compilers (exit status, stdout, stderr). `test-arith.sh` does the same for integer overflow,
+indices, and valid programs (exit status, stdout, stderr). `test-arith.sh` does the same for integer overflow,
 division/modulo by zero, `INT64_MIN`, and valid arithmetic.
 `test-diagnostics.sh` checks that runtime failures in default mode report the
 source statement line as `(baris N)` (including `jika`/`selama` conditions,
@@ -145,11 +143,11 @@ tracking.
 and rejects mixed types, wrong arity, wrong argument/return types,
 array-as-value, invalid indexing, unknown names, duplicate declarations,
 recursive/forward structs, invalid array element types, and unsupported
-struct/enum forms, and invalid aggregate initializers in both compilers.
+struct/enum forms, and invalid aggregate initializers.
 `test-eval-order.sh` checks left-to-right evaluation of calls in arithmetic,
 relational/equality chains, nested/struct/pointer/list arguments and array
 builtins in default and `--fast` modes at `-O0`..`-O3`. `test-capacity.sh`
-locks the known capacity differences listed under Current limits.
+locks the capacity limits listed under Current limits.
 `test-standalone.sh` copies only `compiler.alir`, `compiler.c`, and the
 examples into a temp tree, builds with GCC, verifies the compiler reproduces
 its own bootstrap C byte-for-byte, then runs the v0.1/v0.2/M4/arithmetic
@@ -171,22 +169,22 @@ checks with no `stage0.c` or JavaScript present.
 - M4 static bounds: a constant index expression (integer literals, unary
   minus, and fully parenthesized `+ - * / %` arithmetic such as `buf[2 + 3]`
   or `buf[(2 + 3) * 2]`) that is outside a known array size is rejected during
-  compilation in both compilers. Range proofs for loop indices (`buf[i]`,
+  compilation. Range proofs for loop indices (`buf[i]`,
   `buf[i + 1]`, `buf[i * 2]`, `buf[i / 2]`, `buf[i % 3]`) elide the runtime
   check when the computed interval fits the array; unproven indices keep it.
 - M4 arithmetic: `+`, `-`, `*`, `/`, `%`, and unary `-` go through checked
   helpers (`alir_addsub`, `alir_muldivmod`, `alir_neg`). Overflow, division or
   modulo by zero, and `INT64_MIN / -1` exit with a clear error instead of
   invoking C undefined behavior.
-- M4 fast mode (opt-in): `--fast` (accepted by `alir-compiler`, `stage0`, and
+- M4 fast mode (opt-in): `--fast` (accepted by `alir-compiler` and
   the standalone binary) emits raw C operators and raw `[index]` accesses
   instead of the checked helpers, removing all runtime overflow, division, and
   bounds checks for maximum performance. The default remains fully checked.
-- Generated identifiers are prefixed with `u_` in both compilers so user names
+- Generated identifiers are prefixed with `u_` by the compiler so user names
   cannot collide with runtime helpers, C keywords, or C math/libc builtins
   (`log`, `sin`, `exp`, ...).
-- Diagnostics from both compilers carry source line numbers
-  (`compiler: line N: ...`); stage0 also checks builtin arity.
+- Diagnostics from the compiler carry source line numbers
+  (`compiler: line N: ...`).
 - Top-level `state` declarations are pre-scanned and declared before the
   functions, so a function may refer to a global declared later in the file.
 - Both parsers cap expression nesting at 256 and report
@@ -245,14 +243,14 @@ checks with no `stage0.c` or JavaScript present.
   compiler itself) still needs GCC. M5 removes `stage0.c` and JS from the
   normal build, not the C compiler.
 - Generated C uses GNU extensions: GNU statement expressions `({ ... })` for
-  left-to-right evaluation temporaries (both compilers emit them) and
+  left-to-right evaluation temporaries (the compiler emits them) and
   `__attribute__((...))` in the generated runtime. A GCC/Clang-compatible C
   frontend is required (`-std=c11` on GCC/Clang still accepts these
   extensions); a strict ISO C compiler without GNU extensions is not supported.
-- `stage0.c` remains as a development/regeneration path; it is not required by
-  `standalone.sh` and is not hardened for compiling untrusted source (some
-  diagnostics may echo source tokens, though import-path errors no longer echo
-  the path).
+- `stage0.c` was retired and archived in `../legacy/stage0/`. The build is
+  seeded from `compiler.c`; to add a language feature, first make the
+  committed seed able to compile the new `compiler.alir`, then regenerate
+  `compiler.c` and confirm the fixpoint (`./standalone.sh`).
 - Static bounds checking folds constant arithmetic (including parentheses,
   such as `buf[(2 + 3) * 2]`) and proves simple loop-index ranges (`buf[i]`,
   `buf[i + 1]`, `buf[i * 2]`, `buf[i / 2]`, `buf[i % 3]`) to elide the runtime
@@ -295,21 +293,15 @@ checks with no `stage0.c` or JavaScript present.
   before reuse and ABA aliasing after reuse in non-sanitizer builds (ASan
   quarantine can hide reuse).
   `test-soundness.sh` covers interval-analysis soundness and guarded
-  bounds-check elision for both compilers.
-- Capacity limits are not all identical between the two compilers.
-  `compiler.alir` rejects the 513th function (`too many functions`, max 512)
-  while `stage0` accepts it. `stage0` rejects 2048 local variables (2048-entry
-  `Checker` table, `too many variables`; 2047 are accepted) while
-  `compiler.alir` accepts them up to its 8192-entry symbol table.
-  `compiler.alir` rejects a flat expression of 128 terms and beyond
-  (`expression too complex`, max 127 terms; per-level buffer limits also
-  apply) while `stage0` accepts it. `stage0` rejects a 300-branch `selain jika`
-  chain (`block nesting too deep`, checker depth limit 128) while
-  `compiler.alir` accepts it. Both still limit nested expression depth to 256.
-  These differences come from two separate parser/checker/codegen
-  implementations with different static tables; every capacity or semantic
-  change must be mirrored and tested in both compilers (double maintenance
-  cost). `test-capacity.sh` locks the current boundaries.
+  bounds-check elision.
+- Capacity limits of `compiler.alir`: 512 functions (`too many functions`),
+  flat expressions up to 127 terms (`expression too complex`; per-level buffer
+  limits also apply), an 8192-entry symbol table, and nested expression depth
+  256. A 300-branch `selain jika` chain is accepted. `test-capacity.sh` locks
+  the current boundaries. With `stage0` retired there is a single maintained
+  implementation, so differential testing between two compilers no longer
+  exists; the independent checks left are the Rust oracle and `.expected`
+  files.
 - No generics yet; arrays hold `int` or struct values and are not first-class
   values.
 

@@ -5,6 +5,19 @@ dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
 ## Belum dirilis
 
+### Compiler / build / tes
+- **`stage0` dipensiunkan.** `selfhost/stage0.c` dipindah ke `legacy/stage0/`
+  (dibekukan; tidak dibangun, tidak diuji). `selfhost/build.sh` sekarang
+  di-seed dari `compiler.c` yang di-commit (seed -> `compiler.alir` ->
+  `alir-compiler`; `build/compiler.dev.c` identik dengan `compiler.c`).
+- Seluruh suite tes disederhanakan jadi satu compiler. Tes lintas-compiler
+  (stage0 vs `alir-compiler`) dan tes khusus stage0 (kapasitas yang berbeda,
+  cleanup sanitizer stage0) dihapus; nama tes lain tidak berubah. Pembanding
+  independen yang tersisa: `make rust-oracle` dan file `.expected`.
+- `test-types`, `test-ffi`, `test-daftar` kini selalu memakai `build.sh` dan
+  `alir-compiler` (sebelumnya memilih `build/alir-standalone` bila tanpa stage0).
+- `test-capacity` tidak lagi melewati (skip) tesnya saat `stage0.c` tidak ada.
+
 ### Repo
 - File jalur v0.1 (`bootstrap.c`, `bootstrap.flow`, `main.flow`,
   `transpiler.js`, `transpiler.test.js`) dipindah ke `legacy/v0.1/` dengan
