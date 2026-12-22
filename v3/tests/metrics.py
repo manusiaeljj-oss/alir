@@ -117,7 +117,7 @@ def main():
         if not args.no_timing:
             seed = os.path.join(base, "seed")
             subprocess.run([cc, "-std=c11", "-O2", "-w", os.path.join(root, "selfhost", "compiler.c"), "-o", seed], check=True)
-            seed_ms = run_median([seed, "compiler.alir"], v3, 3)
+            seed_ms = run_median([seed, "--fast", "compiler.alir"], v3, 3)
             host_ms = run_median([stage1, "--kompat-v02", "--emit-c", "compiler.alir"], v3, 3)
     finally:
         import shutil

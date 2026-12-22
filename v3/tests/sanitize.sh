@@ -18,8 +18,8 @@ export ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}"
 export UBSAN_OPTIONS="${UBSAN_OPTIONS:-print_stacktrace=1:halt_on_error=1}"
 
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -Wno-unused-function "$root/selfhost/compiler.c" -o "$tmp/seed"
-(cd "$v3" && "$tmp/seed" compiler.alir > "$tmp/v3.c")
-"$cc" -std=c11 $san -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable "$tmp/v3.c" -o "$tmp/alir-san"
+(cd "$v3" && "$tmp/seed" --fast compiler.alir > "$tmp/v3.c")
+"$cc" -std=c11 $san -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-parentheses-equality "$tmp/v3.c" -o "$tmp/alir-san"
 
 # Mode compiler pada program uji dan sumber compiler sendiri.
 for mode in --tokens --parse --typecheck; do

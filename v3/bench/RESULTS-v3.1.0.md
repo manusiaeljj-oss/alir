@@ -4,6 +4,9 @@ Perangkat: Termux aarch64, `cc` = clang 21.1.8, C11 `-O2`, beban perangkat
 tinggi. Jalur C = `--emit-c` + `cc`; maxrss mencakup proses dasar ~15 MiB.
 Angka v3.0.1 dari `BASELINE-v3.0.1.md`; angka v3.1.0 dari `bench/run.py`
 (satu run; waktu `array_isi_jumlah` bervariasi 0,031–0,042 dtk karena beban).
+Reproduksi: `make -C v3 bench` (atau `ALIR_BENCH_TIMEOUT=10 make -C v3 bench`
+untuk membatasi interpreter); kolom `--mem-stats` berasal dari flag yang sama
+yang ditanamkan `bench/run.py` saat `--emit-c`.
 
 | Benchmark | v3.0.1 C dtk | v3.0.1 maxrss | v3.1.0 C dtk | v3.1.0 maxrss | `--mem-stats` v3.1.0 |
 |---|---:|---:|---:|---:|---|
