@@ -90,7 +90,7 @@ Manifest `alir.toml`: `nama = "..."`, `utama = "src/main.alir"`,
 
 ## Metrics (diukur oleh `make -C v3 metrics`)
 
-| Metrik | Hasil | Batas ADR 0004 usulan |
+| Metrik | Hasil | Batas ADR 0004 (v3.2) |
 |---|---:|---:|
 | LOC efektif compiler | 10920 | ≤13000 keras / ≤12000 target |
 | `v3/compiler.c` kanonik | 1443849 B | ≤3 MiB keras / ≤2 MiB target |
@@ -128,5 +128,5 @@ baseline: `v3/bench/BASELINE-v3.0.1.md`. Jalankan `make -C v3 bench`
   `--kompat-modul` memakai perilaku lama.
 - `publik`/alias/namespace tidak mengubah semantik program satu-berkas.
 - `alir migrate` tidak dibuat: korpus v0.2 diterima lewat `--kompat-v02`.
-- Batas resource compiler mengikuti ADR 0004; usulan revisi v3.2 berstatus
-  "diusulkan" menunggu persetujuan reviewer.
+- Batas resource compiler mengikuti ADR 0004 revisi v3.2 yang disetujui
+  2026-12-22.

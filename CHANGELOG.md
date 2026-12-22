@@ -41,8 +41,8 @@ status per temuan ada di `v3/docs/review-v3.1.md`.
 - README ditulis ulang dengan bagian "Status dan batas": jaminan aman hanya
   untuk program pengguna di luar `unchecked`; compiler sendiri masih dialek
   v0.x/`--kompat-v02`/`daftar_int`.
-- ADR 0004 ditambah usulan revisi berstatus **diusulkan**: LOC ≤13.000/≤12.000,
-  binary stage-1 ≤640/600 KiB, dengan rincian LOC per berkas dan pertumbuhan
+- ADR 0004 direvisi dan disetujui 2026-12-22: LOC ≤13.000/≤12.000, binary
+  stage-1 ≤640/600 KiB, dengan rincian LOC per berkas dan pertumbuhan
   v3.0.0→v3.1.0 (8.837→9.818).
 
 ### Fase 4 — sistem modul native (ADR 0006)

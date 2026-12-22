@@ -1,6 +1,6 @@
 # ADR 0004 — Budget "kecil" dan batas resource
 
-- Status: diterima (direvisi 2026-12-21 untuk v3.0.0); usulan revisi v3.2.0 **diusulkan** (menunggu persetujuan reviewer)
+- Status: diterima (direvisi 2026-12-21 untuk v3.0.0; revisi v3.2.0 **disetujui** 2026-12-22)
 - Tanggal: 2026-12-20
 - Referensi pengukuran: Termux aarch64, seed v0.2.9 (`selfhost/compiler.c`),
   `gcc` = clang 21.1.8, `-std=c11 -O2`, seed 153.696 byte (strip) dan ~55 ms
@@ -110,7 +110,7 @@ Semua 11 limit di tabel atas tetap default dan dapat diubah lewat
 kompilasi jelas kode keluar 1 (kecuali berkas root tidak terbaca = 2).
 Batas arena sesi memakai pesan `batas arena terlampaui pada sesi kompilasi`.
 
-## Usulan revisi v3.2.0 (status: diusulkan 2026-12-22)
+## Revisi v3.2.0 (disetujui 2026-12-22)
 
 Data terukur dengan `make -C v3 metrics` (definisi LOC sama dengan ADR ini:
 `v3/compiler.alir` + `v3/src/*.flow` kecuali `src/rt_text.flow`, tanpa
@@ -149,7 +149,7 @@ mengakali hitungan atau meminifikasi kode.
 - LOC kode native dogfooding (Fase 5, di luar compiler) dihitung terpisah dan
   tidak membebani LOC compiler.
 
-### Usulan batas baru (dipakai sampai diputuskan reviewer)
+### Batas baru (disetujui 2026-12-22)
 
 | Metrik | Batas keras usulan | Target usulan | Alasan |
 |---|---:|---:|---|
@@ -160,6 +160,6 @@ mengakali hitungan atau meminifikasi kode.
 | Ukuran `v3/compiler.c` kanonik | ≤ 3 MiB | ≤ 2 MiB | tidak berubah; v3.1 ~1,26 MiB |
 | Fixpoint CI total | ≤ 60 dtk | ≤ 20 dtk | tidak berubah |
 
-Status usulan ini **diusulkan**; angka di atas tidak mengubah batas lama
-sampai disetujui reviewer. `make docs-check` memakai angka metrics yang sama
-untuk memeriksa README.
+Revisi ini **diterima** pada 2026-12-22; batas baru menggantikan budget
+v3.0.0 pada tabel revisi 2026-12-21. `make docs-check` memakai angka metrics
+yang sama untuk memeriksa README.
