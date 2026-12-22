@@ -72,7 +72,7 @@ for name in names:
         if r.returncode != 0:
             print("%-22s gagal emit-c" % name)
             continue
-        subprocess.run([cc, "-std=c11", "-O2", "-w", cfile, "-o", exe],
+        subprocess.run([cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", cfile, "-o", exe],
                        check=True, stderr=subprocess.DEVNULL)
         cdt, crss, cst, cstats = run_measured([exe], None)
         # interpreter: pakai batas data agar benchmark raksasa tidak OOM sistem

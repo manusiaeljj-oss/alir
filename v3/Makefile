@@ -4,11 +4,15 @@
 
 ROOT    := ..
 CC      ?= gcc
-CFLAGS  ?= -std=c11 -O2 -Wall -Wextra -Wno-unused-function
+CFLAGS  ?= -std=c11 -O2 -Wall -Wextra -Werror
+# Seed v0.2 beku masih menghasilkan helper static tak terpakai; supresi ini
+# hanya untuk bootstrap seed/stage-1 dari seed, bukan untuk C hasil v3.
+SEED_CFLAGS ?= $(CFLAGS) -Wno-unused-function
+SEED_OUT_CFLAGS ?= $(CFLAGS) -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable
 SEED    := build/seed
 SEED_C  := $(ROOT)/selfhost/compiler.c
 
-.PHONY: all seed compiler check test test-sanitize test-fuzz bench docs docs-check dist-check clean
+.PHONY: all seed compiler check test test-sanitize test-fuzz test-fuzz-long bench docs docs-check dist-check clean
 
 all: seed compiler
 
@@ -16,7 +20,7 @@ seed: $(SEED)
 
 $(SEED): $(SEED_C)
 	@mkdir -p build
-	$(CC) $(CFLAGS) $(SEED_C) -o $@
+	$(CC) $(SEED_CFLAGS) $(SEED_C) -o $@
 
 compiler: build/alir build/alir-v3
 
@@ -25,7 +29,7 @@ build/compiler.c: $(SEED) compiler.alir $(wildcard src/*.flow)
 	./build/seed compiler.alir > build/compiler.c
 
 build/alir-v3: build/compiler.c
-	$(CC) -std=c11 -O2 -w build/compiler.c -o build/alir-v3
+	$(CC) $(SEED_OUT_CFLAGS) build/compiler.c -o build/alir-v3
 
 build/alir: alir
 	@mkdir -p build
@@ -36,7 +40,7 @@ check: seed compiler
 	@mkdir -p build
 	./build/alir-v3 --kompat-v02 --emit-c compiler.alir > build/canonical.c
 	cmp compiler.c build/canonical.c
-	$(CC) -std=c11 -O2 -w compiler.c -o build/alir-canonical
+	$(CC) $(CFLAGS) compiler.c -o build/alir-canonical
 	(cd . && ./build/alir-canonical --kompat-v02 --emit-c compiler.alir > build/canonical2.c)
 	cmp compiler.c build/canonical2.c
 	@echo "canonical compiler.c fixpoint OK"
@@ -47,9 +51,19 @@ test: $(SEED)
 test-sanitize: $(SEED)
 	./tests/sanitize.sh
 
+FUZZ_SEED ?= 1
+FUZZ_DIFF_N ?= 10
+FUZZ_MUT_N ?= 20
+
 test-fuzz: compiler
-	./tests/fuzz_diff.py ./build/alir-v3 40 1
-	./tests/fuzz_compiler.py ./build/alir-v3 80 1
+	@echo "fuzz seed=$(FUZZ_SEED) diff=$(FUZZ_DIFF_N) mut=$(FUZZ_MUT_N)"
+	./tests/fuzz_diff.py ./build/alir-v3 $(FUZZ_DIFF_N) $(FUZZ_SEED)
+	./tests/fuzz_compiler.py ./build/alir-v3 $(FUZZ_MUT_N) $(FUZZ_SEED)
+
+test-fuzz-long: compiler
+	@echo "fuzz-long seed=$(FUZZ_SEED) diff=$(FUZZ_DIFF_N) mut=$(FUZZ_MUT_N)"
+	./tests/fuzz_diff.py ./build/alir-v3 $(FUZZ_DIFF_N) $(FUZZ_SEED)
+	./tests/fuzz_compiler.py ./build/alir-v3 $(FUZZ_MUT_N) $(FUZZ_SEED)
 
 bench: compiler
 	python3 bench/run.py

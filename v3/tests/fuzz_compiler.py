@@ -60,9 +60,19 @@ try:
                                env={**os.environ, "ALIR_LIMIT_KEDALAMAN_AST": "128"})
         except subprocess.TimeoutExpired:
             print("FUZZ COMPILER TIMEOUT case", k, "from", sample, file=sys.stderr)
+            art = os.environ.get("ALIR_FUZZ_ARTIFACT_DIR")
+            if art:
+                os.makedirs(art, exist_ok=True)
+                open(os.path.join(art, "seed.txt"), "w").write("%d\n" % SEED)
+                open(os.path.join(art, "case_%d.alir" % k), "wb").write(data)
             fails += 1
             continue
         if p.returncode not in valid_rc:
+            art = os.environ.get("ALIR_FUZZ_ARTIFACT_DIR")
+            if art:
+                os.makedirs(art, exist_ok=True)
+                open(os.path.join(art, "seed.txt"), "w").write("%d\n" % SEED)
+                open(os.path.join(art, "case_%d.alir" % k), "wb").write(data)
             print("FUZZ COMPILER CRASH case", k, "rc", p.returncode, "from", sample, file=sys.stderr)
             print(data[:400], file=sys.stderr)
             print(p.stderr[:400], file=sys.stderr)
@@ -70,10 +80,17 @@ try:
             if fails >= 3:
                 break
         if p.returncode == 1 and b"error[" not in p.stderr and b"alir:" not in p.stderr:
+            art = os.environ.get("ALIR_FUZZ_ARTIFACT_DIR")
+            if art:
+                os.makedirs(art, exist_ok=True)
+                open(os.path.join(art, "seed.txt"), "w").write("%d\n" % SEED)
+                open(os.path.join(art, "case_%d.alir" % k), "wb").write(data)
             print("FUZZ COMPILER DIAGNOSTIK HILANG case", k, "from", sample, file=sys.stderr)
             print(p.stderr[:300], file=sys.stderr)
             fails += 1
 finally:
     shutil.rmtree(work, ignore_errors=True)
 print("fuzz compiler: %d mutasi, %d gagal (seed %d)" % (N, fails, SEED))
+if fails:
+    print("reproduksi: python3 v3/tests/fuzz_compiler.py ./v3/build/alir-v3 %d %d" % (N, SEED), file=sys.stderr)
 sys.exit(1 if fails else 0)

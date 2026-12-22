@@ -508,7 +508,7 @@ fungsi cg_metadata(c: Ctx, ctr: daftar_int) -> int {
 
 fungsi cg_head(c: Ctx, ctr: daftar_int) -> int {
     cg_w(c, ctr, "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n");
-    cg_w(c, ctr, "#include <string.h>\n#include <inttypes.h>\n\n");
+    cg_w(c, ctr, "#include <string.h>\n#include <inttypes.h>\n#define ALIR_UNUSED __attribute__((unused))\n\n");
     kembali 0;
 }
 
@@ -1624,7 +1624,7 @@ fungsi cg_fn(c: Ctx, ctr: daftar_int, row: int) -> int {
     state vn: int = 0;
     jika (nsz < 1) { nsz = 1; }
     jika (np > 0 && sf >= 0) { pstart = vg(c.fns, sf, 4, 8); }
-    cg_w(c, ctr, "static ");
+    cg_w(c, ctr, "static ALIR_UNUSED ");
     cg_emit_fn_ret(c, ctr, retty);
     cg_w(c, ctr, " alir_f");
     cg_int(c, ctr, row);
@@ -1649,13 +1649,13 @@ fungsi cg_fn(c: Ctx, ctr: daftar_int, row: int) -> int {
             cg_v(c, ctr, reg);
             cg_w(c, ctr, ";\n    int64_t *");
             cg_p(c, ctr, reg);
-            cg_w(c, ctr, " = ");
+            cg_w(c, ctr, " ALIR_UNUSED = ");
             cg_v(c, ctr, reg);
             cg_w(c, ctr, ".d;\n");
         } selain jika (cg_val_on(c) && ty_kind(c, ty) == TYK_SLICE) {
             cg_w(c, ctr, "    AlirSlice ");
             cg_s(c, ctr, reg);
-            cg_w(c, ctr, " = {0, 0, NULL};\n");
+            cg_w(c, ctr, " ALIR_UNUSED = {0, 0, NULL};\n");
         }
         r = r + 1;
     }
@@ -1875,7 +1875,7 @@ fungsi cg_emit_module(c: Ctx, ctr: daftar_int) -> int {
         }
         t = t + 1;
     }
-    cg_w(c, ctr, "static int64_t alir_globals[");
+    cg_w(c, ctr, "static ALIR_UNUSED int64_t alir_globals[");
     cg_int(c, ctr, nsz);
     cg_w(c, ctr, "];\n");
     g = 0;
@@ -1893,7 +1893,7 @@ fungsi cg_emit_module(c: Ctx, ctr: daftar_int) -> int {
     cg_w(c, ctr, "\n");
     row = 0;
     selama (row < nfn) {
-        cg_w(c, ctr, "static ");
+        cg_w(c, ctr, "static ALIR_UNUSED ");
         cg_emit_fn_ret(c, ctr, iff(c, row, 6));
         cg_w(c, ctr, " alir_f");
         cg_int(c, ctr, row);

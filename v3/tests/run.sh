@@ -45,7 +45,7 @@ run_diff() {
         head -8 "$tmp/di.ce" >&2
         return 1
     fi
-    if ! "$cc" -std=c11 -O0 -w "$tmp/di.c" -o "$tmp/di.bin" 2> "$tmp/di.gcc"; then
+    if ! "$cc" -std=c11 -O0 -Wall -Wextra -Werror "$tmp/di.c" -o "$tmp/di.bin" 2> "$tmp/di.gcc"; then
         bad "differential $src: C hasil tidak dikompilasi"
         head -8 "$tmp/di.gcc" >&2
         return 1
@@ -97,7 +97,7 @@ check_c_only() {
         head -8 "$tmp/co.ce" >&2
         return 1
     fi
-    if ! "$cc" -std=c11 -O0 -w "$tmp/co.c" -o "$tmp/co.bin" 2> "$tmp/co.gcc"; then
+    if ! "$cc" -std=c11 -O0 -Wall -Wextra -Werror "$tmp/co.c" -o "$tmp/co.bin" 2> "$tmp/co.gcc"; then
         bad "C-only $src: C hasil tidak dikompilasi"
         head -8 "$tmp/co.gcc" >&2
         return 1
@@ -196,7 +196,7 @@ if [ -x "$seed" ]; then
             cat "$tmp/$name.cerr" >&2
             continue
         fi
-        if ! "$cc" -std=c11 -O0 -w "$cout" -o "$tmp/$name.bin" 2>"$tmp/$name.gcc"; then
+        if ! "$cc" -std=c11 -O0 -Wall -Wextra -Werror -Wno-unused-function "$cout" -o "$tmp/$name.bin" 2>"$tmp/$name.gcc"; then
             bad "v0.2 $name: C hasil tidak dikompilasi"
             cat "$tmp/$name.gcc" >&2
             continue
@@ -214,7 +214,7 @@ fi
 alir="$tmp/alir-v3"
 if [ -x "$seed" ]; then
     if (cd "$v3" && "$seed" compiler.alir > "$tmp/alir-v3.c" 2>"$tmp/alir-v3.cerr") &&
-       "$cc" -std=c11 -O2 -w "$tmp/alir-v3.c" -o "$alir" 2>"$tmp/alir-v3.ccerr"; then
+       "$cc" -std=c11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable "$tmp/alir-v3.c" -o "$alir" 2>"$tmp/alir-v3.ccerr"; then
         ok
     else
         bad "compiler v3 gagal dibangun dari seed"
@@ -314,7 +314,7 @@ selama (i < 20000) {
 cetak(panjang(s));
 EOF
     if "$alir" --emit-c "$tmp/gabung_mem.alir" > "$tmp/gabung_mem.c" 2> "$tmp/gabung_mem.ce" &&
-       "$cc" -std=c11 -O2 -w "$tmp/gabung_mem.c" -o "$tmp/gabung_mem.bin" 2> "$tmp/gabung_mem.gcc" &&
+       "$cc" -std=c11 -O2 -Wall -Wextra -Werror "$tmp/gabung_mem.c" -o "$tmp/gabung_mem.bin" 2> "$tmp/gabung_mem.gcc" &&
        [ "$("$tmp/gabung_mem.bin")" = "20000" ]; then
         mem_rss="$(python3 - "$tmp/gabung_mem.bin" <<'PY'
 import resource
@@ -336,7 +336,7 @@ PY
 
     # Fase 0 v3.1: --mem-stats deterministik dan batas memori runtime (env).
     if "$alir" --mem-stats --emit-c "$arith" > "$tmp/stats.c" 2> "$tmp/stats.ce" &&
-       "$cc" -std=c11 -O2 -w "$tmp/stats.c" -o "$tmp/stats.bin" 2> "$tmp/stats.gcc" &&
+       "$cc" -std=c11 -O2 -Wall -Wextra -Werror "$tmp/stats.c" -o "$tmp/stats.bin" 2> "$tmp/stats.gcc" &&
        "$tmp/stats.bin" > "$tmp/stats.out" 2> "$tmp/stats.err" &&
        grep -qE '^alir-stats: obj=[0-9]+ cell=[0-9]+ sbyte=[0-9]+ sinfo=[0-9]+$' "$tmp/stats.err"; then
         ok
@@ -386,6 +386,14 @@ PY
     else
         bad "subperintah run -- argumen gagal pada argv.alir"
         cat "$tmp/run2.err" >&2
+    fi
+
+    # Fase 2 v3.2: trap pembersihan temp saat SIGINT.
+    if python3 "$v3/tests/trap_check.py" "$v3/alir" "$alir" > "$tmp/trap.out" 2> "$tmp/trap.err"; then
+        ok
+    else
+        bad "trap pembersihan temp v3/alir gagal"
+        cat "$tmp/trap.err" >&2
     fi
 
     # Fase 1 v3.1: `alir run` lewat C, --interp memaksa interpreter, dan
@@ -653,7 +661,7 @@ PY
         else
             bad "v3/compiler.c kanonik tidak sama dengan hasil v3 compile compiler.alir"
         fi
-        if "$cc" -std=c11 -O2 -w "$v3/compiler.c" -o "$tmp/alir-stage2" 2>"$tmp/st2.gcc"; then
+        if "$cc" -std=c11 -O2 -Wall -Wextra -Werror "$v3/compiler.c" -o "$tmp/alir-stage2" 2>"$tmp/st2.gcc"; then
             ok
             if (cd "$v3" && "$tmp/alir-stage2" --kompat-v02 --typecheck compiler.alir >/dev/null 2>"$tmp/st2tc.err"); then
                 ok
