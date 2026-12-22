@@ -324,3 +324,39 @@ block     := "{" stmt* "}"
   `--explain-checks` ke berkas dan baris asli.
 - `--kompat-modul` = perilaku lama sementara (usang, dihapus v3.3);
   `--kompat-v02` = perilaku v0.2 tidak berubah.
+
+## 15. Memori frame-aman (frame watermark arena, v3.3)
+
+Arena runtime bersifat append-only dan tanpa free manual. Sejak v3.3.0,
+fungsi yang lolos analisis **frame-aman** memasang watermark `AlirMark {
+nobj, ncell, nsbyte, nsinfo }` saat masuk dan mengembalikan keempat pointer
+ke mark saat keluar (ADR 0008). Rewind tidak universal.
+
+Fungsi F frame-aman bila semua berlaku:
+1. F tidak menugaskan `teks` atau agregat berisi `teks`/berstatus tabel ke
+   `state` tingkat-atas, field, atau elemennya.
+2. F tidak menulis nilai tersebut melalui parameter slice/rujukan.
+3. Semua callee F juga frame-aman (fixpoint di call graph; taint merambat ke
+   pemanggil, termasuk rekursi).
+4. F tidak memuat blok `unchecked` dan tidak memanggil `ekstern`.
+5. Tipe kembalian F adalah skalar (`int`/`bool`/`enum`), tanpa nilai,
+   `teks`, atau struct nilai-C datar tanpa `teks`.
+
+Fungsi `init` tingkat-atas tidak pernah di-rewind. Fungsi yang gagal syarat
+berjalan tanpa rewind; `--explain-memory` mencetak `frame watermark: aktif`
+atau `dimatikan: <alasan> (baris N)` per fungsi. `--no-frame-rewind`
+menonaktifkan fitur; `--poison-rewind` / `ALIR_POISON_REWIND=1` menandai
+memori yang dibebaskan agar pemakaian handle basi menjadi panic
+deterministik. `--mem-stats` melaporkan `rewind=` dan `reclaimed_bytes=`.
+
+Kembalian skalar/unit/struct nilai-C tanpa `teks` mereset pointer arena ke
+mark. Kembalian `teks` yang dialokasikan setelah mark disalin ke buffer
+sementara, di-rewind, lalu dialokasikan ulang di frame pemanggil; `teks` yang
+dialokasikan sebelum mark (parameter/literal/global) tidak disalin. Agregat
+tabel dan struct berisi `teks` yang dikembalikan belum di-rewind pada v3.3.0.
+
+Batas yang diterima: hasil `teks` yang ditugaskan ke variabel di frame yang
+tidak di-rewind (mis. `s = f(i)` di loop top-level) tetap menumpuk. Pola
+server 24/7 yang dianjurkan adalah loop top-level hanya memanggil handler
+yang mengembalikan skalar; seluruh teks sementara hidup di dalam handler.
+Interpreter referensi tidak diubah dan menjadi pembanding differential.

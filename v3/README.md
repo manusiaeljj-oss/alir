@@ -15,7 +15,7 @@ karena memakai `daftar_int`; rencana dogfooding menyusul pada ADR 0007.
 | `v3/compiler.c` | C11 kanonik = hasil v3 compile `compiler.alir` (stage-2) |
 | `v3/src/` | lexer, parser, sema, IR, verifier, optimizer, interpreter, codegen |
 | `v3/native/` | port native tahap pertama (`lexer.alir`) |
-| `v3/docs/` | spesifikasi, ADR 0001–0007, review v3.1, kebijakan warning |
+| `v3/docs/` | spesifikasi, ADR 0001–0008, review v3.1, kebijakan warning |
 | `v3/tests/` | harness 175+ cek, fixture program/diagnostik, fuzz, metrics |
 | `v3/bench/` | benchmark C/interpreter, `BASELINE-v3.0.1.md`, `RESULTS-v3.1.0.md` |
 | `v3/alir` | tooling `run`, `build`, `test`, `fmt` + manifest `alir.toml` |
@@ -87,6 +87,7 @@ Manifest `alir.toml`: `nama = "..."`, `utama = "src/main.alir"`,
 - `v3/docs/adr/0005-representasi-nilai-c.md` — nilai agregat C dan slice
 - `v3/docs/adr/0006-sistem-modul.md` — namespace, `publik`, alias, source map
 - `v3/docs/adr/0007-rencana-dogfooding.md` — celah dan urutan port native
+- `v3/docs/adr/0008-frame-watermark-arena.md` — frame watermark arena dan aturan frame-aman
 
 ## Metrics (diukur oleh `make -C v3 metrics`)
 
