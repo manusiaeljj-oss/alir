@@ -1,0 +1,23 @@
+# Tinjauan temuan v3.1.0
+
+Status awal diperiksa ulang di mesin ini pada 2026-12-22 (branch `v3.2-fase-0`).
+Tabel ini diperbarui pada tiap fase v3.2.0.
+
+| # | Temuan | Status awal (reproduksi) | Fase perbaikan | Status akhir |
+|---|---|---|---|---|
+| 1 | `v3/bench/` hilang dari tarball; `make -C v3 bench` gagal dari tarball; klaim 137→15 MiB tak terverifikasi | **Terbukti**: ekstrak `dist/alir-3.1.0.tar.gz` → `v3/bench` tidak ada; `dist.sh` hanya menyalin subset; nama `BASELINE-v3.0.1.md` vs rujukan `RESULTS-v3.1.0.md` | Fase 1 | belum |
+| 2 | Compiler sendiri tidak lolos `--typecheck` mode native (`daftar_int`), tetapi README berbunyi seolah compiler ikut "aman secara konstruksi" | **Terbukti**: `./v3/build/alir-v3 --typecheck v3/compiler.alir` → `E3003 daftar_int bukan bagian bahasa Alir v3 aman` di `v3/compiler.alir:235:8`, keluar 1 | Fase 3 (kata-kata), Fase 5 (dogfooding) | belum |
+| 3 | Impor diekspansi teks, namespace tunggal; tabrakan lintas modul dan span diagnostik salah | **Terbukti**: `a.alir` (`publik helper`), `b.alir` (`helper`), `main.alir` impor `sebagai A`/`sebagai B` → `E3001` menunjuk `main.alir:3:8`, bukan `b.alir:1` | Fase 4 | belum |
+| 4 | README/ADR/CHANGELOG basi: LOC 8.837, ADR hanya 0001–0004, header Makefile "v3.0 phase 0" | **Terbukti**: LOC efektif hitungan ADR 0004 sekarang **9.818**; README belum menyebut ADR 0005; `v3/Makefile` baris 1 masih "Alir v3.0 — phase 0 harness" | Fase 3 | belum |
+| 5 | Fuzz hanya satu seed tetap (40/80, seed 1); tidak ada job panjang/terjadwal/artefak | **Terbukti**: `v3/Makefile:test-fuzz` hardcode `40 1` dan `80 1`; `.github/workflows/ci.yml` hanya menjalankan itu | Fase 2 | belum |
+| 6 | C hasil generate dikompilasi `-w`; warning `-Wall -Wextra` dibungkam | **Terbukti**: `-Wall -Wextra` pada `v3/compiler.c` = 29 warning `-Wunused-function`; C `arith.alir` = 47 warning `-Wunused-function` (gcc & clang); `-w` ada di `v3/Makefile`, `v3/alir`, `v3/tests/run.sh`, `sanitize.sh` | Fase 2 | belum |
+| 7 | `v3/alir` memakai `mktemp` tanpa `trap`; file sementara tertinggal saat SIGINT | **Terbukti**: `tmp_file()` di `v3/alir` tidak mendaftarkan trap; `cmd_run` membuat `$ctmp` dan `$ctmp.bin` tanpa cleanup bila dihentikan | Fase 2 | belum |
+| 8 | Workflow CI tidak ikut tarball | **Terbukti**: `tar -tzf dist/alir-3.1.0.tar.gz \| grep .github` kosong | Fase 1 | belum |
+
+## Catatan reproduksi
+
+- Tarball: `tar -tzf dist/alir-3.1.0.tar.gz | grep 'v3/bench'` tidak mengeluarkan apa pun.
+- Typecheck native: `v3/build/alir-v3 --typecheck v3/compiler.alir` keluar 1 dengan E3003.
+- Modul: tiga berkas di direktori sementara; pesan galat menunjuk baris berkas utama karena ekspansi teks menghapus batas berkas.
+- LOC efektif dihitung dari `v3/compiler.alir` + `v3/src/*.flow` kecuali `src/rt_text.flow`, tanpa baris kosong/komentar (`make -C v3 metrics`).
+- Warning diukur dengan `gcc`/`clang -std=c11 -O2 -Wall -Wextra -c` (tanpa `-Wno-unused-function`).
