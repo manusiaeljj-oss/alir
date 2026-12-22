@@ -1,0 +1,7 @@
+fungsi hitung(n: int) -> int {
+    state t: teks = teks_gabung("a", "b");
+    jika (n <= 0) { kembali panjang(t); }
+    kembali panjang(t) + hitung(n - 1);
+}
+
+cetak(hitung(5));

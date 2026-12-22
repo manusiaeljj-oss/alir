@@ -1,0 +1,16 @@
+state log: teks = "";
+
+fungsi catat(x: teks) -> int {
+    log = teks_gabung(log, x);
+    kembali panjang(log);
+}
+
+fungsi bungkus(n: int) -> int {
+    state s: teks = teks_salin("x");
+    state r: int = catat(s);
+    kembali r + panjang(s) + n;
+}
+
+cetak(bungkus(1));
+cetak(bungkus(2));
+cetak_teks(log);

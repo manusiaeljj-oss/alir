@@ -1,0 +1,10 @@
+state log: teks = "";
+
+fungsi catat(x: teks) -> int {
+    log = teks_gabung(log, x);
+    kembali panjang(log);
+}
+
+cetak(catat("a"));
+cetak(catat("b"));
+cetak_teks(log);

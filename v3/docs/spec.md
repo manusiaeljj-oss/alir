@@ -342,8 +342,9 @@ Fungsi F frame-aman bila semua berlaku:
 5. Tipe kembalian F adalah skalar (`int`/`bool`/`enum`), tanpa nilai,
    `teks`, atau struct nilai-C datar tanpa `teks`.
 
-Fungsi `init` tingkat-atas tidak pernah di-rewind. Fungsi yang gagal syarat
-berjalan tanpa rewind; `--explain-memory` mencetak `frame watermark: aktif`
+Fungsi `init` tingkat-atas tidak pernah di-rewind. Mode `--kompat-v02`
+(legacy dan bootstrap) tidak memakai rewind; fungsi native yang gagal syarat juga
+berjalan tanpa rewind. `--explain-memory` mencetak `frame watermark: aktif`
 atau `dimatikan: <alasan> (baris N)` per fungsi. `--no-frame-rewind`
 menonaktifkan fitur; `--poison-rewind` / `ALIR_POISON_REWIND=1` menandai
 memori yang dibebaskan agar pemakaian handle basi menjadi panic

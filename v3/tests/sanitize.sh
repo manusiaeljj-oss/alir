@@ -41,6 +41,36 @@ for name in arith arith_literals struct_values shortcircuit zero_values strings 
     fi
 done
 
+# Frame watermark + poison rewind: C hasil generate di bawah ASan/UBSan.
+for src in "$v3"/tests/frame/*.alir; do
+    name="$(basename "$src" .alir)"
+    exp="${src%.alir}.expected"
+    "$tmp/alir-san" --poison-rewind --emit-c "$src" > "$tmp/frame_$name.c"
+    "$cc" -std=c11 $san -Wall -Wextra -Werror "$tmp/frame_$name.c" -o "$tmp/frame_$name"
+    set +e
+    ALIR_POISON_REWIND=1 "$tmp/frame_$name" > "$tmp/frame_$name.out" 2> "$tmp/frame_$name.err"
+    rc=$?
+    set -e
+    if grep -q "runtime error\|AddressSanitizer\|UndefinedBehaviorSanitizer" "$tmp/frame_$name.err"; then
+        echo "SANITIZER: frame $name melaporkan sanitizer" >&2
+        cat "$tmp/frame_$name.err" >&2
+        exit 1
+    fi
+    if [ -f "$exp" ]; then
+        if [ "$rc" -ne 0 ] || ! cmp -s "$exp" "$tmp/frame_$name.out"; then
+            echo "SANITIZER: output frame $name tidak cocok (rc=$rc)" >&2
+            diff -u "$exp" "$tmp/frame_$name.out" >&2 || true
+            exit 1
+        fi
+    else
+        if [ "$rc" -ne 70 ] || ! grep -qF "alir panic [bagi-nol]" "$tmp/frame_$name.err"; then
+            echo "SANITIZER: panic frame $name tidak terstruktur (rc=$rc)" >&2
+            cat "$tmp/frame_$name.err" >&2
+            exit 1
+        fi
+    fi
+done
+
 # Panic di bawah sanitizer harus tetap terstruktur (bukan laporan ASan/UBSan).
 set +e
 "$tmp/alir-san" "$v3/tests/programs/panic_index.alir" > /dev/null 2> "$tmp/pi.err"

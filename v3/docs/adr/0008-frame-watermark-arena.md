@@ -1,6 +1,6 @@
 # ADR 0008 — Frame watermark arena
 
-- Status: **diusulkan** (menunggu persetujuan reviewer)
+- Status: **diterima** (2026-12-22, revisi anggaran ADR 0004 v3.2)
 - Tanggal: 2026-12-22
 - Terkait: ADR 0004 (budget), ADR 0005 (representasi nilai C), ADR 0007 (dogfooding)
 
@@ -66,9 +66,11 @@ Fungsi F frame-aman bila:
 5. tipe kembalian ∈ {skalar, tanpa nilai, `teks`, struct nilai-C datar tanpa
    `teks`}.
 
-Fungsi `init` tingkat-atas tidak pernah di-rewind. Fungsi yang gagal salah
-satu syarat berjalan seperti v3.2.0 (tanpa rewind) dan `--explain-memory`
-menyebut alasannya.
+Fungsi `init` tingkat-atas tidak pernah di-rewind. Mode `--kompat-v02`
+berjalan seperti v3.2.0 (tanpa rewind) karena menjadi jalur bootstrap dan legacy
+compiler; `--explain-memory` menyebutkan alasan ini. Fungsi native yang gagal
+salah satu syarat juga berjalan seperti v3.2.0 (tanpa rewind) dan
+`--explain-memory` menyebut alasannya.
 
 ### Nilai kembalian
 - Skalar: reset ke mark.

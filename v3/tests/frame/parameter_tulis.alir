@@ -1,0 +1,10 @@
+struktur K { t: teks; n: int; }
+
+fungsi isi(k: K, s: teks) -> int {
+    k.t = s;
+    kembali panjang(k.t);
+}
+
+state k: K = {"a", 1};
+cetak(isi(k, "hello"));
+cetak_teks(k.t);

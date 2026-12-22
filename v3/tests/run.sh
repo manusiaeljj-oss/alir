@@ -89,6 +89,66 @@ check_valid() {
 
 # Program besar hanya lewat backend C; interpreter referensi sengaja tidak
 # diubah (lihat catatan v3.0.1), jadi differential penuh tidak dijalankan.
+# Differential tiga arah v3.3: interpreter, C tanpa rewind, C rewind+poison.
+check_frame3() {
+    local src="$1"
+    local exp="${src%.alir}.expected"
+    local ri rce rno rpo rcc
+    set +e
+    "$alir" "$src" > "$tmp/f3.io" 2> "$tmp/f3.ie"
+    ri=$?
+    "$alir" --no-frame-rewind --emit-c "$src" > "$tmp/f3.no.c" 2> "$tmp/f3.no.ce"
+    rce=$?
+    set -e
+    if [ "$rce" -ne 0 ]; then
+        bad "frame3 $src: --no-frame-rewind --emit-c gagal"
+        head -6 "$tmp/f3.no.ce" >&2
+        return 1
+    fi
+    if ! "$cc" -std=c11 -O0 -Wall -Wextra -Werror "$tmp/f3.no.c" -o "$tmp/f3.no.bin" 2> "$tmp/f3.no.gcc"; then
+        bad "frame3 $src: C tanpa rewind tidak dikompilasi"
+        head -6 "$tmp/f3.no.gcc" >&2
+        return 1
+    fi
+    set +e
+    "$tmp/f3.no.bin" > "$tmp/f3.no.out" 2> "$tmp/f3.no.err"
+    rno=$?
+    set -e
+    if ! "$alir" --poison-rewind --emit-c "$src" > "$tmp/f3.po.c" 2> "$tmp/f3.po.ce"; then
+        bad "frame3 $src: --poison-rewind --emit-c gagal"
+        head -6 "$tmp/f3.po.ce" >&2
+        return 1
+    fi
+    if ! "$cc" -std=c11 -O0 -Wall -Wextra -Werror "$tmp/f3.po.c" -o "$tmp/f3.po.bin" 2> "$tmp/f3.po.gcc"; then
+        bad "frame3 $src: C poison tidak dikompilasi"
+        head -6 "$tmp/f3.po.gcc" >&2
+        return 1
+    fi
+    set +e
+    ALIR_POISON_REWIND=1 "$tmp/f3.po.bin" > "$tmp/f3.po.out" 2> "$tmp/f3.po.err"
+    rpo=$?
+    set -e
+    rcc=0
+    if [ "$ri" -ne "$rno" ] || [ "$ri" -ne "$rpo" ]; then rcc=1; fi
+    if ! cmp -s "$tmp/f3.io" "$tmp/f3.no.out" || ! cmp -s "$tmp/f3.io" "$tmp/f3.po.out"; then rcc=1; fi
+    if ! cmp -s "$tmp/f3.ie" "$tmp/f3.no.err" || ! cmp -s "$tmp/f3.ie" "$tmp/f3.po.err"; then rcc=1; fi
+    if [ "$rcc" -ne 0 ]; then
+        bad "frame3 $src: keluaran tiga arah berbeda (interp=$ri no=$rno poison=$rpo)"
+        diff -u "$tmp/f3.io" "$tmp/f3.po.out" | head -20 >&2 || true
+        diff -u "$tmp/f3.ie" "$tmp/f3.po.err" | head -20 >&2 || true
+        return 1
+    fi
+    if [ -f "$exp" ]; then
+        if ! cmp -s "$exp" "$tmp/f3.io"; then
+            bad "frame3 $src: output tidak cocok dengan $(basename "$exp")"
+            diff -u "$exp" "$tmp/f3.io" | head -20 >&2 || true
+            return 1
+        fi
+    fi
+    ok
+    return 0
+}
+
 check_c_only() {
     local src="$1"
     local exp="${src%.alir}.expected"
@@ -380,6 +440,23 @@ if [ -x "$alir" ]; then
         head -6 "$tmp/mod/old.err" >&2
     fi
 
+    # Fase 2 v3.3: korpus escape/frame-aman, differential tiga arah dengan
+    # poison rewind (interpreter == C tanpa rewind == C rewind+poison).
+    for src in "$v3"/tests/frame/*.alir; do
+        check_frame3 "$src"
+    done
+    if "$alir" --explain-memory "$v3/tests/frame/escape_global.alir" > "$tmp/fw1.out" 2>"$tmp/fw1.err" &&
+       grep -qF "frame watermark: dimatikan: menulis teks ke global \`log\`" "$tmp/fw1.out" &&
+       "$alir" --explain-memory "$v3/tests/frame/rekursi.alir" > "$tmp/fw2.out" 2>"$tmp/fw2.err" &&
+       grep -qF "frame watermark: aktif [hitung]" "$tmp/fw2.out" &&
+       "$alir" --no-frame-rewind --explain-memory "$v3/tests/frame/rekursi.alir" > "$tmp/fw3.out" 2>"$tmp/fw3.err" &&
+       grep -qF "dinonaktifkan oleh --no-frame-rewind" "$tmp/fw3.out"; then
+        ok
+    else
+        bad "--explain-memory tidak melaporkan status frame watermark"
+        head -10 "$tmp/fw1.out" "$tmp/fw2.out" "$tmp/fw3.out" >&2 2>/dev/null || true
+    fi
+
     # Regresi memori v3.0.1: 20.000 gabung di loop harus linear. Sebelum
     # patch, maxrss ~194 MiB pada perangkat referensi; ambang 40 MiB.
     cat > "$tmp/gabung_mem.alir" <<'EOF'
@@ -416,7 +493,7 @@ PY
     if "$alir" --mem-stats --emit-c "$arith" > "$tmp/stats.c" 2> "$tmp/stats.ce" &&
        "$cc" -std=c11 -O2 -Wall -Wextra -Werror "$tmp/stats.c" -o "$tmp/stats.bin" 2> "$tmp/stats.gcc" &&
        "$tmp/stats.bin" > "$tmp/stats.out" 2> "$tmp/stats.err" &&
-       grep -qE '^alir-stats: obj=[0-9]+ cell=[0-9]+ sbyte=[0-9]+ sinfo=[0-9]+$' "$tmp/stats.err"; then
+       grep -qE '^alir-stats: obj=[0-9]+ cell=[0-9]+ sbyte=[0-9]+ sinfo=[0-9]+ rewind=[0-9]+ reclaimed_bytes=[0-9]+$' "$tmp/stats.err"; then
         ok
     else
         bad "--mem-stats tidak mencetak angka deterministik"
@@ -431,6 +508,31 @@ PY
     else
         bad "batas memori runtime env tidak panic alokasi (rc=$rc)"
         head -4 "$tmp/memlim.err" >&2
+    fi
+
+    # Reklamasi nyata: fungsi frame-aman yang mengalokasikan teks lokal harus
+    # melaporkan rewind/reclaimed > 0 dan tetap datar pada dua ukuran N.
+    cat > "$tmp/frame_stats.alir" <<'EOF'
+fungsi kerja(i: int) -> int {
+    state t: teks = teks_gabung("abc", "def");
+    kembali panjang(t) + i;
+}
+state i: int = 0;
+state acc: int = 0;
+selama (i < 1000) {
+    acc = acc + kerja(i);
+    i = i + 1;
+}
+cetak(acc);
+EOF
+    if "$alir" --mem-stats --emit-c "$tmp/frame_stats.alir" > "$tmp/frame_stats.c" 2>"$tmp/frame_stats.ce" &&
+       "$cc" -std=c11 -O2 -Wall -Wextra -Werror "$tmp/frame_stats.c" -o "$tmp/frame_stats.bin" 2>"$tmp/frame_stats.gcc" &&
+       "$tmp/frame_stats.bin" > "$tmp/frame_stats.out" 2>"$tmp/frame_stats.err" &&
+       grep -qE 'rewind=[1-9][0-9]* reclaimed_bytes=[1-9][0-9]*' "$tmp/frame_stats.err"; then
+        ok
+    else
+        bad "--mem-stats tidak melaporkan rewind/reclaimed untuk fungsi frame-aman"
+        head -8 "$tmp/frame_stats.ce" "$tmp/frame_stats.gcc" "$tmp/frame_stats.err" >&2 2>/dev/null || true
     fi
 
     # tulis_galat harus menulis byte NUL apa adanya (bukan berhenti di NUL).

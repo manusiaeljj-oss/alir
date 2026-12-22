@@ -1,0 +1,19 @@
+fungsi cari(n: int) -> teks {
+    state i: int = 0;
+    selama (i < n) {
+        state j: int = 0;
+        selama (j < n) {
+            jika (i * j == 6) { kembali teks_gabung("hit", "!"); }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    kembali "miss";
+}
+
+state k: int = 0;
+selama (k < 3) {
+    cetak_teks(cari(4));
+    k = k + 1;
+}
+cetak_teks(cari(2));

@@ -1,0 +1,12 @@
+fungsi f(n: int) -> teks {
+    state t: teks = teks_gabung("n", teks_salin("0"));
+    jika (n % 2 == 0) { kembali teks_gabung(t, "e"); }
+    kembali t;
+}
+
+fungsi g(a: teks, b: teks) -> teks {
+    kembali teks_gabung(teks_gabung(a, "+"), b);
+}
+
+cetak_teks(g(f(1), f(2)));
+cetak(panjang(g(f(3), f(4))));

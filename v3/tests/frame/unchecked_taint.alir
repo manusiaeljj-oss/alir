@@ -1,0 +1,8 @@
+fungsi akses(n: int) -> int {
+    state a: int[4] = {1, 2, 3, 4};
+    unchecked "indeks dijamin pemanggil" {
+        kembali a[n];
+    }
+}
+
+cetak(akses(2));

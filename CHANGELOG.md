@@ -5,6 +5,23 @@ dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
 ## Belum dirilis
 
+### Fase 2 v3.3 — frame watermark arena (ADR 0008)
+- Analisis statik frame-aman di call graph (escape global/parameter,
+  `unchecked`, `ekstern`, callee tercemar, tipe kembalian); fungsi native
+  frame-aman memasang `AlirMark` dan me-rewind `alir_objs`/`alir_cells`/
+  `alir_sbytes`/`alir_sinfo` pada setiap jalur `kembali`.
+- Kembalian `teks` yang dialokasikan di frame disalin, di-rewind, lalu
+  dialokasikan ulang di frame pemanggil; literal teks dipanaskan sebelum
+  watermark pertama. Jalur cepat append `teks_gabung` dipertahankan.
+- Flag `--no-frame-rewind`, `--poison-rewind` (+ `ALIR_POISON_REWIND=1`),
+  `--explain-memory` alasan frame, `--mem-stats` `rewind=`/
+  `reclaimed_bytes=`. Mode `--kompat-v02` tetap tanpa rewind.
+- Fixture `v3/tests/frame/` untuk escape global, propagasi callee, rekursi,
+  kembali dini bersarang, kembalian teks (param/literal/gabung), pemanggilan
+  bersarang `g(f(x), f(y))`, panic, tulis parameter, dan `unchecked`.
+  Differential tiga arah interpreter vs C `--no-frame-rewind` vs C
+  rewind+poison (0 mismatch), termasuk sanitizer dan fuzz.
+
 ### Fase 1 v3.3 — hapus `--kompat-modul`
 - Flag usang `--kompat-modul` dihapus dari `v3/compiler.alir` dan teks bantuan;
   pemakaiannya kini ditolak sebagai opsi tidak dikenal (kode keluar 2).

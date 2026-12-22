@@ -188,6 +188,8 @@ state R_UC_NEXT: int = 29;
 state R_NO_UNBOXED: int = 30;
 state R_MEM_STATS: int = 31;
 state R_EXPLAIN_MEM: int = 32;
+state R_NO_FRAME_REWIND: int = 33;
+state R_POISON_REWIND: int = 34;
 state R_NREGS: int = 36;
 
 # Batas default (lihat docs/adr/0004-budget-dan-batas-resource.md)

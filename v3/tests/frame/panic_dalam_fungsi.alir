@@ -1,0 +1,6 @@
+fungsi gagal(x: int) -> int {
+    state t: teks = teks_gabung("a", "b");
+    kembali x / (panjang(t) - 2);
+}
+
+cetak(gagal(5));

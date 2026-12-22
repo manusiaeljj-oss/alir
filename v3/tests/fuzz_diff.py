@@ -48,6 +48,7 @@ def make_program():
         "struktur WadahF { k: KecilF; xs: int[3]; t: teks; }",
         "state gkF: KecilF = {1, 2};",
         "state gwF: WadahF = {{3, 4}, {5, 6, 7}, \"zz\"};",
+        "state gtF: teks = \"\";",
         "fungsi buatW(n: int) -> WadahF {",
         "    state w: WadahF = {{n, n + 1}, {n + 2, n + 3, n + 4}, \"ab\"};",
         "    kembali w;",
@@ -62,6 +63,25 @@ def make_program():
         "    state t: int = 0;",
         "    selama (i < panjang(s)) { t = t + s[i].p + s[i].q; i = i + 1; }",
         "    kembali t;",
+        "}",
+        "fungsi tf(n: int) -> teks {",
+        "    state t: teks = teks_gabung(\"t\", teks_salin(\"x\"));",
+        "    jika (n % 2 == 0) { kembali teks_gabung(t, \"e\"); }",
+        "    kembali t;",
+        "}",
+        "fungsi tg(a: teks, b: teks) -> teks {",
+        "    kembali teks_gabung(teks_gabung(a, \"+\"), b);",
+        "}",
+        "fungsi logF(s: teks) -> int {",
+        "    gtF = teks_gabung(gtF, s);",
+        "    kembali panjang(gtF);",
+        "}",
+        "fungsi panggilF(n: int) -> int {",
+        "    state a: teks = tf(n);",
+        "    state b: teks = tf(n + 1);",
+        "    state c: teks = tg(a, b);",
+        "    state d: teks = tf(n + 2);",
+        "    kembali panjang(a) + panjang(b) + panjang(c) + panjang(d);",
         "}",
         "state w1: WadahF = buatW(a);",
         "state w2: WadahF = w1;",
@@ -99,22 +119,28 @@ def make_program():
     else:
         addop = rng.choice(["+", "-", "*", "+%", "-%", "*%"])
         lines.append("    y = y " + addop + " " + gen_int(1, ("x", "a", "b", "c")) + ";")
-    lines += ["    kembali y;", "}", "cetak(f(a, b));", "cetak(g(c));"]
+    lines += ["    kembali y;", "}", "cetak(f(a, b));", "cetak(g(c));",
+              "cetak(panggilF(a));",
+              "cetak(panjang(tg(tf(a), tf(b))));",
+              "cetak(logF(tf(c)));",
+              "cetak(logF(tg(tf(a), tf(b))));",
+              "cetak(panjang(gtF));"]
     if rng.random() < 0.6:
         lines.append("cetak(" + gen_int(2, ("a", "b", "c")) + ");")
     return "\n".join(lines) + "\n"
 
 
-def run(cmd, timeout=15):
+def run(cmd, timeout=15, env=None):
     try:
-        p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
+        p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True,
+                           timeout=timeout, env=env)
         return p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired:
         return "timeout", b"", b""
 
 
-def run_bin(binp, src):
-    return run(["bash", "-c", 'exec -a "$1" "$2"', "_", str(src), str(binp)])
+def run_bin(binp, src, env=None):
+    return run(["bash", "-c", 'exec -a "$1" "$2"', "_", str(src), str(binp)], env=env)
 
 
 def main():
@@ -136,7 +162,10 @@ def main():
                 fails += 1
                 continue
             outputs = {"interp": ri}
-            for label, extra in (("opt", []), ("noopt", ["--no-opt"])):
+            poison_env = os.environ.copy()
+            poison_env["ALIR_POISON_REWIND"] = "1"
+            for label, extra, env in (("norewind", ["--no-frame-rewind"], None),
+                                      ("poison", ["--poison-rewind"], poison_env)):
                 rc = run([ALIR] + extra + ["--emit-c", str(src)])
                 if rc[0] != 0:
                     print("FUZZ EMIT FAIL", label, k, rc[2][:300], file=sys.stderr)
@@ -152,10 +181,10 @@ def main():
                     fails += 1
                     outputs = None
                     break
-                outputs[label] = run_bin(binp, src)
+                outputs[label] = run_bin(binp, src, env)
             if outputs is None:
                 continue
-            if outputs["interp"] != outputs["opt"] or outputs["interp"] != outputs["noopt"]:
+            if outputs["interp"] != outputs["norewind"] or outputs["interp"] != outputs["poison"]:
                 art = os.environ.get("ALIR_FUZZ_ARTIFACT_DIR")
                 if art:
                     os.makedirs(art, exist_ok=True)

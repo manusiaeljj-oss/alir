@@ -1,0 +1,29 @@
+fungsi ident(s: teks) -> teks {
+    kembali s;
+}
+
+fungsi literal() -> teks {
+    kembali "lit";
+}
+
+fungsi gabung(a: teks, b: teks) -> teks {
+    kembali teks_gabung(a, b);
+}
+
+fungsi salin(s: teks) -> teks {
+    state t: teks = teks_salin(s);
+    kembali t;
+}
+
+fungsi dari_lokal() -> teks {
+    state a: int[3] = {65, 66, 67};
+    state t: teks = teks_dari_arr(a, 0, 3);
+    kembali teks_gabung(t, "!");
+}
+
+cetak_teks(ident("param"));
+cetak_teks(literal());
+cetak_teks(gabung("a", "b"));
+cetak_teks(salin("zz"));
+cetak_teks(dari_lokal());
+cetak(byte_teks(dari_lokal(), 0));

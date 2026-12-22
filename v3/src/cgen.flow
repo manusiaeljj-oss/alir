@@ -69,6 +69,14 @@ fungsi cg_i64(c: Ctx, ctr: daftar_int, x: int) -> int {
 # --- Representasi nilai C (v3.1) -------------------------------------------
 state cg_flags_g: daftar_int;
 state cg_frame_exceeded: int = 0;
+state cg_frame_ok: daftar_int;
+state cg_frame_reason: daftar_int;
+state cg_frame_line: daftar_int;
+state cg_frame_aux: daftar_int;
+state cg_scan_row: int = 0;
+state cg_call_from: daftar_int;
+state cg_call_to: daftar_int;
+state cg_call_line: daftar_int;
 state VAL_MAX_SLOTS: int = 1024;
 state VAL_ARRAY_SLOTS: int = 1024;
 state VAL_STRUCT_SLOTS: int = 512;
@@ -937,7 +945,9 @@ fungsi cg_ins(c: Ctx, ctr: daftar_int, row: int, ins: int) -> int {
     state vn: int = 0;
     state retty: int = T_ERR;
     state at: int = T_ERR;
+    state active: bool = salah;
 
+    active = cg_frame_active(c, row);
     jika (op == O_CONST) {
         cg_w(c, ctr, "    ");
         cg_r(c, ctr, base, d);
@@ -949,6 +959,10 @@ fungsi cg_ins(c: Ctx, ctr: daftar_int, row: int, ins: int) -> int {
         cg_r(c, ctr, base, d);
         jika (aux < 0) {
             cg_w(c, ctr, " = 0;\n");
+        } selain jika (active) {
+            cg_w(c, ctr, " = alir_tokget(");
+            cg_int(c, ctr, aux);
+            cg_w(c, ctr, ");\n");
         } selain {
             cg_w(c, ctr, " = alir_tokstr(");
             cg_int(c, ctr, aux);
@@ -1513,7 +1527,32 @@ fungsi cg_ins(c: Ctx, ctr: daftar_int, row: int, ins: int) -> int {
         cg_w(c, ctr, ": ;\n");
     } selain jika (op == O_RET) {
         retty = iff(c, row, 6);
-        jika (cg_is_val_ty(c, retty)) {
+        jika (active) {
+            jika (retty == T_TEKS) {
+                cg_w(c, ctr, "    ");
+                cg_r(c, ctr, base, a);
+                cg_w(c, ctr, " = alir_arena_ret_teks(_mk, ");
+                cg_r(c, ctr, base, a);
+                cg_w(c, ctr, ", ");
+                cg_int(c, ctr, cg_encoded_line(c, line));
+                cg_w(c, ctr, ", ");
+                cg_int(c, ctr, col);
+                cg_w(c, ctr, ");\n    return ");
+                cg_r(c, ctr, base, a);
+                cg_w(c, ctr, ";\n");
+            } selain jika (cg_is_val_ty(c, retty)) {
+                vn = cg_ty_slots(c, retty) * 8;
+                cg_w(c, ctr, "    memcpy(_rv.d, ");
+                cg_p(c, ctr, a);
+                cg_w(c, ctr, ", ");
+                cg_int(c, ctr, vn);
+                cg_w(c, ctr, ");\n    alir_arena_rewind(_mk);\n    return _rv;\n");
+            } selain {
+                cg_w(c, ctr, "    alir_arena_rewind(_mk);\n    return ");
+                cg_r(c, ctr, base, a);
+                cg_w(c, ctr, ";\n");
+            }
+        } selain jika (cg_is_val_ty(c, retty)) {
             vn = cg_ty_slots(c, retty) * 8;
             cg_w(c, ctr, "    memcpy(_rv.d, ");
             cg_p(c, ctr, a);
@@ -1526,6 +1565,9 @@ fungsi cg_ins(c: Ctx, ctr: daftar_int, row: int, ins: int) -> int {
             cg_w(c, ctr, ";\n");
         }
     } selain jika (op == O_RET_VOID) {
+        jika (active) {
+            cg_w(c, ctr, "    alir_arena_rewind(_mk);\n");
+        }
         cg_w(c, ctr, "    return 0;\n");
     } selain jika (op == O_PANIC) {
         cg_w(c, ctr, "    alir_panic(");
@@ -1653,6 +1695,8 @@ fungsi cg_fn(c: Ctx, ctr: daftar_int, row: int) -> int {
     state pty: int = T_ERR;
     state pstart: int = 0;
     state vn: int = 0;
+    state active: bool = salah;
+    active = cg_frame_active(c, row);
     jika (nsz < 1) { nsz = 1; }
     jika (np > 0 && sf >= 0) { pstart = vg(c.fns, sf, 4, 8); }
     cg_w(c, ctr, "static ALIR_UNUSED ");
@@ -1721,10 +1765,16 @@ fungsi cg_fn(c: Ctx, ctr: daftar_int, row: int) -> int {
         }
         i = i + 1;
     }
+    jika (active) {
+        cg_w(c, ctr, "    AlirMark _mk = alir_arena_mark();\n    (void)_mk;\n");
+    }
     ins = start;
     selama (ins < end) {
         cg_ins(c, ctr, row, ins);
         ins = ins + 1;
+    }
+    jika (active) {
+        cg_w(c, ctr, "    alir_arena_rewind(_mk);\n");
     }
     jika (cg_is_val_ty(c, retty)) {
         cg_w(c, ctr, "    return _rv;\n}\n\n");
@@ -1732,6 +1782,51 @@ fungsi cg_fn(c: Ctx, ctr: daftar_int, row: int) -> int {
         cg_w(c, ctr, "    return 0;\n}\n\n");
     }
     kembali base * 0 + 0;
+}
+
+# Panaskan cache literal teks sebelum frame watermark mana pun aktif, agar
+# handle alir_tokcache tidak ikut di-rewind oleh fungsi frame-aman.
+fungsi cg_prewarm_teks(c: Ctx, ctr: daftar_int) -> int {
+    state seen: daftar_int = daftar_baru();
+    state ntok: int = tk_n(c);
+    state nf: int = irfn_n(c);
+    state i: int = 0;
+    state f: int = 0;
+    state ins: int = 0;
+    state end: int = 0;
+    state tok: int = -1;
+    state n: int = 0;
+    selama (i < ntok) {
+        daftar_dorong(seen, 0);
+        i = i + 1;
+    }
+    f = 0;
+    selama (f < nf) {
+        ins = iff(c, f, 1);
+        end = iff(c, f, 2);
+        selama (ins < end) {
+            jika (cg_frame_active(c, f) && ii(c, ins, 0) == O_CONST_TEKS) {
+                tok = ii(c, ins, 5);
+                jika (tok >= 0 && tok < ntok && daftar_ambil(seen, tok) == 0) {
+                    daftar_ubah(seen, tok, 1);
+                    cg_w(c, ctr, "    (void)alir_tokstr(");
+                    cg_int(c, ctr, tok);
+                    cg_w(c, ctr, ", ");
+                    n = cg_lit_tok(c, ctr, tok);
+                    cg_w(c, ctr, ", ");
+                    cg_int(c, ctr, n);
+                    cg_w(c, ctr, ", ");
+                    cg_int(c, ctr, tk_line(c, tok));
+                    cg_w(c, ctr, ", ");
+                    cg_int(c, ctr, tk_col(c, tok));
+                    cg_w(c, ctr, ");\n");
+                }
+            }
+            ins = ins + 1;
+        }
+        f = f + 1;
+    }
+    kembali 0;
 }
 
 fungsi cg_main_fn(c: Ctx, ctr: daftar_int) -> int {
@@ -1742,6 +1837,7 @@ fungsi cg_main_fn(c: Ctx, ctr: daftar_int) -> int {
     state nsz: int = nglob;
     jika (nsz < 1) { nsz = 1; }
     cg_w(c, ctr, "int main(int argc, char **argv) {\n    int64_t gi;\n    alir_rt_init();\n");
+    cg_prewarm_teks(c, ctr);
     cg_w(c, ctr, "    alir_argc_v = (int64_t)argc;\n");
     g = 0;
     selama (g < nglob) {
@@ -1811,6 +1907,297 @@ fungsi cg_mem_decision(c: Ctx, ty: int, glob: bool) -> int {
     kembali 0;
 }
 
+
+# --- Analisis frame-aman (v3.3, ADR 0008) ---------------------------------
+fungsi cg_has_teks(c: Ctx, ty: int) -> bool {
+    state k: int = ty_kind(c, ty);
+    state sidx: int = 0;
+    state fs: int = 0;
+    state cnt: int = 0;
+    state i: int = 0;
+    jika (k == T_TEKS) { kembali benar; }
+    jika (k == TYK_ARRAY || k == TYK_SLICE) {
+        kembali cg_has_teks(c, ty_a(c, ty));
+    }
+    jika (k == TYK_STRUCT) {
+        sidx = ty_a(c, ty);
+        fs = vg(c.structs, sidx, 1, 5);
+        cnt = vg(c.structs, sidx, 2, 5);
+        i = 0;
+        selama (i < cnt) {
+            jika (cg_has_teks(c, vg(c.sfields, fs + i, 2, 3))) { kembali benar; }
+            i = i + 1;
+        }
+    }
+    kembali salah;
+}
+
+# Nilai berbahaya bila menyimpan handle arena: teks, agregat berisi teks,
+# atau agregat tabel (termasuk mode --kompat-v02/--no-unboxed).
+fungsi cg_fdanger(c: Ctx, ty: int) -> bool {
+    state k: int = ty_kind(c, ty);
+    jika (k == T_TEKS) { kembali benar; }
+    jika (k == TYK_ARRAY || k == TYK_STRUCT || k == TYK_SLICE) {
+        jika (cg_has_teks(c, ty)) { kembali benar; }
+        jika (k != TYK_SLICE && !cg_is_val_ty(c, ty)) { kembali benar; }
+    }
+    kembali salah;
+}
+
+fungsi cg_fbad(row: int, reason: int, line: int, aux: int) -> int {
+    jika (row < 0 || row >= daftar_panjang(cg_frame_ok)) { kembali 0; }
+    jika (daftar_ambil(cg_frame_ok, row) == 1) {
+        daftar_ubah(cg_frame_ok, row, 0);
+        daftar_ubah(cg_frame_reason, row, reason);
+        daftar_ubah(cg_frame_line, row, line);
+        daftar_ubah(cg_frame_aux, row, aux);
+    }
+    kembali 0;
+}
+
+# Pindai AST satu fungsi: kumpulkan penyebab lokal + sisi call graph.
+fungsi cg_fscan(c: Ctx, node: int) -> int {
+    state k: int = 0;
+    state ch: int = -1;
+    state sym: int = -1;
+    state sk: int = 0;
+    state vt: int = T_ERR;
+    state line: int = 0;
+    state row: int = -1;
+    state bid: int = 0;
+    jika (node < 0) { kembali 0; }
+    k = nd_kind(c, node);
+    line = tk_line(c, nd_tok(c, node));
+    jika (k == N_ASSIGN) {
+        ch = nd_a(c, node);
+        selama (nd_kind(c, ch) == N_FIELD || nd_kind(c, ch) == N_INDEX) {
+            ch = nd_a(c, ch);
+        }
+        sym = nd_sym(c, ch);
+        vt = nd_ty(c, nd_b(c, node));
+        jika (sym >= 0 && cg_fdanger(c, vt)) {
+            sk = vg(c.syms, sym, 3, 8);
+            jika (sk == S_GLOBAL) { cg_fbad(cg_scan_row, 1, line, sym); }
+            selain jika (sk == S_PARAM) { cg_fbad(cg_scan_row, 2, line, sym); }
+        }
+        cg_fscan(c, nd_a(c, node));
+        cg_fscan(c, nd_b(c, node));
+        kembali 0;
+    }
+    jika (k == N_UNCHECKED) {
+        cg_fbad(cg_scan_row, 4, line, 0);
+        cg_fscan(c, nd_a(c, node));
+        kembali 0;
+    }
+    jika (k == N_CALL) {
+        sym = nd_sym(c, node);
+        jika (sym < 0) {
+            bid = 0 - sym;
+            jika (bid == B_EXT_WRITE) { cg_fbad(cg_scan_row, 5, line, 0); }
+        } selain {
+            row = vfind_fnrow(c, sym);
+            jika (row >= 0) {
+                daftar_dorong(cg_call_from, cg_scan_row);
+                daftar_dorong(cg_call_to, row);
+                daftar_dorong(cg_call_line, line);
+            }
+        }
+        ch = nd_a(c, node);
+        selama (ch >= 0) {
+            cg_fscan(c, ch);
+            ch = nd_next(c, ch);
+        }
+        kembali 0;
+    }
+    jika (k == N_BLOCK || k == N_INIT) {
+        ch = nd_a(c, node);
+        selama (ch >= 0) {
+            cg_fscan(c, ch);
+            ch = nd_next(c, ch);
+        }
+        kembali 0;
+    }
+    jika (k == N_DECL) {
+        cg_fscan(c, nd_b(c, node));
+        kembali 0;
+    }
+    jika (k == N_IF) {
+        cg_fscan(c, nd_a(c, node));
+        cg_fscan(c, nd_b(c, node));
+        cg_fscan(c, nd_c(c, node));
+        kembali 0;
+    }
+    jika (k == N_WHILE) {
+        cg_fscan(c, nd_a(c, node));
+        cg_fscan(c, nd_b(c, node));
+        kembali 0;
+    }
+    jika (k == N_RETURN || k == N_EXPR) {
+        cg_fscan(c, nd_a(c, node));
+        kembali 0;
+    }
+    jika (k == N_UNARY) {
+        cg_fscan(c, nd_b(c, node));
+        kembali 0;
+    }
+    jika (k == N_BINARY) {
+        cg_fscan(c, nd_b(c, node));
+        cg_fscan(c, nd_c(c, node));
+        kembali 0;
+    }
+    jika (k == N_FIELD) {
+        cg_fscan(c, nd_a(c, node));
+        kembali 0;
+    }
+    jika (k == N_INDEX) {
+        cg_fscan(c, nd_a(c, node));
+        cg_fscan(c, nd_b(c, node));
+        kembali 0;
+    }
+    kembali 0;
+}
+
+fungsi cg_fret_ok(c: Ctx, row: int) -> bool {
+    state rty: int = iff(c, row, 6);
+    state k: int = ty_kind(c, rty);
+    jika (rty == T_INT || rty == T_BOOL || rty == T_TEKS || rty == T_UNIT) { kembali benar; }
+    jika (k == TYK_ENUM) { kembali benar; }
+    jika (k == TYK_STRUCT && cg_is_val_ty(c, rty) && !cg_has_teks(c, rty)) {
+        kembali benar;
+    }
+    kembali salah;
+}
+
+fungsi cg_frame_analyze(c: Ctx) -> int {
+    state nf: int = irfn_n(c);
+    state row: int = 0;
+    state sf: int = -1;
+    state rty: int = T_ERR;
+    state changed: int = 1;
+    state i: int = 0;
+    state from: int = -1;
+    state to: int = -1;
+    cg_frame_ok = daftar_baru();
+    cg_frame_reason = daftar_baru();
+    cg_frame_line = daftar_baru();
+    cg_frame_aux = daftar_baru();
+    cg_call_from = daftar_baru();
+    cg_call_to = daftar_baru();
+    cg_call_line = daftar_baru();
+    row = 0;
+    selama (row < nf) {
+        daftar_dorong(cg_frame_ok, 1);
+        daftar_dorong(cg_frame_reason, 0);
+        daftar_dorong(cg_frame_line, 0);
+        daftar_dorong(cg_frame_aux, 0);
+        row = row + 1;
+    }
+    row = 0;
+    selama (row < nf) {
+        sf = iff(c, row, 0);
+        jika (sf < 0) {
+            cg_fbad(row, 7, 1, 0);
+        } selain {
+            rty = iff(c, row, 6);
+            jika (!cg_fret_ok(c, row)) {
+                cg_fbad(row, 6, tk_line(c, iff(c, row, 7)), 0);
+            }
+            cg_scan_row = row;
+            cg_fscan(c, vg(c.fns, sf, 5, 8));
+        }
+        row = row + 1;
+    }
+    changed = 1;
+    selama (changed != 0) {
+        changed = 0;
+        i = 0;
+        selama (i < daftar_panjang(cg_call_from)) {
+            from = daftar_ambil(cg_call_from, i);
+            to = daftar_ambil(cg_call_to, i);
+            jika (from >= 0 && to >= 0 && from < nf && to < nf &&
+                  daftar_ambil(cg_frame_ok, from) == 1 &&
+                  daftar_ambil(cg_frame_ok, to) == 0) {
+                daftar_ubah(cg_frame_ok, from, 0);
+                daftar_ubah(cg_frame_reason, from, 3);
+                daftar_ubah(cg_frame_line, from, daftar_ambil(cg_call_line, i));
+                daftar_ubah(cg_frame_aux, from, to);
+                changed = 1;
+            }
+            i = i + 1;
+        }
+    }
+    kembali 0;
+}
+
+fungsi cg_frame_active(c: Ctx, row: int) -> bool {
+    jika (rget(c, R_NO_FRAME_REWIND) == 1) { kembali salah; }
+    jika (rget(c, R_COMPAT) == 1) { kembali salah; }
+    jika (row < 0 || row >= daftar_panjang(cg_frame_ok)) { kembali salah; }
+    kembali daftar_ambil(cg_frame_ok, row) == 1;
+}
+
+fungsi cg_frame_name(c: Ctx, row: int) -> int {
+    state t: int = iff(c, row, 7);
+    jika (t >= 0) {
+        cg_print_bytes(c, tk_off(c, t), tk_len(c, t));
+    } selain {
+        tulis_teks("init");
+    }
+    kembali 0;
+}
+
+fungsi cg_frame_print(c: Ctx, row: int) -> int {
+    state ok: int = 0;
+    state reason: int = 0;
+    state line: int = 0;
+    state aux: int = 0;
+    state t: int = -1;
+    ok = daftar_ambil(cg_frame_ok, row);
+    reason = daftar_ambil(cg_frame_reason, row);
+    line = daftar_ambil(cg_frame_line, row);
+    aux = daftar_ambil(cg_frame_aux, row);
+    tulis_teks("frame watermark: ");
+    jika (rget(c, R_NO_FRAME_REWIND) == 1) {
+        tulis_teks("dimatikan: dinonaktifkan oleh --no-frame-rewind (baris 0)");
+    } selain jika (rget(c, R_COMPAT) == 1) {
+        tulis_teks("dimatikan: mode --kompat-v02 (baris 0)");
+    } selain jika (ok == 1) {
+        tulis_teks("aktif");
+    } selain {
+        tulis_teks("dimatikan: ");
+        jika (reason == 1) {
+            tulis_teks("menulis teks ke global `");
+            cg_print_bytes(c, vg(c.syms, aux, 0, 8), vg(c.syms, aux, 1, 8));
+            tulis_teks("`");
+        } selain jika (reason == 2) {
+            tulis_teks("menulis teks lewat parameter `");
+            cg_print_bytes(c, vg(c.syms, aux, 0, 8), vg(c.syms, aux, 1, 8));
+            tulis_teks("`");
+        } selain jika (reason == 3) {
+            tulis_teks("memanggil fungsi tidak frame-aman `");
+            cg_frame_name(c, aux);
+            tulis_teks("`");
+        } selain jika (reason == 4) {
+            tulis_teks("memuat blok unchecked");
+        } selain jika (reason == 5) {
+            tulis_teks("memanggil ekstern");
+        } selain jika (reason == 6) {
+            tulis_teks("tipe kembalian agregat/tabel tidak di-rewind");
+        } selain jika (reason == 7) {
+            tulis_teks("fungsi init tingkat-atas tidak pernah di-rewind");
+        } selain {
+            tulis_teks("tidak memenuhi analisis frame-aman");
+        }
+        tulis_teks(" (baris ");
+        out_int(line);
+        tulis_teks(")");
+    }
+    tulis_teks(" [");
+    cg_frame_name(c, row);
+    tulis_teks("]\n");
+    kembali 0;
+}
+
 fungsi cg_explain_memory(c: Ctx) -> int {
     state n: int = 0;
     state i: int = 0;
@@ -1824,7 +2211,15 @@ fungsi cg_explain_memory(c: Ctx) -> int {
     state f: int = 0;
     state fty: int = T_ERR;
     state ftok: int = -1;
+    state nf: int = 0;
     cg_flags_prepare(c);
+    cg_frame_analyze(c);
+    nf = irfn_n(c);
+    f = 0;
+    selama (f < nf) {
+        cg_frame_print(c, f);
+        f = f + 1;
+    }
     n = vrows(c.syms, 8);
     i = 0;
     selama (i < n) {
@@ -1879,6 +2274,7 @@ fungsi cg_emit_module(c: Ctx, ctr: daftar_int) -> int {
     state ty: int = T_ERR;
     state g: int = 0;
     cg_flags_prepare(c);
+    cg_frame_analyze(c);
     jika (nsz < 1) { nsz = 1; }
     cg_head(c, ctr);
     cg_metadata(c, ctr);
