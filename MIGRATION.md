@@ -154,7 +154,7 @@ tidak perlu diubah. Yang perlu diketahui:
   kanonik, seed v0.2, dokumen, stdlib v3, dan tes.
 
 ## 3. Bekas v0.2.9 yang tetap dipertahankan
-- `selfhost/compiler.c`, `selfhost/compiler.alir`, `selfhost/stage0.c`,
+- `selfhost/compiler.c`, `selfhost/compiler.alir`, `legacy/stage0/stage0.c`,
   `selfhost/examples/v02/` (18 program + expected), `stdlib/` v0.2, dan
   seluruh suite v0.2 tetap sebagai oracle/regresi; tidak diubah.
 - Korpus v0.2 lulus di v3 dengan `--kompat-v02` (differential interpreter

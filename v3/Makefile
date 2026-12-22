@@ -8,7 +8,7 @@ CFLAGS  ?= -std=c11 -O2 -Wall -Wextra -Wno-unused-function
 SEED    := build/seed
 SEED_C  := $(ROOT)/selfhost/compiler.c
 
-.PHONY: all seed compiler check test test-sanitize test-fuzz bench docs clean
+.PHONY: all seed compiler check test test-sanitize test-fuzz bench docs docs-check dist-check clean
 
 all: seed compiler
 
@@ -62,3 +62,9 @@ docs:
 
 clean:
 	rm -rf build
+
+dist-check:
+	$(ROOT)/v3/tests/dist-check.sh
+
+docs-check:
+	python3 tests/docs-check.py --root $(ROOT)

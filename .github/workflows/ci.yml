@@ -41,3 +41,10 @@ jobs:
         run: make -C v3 test-sanitize
       - name: v3 fuzzing (differential + compiler mutation)
         run: make -C v3 test-fuzz
+
+  dist-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tarball dist-check
+        run: make dist-check

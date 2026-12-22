@@ -16,7 +16,7 @@ jalur C, `--interp` memaksa interpreter referensi.
 | `v3/compiler.alir` | sumber compiler v3 (Alir v0.x, modul di `v3/src/`) |
 | `v3/compiler.c` | C11 kanonik = hasil v3 compile `compiler.alir` (stage-2) siap dikompilasi |
 | `v3/src/` | lexer, parser, sema, IR, verifier, optimizer, interpreter, codegen |
-| `v3/docs/` | spesifikasi bahasa dan ADR 0001–0004 |
+| `v3/docs/` | spesifikasi bahasa dan ADR 0001–0005 |
 | `v3/tests/` | harness 174 cek + fixture program/diagnostik |
 | `v3/alir` | tooling `run`, `build`, `test`, `fmt` + manifest `alir.toml` |
 | `selfhost/compiler.c` | seed v0.2 untuk bootstrap dari sumber |
@@ -83,6 +83,7 @@ uji = "tests"
 - `v3/docs/adr/0002-bahasa-implementasi-dan-bootstrap.md` — seed dan fixpoint
 - `v3/docs/adr/0003-ir-verifier-optimizer.md` — IR, bukti, `--explain-checks`
 - `v3/docs/adr/0004-budget-dan-batas-resource.md` — batas resource
+- `v3/docs/adr/0005-representasi-nilai-c.md` — nilai agregat C dan slice
 
 ## Benchmark jujur (v3.0.0)
 

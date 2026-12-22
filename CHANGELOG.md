@@ -111,7 +111,7 @@ perubahan dan daftar wajib ganti dari v0.2.9 ke v3.0 ada di
 ### Perubahan repo/compiler v0.2 setelah v0.2.9 (termasuk dalam rilis ini)
 
 ### Compiler / build / tes
-- **`stage0` dipensiunkan.** `selfhost/stage0.c` dipindah ke `legacy/stage0/`
+- **`stage0` dipensiunkan.** `stage0.c` (dulu di selfhost) dipindah ke `legacy/stage0/stage0.c`
   (dibekukan; tidak dibangun, tidak diuji). `selfhost/build.sh` sekarang
   di-seed dari `compiler.c` yang di-commit (seed -> `compiler.alir` ->
   `alir-compiler`; `build/compiler.dev.c` identik dengan `compiler.c`).

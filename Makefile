@@ -5,7 +5,7 @@ PROGRAM_CFLAGS = -std=c11 -O3 -Wall -Wextra -Werror
 # Jalur v0.1 (arsip) ada di legacy/v0.1/. Compiler aktif ada di selfhost/.
 LEGACY = legacy/v0.1
 
-.PHONY: all demo test clean selfhost selfhost-test test-all test-sanitize test-stdlib test-http rust-oracle bench
+.PHONY: all demo test clean selfhost selfhost-test test-all test-sanitize test-stdlib test-http rust-oracle bench dist dist-check release-check
 
 all: selfhost
 
@@ -70,3 +70,20 @@ rust-oracle:
 
 bench:
 	./bench/run.sh
+
+# --- Integritas rilis v3.2 -------------------------------------------------
+dist:
+	./dist.sh
+
+dist-check:
+	./v3/tests/dist-check.sh
+
+release-check:
+	python3 v3/tests/version-check.py
+	make -C v3 docs-check
+	$(MAKE) dist-check
+	make -C v3 check
+	make -C v3 test
+	make -C v3 test-sanitize
+	make -C v3 test-fuzz
+	@echo "release-check: OK"
