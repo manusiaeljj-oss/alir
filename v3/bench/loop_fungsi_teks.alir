@@ -1,0 +1,16 @@
+# 100.000 panggilan fungsi pengembali skalar yang mengalokasikan teks lokal.
+# Frame watermark harus membuat sbyte/sinfo datar terhadap N.
+fungsi kerja(i: int) -> int {
+    state a: teks = teks_salin("abcdef");
+    state b: teks = teks_gabung(a, "ghij");
+    state c: teks = teks_gabung(b, a);
+    kembali panjang(c) + i;
+}
+state n: int = 100000;
+state i: int = 0;
+state acc: int = 0;
+selama (i < n) {
+    acc = acc + kerja(i);
+    i = i + 1;
+}
+cetak(acc);

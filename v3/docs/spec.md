@@ -1,8 +1,8 @@
-# Spesifikasi Bahasa Alir v3.1
+# Spesifikasi Bahasa Alir v3.3
 
-Status: **v3.2.0 (2026-12-22)**. v3.1 menambahkan representasi nilai C untuk
-agregat di backend native; semantik bahasa di dokumen ini tidak berubah.
-ADR 0005 merinci keputusan representasi.
+Status: **v3.3.0 (2026-12-22)**. v3.3 menambahkan frame watermark arena
+(ADR 0008) dan menghapus flag usang `--kompat-modul`; semantik bahasa inti
+tidak berubah. ADR 0005/0006 merinci representasi nilai C dan sistem modul.
 Dokumen ini adalah sumber kebenaran untuk implementasi compiler `v3/`.
 
 Keputusan arsitektur ada di `adr/`:

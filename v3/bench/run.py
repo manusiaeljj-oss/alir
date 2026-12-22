@@ -13,11 +13,22 @@ v3 = os.path.dirname(here)
 bin_path = os.environ.get("ALIR_BIN", os.path.join(v3, "build", "alir-v3"))
 cc = os.environ.get("CC", "cc")
 names = ["gabung_loop", "panggil_teks_kecil", "panggil_array_lokal",
-         "array_isi_jumlah", "struct_loop", "fib40"]
+         "array_isi_jumlah", "struct_loop", "fib40",
+         "loop_fungsi_teks", "loop_fungsi_bersarang", "baseline_kosong"]
 if len(sys.argv) > 1:
     names = sys.argv[1:]
 interp_kb = int(os.environ.get("ALIR_BENCH_INTERP_LIMIT_KB", "1500000"))
 timeout = float(os.environ.get("ALIR_BENCH_TIMEOUT", "20"))
+
+def parse_stats(line):
+    data = {}
+    for part in line.split()[1:]:
+        if "=" in part:
+            k, v = part.split("=", 1)
+            if v.isdigit():
+                data[k] = int(v)
+    return data
+
 
 def run_measured(argv, limit_kb=None):
     def pre():
@@ -53,7 +64,10 @@ def run_measured(argv, limit_kb=None):
         err = p.stderr.read().decode("utf-8", "replace")
         for line in err.splitlines():
             if line.startswith("alir-stats:"):
-                stats = line
+                data = parse_stats(line)
+                stats = " ".join("%s=%d" % (k, data[k]) for k in
+                                 ("obj", "cell", "sbyte", "sinfo", "rewind",
+                                  "reclaimed_bytes") if k in data)
     dt = time.perf_counter() - t0
     return dt, rss, status, stats
 

@@ -1,4 +1,4 @@
-# Alir v3.2.0
+# Alir v3.3.0
 
 Bahasa sistem kecil yang deterministik dan self-hosted. **Jaminan "aman
 secara konstruksi" berlaku untuk PROGRAM yang dikompilasi compiler v3 di luar
@@ -16,8 +16,8 @@ karena memakai `daftar_int`; rencana dogfooding menyusul pada ADR 0007.
 | `v3/src/` | lexer, parser, sema, IR, verifier, optimizer, interpreter, codegen |
 | `v3/native/` | port native tahap pertama (`lexer.alir`) |
 | `v3/docs/` | spesifikasi, ADR 0001–0008, review v3.1, kebijakan warning |
-| `v3/tests/` | harness 175+ cek, fixture program/diagnostik, fuzz, metrics |
-| `v3/bench/` | benchmark C/interpreter, `BASELINE-v3.0.1.md`, `RESULTS-v3.1.0.md` |
+| `v3/tests/` | harness 193+ cek, fixture program/frame/diagnostik, fuzz, metrics |
+| `v3/bench/` | benchmark C/interpreter, `BASELINE-v3.0.1.md`, `RESULTS-v3.1.0.md`, `RESULTS-v3.3.0.md` |
 | `v3/alir` | tooling `run`, `build`, `test`, `fmt` + manifest `alir.toml` |
 | `selfhost/compiler.c` | seed v0.2 beku untuk bootstrap dari sumber |
 
@@ -97,29 +97,33 @@ Manifest `alir.toml`: `nama = "..."`, `utama = "src/main.alir"`,
 
 | Metrik | Hasil | Batas ADR 0004 (v3.2) |
 |---|---:|---:|
-| LOC efektif compiler | 11306 | ≤13000 keras / ≤12000 target |
-| `v3/compiler.c` kanonik | 1497802 B | ≤3 MiB keras / ≤2 MiB target |
-| Binary stage-1 `-O2` stripped | 611824 B | ≤640 KiB keras / ≤600 KiB target |
-| Bootstrap seed → `compiler.alir` (median) | 168 ms | ≤500 ms / ≤300 ms |
-| Self-host kanonik `--emit-c` (median) | 757 ms | ≤2000 ms / ≤1000 ms |
+| LOC efektif compiler | 11344 | ≤13000 keras / ≤12000 target |
+| `v3/compiler.c` kanonik | 1502407 B | ≤3 MiB keras / ≤2 MiB target |
+| Binary stage-1 `-O2` stripped | 612560 B | ≤640 KiB keras / ≤600 KiB target |
+| Bootstrap seed → `compiler.alir` (median) | 169 ms | ≤500 ms / ≤300 ms |
+| Self-host kanonik `--emit-c` (median) | 772 ms | ≤2000 ms / ≤1000 ms |
 
 Angka deterministik (LOC/ukuran) diperiksa `make docs-check` terhadap
 `v3/tests/metrics.py`; waktu memakai toleransi lebar karena bergantung mesin.
 
 ## Benchmark memori
 
-Hasil lengkap dan perintah reproduksi: `v3/bench/RESULTS-v3.1.0.md`;
-baseline: `v3/bench/BASELINE-v3.0.1.md`. Jalankan `make -C v3 bench`
-(reproduksi angka maxrss + `--mem-stats`). Ringkas pada perangkat referensi:
+Hasil lengkap dan perintah reproduksi: `v3/bench/RESULTS-v3.3.0.md`,
+`v3/bench/RESULTS-v3.1.0.md`; baseline: `v3/bench/BASELINE-v3.0.1.md`.
+Jalankan `make -C v3 bench` (reproduksi angka maxrss + `--mem-stats` +
+`v3/bench/flat_check.py`). Ringkas pada perangkat referensi:
 
-| Benchmark | v3.0.1 maxrss | v3.1.0+ maxrss | v3.1.0 waktu |
-|---|---:|---:|---:|
-| `panggil_array_lokal` | ~137 MiB | ~15 MiB | ~0,012 dtk |
-| `array_isi_jumlah` | ~160 MiB | ~15 MiB | ~0,031–0,042 dtk |
-| `struct_loop` | ~14,7 MiB | ~15,1 MiB | ~0,011 dtk |
+| Benchmark | v3.1.0 `--mem-stats` | v3.3.0 `--mem-stats` |
+|---|---|---|
+| `panggil_teks_kecil` (2 juta) | sbyte=12000068 sinfo=4000008 | sbyte=80 sinfo=8 rewind=2000000 |
+| `loop_fungsi_teks` (baru) | — | sbyte=82 sinfo=8, datar N=1.000→100.000 |
+| `loop_fungsi_bersarang` (baru) | — | sbyte=79 sinfo=8, datar N=1.000→100.000 |
+| `gabung_loop` (top-level) | sbyte=20056 sinfo=40008 | sbyte=20068 sinfo=40008 (batas yang diterima) |
 
-`alir run` memakai jalur C; interpreter referensi tetap lambat/boros
-(mis. 2 juta panggilan teks ~956 MiB sebelum timeout).
+`loop_fungsi_teks`/`loop_fungsi_bersarang` lulus
+`ALIR_MEM_LIMIT_BYTES=1048576` pada N=100.000. Delta maxrss dihitung
+terhadap `baseline_kosong` pada mesin yang sama, bukan angka absolut.
+`alir run` memakai jalur C; interpreter referensi tetap lambat/boros.
 
 ## Status dan batas
 
@@ -133,5 +137,11 @@ baseline: `v3/bench/BASELINE-v3.0.1.md`. Jalankan `make -C v3 bench`
   tetap memakai perilaku lama.
 - `publik`/alias/namespace tidak mengubah semantik program satu-berkas.
 - `alir migrate` tidak dibuat: korpus v0.2 diterima lewat `--kompat-v02`.
+- Frame watermark arena (ADR 0008) membuat fungsi native yang mengembalikan
+  skalar dan mengalokasikan `teks`/agregat sementara menjadi datar terhadap
+  jumlah panggilan. Hasil `teks` yang disimpan di frame top-level (mis.
+  `s = f(i)` di loop top-level) tetap menumpuk; pola server 24/7 adalah loop
+  top-level hanya memanggil handler pengembali skalar. Mode `--kompat-v02`
+  tidak memakai rewind.
 - Batas resource compiler mengikuti ADR 0004 revisi v3.2 yang disetujui
   2026-12-22.

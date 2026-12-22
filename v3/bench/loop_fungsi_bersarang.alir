@@ -1,0 +1,21 @@
+# 100.000 panggilan handler skalar -> fungsi pengembali teks bersarang.
+# Semua teks sementara hidup di dalam handler; loop top-level hanya skalar.
+fungsi bangun(i: int) -> teks {
+    state a: teks = teks_salin("n");
+    state b: teks = teks_gabung(a, "!");
+    state c: teks = teks_gabung(b, a);
+    kembali c;
+}
+fungsi kerja(i: int) -> int {
+    state t: teks = bangun(i);
+    state u: teks = teks_gabung(t, bangun(i + 1));
+    kembali panjang(u) + i;
+}
+state n: int = 100000;
+state i: int = 0;
+state acc: int = 0;
+selama (i < n) {
+    acc = acc + kerja(i);
+    i = i + 1;
+}
+cetak(acc);

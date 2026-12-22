@@ -10,10 +10,12 @@ dua jalur input:
 - **v0.2 native** — subset imperatif dengan `state`, array, fungsi, `jika`,
   `selama`, `struktur`, dan `enum`; tetap dipertahankan sebagai seed dan
   suite regresi.
-- **v3.0** — bahasa sistem kecil aman-by-construction di [`v3/`](v3/README.md):
+- **v3.3** — bahasa sistem kecil aman-by-construction di [`v3/`](v3/README.md):
   `int` checked, `teks` byte-panjang, array/slice, `struktur`/`enum`, IR dengan
   verifier + optimizer berbasis bukti, interpreter referensi, backend C11,
-  `unchecked` beralasan, dan tooling `run/build/test/fmt`.
+  `unchecked` beralasan, tooling `run/build/test/fmt`, dan frame watermark
+  arena v3.3 yang membuat fungsi pengembali skalar datar terhadap jumlah
+  panggilan. Rilis terbaru: **v3.3.0**.
 
 Compiler v0.2 sudah **self-hosting**: `selfhost/compiler.alir` ditulis dalam
 Alir v0.2 dan `selfhost/compiler.c` adalah artefak C yang dihasilkan dirinya

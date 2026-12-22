@@ -1,6 +1,6 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v3.1.0** (nilai agregat C; lihat `CHANGELOG.md`).
+Status saat ini: rilis **v3.3.0** (frame watermark arena; lihat `CHANGELOG.md`).
 Ringkasan migrasi v0.2.9 tetap ada di `MIGRATION.md`; garis v0.2 terakhir
 bertag **v0.2.9**. Compiler v0.2 tetap self-hosting dan mandiri
 (tidak butuh `stage0.c` atau JavaScript).
@@ -92,8 +92,25 @@ bertag **v0.2.9**. Compiler v0.2 tetap self-hosting dan mandiri
   kiri-ke-kanan, diagnostik runtime `(baris N)`, `stdlib/` (`teks`, `json`),
   contoh HTTP server, dan hardening `stage0`; rincian di `CHANGELOG.md`.
 
+## Selesai di v3.2.0 dan v3.3.0
+
+- v3.2.0: sistem modul native (ADR 0006), `publik`/alias/source map, lexer
+  native pertama (ADR 0007), flag `--kompat-modul` usang.
+- v3.3.0 Fase 1: `--kompat-modul` dihapus.
+- v3.3.0 Fase 2: frame watermark arena + analisis frame-aman (ADR 0008),
+  `--explain-memory`, `--no-frame-rewind`, `--poison-rewind`, telemetri
+  `--mem-stats` `rewind/reclaimed_bytes`, differential tiga arah.
+- v3.3.0 Fase 3: benchmark `loop_fungsi_teks`/`loop_fungsi_bersarang` datar
+  terhadap N, `RESULTS-v3.3.0.md`, batas top-level didokumentasikan.
+
 ## Berikutnya
 
+- ADR 0009: koleksi dinamis `daftar_int` native, termasuk generation counter
+  atau jaminan statis agar handle tidak lolos frame; mulai dari `daftar_int`
+  saja, bukan generics.
+- Dogfooding lanjutan sesuai ADR 0007: `galat.flow`, `parser.flow`,
+  `ctx.flow`, `sema_tables.flow`, ...; target `test-parser-native`.
+- Reklamasi per-iterasi untuk loop top-level (kandidat ADR 0010).
 - Oracle independen pengganti `stage0` (sekarang tinggal `make rust-oracle` dan
   `.expected`): mis. interpreter referensi untuk differential test.
 - Error yang bisa dipulihkan (recoverable), bukan langsung `exit`.

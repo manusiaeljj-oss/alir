@@ -6,7 +6,8 @@ tersedia sebagai seed beku dan suite regresi; produksi baru memakai `v3/`.
 
 ## v3.2.0 → v3.3.0
 
-Ada satu perubahan wajib di antarmuka CLI dan perilaku modul:
+Rilis v3.3.0 menghapus flag usang dan menambahkan frame watermark arena untuk
+program native. Perubahan wajib di antarmuka CLI dan perilaku modul:
 
 1. Flag usang `--kompat-modul` **dihapus**. Pemanggilan dengan flag itu kini
    gagal sebagai opsi tidak dikenal (kode keluar 2, pesan

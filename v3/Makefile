@@ -71,6 +71,7 @@ test-fuzz-long: compiler
 
 bench: compiler
 	python3 bench/run.py
+	python3 bench/flat_check.py
 
 metrics:
 	python3 tests/metrics.py --root $(ROOT)

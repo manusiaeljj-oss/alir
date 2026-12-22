@@ -1,0 +1,2 @@
+# Program minimum untuk mengukur maxrss dasar proses C (~15 MiB).
+cetak(0);

@@ -3,7 +3,26 @@
 Format mengikuti urutan terbaru di atas. Perubahan setelah rilis terbaru
 dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
-## Belum dirilis
+## v3.3.0 - 2026-12-22
+
+Rilis ini menghapus flag usang `--kompat-modul` dan menambahkan frame
+watermark arena untuk program native v3, tanpa mengubah interpreter referensi
+maupun semantik bahasa inti.
+
+### Fase 3 v3.3 — benchmark dan rilis
+- Benchmark baru `v3/bench/loop_fungsi_teks.alir` dan
+  `v3/bench/loop_fungsi_bersarang.alir`, plus `baseline_kosong.alir`.
+  `v3/bench/flat_check.py` memverifikasi `sbyte`/`sinfo` datar N=1.000 vs
+  N=100.000 (<10%) dan lulus `ALIR_MEM_LIMIT_BYTES=1048576`; `v3/bench/run.py`
+  mengurai format `--mem-stats` baru.
+- Hasil di `v3/bench/RESULTS-v3.3.0.md`: `panggil_teks_kecil` turun dari
+  sbyte=12.000.068/sinfo=4.000.008 ke sbyte=80/sinfo=8; benchmark baru
+  datar terhadap N dengan delta maxrss ≤ noise terhadap baseline.
+- Batas didokumentasikan di `v3/docs/spec.md` dan `v3/README.md`: teks yang
+  disimpan di frame top-level tetap menumpuk; pola server adalah loop
+  top-level hanya memanggil handler berskala.
+- `VERSION=3.3.0`, `MIGRATION.md`, `README.md`, `ROADMAP.md`,
+  `v3/README.md`, dan paket `dist/alir-3.3.0.tar.gz` diperbarui.
 
 ### Fase 2 v3.3 — frame watermark arena (ADR 0008)
 - Analisis statik frame-aman di call graph (escape global/parameter,

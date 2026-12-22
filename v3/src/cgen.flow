@@ -73,6 +73,7 @@ state cg_frame_ok: daftar_int;
 state cg_frame_reason: daftar_int;
 state cg_frame_line: daftar_int;
 state cg_frame_aux: daftar_int;
+state cg_frame_need: daftar_int;
 state cg_scan_row: int = 0;
 state cg_call_from: daftar_int;
 state cg_call_to: daftar_int;
@@ -2077,10 +2078,15 @@ fungsi cg_frame_analyze(c: Ctx) -> int {
     state i: int = 0;
     state from: int = -1;
     state to: int = -1;
+    state ins0: int = 0;
+    state end0: int = 0;
+    state op0: int = 0;
+    state bid0: int = 0;
     cg_frame_ok = daftar_baru();
     cg_frame_reason = daftar_baru();
     cg_frame_line = daftar_baru();
     cg_frame_aux = daftar_baru();
+    cg_frame_need = daftar_baru();
     cg_call_from = daftar_baru();
     cg_call_to = daftar_baru();
     cg_call_line = daftar_baru();
@@ -2090,6 +2096,7 @@ fungsi cg_frame_analyze(c: Ctx) -> int {
         daftar_dorong(cg_frame_reason, 0);
         daftar_dorong(cg_frame_line, 0);
         daftar_dorong(cg_frame_aux, 0);
+        daftar_dorong(cg_frame_need, 0);
         row = row + 1;
     }
     row = 0;
@@ -2107,6 +2114,32 @@ fungsi cg_frame_analyze(c: Ctx) -> int {
         }
         row = row + 1;
     }
+    # Fungsi yang tidak mungkin mengalokasikan arena (langsung/lewat callee)
+    # tidak perlu mark/rewind; ini menjaga rekursi murni seperti fib40 cepat.
+    row = 0;
+    selama (row < nf) {
+        sf = iff(c, row, 0);
+        jika (sf >= 0) {
+            ins0 = iff(c, row, 1);
+            end0 = iff(c, row, 2);
+            selama (ins0 < end0) {
+                op0 = ii(c, ins0, 0);
+                jika (op0 == O_CONST_TEKS) {
+                    daftar_ubah(cg_frame_need, row, 1);
+                } selain jika (op0 == O_NEW || op0 == O_CLONE || op0 == O_COPY_INTO || op0 == O_SLICE_MAKE) {
+                    daftar_ubah(cg_frame_need, row, 1);
+                } selain jika (op0 == O_BUILTIN) {
+                    bid0 = ii(c, ins0, 5);
+                    jika (bid0 == B_ALOKASI_TEKS || bid0 == B_TEKS_SALIN ||
+                          bid0 == B_TEKS_GABUNG || bid0 == B_TEKS_DARI_ARR) {
+                        daftar_ubah(cg_frame_need, row, 1);
+                    }
+                }
+                ins0 = ins0 + 1;
+            }
+        }
+        row = row + 1;
+    }
     changed = 1;
     selama (changed != 0) {
         changed = 0;
@@ -2114,6 +2147,12 @@ fungsi cg_frame_analyze(c: Ctx) -> int {
         selama (i < daftar_panjang(cg_call_from)) {
             from = daftar_ambil(cg_call_from, i);
             to = daftar_ambil(cg_call_to, i);
+            jika (from >= 0 && to >= 0 && from < nf && to < nf &&
+                  daftar_ambil(cg_frame_need, to) == 1 &&
+                  daftar_ambil(cg_frame_need, from) == 0) {
+                daftar_ubah(cg_frame_need, from, 1);
+                changed = 1;
+            }
             jika (from >= 0 && to >= 0 && from < nf && to < nf &&
                   daftar_ambil(cg_frame_ok, from) == 1 &&
                   daftar_ambil(cg_frame_ok, to) == 0) {
@@ -2133,7 +2172,8 @@ fungsi cg_frame_active(c: Ctx, row: int) -> bool {
     jika (rget(c, R_NO_FRAME_REWIND) == 1) { kembali salah; }
     jika (rget(c, R_COMPAT) == 1) { kembali salah; }
     jika (row < 0 || row >= daftar_panjang(cg_frame_ok)) { kembali salah; }
-    kembali daftar_ambil(cg_frame_ok, row) == 1;
+    jika (daftar_ambil(cg_frame_ok, row) != 1) { kembali salah; }
+    kembali daftar_ambil(cg_frame_need, row) == 1;
 }
 
 fungsi cg_frame_name(c: Ctx, row: int) -> int {
