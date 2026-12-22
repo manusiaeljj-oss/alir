@@ -37,6 +37,7 @@ fungsi ip_kode_pesan(code: int) -> teks {
 }
 
 fungsi ip_panic(c: Ctx, code: int, line: int, col: int) -> int {
+    line = smap_orig(line);
     tulis_galat("alir panic [");
     tulis_galat(ip_kode_nama(code));
     tulis_galat("]: ");

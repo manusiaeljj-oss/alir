@@ -287,7 +287,8 @@ compiler v0.2.
 ## Rilis
 
 Rilis terbaru: **v3.2.0** (`VERSION`; tag dan paket menyusul setelah
-persetujuan); rilis v0.2 terakhir:
+persetujuan) dengan integritas rilis, metrics/docs-check, sistem modul native,
+dan lexer native pertama; rilis v0.2 terakhir:
 **v0.2.9** (tag `v0.2.9`). v3.0 menghadirkan compiler Alir v3.0 di
 [`v3/`](v3/README.md) (bahasa aman, IR + verifier + optimizer bukti,
 interpreter referensi + backend C11, tooling inti, self-host, stdlib

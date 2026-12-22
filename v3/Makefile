@@ -8,11 +8,11 @@ CFLAGS  ?= -std=c11 -O2 -Wall -Wextra -Werror
 # Seed v0.2 beku masih menghasilkan helper static tak terpakai; supresi ini
 # hanya untuk bootstrap seed/stage-1 dari seed, bukan untuk C hasil v3.
 SEED_CFLAGS ?= $(CFLAGS) -Wno-unused-function
-SEED_OUT_CFLAGS ?= $(CFLAGS) -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable
+SEED_OUT_CFLAGS ?= $(CFLAGS) -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-parentheses-equality
 SEED    := build/seed
 SEED_C  := $(ROOT)/selfhost/compiler.c
 
-.PHONY: all seed compiler check test test-sanitize test-fuzz test-fuzz-long bench metrics docs docs-check dist-check clean
+.PHONY: all seed compiler check test test-sanitize test-lexer-native test-fuzz test-fuzz-long bench metrics docs docs-check dist-check clean
 
 all: seed compiler
 
@@ -26,7 +26,7 @@ compiler: build/alir build/alir-v3
 
 build/compiler.c: $(SEED) compiler.alir $(wildcard src/*.flow)
 	@mkdir -p build
-	./build/seed compiler.alir > build/compiler.c
+	./build/seed --fast compiler.alir > build/compiler.c
 
 build/alir-v3: build/compiler.c
 	$(CC) $(SEED_OUT_CFLAGS) build/compiler.c -o build/alir-v3
@@ -45,8 +45,12 @@ check: seed compiler
 	cmp compiler.c build/canonical2.c
 	@echo "canonical compiler.c fixpoint OK"
 
-test: $(SEED)
+test: $(SEED) compiler
 	./tests/run.sh
+	./tests/lexer-native.sh ./build/alir-v3
+
+test-lexer-native: compiler
+	./tests/lexer-native.sh ./build/alir-v3
 
 test-sanitize: $(SEED)
 	./tests/sanitize.sh

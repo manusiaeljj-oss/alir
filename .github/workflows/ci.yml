@@ -39,6 +39,8 @@ jobs:
         run: make -C v3 test
       - name: v3 compiler canonical check
         run: make -C v3 check
+      - name: v3 lexer native differential
+        run: make -C v3 test-lexer-native
       - name: v3 sanitizers (ASan + UBSan, compiler + generated C)
         run: make -C v3 test-sanitize
       - name: v3 fuzzing (rotating seed)

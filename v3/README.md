@@ -14,7 +14,8 @@ karena memakai `daftar_int`; rencana dogfooding menyusul pada ADR 0007.
 | `v3/compiler.alir` | sumber compiler v3 (Alir v0.x, modul di `v3/src/`) |
 | `v3/compiler.c` | C11 kanonik = hasil v3 compile `compiler.alir` (stage-2) |
 | `v3/src/` | lexer, parser, sema, IR, verifier, optimizer, interpreter, codegen |
-| `v3/docs/` | spesifikasi, ADR 0001–0005, review v3.1, kebijakan warning |
+| `v3/native/` | port native tahap pertama (`lexer.alir`) |
+| `v3/docs/` | spesifikasi, ADR 0001–0007, review v3.1, kebijakan warning |
 | `v3/tests/` | harness 175+ cek, fixture program/diagnostik, fuzz, metrics |
 | `v3/bench/` | benchmark C/interpreter, `BASELINE-v3.0.1.md`, `RESULTS-v3.1.0.md` |
 | `v3/alir` | tooling `run`, `build`, `test`, `fmt` + manifest `alir.toml` |
@@ -33,7 +34,8 @@ Atau bootstrap dari seed (lihat `v3/docs/adr/0002-bahasa-implementasi-dan-bootst
 ```bash
 make -C v3 all           # build/seed -> build/alir-v3 + build/alir
 make -C v3 check         # buktikan compiler.c kanonik == stage2 == stage3
-make -C v3 test          # harness lengkap (differential, optimizer, limit, fixpoint)
+make -C v3 test          # harness lengkap + differential lexer native
+make -C v3 test-lexer-native # differential lexer native vs --tokens
 make -C v3 test-sanitize # ASan/UBSan compiler v3 + C hasil generate
 make -C v3 test-fuzz     # fuzz lokal cepat (seed bisa diatur)
 make -C v3 test-fuzz-long
@@ -83,14 +85,16 @@ Manifest `alir.toml`: `nama = "..."`, `utama = "src/main.alir"`,
 - `v3/docs/adr/0003-ir-verifier-optimizer.md` — IR, bukti, `--explain-checks`
 - `v3/docs/adr/0004-budget-dan-batas-resource.md` — batas resource (usulan v3.2)
 - `v3/docs/adr/0005-representasi-nilai-c.md` — nilai agregat C dan slice
+- `v3/docs/adr/0006-sistem-modul.md` — namespace, `publik`, alias, source map
+- `v3/docs/adr/0007-rencana-dogfooding.md` — celah dan urutan port native
 
 ## Metrics (diukur oleh `make -C v3 metrics`)
 
 | Metrik | Hasil | Batas ADR 0004 usulan |
 |---|---:|---:|
-| LOC efektif compiler | 9818 | ≤13000 keras / ≤12000 target |
-| `v3/compiler.c` kanonik | 1322570 B | ≤3 MiB keras / ≤2 MiB target |
-| Binary stage-1 `-O2` stripped | 532960 B | ≤640 KiB keras / ≤600 KiB target |
+| LOC efektif compiler | 10861 | ≤13000 keras / ≤12000 target |
+| `v3/compiler.c` kanonik | 1434468 B | ≤3 MiB keras / ≤2 MiB target |
+| Binary stage-1 `-O2` stripped | 588368 B | ≤640 KiB keras / ≤600 KiB target |
 | Bootstrap seed → `compiler.alir` (median) | 138 ms | ≤500 ms / ≤300 ms |
 | Self-host kanonik `--emit-c` (median) | 581 ms | ≤2000 ms / ≤1000 ms |
 
@@ -117,7 +121,7 @@ baseline: `v3/bench/BASELINE-v3.0.1.md`. Jalankan `make -C v3 bench`
 - **Jaminan keamanan** hanya untuk program pengguna yang dikompilasi compiler
   v3 di luar `unchecked`. Compiler v3 sendiri masih memakai dialek v0.x,
   `daftar_int`, dan `--kompat-v02`; rencana port ada di ADR 0007 dan bukti
-  tahap pertama direncanakan terpisah pada ADR 0007.
+  tahap pertama adalah `v3/native/lexer.alir` (lihat ADR 0007).
 - `unchecked` pada array nilai C menjadi akses pointer stack langsung; indeks
   liar dapat merusak stack.
 - `publik` ditegakkan di mode modul native (ADR 0006); `--kompat-v02` dan

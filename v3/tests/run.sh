@@ -213,8 +213,8 @@ fi
 # --- Fase 1: bangun compiler v3 dari seed lalu uji frontend -----------------
 alir="$tmp/alir-v3"
 if [ -x "$seed" ]; then
-    if (cd "$v3" && "$seed" compiler.alir > "$tmp/alir-v3.c" 2>"$tmp/alir-v3.cerr") &&
-       "$cc" -std=c11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable "$tmp/alir-v3.c" -o "$alir" 2>"$tmp/alir-v3.ccerr"; then
+    if (cd "$v3" && "$seed" --fast compiler.alir > "$tmp/alir-v3.c" 2>"$tmp/alir-v3.cerr") &&
+       "$cc" -std=c11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-parentheses-equality "$tmp/alir-v3.c" -o "$alir" 2>"$tmp/alir-v3.ccerr"; then
         ok
     else
         bad "compiler v3 gagal dibangun dari seed"
@@ -301,6 +301,83 @@ if [ -x "$alir" ]; then
     check_valid "$v3/tests/programs/daftar.alir" --kompat-v02
     check_valid "$v3/tests/imports/main.alir"
     check_valid "$v3/tests/imports/komentar/main.alir"
+    check_valid "$v3/tests/imports/modul/main.alir"
+
+    # Fase 4 v3.2: sistem modul native (namespace, publik, alias, source map).
+    mkdir -p "$tmp/mod"
+    printf 'publik fungsi helper() -> int { kembali 1; }\n' > "$tmp/mod/a.alir"
+    printf 'fungsi rahasia() -> int { kembali 2; }\n' > "$tmp/mod/b.alir"
+    printf 'impor "a.alir" sebagai A;\nimpor "b.alir" sebagai B;\ncetak(B.rahasia());\n' > "$tmp/mod/priv.alir"
+    set +e
+    "$alir" "$tmp/mod/priv.alir" > /dev/null 2> "$tmp/mod/priv.err"
+    rc=$?
+    set -e
+    if [ "$rc" -eq 1 ] && grep -qF "error[E4001]" "$tmp/mod/priv.err" &&
+       grep -qF "tambahkan publik di $tmp/mod/b.alir:1" "$tmp/mod/priv.err"; then
+        ok
+    else
+        bad "modul: akses non-publik tidak error/saran dengan benar"
+        head -6 "$tmp/mod/priv.err" >&2
+    fi
+    printf 'publik fungsi helper() -> int { kembali 2; }\n' > "$tmp/mod/b.alir"
+    printf 'impor "a.alir";\nimpor "b.alir";\ncetak(helper());\n' > "$tmp/mod/coll.alir"
+    set +e
+    "$alir" "$tmp/mod/coll.alir" > /dev/null 2> "$tmp/mod/coll.err"
+    rc=$?
+    set -e
+    if [ "$rc" -eq 1 ] && grep -qF "error[E4002]" "$tmp/mod/coll.err" &&
+       grep -qF "$tmp/mod/a.alir:1" "$tmp/mod/coll.err"; then
+        ok
+    else
+        bad "modul: tabrakan impor tanpa alias tidak dilaporkan di titik impor"
+        head -6 "$tmp/mod/coll.err" >&2
+    fi
+    printf 'publik fungsi salah() -> int {\n  kembali "x";\n}\n' > "$tmp/mod/b.alir"
+    printf 'impor "b.alir" sebagai B;\ncetak(B.salah());\n' > "$tmp/mod/salah.alir"
+    set +e
+    "$alir" "$tmp/mod/salah.alir" > /dev/null 2> "$tmp/mod/salah.err"
+    rc=$?
+    set -e
+    if [ "$rc" -eq 1 ] && grep -qF "$tmp/mod/b.alir:2:3: error[E3015]" "$tmp/mod/salah.err"; then
+        ok
+    else
+        bad "modul: diagnostik di modul impor tidak menunjuk berkas/baris asli"
+        head -6 "$tmp/mod/salah.err" >&2
+    fi
+    printf 'publik fungsi gagal() -> int {\n  state a: int[2] = {1, 2};\n  state x: int = 3;\n  kembali a[x];\n}\n' > "$tmp/mod/b.alir"
+    printf 'impor "b.alir" sebagai B;\ncetak(B.gagal());\n' > "$tmp/mod/panik.alir"
+    set +e
+    "$alir" "$tmp/mod/panik.alir" > /dev/null 2> "$tmp/mod/panik.err"
+    rc=$?
+    set -e
+    if [ "$rc" -eq 70 ] && grep -qF "baris 4" "$tmp/mod/panik.err"; then
+        ok
+    else
+        bad "modul: panic runtime tidak menunjuk baris asli modul"
+        cat "$tmp/mod/panik.err" >&2
+    fi
+    printf 'publik fungsi cek(n: int) -> int {\n  state a: int[4];\n  a[n] = 1;\n  kembali a[n];\n}\n' > "$tmp/mod/b.alir"
+    printf 'impor "b.alir" sebagai B;\ncetak(B.cek(1));\n' > "$tmp/mod/cek.alir"
+    if "$alir" --explain-checks "$tmp/mod/cek.alir" > "$tmp/mod/cek.out" 2> "$tmp/mod/cek.err" &&
+       grep -qF "$tmp/mod/b.alir:3:" "$tmp/mod/cek.out"; then
+        ok
+    else
+        bad "modul: --explain-checks tidak menunjuk berkas/baris modul"
+        head -5 "$tmp/mod/cek.out" >&2
+    fi
+    printf 'fungsi helper() -> int { kembali 1; }\n' > "$tmp/mod/a.alir"
+    printf 'fungsi helper() -> int { kembali 2; }\n' > "$tmp/mod/b.alir"
+    printf 'impor "a.alir" sebagai A;\nimpor "b.alir" sebagai B;\ncetak(A.helper() + B.helper());\n' > "$tmp/mod/old.alir"
+    set +e
+    "$alir" --kompat-modul "$tmp/mod/old.alir" > /dev/null 2> "$tmp/mod/old.err"
+    rc=$?
+    set -e
+    if [ "$rc" -eq 1 ] && grep -qF "error[E3001]" "$tmp/mod/old.err"; then
+        ok
+    else
+        bad "modul: --kompat-modul tidak mempertahankan perilaku lama"
+        head -6 "$tmp/mod/old.err" >&2
+    fi
 
     # Regresi memori v3.0.1: 20.000 gabung di loop harus linear. Sebelum
     # patch, maxrss ~194 MiB pada perangkat referensi; ambang 40 MiB.

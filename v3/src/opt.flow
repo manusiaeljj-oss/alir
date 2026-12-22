@@ -1089,9 +1089,11 @@ fungsi opt_explain(c: Ctx) -> int {
                 tulis_teks("cek #");
                 out_int(i);
                 tulis_teks(" ");
-                tulis_teks(c.path);
+                state opath: teks = smap_file(ii(c, i, 6));
+                jika (panjang(opath) == 0) { opath = c.path; }
+                tulis_teks(opath);
                 tulis_teks(":");
-                out_int(ii(c, i, 6));
+                out_int(smap_orig(ii(c, i, 6)));
                 tulis_teks(":");
                 out_int(ii(c, i, 7));
                 tulis_teks(" ");
@@ -1126,9 +1128,11 @@ fungsi opt_explain(c: Ctx) -> int {
         tulis_teks("unchecked ");
         out_tok(c, rt);
         tulis_teks(" ");
-        tulis_teks(c.path);
+        state upath: teks = smap_file(tk_line(c, rt));
+        jika (panjang(upath) == 0) { upath = c.path; }
+        tulis_teks(upath);
         tulis_teks(":");
-        out_int(tk_line(c, rt));
+        out_int(smap_orig(tk_line(c, rt)));
         tulis_teks(":");
         out_int(tk_col(c, rt));
         tulis_teks(" cek-dilepas=");

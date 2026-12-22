@@ -11,3 +11,82 @@ fungsi galat_byte(b: int) -> int {
     t = teks_dari_arr(a, 0, 1);
     kembali write(2, t, 1);
 }
+
+# Source map ekspansi modul: peta baris hasil ekspansi -> (berkas, baris asli).
+state smap_paths: teks = "\n";
+state smap_lpaths: daftar_int;
+state smap_lorig: daftar_int;
+state smap_on: int = 0;
+
+fungsi smap_reset() -> int {
+    smap_paths = "\n";
+    smap_lpaths = daftar_baru();
+    smap_lorig = daftar_baru();
+    smap_on = 0;
+    kembali 0;
+}
+
+fungsi smap_path_count() -> int {
+    state i: int = 0;
+    state n: int = panjang(smap_paths);
+    state c: int = 0;
+    selama (i < n) {
+        jika (byte_teks(smap_paths, i) == 10) { c = c + 1; }
+        i = i + 1;
+    }
+    kembali c - 1;
+}
+
+fungsi smap_path_get(idx: int) -> teks {
+    state n: int = panjang(smap_paths);
+    state i: int = 0;
+    state cur: int = 0;
+    state st: int = -1;
+    state en: int = -1;
+    state k: int = 0;
+    state b: int[512];
+    state len: int = 0;
+    jika (idx < 0) { kembali ""; }
+    selama (i < n) {
+        jika (byte_teks(smap_paths, i) == 10) {
+            jika (cur == idx) { st = i + 1; }
+            selain jika (cur == idx + 1) { en = i; i = n; }
+            cur = cur + 1;
+        }
+        i = i + 1;
+    }
+    jika (st < 0 || en < st) { kembali ""; }
+    len = en - st;
+    jika (len > 512) { len = 512; }
+    k = 0;
+    selama (k < len) {
+        b[k] = byte_teks(smap_paths, st + k);
+        k = k + 1;
+    }
+    kembali teks_dari_arr(b, 0, len);
+}
+
+fungsi smap_path_add(p: teks) -> int {
+    state idx: int = smap_path_count();
+    smap_paths = teks_gabung(teks_gabung(smap_paths, p), "\n");
+    kembali idx;
+}
+
+fungsi smap_line_add(pidx: int, oline: int) -> int {
+    daftar_dorong(smap_lpaths, pidx);
+    daftar_dorong(smap_lorig, oline);
+    smap_on = 1;
+    kembali 0;
+}
+
+fungsi smap_file(line: int) -> teks {
+    jika (smap_on == 0) { kembali ""; }
+    jika (line < 1 || line > daftar_panjang(smap_lpaths)) { kembali ""; }
+    kembali smap_path_get(daftar_ambil(smap_lpaths, line - 1));
+}
+
+fungsi smap_orig(line: int) -> int {
+    jika (smap_on == 0) { kembali line; }
+    jika (line < 1 || line > daftar_panjang(smap_lorig)) { kembali line; }
+    kembali daftar_ambil(smap_lorig, line - 1);
+}

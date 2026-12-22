@@ -2,7 +2,7 @@
 # Setiap fungsi yang mengembalikan `teks` mengembalikan string heap baru
 # yang dialokasikan di arena runtime (tanpa free manual).
 
-fungsi int_ke_teks(n: int) -> teks {
+publik fungsi int_ke_teks(n: int) -> teks {
     state buf: int[32];
     state rev: int[32];
     state cnt: int = 0;
@@ -33,7 +33,7 @@ fungsi int_ke_teks(n: int) -> teks {
     kembali teks_dari_arr(buf, 0, pos);
 }
 
-fungsi teks_valid_int(s: teks) -> bool {
+publik fungsi teks_valid_int(s: teks) -> bool {
     state n: int = panjang(s);
     state i: int = 0;
     state neg: bool = salah;
@@ -81,7 +81,7 @@ fungsi teks_valid_int(s: teks) -> bool {
     kembali benar;
 }
 
-fungsi teks_ke_int(s: teks) -> int {
+publik fungsi teks_ke_int(s: teks) -> int {
     state n: int = panjang(s);
     state i: int = 0;
     state neg: bool = salah;
@@ -111,7 +111,7 @@ fungsi teks_ke_int(s: teks) -> int {
     kembali acc;
 }
 
-fungsi teks_potong(s: teks, mulai: int, panjang_ambil: int) -> teks {
+publik fungsi teks_potong(s: teks, mulai: int, panjang_ambil: int) -> teks {
     state n: int = panjang(s);
     state chunk: int[256];
     state res: teks = teks_salin("");
@@ -146,7 +146,7 @@ fungsi teks_potong(s: teks, mulai: int, panjang_ambil: int) -> teks {
     kembali res;
 }
 
-fungsi teks_cari_byte(s: teks, target_byte: int, mulai: int) -> int {
+publik fungsi teks_cari_byte(s: teks, target_byte: int, mulai: int) -> int {
     state n: int = panjang(s);
     state i: int;
     jika (mulai < 0) {
@@ -162,7 +162,7 @@ fungsi teks_cari_byte(s: teks, target_byte: int, mulai: int) -> int {
     kembali 0 - 1;
 }
 
-fungsi teks_cari_sub(s: teks, sub: teks, mulai: int) -> int {
+publik fungsi teks_cari_sub(s: teks, sub: teks, mulai: int) -> int {
     state ns: int = panjang(s);
     state nsub: int = panjang(sub);
     state i: int;
@@ -198,7 +198,7 @@ fungsi teks_cari_sub(s: teks, sub: teks, mulai: int) -> int {
     kembali 0 - 1;
 }
 
-fungsi teks_diawali(s: teks, awalan: teks) -> bool {
+publik fungsi teks_diawali(s: teks, awalan: teks) -> bool {
     state ns: int = panjang(s);
     state na: int = panjang(awalan);
     state i: int = 0;
@@ -214,11 +214,11 @@ fungsi teks_diawali(s: teks, awalan: teks) -> bool {
     kembali benar;
 }
 
-fungsi teks_mengandung(s: teks, sub: teks) -> bool {
+publik fungsi teks_mengandung(s: teks, sub: teks) -> bool {
     kembali teks_cari_sub(s, sub, 0) >= 0;
 }
 
-fungsi teks_hitung_bagian(s: teks, pemisah: int) -> int {
+publik fungsi teks_hitung_bagian(s: teks, pemisah: int) -> int {
     state n: int = panjang(s);
     state jumlah: int = 1;
     state i: int = 0;
@@ -234,7 +234,7 @@ fungsi teks_hitung_bagian(s: teks, pemisah: int) -> int {
     kembali jumlah;
 }
 
-fungsi teks_pecah_bagian(s: teks, pemisah: int, indeks: int) -> teks {
+publik fungsi teks_pecah_bagian(s: teks, pemisah: int, indeks: int) -> teks {
     state n: int = panjang(s);
     state awal: int = 0;
     state bagian: int = 0;
@@ -255,11 +255,11 @@ fungsi teks_pecah_bagian(s: teks, pemisah: int, indeks: int) -> teks {
     kembali teks_salin("");
 }
 
-fungsi is_spasi_ascii(c: int) -> bool {
+publik fungsi is_spasi_ascii(c: int) -> bool {
     kembali c == 32 || c == 9 || c == 13 || c == 10;
 }
 
-fungsi teks_trim(s: teks) -> teks {
+publik fungsi teks_trim(s: teks) -> teks {
     state n: int = panjang(s);
     state kiri: int = 0;
     state kanan: int = n;

@@ -235,10 +235,10 @@ kompilasi yang jelas, bukan crash/OOM liar.
 `alir run` default mengompilasi ke C lalu menjalankan (fallback interpreter
 bila `cc` tidak ada); `--interp` memaksa interpreter referensi.
 `impor "berkas.alir";` dan `impor "berkas.alir" sebagai alias;`; diagnostik
-`berkas:baris:kolom` + snippet + saran. **Visibilitas `publik` lintas-modul
-belum ditegakkan** pada v3.0; kata kunci `publik` hanya diterima sebagai
-dekorasi deklarasi tingkat atas dan tidak membatasi akses. Build inkremental
-menyusul setelah fase 5.
+`berkas:baris:kolom` + snippet + saran. Sejak v3.2 mode native menegakkan
+namespace per modul dan visibilitas `publik` (ADR 0006); `--kompat-modul`
+(usang) dan `--kompat-v02` memakai perilaku tekstual lama. Build inkremental
+menyusul.
 
 Implementasi v3.0:
 
@@ -247,9 +247,10 @@ Implementasi v3.0:
   dan `build/alir-v3`). `v3/compiler.c` adalah C kanonik hasil v3 compile
   `compiler.alir` (lihat ADR 0002) dan diperiksa CI; `make -C v3 check`
   membuktikan `stage2.c == stage3.c == v3/compiler.c`.
-- `alir run [opsi] [berkas.alir] [-- arg...]` menjalankan program lewat
-  interpreter referensi; tanpa berkas, entri diambil dari `alir.toml`
-  (`utama`) atau `main.alir`/`src/main.alir`.
+- `alir run [opsi] [berkas.alir] [-- arg...]` mengompilasi ke C lalu
+  menjalankan (fallback interpreter bila `cc` tidak ada; `--interp` memaksa
+  interpreter). Tanpa berkas, entri diambil dari `alir.toml` (`utama`) atau
+  `main.alir`/`src/main.alir`.
 - `alir build [opsi] [direktori|berkas.alir]` menghasilkan C lalu biner
   `build/<nama>` di direktori proyek (default nama = `nama` manifest atau
   nama direktori).
@@ -260,12 +261,14 @@ Implementasi v3.0:
   (tidak mengubah token); format kanonik penuh dapat menyusul.
 - `alir.toml` memakai pasangan `kunci = "nilai"`: `nama`, `utama`, dan
   `uji` (opsional); baris komentar `#` diabaikan.
-- Impor diekspansi secara tekstual sebelum lexer (relatif terhadap berkas
-  pengimpor, dedup path, tolak siklus, batas `modul` dan
-  `total-sumber-bytes`); `sebagai alias` menulis ulang akses `alias.nama`
-  menjadi `nama` (termasuk tipe/struktur). Kata kunci `publik` diterima
-  sebagai dekorasi tanpa penegakan; seluruh deklarasi modul yang diimpor
-  berbagi ruang nama program.
+- Impor diekspansi sebelum lexer dengan pemetaan span (relatif terhadap
+  berkas pengimpor, dedup path, tolak siklus, batas `modul` dan
+  `total-sumber-bytes`). Mode native: namespace per modul, `publik`
+  ditegakkan (E4001), tabrakan impor tanpa alias ditolak di titik impor
+  (E4002), alias `sebagai A` hanya membuka `A.nama`, dan source map membuat
+  diagnostik/panic/`--explain-checks` menunjuk berkas+baris asli.
+  `--kompat-modul` mengembalikan perilaku lama sementara; `--kompat-v02`
+  tidak berubah.
 
 ## 13. Tata bahasa ringkas (EBNF)
 
@@ -305,3 +308,19 @@ block     := "{" stmt* "}"
   `--limit arena-bytes` milik sesi kompilasi.
 - `alir-v3 berkas.alir` tanpa `--emit-c` tetap menjalankan interpreter
   referensi (lambat/boros memori); gunakan `alir run` untuk jalur C.
+
+## 14. Modul native (v3.2)
+
+- Setiap berkas adalah modul ber-namespace; deklarasi modul impor di-mangle.
+  Root tidak di-mangle agar program satu-berkas stabil.
+- Hanya deklarasi `publik` yang dapat diakses lintas modul. Akses non-publik
+  = `E4001` dengan saran `tambahkan publik di <berkas>:<baris>`; nama tidak
+  ada = `E4003`; tabrakan impor tanpa alias = `E4002`.
+- `impor "x" sebagai A;` membuka `A.nama`. `impor "x";` memasukkan nama
+  publik ke ruang nama tak-terkualifikasi bila tidak bertabrakan.
+- Siklus impor ditolak; impor hanya di tingkat atas (nested = `E2008`);
+  path dideduplikasi; batas modul/bytes berlaku.
+- Source map memetakan semua diagnostik, panic runtime (baris/kolom), dan
+  `--explain-checks` ke berkas dan baris asli.
+- `--kompat-modul` = perilaku lama sementara (usang, dihapus v3.3);
+  `--kompat-v02` = perilaku v0.2 tidak berubah.

@@ -6,10 +6,20 @@ tersedia sebagai seed beku dan suite regresi; produksi baru memakai `v3/`.
 
 ## v3.1.0 → v3.2.0
 
-Perubahan perilaku modul (namespace per berkas, penegakan `publik`, alias/
-import tanpa alias, source map) diaktifkan di mode native. `--kompat-modul`
-tersedia sementara untuk perilaku lama dan akan dihapus di v3.3. Detail
-langkah migrasi dilengkapi pada Fase 4.
+Ada perubahan perilaku modul yang wajib diperhatikan di mode native:
+
+1. Tandai deklarasi yang dipakai lintas modul dengan `publik`.
+2. Ganti akses `alias.nama` rahasia menjadi publik, atau tambahkan `publik`
+   di definisi; akses non-publik kini `E4001` dengan saran lokasi.
+3. Bila dua modul yang diimpor tanpa alias mengekspor nama publik sama (atau
+   bertabrakan dengan deklarasi lokal), gunakan `impor "..." sebagai Alias`
+   dan rujuk `Alias.nama`; error `E4002` muncul di titik impor.
+4. Perbarui stdlib ke API `publik` v3.2 (sudah disediakan di
+   `v3/stdlib/teks.alir` dan `v3/stdlib/json.alir`; API publik tidak berubah).
+5. Untuk menjaga perilaku lama sementara, pakai `--kompat-modul` (usang,
+   dihapus di v3.3). `--kompat-v02` tetap perilaku lama untuk korpus v0.2.
+6. Diagnostik/panic/`--explain-checks` kini menunjuk berkas dan baris asli
+   modul impor (tidak ada perubahan kode program yang diperlukan).
 
 ## v3.0.1 → v3.1.0: tidak ada perubahan wajib
 
