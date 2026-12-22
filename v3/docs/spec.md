@@ -236,8 +236,8 @@ kompilasi yang jelas, bukan crash/OOM liar.
 bila `cc` tidak ada); `--interp` memaksa interpreter referensi.
 `impor "berkas.alir";` dan `impor "berkas.alir" sebagai alias;`; diagnostik
 `berkas:baris:kolom` + snippet + saran. Sejak v3.2 mode native menegakkan
-namespace per modul dan visibilitas `publik` (ADR 0006); `--kompat-modul`
-(usang) dan `--kompat-v02` memakai perilaku tekstual lama. Build inkremental
+namespace per modul dan visibilitas `publik` (ADR 0006); `--kompat-v02`
+memakai perilaku tekstual lama. Build inkremental
 menyusul.
 
 Implementasi v3.0:
@@ -267,8 +267,8 @@ Implementasi v3.0:
   ditegakkan (E4001), tabrakan impor tanpa alias ditolak di titik impor
   (E4002), alias `sebagai A` hanya membuka `A.nama`, dan source map membuat
   diagnostik/panic/`--explain-checks` menunjuk berkas+baris asli.
-  `--kompat-modul` mengembalikan perilaku lama sementara; `--kompat-v02`
-  tidak berubah.
+  `--kompat-modul` dihapus di v3.3 (ditolak sebagai opsi tidak dikenal);
+  `--kompat-v02` tidak berubah.
 
 ## 13. Tata bahasa ringkas (EBNF)
 
@@ -322,7 +322,7 @@ block     := "{" stmt* "}"
   path dideduplikasi; batas modul/bytes berlaku.
 - Source map memetakan semua diagnostik, panic runtime (baris/kolom), dan
   `--explain-checks` ke berkas dan baris asli.
-- `--kompat-modul` = perilaku lama sementara (usang, dihapus v3.3);
+- `--kompat-modul` dihapus di v3.3 (opsi tidak dikenal, keluar 2);
   `--kompat-v02` = perilaku v0.2 tidak berubah.
 
 ## 15. Memori frame-aman (frame watermark arena, v3.3)

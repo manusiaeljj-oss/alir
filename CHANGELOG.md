@@ -5,7 +5,13 @@ dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
 ## Belum dirilis
 
-(belum ada)
+### Fase 1 v3.3 — hapus `--kompat-modul`
+- Flag usang `--kompat-modul` dihapus dari `v3/compiler.alir` dan teks bantuan;
+  pemakaiannya kini ditolak sebagai opsi tidak dikenal (kode keluar 2).
+- Harness modul menguji penolakan flag tersebut; suite modul native
+  (`E4001`–`E4003`, alias `sebagai`, source map lintas berkas) tetap lulus.
+- Dokumentasi (`v3/README.md`, `v3/docs/spec.md`, `MIGRATION.md`) menjelaskan
+  migrasi modul ke `publik`/alias; `v3/compiler.c` kanonik diregenerasi.
 
 ## v3.2.0 - 2026-12-22
 

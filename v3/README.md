@@ -58,10 +58,10 @@ cc -std=c11 -O2 -Wall -Wextra -Werror program.c -o program
 
 Mode/opsi compiler: `--tokens`, `--parse`, `--typecheck`, `--dump-ir`,
 `--explain-checks`, `--explain-memory`, `--no-opt`, `--no-unboxed`,
-`--mem-stats`, `--kompat-modul`, `--kompat-v02`, `--limit nama=nilai`.
+`--mem-stats`, `--kompat-v02`, `--limit nama=nilai`.
 Batas kompilasi diatur lewat `ALIR_LIMIT_<NAMA>`; batas memori runtime lewat
 `ALIR_MEM_LIMIT_BYTES`. Mode native v3.2 memakai sistem modul ber-namespace
-(ADR 0006); `--kompat-modul` mengembalikan perilaku lama sementara.
+(ADR 0006); opsi usang `--kompat-modul` dihapus di v3.3 dan kini ditolak.
 
 ## Tooling
 
@@ -93,11 +93,11 @@ Manifest `alir.toml`: `nama = "..."`, `utama = "src/main.alir"`,
 
 | Metrik | Hasil | Batas ADR 0004 (v3.2) |
 |---|---:|---:|
-| LOC efektif compiler | 10920 | ≤13000 keras / ≤12000 target |
-| `v3/compiler.c` kanonik | 1443849 B | ≤3 MiB keras / ≤2 MiB target |
-| Binary stage-1 `-O2` stripped | 593600 B | ≤640 KiB keras / ≤600 KiB target |
-| Bootstrap seed → `compiler.alir` (median) | 138 ms | ≤500 ms / ≤300 ms |
-| Self-host kanonik `--emit-c` (median) | 581 ms | ≤2000 ms / ≤1000 ms |
+| LOC efektif compiler | 10917 | ≤13000 keras / ≤12000 target |
+| `v3/compiler.c` kanonik | 1443235 B | ≤3 MiB keras / ≤2 MiB target |
+| Binary stage-1 `-O2` stripped | 593264 B | ≤640 KiB keras / ≤600 KiB target |
+| Bootstrap seed → `compiler.alir` (median) | 170 ms | ≤500 ms / ≤300 ms |
+| Self-host kanonik `--emit-c` (median) | 726 ms | ≤2000 ms / ≤1000 ms |
 
 Angka deterministik (LOC/ukuran) diperiksa `make docs-check` terhadap
 `v3/tests/metrics.py`; waktu memakai toleransi lebar karena bergantung mesin.
@@ -125,8 +125,8 @@ baseline: `v3/bench/BASELINE-v3.0.1.md`. Jalankan `make -C v3 bench`
   tahap pertama adalah `v3/native/lexer.alir` (lihat ADR 0007).
 - `unchecked` pada array nilai C menjadi akses pointer stack langsung; indeks
   liar dapat merusak stack.
-- `publik` ditegakkan di mode modul native (ADR 0006); `--kompat-v02` dan
-  `--kompat-modul` memakai perilaku lama.
+- `publik` ditegakkan di mode modul native (ADR 0006); `--kompat-v02`
+  tetap memakai perilaku lama.
 - `publik`/alias/namespace tidak mengubah semantik program satu-berkas.
 - `alir migrate` tidak dibuat: korpus v0.2 diterima lewat `--kompat-v02`.
 - Batas resource compiler mengikuti ADR 0004 revisi v3.2 yang disetujui

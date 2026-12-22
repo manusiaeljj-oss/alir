@@ -368,14 +368,15 @@ if [ -x "$alir" ]; then
     printf 'fungsi helper() -> int { kembali 1; }\n' > "$tmp/mod/a.alir"
     printf 'fungsi helper() -> int { kembali 2; }\n' > "$tmp/mod/b.alir"
     printf 'impor "a.alir" sebagai A;\nimpor "b.alir" sebagai B;\ncetak(A.helper() + B.helper());\n' > "$tmp/mod/old.alir"
+    # v3.3: --kompat-modul dihapus; opsi usang harus ditolak dengan jelas.
     set +e
     "$alir" --kompat-modul "$tmp/mod/old.alir" > /dev/null 2> "$tmp/mod/old.err"
     rc=$?
     set -e
-    if [ "$rc" -eq 1 ] && grep -qF "error[E3001]" "$tmp/mod/old.err"; then
+    if [ "$rc" -eq 2 ] && grep -qF "opsi tidak dikenal: --kompat-modul" "$tmp/mod/old.err"; then
         ok
     else
-        bad "modul: --kompat-modul tidak mempertahankan perilaku lama"
+        bad "modul: --kompat-modul harus ditolak dengan pesan opsi tidak dikenal (rc=$rc)"
         head -6 "$tmp/mod/old.err" >&2
     fi
 

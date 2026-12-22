@@ -54,7 +54,6 @@ state cli_exp_seen: teks = "";
 state cli_exp_stack: teks = "";
 state cli_exp_files: int = 0;
 state cli_exp_bytes: int = 0;
-state cli_kompat_modul: int = 0;
 state cli_mod_seen: teks = "\n";
 state cli_mod_stack: teks = "\n";
 state cli_mod_emitted: teks = "\n";
@@ -1588,7 +1587,7 @@ fungsi cli_mod_expand(path: teks) -> teks {
 fungsi cli_usage() -> int {
     tulis_galat("pemakaian: alir-v3 [run] [opsi] berkas.alir [-- argumen-program...]\n");
     tulis_galat("  mode: --tokens | --parse | --typecheck | --emit-c | --dump-ir | --run\n");
-    tulis_galat("  opsi: --kompat-v02 | --kompat-modul | --no-opt | --explain-checks | --explain-memory | --mem-stats | --no-unboxed | --limit nama=nilai\n");
+    tulis_galat("  opsi: --kompat-v02 | --no-opt | --explain-checks | --explain-memory | --mem-stats | --no-unboxed | --limit nama=nilai\n");
     kembali 0;
 }
 
@@ -1680,8 +1679,6 @@ selama (cli_i < cli_narg) {
         cli_memstats = 1;
     } selain jika (teks_eq(cli_a, "--no-unboxed")) {
         cli_nounbox = 1;
-    } selain jika (teks_eq(cli_a, "--kompat-modul")) {
-        cli_kompat_modul = 1;
     } selain jika (teks_eq(cli_a, "--explain-memory")) {
         cli_explain_mem = 1;
     } selain jika (teks_eq(cli_a, "--limit")) {
@@ -1730,7 +1727,7 @@ cli_exp_files = 0;
 cli_exp_bytes = 0;
 jika (cli_mode == 0) {
     cli_text = cli_read_mod(cli_path, 1);
-} selain jika (cli_compat == 1 || cli_kompat_modul == 1) {
+} selain jika (cli_compat == 1) {
     cli_text = cli_expand(cli_path);
 } selain {
     cli_text = cli_mod_expand(cli_path);

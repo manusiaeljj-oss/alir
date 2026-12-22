@@ -4,6 +4,28 @@ Dokumen ini merangkum **semua yang diterapkan/diubah** pada rilis v3.0.0 dan
 **apa yang wajib diganti** saat naik dari garis v0.2.9. Compiler v0.2 tetap
 tersedia sebagai seed beku dan suite regresi; produksi baru memakai `v3/`.
 
+## v3.2.0 → v3.3.0
+
+Ada satu perubahan wajib di antarmuka CLI dan perilaku modul:
+
+1. Flag usang `--kompat-modul` **dihapus**. Pemanggilan dengan flag itu kini
+   gagal sebagai opsi tidak dikenal (kode keluar 2, pesan
+   `opsi tidak dikenal: --kompat-modul`). Modul yang masih bergantung pada
+   ekspansi teks lama harus dimigrasikan:
+   - beri `publik` pada deklarasi yang dipakai lintas modul (akses non-publik
+     = `E4001` dengan saran lokasi);
+   - gunakan `impor "x" sebagai A;` lalu rujuk `A.nama` bila dua modul
+     mengekspor nama publik sama (`E4002`), atau ganti nama yang bertabrakan;
+   - baca `v3/docs/adr/0006-sistem-modul.md` untuk aturan namespace/alias.
+   `--kompat-v02` tetap tersedia untuk korpus v0.2 dan bootstrap compiler.
+2. Flag baru v3.3 untuk memori arena: `--no-frame-rewind`,
+   `--poison-rewind`, serta keluaran `--mem-stats` yang menambah `rewind=` dan
+   `reclaimed_bytes=`. `--explain-memory` kini juga melaporkan status frame
+   watermark per fungsi.
+3. Sumber yang valid tidak perlu diubah perilakunya: fungsi yang lolos
+   analisis frame-aman hanya memakai rewind arena internal; jaminan memori
+   interpreter referensi tidak berubah.
+
 ## v3.1.0 → v3.2.0
 
 Ada perubahan perilaku modul yang wajib diperhatikan di mode native:
