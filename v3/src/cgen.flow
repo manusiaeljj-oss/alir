@@ -370,6 +370,37 @@ fungsi cg_s(c: Ctx, ctr: daftar_int, reg: int) -> int {
     kembali 0;
 }
 
+fungsi cg_encoded_line(c: Ctx, line: int) -> int {
+    state fi: int = smap_file_idx(line);
+    state ol: int = smap_orig(line);
+    jika (fi > 0) { kembali fi * 1000000000000 + ol; }
+    kembali ol;
+}
+
+fungsi cg_emit_cstr(c: Ctx, ctr: daftar_int, s: teks) -> int {
+    state i: int = 0;
+    state n: int = panjang(s);
+    state b: int = 0;
+    state hx: teks = "0123456789abcdef";
+    cg_w(c, ctr, "\"");
+    selama (i < n) {
+        b = byte_teks(s, i);
+        jika (b == 34 || b == 92) {
+            cg_w(c, ctr, "\\");
+            cg_byte(c, ctr, b);
+        } selain jika (b >= 32 && b < 127) {
+            cg_byte(c, ctr, b);
+        } selain {
+            cg_w(c, ctr, "\\x");
+            cg_byte(c, ctr, byte_teks(hx, b / 16));
+            cg_byte(c, ctr, byte_teks(hx, b % 16));
+        }
+        i = i + 1;
+    }
+    cg_w(c, ctr, "\"");
+    kembali 0;
+}
+
 fungsi cg_r(c: Ctx, ctr: daftar_int, base: int, reg: int) -> int {
     state t: int = reg_ty(c, reg);
     jika (cg_is_val_ty(c, t)) {
@@ -508,13 +539,13 @@ fungsi cg_metadata(c: Ctx, ctr: daftar_int) -> int {
 
 fungsi cg_head(c: Ctx, ctr: daftar_int) -> int {
     cg_w(c, ctr, "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n");
-    cg_w(c, ctr, "#include <string.h>\n#include <inttypes.h>\n\n");
+    cg_w(c, ctr, "#include <string.h>\n#include <inttypes.h>\n#define ALIR_UNUSED __attribute__((unused))\n\n");
     kembali 0;
 }
 
 fungsi cg_emit_tail(c: Ctx, ctr: daftar_int, base: int, line: int, col: int) -> int {
     cg_w(c, ctr, ", ");
-    cg_int(c, ctr, line);
+    cg_int(c, ctr, cg_encoded_line(c, line));
     cg_w(c, ctr, ", ");
     cg_int(c, ctr, col);
     cg_w(c, ctr, ");\n");
@@ -1500,7 +1531,7 @@ fungsi cg_ins(c: Ctx, ctr: daftar_int, row: int, ins: int) -> int {
         cg_w(c, ctr, "    alir_panic(");
         cg_int(c, ctr, aux);
         cg_w(c, ctr, ", ");
-        cg_int(c, ctr, line);
+        cg_int(c, ctr, cg_encoded_line(c, line));
         cg_w(c, ctr, ", ");
         cg_int(c, ctr, col);
         cg_w(c, ctr, ");\n");
@@ -1624,7 +1655,7 @@ fungsi cg_fn(c: Ctx, ctr: daftar_int, row: int) -> int {
     state vn: int = 0;
     jika (nsz < 1) { nsz = 1; }
     jika (np > 0 && sf >= 0) { pstart = vg(c.fns, sf, 4, 8); }
-    cg_w(c, ctr, "static ");
+    cg_w(c, ctr, "static ALIR_UNUSED ");
     cg_emit_fn_ret(c, ctr, retty);
     cg_w(c, ctr, " alir_f");
     cg_int(c, ctr, row);
@@ -1649,13 +1680,13 @@ fungsi cg_fn(c: Ctx, ctr: daftar_int, row: int) -> int {
             cg_v(c, ctr, reg);
             cg_w(c, ctr, ";\n    int64_t *");
             cg_p(c, ctr, reg);
-            cg_w(c, ctr, " = ");
+            cg_w(c, ctr, " ALIR_UNUSED = ");
             cg_v(c, ctr, reg);
             cg_w(c, ctr, ".d;\n");
         } selain jika (cg_val_on(c) && ty_kind(c, ty) == TYK_SLICE) {
             cg_w(c, ctr, "    AlirSlice ");
             cg_s(c, ctr, reg);
-            cg_w(c, ctr, " = {0, 0, NULL};\n");
+            cg_w(c, ctr, " ALIR_UNUSED = {0, 0, NULL};\n");
         }
         r = r + 1;
     }
@@ -1851,6 +1882,18 @@ fungsi cg_emit_module(c: Ctx, ctr: daftar_int) -> int {
     jika (nsz < 1) { nsz = 1; }
     cg_head(c, ctr);
     cg_metadata(c, ctr);
+    jika (smap_on == 1) {
+        cg_w(c, ctr, "#define ALIR_SRCMAP 1\nstatic const char *alir_srcfiles[");
+        cg_int(c, ctr, smap_path_count());
+        cg_w(c, ctr, "] = {");
+        t = 0;
+        selama (t < smap_path_count()) {
+            jika (t > 0) { cg_w(c, ctr, ", "); }
+            cg_emit_cstr(c, ctr, smap_path_get(t));
+            t = t + 1;
+        }
+        cg_w(c, ctr, "};\n");
+    }
     cg_runtime(c, ctr);
     nt = 5 + vrows(c.types, 3);
     seen = daftar_baru();
@@ -1875,7 +1918,7 @@ fungsi cg_emit_module(c: Ctx, ctr: daftar_int) -> int {
         }
         t = t + 1;
     }
-    cg_w(c, ctr, "static int64_t alir_globals[");
+    cg_w(c, ctr, "static ALIR_UNUSED int64_t alir_globals[");
     cg_int(c, ctr, nsz);
     cg_w(c, ctr, "];\n");
     g = 0;
@@ -1893,7 +1936,7 @@ fungsi cg_emit_module(c: Ctx, ctr: daftar_int) -> int {
     cg_w(c, ctr, "\n");
     row = 0;
     selama (row < nfn) {
-        cg_w(c, ctr, "static ");
+        cg_w(c, ctr, "static ALIR_UNUSED ");
         cg_emit_fn_ret(c, ctr, iff(c, row, 6));
         cg_w(c, ctr, " alir_f");
         cg_int(c, ctr, row);

@@ -1,0 +1,3 @@
+impor "a.alir" sebagai A;
+impor "b.alir" sebagai B;
+cetak(A.helper() + B.helper());

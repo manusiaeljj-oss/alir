@@ -1,0 +1,420 @@
+# Lexer native Alir v3 (dogfooding tahap pertama, ADR 0007).
+# Dibaca dari berkas, mencetak token dengan format sama dengan `alir-v3 --tokens`.
+# Tidak memakai daftar_int, FFI, ptr, atau fitur kompat v0.2.
+
+state LBUF: int[1048576];
+state DBUF: int[8192];
+
+state K_EOF: int = 0;
+state K_IDENT: int = 1;
+state K_INT: int = 2;
+state K_TEKS: int = 3;
+state K_STATE: int = 10;
+state K_FUNGSI: int = 11;
+state K_KEMBALI: int = 12;
+state K_JIKA: int = 13;
+state K_SELAIN: int = 14;
+state K_SELAMA: int = 15;
+state K_STRUKTUR: int = 16;
+state K_ENUM: int = 17;
+state K_BENAR: int = 18;
+state K_SALAH: int = 19;
+state K_IMPOR: int = 20;
+state K_UNCHECKED: int = 21;
+state K_PUBLIK: int = 22;
+state K_SEBAGAI: int = 23;
+state K_KOSONG: int = 24;
+state K_HENTI: int = 25;
+state K_LANJUT: int = 26;
+state K_LPAREN: int = 30;
+state K_RPAREN: int = 31;
+state K_LBRACE: int = 32;
+state K_RBRACE: int = 33;
+state K_LBRACKET: int = 34;
+state K_RBRACKET: int = 35;
+state K_COMMA: int = 36;
+state K_SEMI: int = 37;
+state K_COLON: int = 38;
+state K_ARROW: int = 39;
+state K_DOT: int = 40;
+state K_PLUS: int = 50;
+state K_MINUS: int = 51;
+state K_STAR: int = 52;
+state K_SLASH: int = 53;
+state K_PERCENT: int = 54;
+state K_PLUSP: int = 55;
+state K_MINUSP: int = 56;
+state K_STARP: int = 57;
+state K_EQEQ: int = 58;
+state K_BANG: int = 59;
+state K_LT: int = 60;
+state K_LE: int = 61;
+state K_GT: int = 62;
+state K_GE: int = 63;
+state K_ANDAND: int = 64;
+state K_OROR: int = 65;
+state K_ASSIGN: int = 66;
+state K_PLUSEQ: int = 67;
+state K_MINUSEQ: int = 68;
+state K_STAREQ: int = 69;
+state K_SLASHEQ: int = 70;
+state K_PERCENTEQ: int = 71;
+state K_NEQ: int = 72;
+
+fungsi out_int(x: int) -> int {
+    state v: int = x;
+    state p: int = 1;
+    state tmp: int = 0;
+    jika (v < 0) {
+        tulis_byte(45);
+        jika (v == 0 - 9223372036854775807 - 1) {
+            tulis_teks("9223372036854775808");
+            kembali 0;
+        }
+        v = 0 - v;
+    }
+    jika (v == 0) {
+        tulis_byte(48);
+        kembali 0;
+    }
+    tmp = v;
+    selama (tmp >= 10) {
+        tmp = tmp / 10;
+        p = p * 10;
+    }
+    selama (p >= 1) {
+        tulis_byte(48 + (v / p) % 10);
+        v = v % p;
+        p = p / 10;
+    }
+    kembali 0;
+}
+
+fungsi spasi(n: int) -> int {
+    state i: int = 0;
+    selama (i < n) { tulis_galat(" "); i = i + 1; }
+    kembali 0;
+}
+
+fungsi lp(src: teks, n: int, pos: int) -> int {
+    jika (pos < 0 || pos >= n) { kembali -1; }
+    kembali byte_teks(src, pos);
+}
+
+fungsi is_alpha(ch: int) -> bool {
+    kembali (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || ch == 95;
+}
+fungsi is_digit(ch: int) -> bool { kembali ch >= 48 && ch <= 57; }
+fungsi is_ident_cont(ch: int) -> bool { kembali is_alpha(ch) || is_digit(ch); }
+fungsi is_hex(ch: int) -> bool {
+    kembali (ch >= 48 && ch <= 57) || (ch >= 65 && ch <= 70) || (ch >= 97 && ch <= 102);
+}
+
+fungsi text_is(src: teks, off: int, len: int, lit: teks) -> bool {
+    state i: int = 0;
+    jika (len != panjang(lit)) { kembali salah; }
+    selama (i < len) {
+        jika (byte_teks(src, off + i) != byte_teks(lit, i)) { kembali salah; }
+        i = i + 1;
+    }
+    kembali benar;
+}
+
+fungsi kw_lookup(src: teks, off: int, len: int) -> int {
+    jika (text_is(src, off, len, "state")) { kembali K_STATE; }
+    jika (text_is(src, off, len, "fungsi")) { kembali K_FUNGSI; }
+    jika (text_is(src, off, len, "kembali")) { kembali K_KEMBALI; }
+    jika (text_is(src, off, len, "jika")) { kembali K_JIKA; }
+    jika (text_is(src, off, len, "selain")) { kembali K_SELAIN; }
+    jika (text_is(src, off, len, "selama")) { kembali K_SELAMA; }
+    jika (text_is(src, off, len, "struktur")) { kembali K_STRUKTUR; }
+    jika (text_is(src, off, len, "enum")) { kembali K_ENUM; }
+    jika (text_is(src, off, len, "benar")) { kembali K_BENAR; }
+    jika (text_is(src, off, len, "salah")) { kembali K_SALAH; }
+    jika (text_is(src, off, len, "impor")) { kembali K_IMPOR; }
+    jika (text_is(src, off, len, "unchecked")) { kembali K_UNCHECKED; }
+    jika (text_is(src, off, len, "publik")) { kembali K_PUBLIK; }
+    jika (text_is(src, off, len, "sebagai")) { kembali K_SEBAGAI; }
+    jika (text_is(src, off, len, "kosong")) { kembali K_KOSONG; }
+    jika (text_is(src, off, len, "henti")) { kembali K_HENTI; }
+    jika (text_is(src, off, len, "lanjut")) { kembali K_LANJUT; }
+    kembali K_IDENT;
+}
+
+fungsi lex_op1(ch: int) -> int {
+    jika (ch == 40) { kembali K_LPAREN; }
+    jika (ch == 41) { kembali K_RPAREN; }
+    jika (ch == 123) { kembali K_LBRACE; }
+    jika (ch == 125) { kembali K_RBRACE; }
+    jika (ch == 91) { kembali K_LBRACKET; }
+    jika (ch == 93) { kembali K_RBRACKET; }
+    jika (ch == 44) { kembali K_COMMA; }
+    jika (ch == 59) { kembali K_SEMI; }
+    jika (ch == 58) { kembali K_COLON; }
+    jika (ch == 46) { kembali K_DOT; }
+    jika (ch == 43) { kembali K_PLUS; }
+    jika (ch == 45) { kembali K_MINUS; }
+    jika (ch == 42) { kembali K_STAR; }
+    jika (ch == 47) { kembali K_SLASH; }
+    jika (ch == 37) { kembali K_PERCENT; }
+    jika (ch == 61) { kembali K_ASSIGN; }
+    jika (ch == 60) { kembali K_LT; }
+    jika (ch == 62) { kembali K_GT; }
+    jika (ch == 33) { kembali K_BANG; }
+    kembali -1;
+}
+
+fungsi diag(path: teks, src: teks, line: int, col: int, code: teks, msg: teks, hint: teks) -> int {
+    state n: int = panjang(src);
+    state i: int = 0;
+    state ln: int = 1;
+    state st: int = 0;
+    state en: int = 0;
+    state w: int = 0;
+    state k: int = 0;
+    tulis_galat(path);
+    tulis_galat(":");
+    tulis_galat_int(line);
+    tulis_galat(":");
+    tulis_galat_int(col);
+    tulis_galat(": error[");
+    tulis_galat(code);
+    tulis_galat("]: ");
+    tulis_galat(msg);
+    tulis_galat("\n");
+    selama (i < n && ln < line) {
+        jika (byte_teks(src, i) == 10) { ln = ln + 1; }
+        i = i + 1;
+    }
+    st = i;
+    selama (i < n && byte_teks(src, i) != 10) { i = i + 1; }
+    en = i;
+    jika (en > st && byte_teks(src, en - 1) == 13) { en = en - 1; }
+    w = en - st;
+    jika (w > 8192) { w = 8192; }
+    k = 0;
+    selama (k < w) { DBUF[k] = byte_teks(src, st + k); k = k + 1; }
+    tulis_galat("  ");
+    tulis_galat_int(line);
+    tulis_galat(" | ");
+    tulis_galat(teks_dari_arr(DBUF, 0, w));
+    tulis_galat("\n  ");
+    state wd: int = 1;
+    state tmp: int = line;
+    selama (tmp >= 10) { tmp = tmp / 10; wd = wd + 1; }
+    spasi(wd + 2);
+    tulis_galat("| ");
+    spasi(col - 1);
+    tulis_galat("^\n  = saran: ");
+    tulis_galat(hint);
+    tulis_galat("\n");
+    keluar(1);
+    kembali 0;
+}
+
+fungsi emit_tok(mode: int, src: teks, kind: int, st: int, ln: int, sl: int, sc: int) -> int {
+    state i: int = 0;
+    jika (mode == 0) { kembali 0; }
+    out_int(kind);
+    tulis_teks(" ");
+    out_int(sl);
+    tulis_teks(":");
+    out_int(sc);
+    tulis_teks(" ");
+    selama (i < ln) {
+        tulis_byte(byte_teks(src, st + i));
+        i = i + 1;
+    }
+    tulis_teks("\n");
+    kembali 0;
+}
+
+fungsi lex_pass(path: teks, src: teks, mode: int) -> int {
+    state n: int = panjang(src);
+    state pos: int = 0;
+    state line: int = 1;
+    state col: int = 1;
+    state start: int = 0;
+    state sl: int = 0;
+    state sc: int = 0;
+    state ch: int = 0;
+    state nx: int = 0;
+    state nx2: int = 0;
+    state kind: int = 0;
+    state len: int = 0;
+    state ws: bool = benar;
+    state jalan: bool = benar;
+    state tutup: bool = salah;
+    state hexp: int = 0;
+    state ada: bool = salah;
+    state has: bool = salah;
+    selama (jalan) {
+        ws = benar;
+        selama (ws) {
+            ch = lp(src, n, pos);
+            jika (pos >= n) {
+                ws = salah;
+            } selain jika (ch == 32 || ch == 9 || ch == 13) {
+                pos = pos + 1; col = col + 1;
+            } selain jika (ch == 10) {
+                pos = pos + 1; line = line + 1; col = 1;
+            } selain jika (ch == 35) {
+                selama (pos < n && lp(src, n, pos) != 10) { pos = pos + 1; col = col + 1; }
+            } selain jika (ch == 47 && lp(src, n, pos + 1) == 47) {
+                selama (pos < n && lp(src, n, pos) != 10) { pos = pos + 1; col = col + 1; }
+            } selain jika (ch == 47 && lp(src, n, pos + 1) == 42) {
+                sl = line; sc = col;
+                pos = pos + 2; col = col + 2;
+                tutup = salah;
+                selama (pos < n && !tutup) {
+                    jika (lp(src, n, pos) == 42 && lp(src, n, pos + 1) == 47) {
+                        pos = pos + 2; col = col + 2; tutup = benar;
+                    } selain jika (lp(src, n, pos) == 10) {
+                        pos = pos + 1; line = line + 1; col = 1;
+                    } selain {
+                        pos = pos + 1; col = col + 1;
+                    }
+                }
+                jika (!tutup) {
+                    diag(path, src, sl, sc, "E1004", "komentar blok tidak ditutup", "tambahkan '*/'");
+                }
+            } selain {
+                ws = salah;
+            }
+        }
+        jika (pos >= n) {
+            jalan = salah;
+        } selain {
+            start = pos; sl = line; sc = col;
+            ch = lp(src, n, pos);
+            nx = lp(src, n, pos + 1);
+            jika (is_alpha(ch)) {
+                pos = pos + 1; col = col + 1;
+                selama (pos < n && is_ident_cont(lp(src, n, pos))) { pos = pos + 1; col = col + 1; }
+                kind = kw_lookup(src, start, pos - start);
+                emit_tok(mode, src, kind, start, pos - start, sl, sc);
+            } selain jika (is_digit(ch)) {
+                pos = pos + 1; col = col + 1; ada = benar;
+                jika (ch == 48 && (nx == 120 || nx == 98)) {
+                    hexp = nx; pos = pos + 1; col = col + 1; ada = salah; has = benar;
+                    selama (has && pos < n) {
+                        nx = lp(src, n, pos);
+                        jika (nx == 95) {
+                            pos = pos + 1; col = col + 1;
+                        } selain jika (hexp == 120 && is_hex(nx)) {
+                            ada = benar; pos = pos + 1; col = col + 1;
+                        } selain jika (hexp == 98 && (nx == 48 || nx == 49)) {
+                            ada = benar; pos = pos + 1; col = col + 1;
+                        } selain {
+                            has = salah;
+                        }
+                    }
+                    jika (!ada) {
+                        diag(path, src, sl, sc, "E1005",
+                             "literal integer tidak valid: butuh digit setelah 0x/0b",
+                             "contoh: 0x1F atau 0b1010");
+                    }
+                } selain {
+                    selama (pos < n && (is_digit(lp(src, n, pos)) || lp(src, n, pos) == 95)) {
+                        pos = pos + 1; col = col + 1;
+                    }
+                }
+                jika (pos < n && is_ident_cont(lp(src, n, pos))) {
+                    diag(path, src, sl, sc, "E1005", "karakter tidak valid setelah literal integer",
+                         "gunakan pemisah spasi atau operator");
+                }
+                emit_tok(mode, src, K_INT, start, pos - start, sl, sc);
+            } selain jika (ch == 34) {
+                pos = pos + 1; col = col + 1; tutup = salah;
+                selama (pos < n && !tutup) {
+                    ch = lp(src, n, pos);
+                    jika (ch == 34) {
+                        pos = pos + 1; col = col + 1; tutup = benar;
+                    } selain jika (ch == 10) {
+                        diag(path, src, sl, sc, "E1002", "literal teks tidak ditutup",
+                             "tambahkan tanda kutip penutup '\"'");
+                    } selain jika (ch == 92) {
+                        nx = lp(src, n, pos + 1);
+                        jika (nx == 110 || nx == 114 || nx == 116 || nx == 92 || nx == 34 || nx == 48) {
+                            pos = pos + 2; col = col + 2;
+                        } selain jika (nx == 120) {
+                            jika (is_hex(lp(src, n, pos + 2)) && is_hex(lp(src, n, pos + 3))) {
+                                pos = pos + 4; col = col + 4;
+                            } selain {
+                                diag(path, src, line, col, "E1003",
+                                     "escape \\x butuh dua digit heksadesimal", "contoh: \\x41");
+                            }
+                        } selain {
+                            diag(path, src, line, col, "E1003", "escape tidak dikenal",
+                                 "yang didukung: \\n \\r \\t \\\\ \\\" \\0 \\xHH");
+                        }
+                    } selain jika (ch < 32) {
+                        diag(path, src, line, col, "E1002",
+                             "byte kontrol harus ditulis sebagai escape",
+                             "gunakan \\n \\t atau \\xHH");
+                    } selain {
+                        pos = pos + 1; col = col + 1;
+                    }
+                }
+                jika (!tutup) {
+                    diag(path, src, sl, sc, "E1002", "literal teks tidak ditutup",
+                         "tambahkan tanda kutip penutup '\"'");
+                }
+                emit_tok(mode, src, K_TEKS, start, pos - start, sl, sc);
+            } selain {
+                nx2 = lp(src, n, pos + 2);
+                kind = -1; len = 1;
+                jika (ch == 43 && nx == 37) { kind = K_PLUSP; len = 2; }
+                selain jika (ch == 43 && nx == 61) { kind = K_PLUSEQ; len = 2; }
+                selain jika (ch == 45 && nx == 62) { kind = K_ARROW; len = 2; }
+                selain jika (ch == 45 && nx == 37) { kind = K_MINUSP; len = 2; }
+                selain jika (ch == 45 && nx == 61) { kind = K_MINUSEQ; len = 2; }
+                selain jika (ch == 42 && nx == 37) { kind = K_STARP; len = 2; }
+                selain jika (ch == 42 && nx == 61) { kind = K_STAREQ; len = 2; }
+                selain jika (ch == 47 && nx == 61) { kind = K_SLASHEQ; len = 2; }
+                selain jika (ch == 37 && nx == 61) { kind = K_PERCENTEQ; len = 2; }
+                selain jika (ch == 61 && nx == 61) { kind = K_EQEQ; len = 2; }
+                selain jika (ch == 33 && nx == 61) { kind = K_NEQ; len = 2; }
+                selain jika (ch == 60 && nx == 61) { kind = K_LE; len = 2; }
+                selain jika (ch == 62 && nx == 61) { kind = K_GE; len = 2; }
+                selain jika (ch == 38 && nx == 38) { kind = K_ANDAND; len = 2; }
+                selain jika (ch == 124 && nx == 124) { kind = K_OROR; len = 2; }
+                selain { kind = lex_op1(ch); }
+                jika (kind < 0) {
+                    diag(path, src, sl, sc, "E1001", "karakter tidak dikenal",
+                         "periksa tanda baca/operator (lihat spesifikasi bagian 2)");
+                }
+                emit_tok(mode, src, kind, start, len, sl, sc);
+                pos = pos + len; col = col + len;
+            }
+        }
+    }
+    emit_tok(mode, src, K_EOF, n, 0, line, col);
+    kembali 0;
+}
+
+state lex_path: teks = "";
+state lex_n: int = 0;
+state lex_src: teks = "";
+
+fungsi main_lexer() -> int {
+    state i: int = 0;
+    jika (argc() < 2) {
+        tulis_galat("pemakaian: lexer berkas.alir\n");
+        keluar(2);
+    }
+    lex_path = arg(1);
+    lex_n = baca_file(lex_path, LBUF, 1048576);
+    jika (lex_n < 0) {
+        tulis_galat("lexer: tidak dapat membaca berkas: ");
+        tulis_galat(lex_path);
+        tulis_galat("\n");
+        keluar(2);
+    }
+    lex_src = teks_dari_arr(LBUF, 0, lex_n);
+    lex_pass(lex_path, lex_src, 0);
+    lex_pass(lex_path, lex_src, 1);
+    kembali 0;
+}
+
+main_lexer();

@@ -524,31 +524,69 @@ fungsi baris_sumber(c: Ctx, line: int) -> int {
     kembali 0;
 }
 
+fungsi baris_sumber_file(path: teks, line: int) -> int {
+    state n: int = baca_file(path, rawsrc, IO_MAX);
+    state i: int = 0;
+    state ln: int = 1;
+    state st: int = 0;
+    state en: int = 0;
+    state w: int = 0;
+    state k: int = 0;
+    jika (n <= 0) { kembali 0; }
+    selama (i < n && ln < line) {
+        jika (rawsrc[i] == 10) { ln = ln + 1; }
+        i = i + 1;
+    }
+    st = i;
+    selama (i < n && rawsrc[i] != 10) { i = i + 1; }
+    en = i;
+    w = en - st;
+    k = 0;
+    selama (k < w) { cli_tmp[k] = rawsrc[st + k]; k = k + 1; }
+    tulis_galat(teks_dari_arr(cli_tmp, 0, w));
+    kembali 0;
+}
+
 fungsi diag_loc(c: Ctx, line: int, col: int, code: teks, msg: teks, hint: teks) -> int {
-    tulis_galat(c.path);
+    state dp: teks = c.path;
+    state dl: int = line;
+    state dc: int = col;
+    state fp: teks = "";
+    jika (smap_on == 1) {
+        fp = smap_file(line);
+        jika (panjang(fp) > 0) {
+            dp = fp;
+            dl = smap_orig(line);
+        }
+    }
+    tulis_galat(dp);
     tulis_galat(":");
-    isi_galat(line);
+    isi_galat(dl);
     tulis_galat(":");
-    isi_galat(col);
+    isi_galat(dc);
     tulis_galat(": error[");
     tulis_galat(code);
     tulis_galat("]: ");
     tulis_galat(msg);
     tulis_galat("\n");
     tulis_galat("  ");
-    isi_galat(line);
+    isi_galat(dl);
     tulis_galat(" | ");
-    baris_sumber(c, line);
+    jika (smap_on == 1) {
+        baris_sumber_file(dp, dl);
+    } selain {
+        baris_sumber(c, line);
+    }
     tulis_galat("\n  ");
     state w: int = 1;
-    state tmp: int = line;
+    state tmp: int = dl;
     selama (tmp >= 10) {
         tmp = tmp / 10;
         w = w + 1;
     }
     spasi_galat(w + 2);
     tulis_galat("| ");
-    spasi_galat(col - 1);
+    spasi_galat(dc - 1);
     tulis_galat("^\n");
     jika (panjang(hint) > 0) {
         tulis_galat("  = saran: ");

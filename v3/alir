@@ -24,6 +24,20 @@ manifest alir.toml: nama = "...", utama = "...", uji = "..." (opsional)
 EOF
 }
 
+tmp_paths=()
+cleanup_tmp() {
+    local f
+    for f in "${tmp_paths[@]:-}"; do
+        [ -n "$f" ] || continue
+        rm -f -- "$f" "$f.err" "$f.ccerr" "$f.bin"
+    done
+    tmp_paths=()
+}
+trap cleanup_tmp EXIT
+trap 'cleanup_tmp; exit 130' INT
+trap 'cleanup_tmp; exit 143' TERM
+
+tmp_created=""
 tmp_file() {
     local base="${TMPDIR:-}"
     if [ -z "$base" ] || [ ! -d "$base" ]; then
@@ -33,7 +47,8 @@ tmp_file() {
             base="/tmp"
         fi
     fi
-    mktemp "$base/alir.XXXXXX"
+    tmp_created="$(mktemp "$base/alir.XXXXXX")"
+    tmp_paths+=("$tmp_created")
 }
 
 ensure_bin() {
@@ -132,7 +147,7 @@ cmd_build() {
     cfile="$dir_abs/build/$name.c"
     out="$dir_abs/build/$name"
     ( cd "$root" && "$bin" ${flags[@]+"${flags[@]}"} --emit-c "$entry_abs" > "$cfile" )
-    "$cc" -std=c11 -O2 -w "$cfile" -o "$out"
+    "$cc" -std=c11 -O2 -Wall -Wextra -Werror "$cfile" -o "$out"
     printf '%s\n' "$out"
 }
 
@@ -186,7 +201,7 @@ cmd_run() {
         exec "$bin" ${flags[@]+"${flags[@]}"} "$path"
     fi
     local ctmp btmp rc=0 crc=0
-    ctmp="$(tmp_file)"
+    tmp_file; ctmp="$tmp_created"
     btmp="${ctmp}.bin"
     set +e
     "$bin" ${flags[@]+"${flags[@]}"} --emit-c "$path" > "$ctmp" 2> "${ctmp}.err"
@@ -199,7 +214,7 @@ cmd_run() {
     fi
     rm -f "${ctmp}.err"
     set +e
-    "$cc" -x c -std=c11 -O2 -w "$ctmp" -o "$btmp" 2> "${ctmp}.ccerr"
+    "$cc" -x c -std=c11 -O2 -Wall -Wextra -Werror "$ctmp" -o "$btmp" 2> "${ctmp}.ccerr"
     crc=$?
     set -e
     if [ "$crc" -ne 0 ]; then
@@ -225,7 +240,7 @@ cmd_run() {
 run_uji_file() {
     local f="$1" exp="${1%.alir}.expected"
     local tmp rc=0
-    tmp="$(tmp_file)"
+    tmp_file; tmp="$tmp_created"
     set +e
     "$bin" "$f" > "$tmp" 2>/dev/null
     rc=$?
@@ -278,7 +293,7 @@ cmd_test() {
 fmt_file() {
     local f="$1" tmp
     [ -f "$f" ] || { echo "alir: berkas tidak ditemukan: $f" >&2; exit 2; }
-    tmp="$(tmp_file)"
+    tmp_file; tmp="$tmp_created"
     awk '
         BEGIN { depth=0; inblk=0 }
         {

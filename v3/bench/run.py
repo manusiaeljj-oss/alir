@@ -25,7 +25,8 @@ def run_measured(argv, limit_kb=None):
             b = limit_kb * 1024
             resource.setrlimit(resource.RLIMIT_DATA, (b, b))
     t0 = time.perf_counter()
-    p = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    p = subprocess.Popen(argv, stdout=subprocess.DEVNULL,
+                         stderr=(subprocess.PIPE if limit_kb is None else subprocess.DEVNULL),
                          preexec_fn=pre if limit_kb else None)
     status = "ok"
     rss = 0
@@ -47,12 +48,18 @@ def run_measured(argv, limit_kb=None):
         elif os.WEXITSTATUS(st) != 0:
             status = "exit %d" % os.WEXITSTATUS(st)
     rss = ru.ru_maxrss if ru is not None else 0
+    stats = ""
+    if limit_kb is None and p.stderr is not None:
+        err = p.stderr.read().decode("utf-8", "replace")
+        for line in err.splitlines():
+            if line.startswith("alir-stats:"):
+                stats = line
     dt = time.perf_counter() - t0
-    return dt, rss, status
+    return dt, rss, status, stats
 
-print("%-22s %10s %12s %-10s %10s %12s %-10s" %
+print("%-22s %10s %12s %-10s %10s %12s %-10s  %s" %
       ("benchmark", "C dtk", "C maxrss KiB", "C status",
-       "interp dtk", "interp KiB", "interp status"))
+       "interp dtk", "interp KiB", "interp status", "C stats"))
 for name in names:
     src = os.path.join(here, name + ".alir")
     tmp = tempfile.mkdtemp(prefix="alir-bench-")
@@ -60,17 +67,17 @@ for name in names:
         cfile = os.path.join(tmp, name + ".c")
         exe = os.path.join(tmp, name)
         with open(cfile, "wb") as f:
-            r = subprocess.run([bin_path, "--emit-c", src], stdout=f,
+            r = subprocess.run([bin_path, "--mem-stats", "--emit-c", src], stdout=f,
                                stderr=subprocess.DEVNULL)
         if r.returncode != 0:
             print("%-22s gagal emit-c" % name)
             continue
-        subprocess.run([cc, "-std=c11", "-O2", "-w", cfile, "-o", exe],
+        subprocess.run([cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", cfile, "-o", exe],
                        check=True, stderr=subprocess.DEVNULL)
-        cdt, crss, cst = run_measured([exe], None)
-        # interpreter: pakai batas alamat agar benchmark raksasa tidak OOM sistem
-        idt, irss, ist = run_measured([bin_path, src], interp_kb)
-        print("%-22s %10.4f %12d %-10s %10.4f %12d %-10s" %
-              (name, cdt, crss, cst, idt, irss, ist))
+        cdt, crss, cst, cstats = run_measured([exe], None)
+        # interpreter: pakai batas data agar benchmark raksasa tidak OOM sistem
+        idt, irss, ist, _ = run_measured([bin_path, src], interp_kb)
+        print("%-22s %10.4f %12d %-10s %10.4f %12d %-10s  %s" %
+              (name, cdt, crss, cst, idt, irss, ist, cstats))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

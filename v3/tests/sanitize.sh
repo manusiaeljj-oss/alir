@@ -17,9 +17,9 @@ san="-fsanitize=address,undefined -fno-omit-frame-pointer -g -O1"
 export ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}"
 export UBSAN_OPTIONS="${UBSAN_OPTIONS:-print_stacktrace=1:halt_on_error=1}"
 
-"$cc" -std=c11 -O2 -w "$root/selfhost/compiler.c" -o "$tmp/seed"
-(cd "$v3" && "$tmp/seed" compiler.alir > "$tmp/v3.c")
-"$cc" -std=c11 $san -w "$tmp/v3.c" -o "$tmp/alir-san"
+"$cc" -std=c11 -O2 -Wall -Wextra -Werror -Wno-unused-function "$root/selfhost/compiler.c" -o "$tmp/seed"
+(cd "$v3" && "$tmp/seed" --fast compiler.alir > "$tmp/v3.c")
+"$cc" -std=c11 $san -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-parentheses-equality "$tmp/v3.c" -o "$tmp/alir-san"
 
 # Mode compiler pada program uji dan sumber compiler sendiri.
 for mode in --tokens --parse --typecheck; do
@@ -34,7 +34,7 @@ for name in arith arith_literals struct_values shortcircuit zero_values strings 
             gabung_alias gabung_nul gabung_kosong gabung_loop; do
     src="$v3/tests/programs/$name.alir"
     "$tmp/alir-san" --emit-c "$src" > "$tmp/prog.c"
-    "$cc" -std=c11 $san -w "$tmp/prog.c" -o "$tmp/prog"
+    "$cc" -std=c11 $san -Wall -Wextra -Werror "$tmp/prog.c" -o "$tmp/prog"
     if ! cmp -s "$v3/tests/programs/$name.expected" <("$tmp/prog" 2>/dev/null); then
         echo "SANITIZER: output $name tidak cocok" >&2
         exit 1

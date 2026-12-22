@@ -22,7 +22,7 @@ ditulis ulang dalam C.
    gcc v3/compiler.c -o alir-v3
    ```
 
-2. **Seed dibekukan, tidak dihapus.** `selfhost/stage0.c`, `selfhost/compiler.c`,
+2. **Seed dibekukan, tidak dihapus.** `legacy/stage0/stage0.c`, `selfhost/compiler.c`,
    dan `selfhost/compiler.alir` v0.2 tidak diubah selama transisi. Seed baru
    dipensiunkan setelah **interpreter referensi lulus** korpus v0.2 dan
    differential test terhadap backend C (fase 2–3).

@@ -7,6 +7,77 @@ dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
 (belum ada)
 
+## v3.2.0 - 2026-12-22
+
+Rilis yang membereskan temuan review v3.1.0 dan memulai dogfooding. Rincian
+status per temuan ada di `v3/docs/review-v3.1.md`.
+
+### Fase 1 — integritas rilis
+- `dist.sh` kini memuat seluruh pohon yang dirujuk dokumen/Makefile/CI
+  (`v3/bench`, `v3/tests`, `selfhost`, `stdlib`, `examples`, `legacy`,
+  `release`, `.github`, `Makefile`, `RELEASING.md`, dll). `BASELINE-v3.0.1.md`
+  dan `RESULTS-v3.1.0.md` sama-sama ada di tarball.
+- `make dist-check` mengekstrak tarball ke direktori kosong, memeriksa path
+  dokumen, lalu menjalankan `make -C v3 all check test` dan `bench` smoke
+  dari tarball. `make release-check` menjalankan version-check, docs-check,
+  dist-check, dan seluruh gerbang. Langkah rilis di `RELEASING.md`.
+
+### Fase 2 — kebersihan build dan CI
+- Generator memakai `ALIR_UNUSED` untuk helper/fungsi/variabel yang sah tak
+  dipakai; tidak ada lagi flag `-w`. Semua C hasil v3 dan `v3/compiler.c`
+  kanonik bersih `-Wall -Wextra -Werror` (gcc & clang). Supresi hanya untuk
+  seed v0.2 beku/stage-1 seed dan tercatat di `v3/docs/compiler-warnings.md`.
+- Fuzz dipisah: `test-fuzz` cepat lokal vs `test-fuzz-long` (N/seed), seed
+  dicetak, kegagalan menyimpan artefak seed+kasus dan perintah reproduksi.
+  CI memakai seed=`run_number` di PR, nightly panjang, artefak diunggah, dan
+  matriks gcc/clang.
+- `v3/alir` mendaftarkan berkas sementara dengan `trap EXIT/INT/TERM`;
+  `tests/trap_check.py` menguji SIGINT dan memastikan TMPDIR kosong.
+
+### Fase 3 — dokumentasi jujur dan metrics
+- `make -C v3 metrics` mencetak LOC efektif, ukuran `compiler.c`, binary
+  stage-1, waktu seed-bootstrap/self-host. `make docs-check` memeriksa angka
+  README terhadap metrics, daftar ADR terhadap direktori, path, dan versi.
+- README ditulis ulang dengan bagian "Status dan batas": jaminan aman hanya
+  untuk program pengguna di luar `unchecked`; compiler sendiri masih dialek
+  v0.x/`--kompat-v02`/`daftar_int`.
+- ADR 0004 ditambah usulan revisi berstatus **diusulkan**: LOC ≤13.000/≤12.000,
+  binary stage-1 ≤640/600 KiB, dengan rincian LOC per berkas dan pertumbuhan
+  v3.0.0→v3.1.0 (8.837→9.818).
+
+### Fase 4 — sistem modul native (ADR 0006)
+- Namespace per berkas untuk modul impor; root tidak di-mangle agar program
+  satu-berkas stabil. `publik` ditegakkan (E4001 dengan saran
+  `tambahkan publik di <berkas>:<baris>`), nama tak ada = E4003, tabrakan
+  impor tanpa alias = E4002 di titik impor.
+- Alias `sebagai A` hanya membuka `A.nama`; impor tanpa alias memasukkan nama
+  publik ke ruang nama bila tidak bertabrakan. Siklus/dedup/limit tetap;
+  impor bersarang ditolak parser (E2008).
+- Source map ekspansi: diagnostik, panic runtime (baris/kolom), dan
+  `--explain-checks` menunjuk berkas+baris asli modul. `--kompat-modul` usang
+  mempertahankan perilaku lama; `--kompat-v02` tidak berubah.
+- Stdlib `teks.alir`/`json.alir` memakai `publik` pada API; migrasi di
+  `MIGRATION.md`. Fuzz diperluas dengan program multi-modul.
+
+### Fase 5 — dogfooding tahap pertama (ADR 0007)
+- `v3/native/lexer.alir`: lexer native v3 aman (~300 LOC, tanpa `daftar_int`,
+  FFI, atau ptr). Differential terhadap `alir-v3 --tokens` untuk 92 berkas
+  korpus (tests, stdlib, selfhost/examples), termasuk kasus galat lexer:
+  0 mismatch (`make -C v3 test-lexer-native`).
+- `--tokens` kini membaca berkas akar apa adanya agar format token native
+  identik, termasuk berkas yang mengandung `impor`.
+- ADR 0007 mencatat celah bahasa (daftar_int, FFI `write`), opsi pengganti,
+  urutan port 11 modul ~10.861 LOC, dan pengukuran: lexer native ~0,027 dtk
+  vs compiler `--tokens` ~0,020 dtk pada `compiler.alir` (62.662 byte,
+  14.427 token), ~0,75x; array `int[1048576]` jatuh ke tabel 8 MiB dan
+  streaming buffer dicatat sebagai prasyarat port berikutnya.
+
+### Bootstrap
+- Seed v0.2 beku dibatasi output C 1 MiB per bagian; karena sumber compiler
+  tumbuh melewati batas itu, stage-1 dari seed dibangun dengan `seed --fast`
+  (didokumentasikan di ADR 0002/0007). `v3/compiler.c` kanonik tetap C penuh
+  yang dihasilkan mode `--kompat-v02`, dan fixpoint byte-identik OK.
+
 ## v3.1.0 - 2026-12-21
 
 Rilis nilai agregat: backend C native merepresentasikan array/struktur kecil
@@ -111,7 +182,7 @@ perubahan dan daftar wajib ganti dari v0.2.9 ke v3.0 ada di
 ### Perubahan repo/compiler v0.2 setelah v0.2.9 (termasuk dalam rilis ini)
 
 ### Compiler / build / tes
-- **`stage0` dipensiunkan.** `selfhost/stage0.c` dipindah ke `legacy/stage0/`
+- **`stage0` dipensiunkan.** `stage0.c` (dulu di selfhost) dipindah ke `legacy/stage0/stage0.c`
   (dibekukan; tidak dibangun, tidak diuji). `selfhost/build.sh` sekarang
   di-seed dari `compiler.c` yang di-commit (seed -> `compiler.alir` ->
   `alir-compiler`; `build/compiler.dev.c` identik dengan `compiler.c`).

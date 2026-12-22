@@ -1,5 +1,5 @@
 // impor "hantu.flow";
 /* impor "hantu2.flow"; */
-fungsi lima() -> int {
+publik fungsi lima() -> int {
     kembali 5;
 }

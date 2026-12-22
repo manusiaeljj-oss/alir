@@ -1,4 +1,4 @@
 impor "a.flow";
-fungsi nilai_b() -> int {
+publik fungsi nilai_b() -> int {
     kembali nilai_a() + 22;
 }

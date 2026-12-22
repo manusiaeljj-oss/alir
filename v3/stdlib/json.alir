@@ -12,7 +12,7 @@
 
 impor "teks.alir";
 
-enum JenisTokenJson {
+publik enum JenisTokenJson {
     KurungBuka,
     KurungTutup,
     SikuBuka,
@@ -27,33 +27,33 @@ enum JenisTokenJson {
     Akhir
 }
 
-struktur TokenJson {
+publik struktur TokenJson {
     jenis: JenisTokenJson;
     awal: int;
     akhir: int;
     berikutnya: int;
 }
 
-struktur HasilJsonTeks {
+publik struktur HasilJsonTeks {
     nilai: teks;
     ditemukan: bool;
 }
 
-struktur HasilJsonInt {
+publik struktur HasilJsonInt {
     nilai: int;
     ditemukan: bool;
 }
 
 # --- Bagian 1: Escaper & Builder ---
 
-fungsi json_hex_digit(n: int) -> int {
+publik fungsi json_hex_digit(n: int) -> int {
     jika (n < 10) {
         kembali 48 + n;
     }
     kembali 87 + n;
 }
 
-fungsi json_nilai_hex(c: int) -> int {
+publik fungsi json_nilai_hex(c: int) -> int {
     jika (c >= 48 && c <= 57) {
         kembali c - 48;
     }
@@ -66,7 +66,7 @@ fungsi json_nilai_hex(c: int) -> int {
     kembali 0 - 1;
 }
 
-fungsi json_baca_hex4(json: teks, pos: int) -> int {
+publik fungsi json_baca_hex4(json: teks, pos: int) -> int {
     state n: int = panjang(json);
     state v: int = 0;
     state k: int = 0;
@@ -85,7 +85,7 @@ fungsi json_baca_hex4(json: teks, pos: int) -> int {
     kembali v;
 }
 
-fungsi json_escape(s: teks) -> teks {
+publik fungsi json_escape(s: teks) -> teks {
     state n: int = panjang(s);
     state chunk: int[256];
     state res: teks = teks_salin("");
@@ -155,11 +155,11 @@ fungsi json_escape(s: teks) -> teks {
     kembali res;
 }
 
-fungsi json_objek_awal() -> teks {
+publik fungsi json_objek_awal() -> teks {
     kembali teks_salin("{");
 }
 
-fungsi json_tambah_awalan(buf: teks, kunci: teks) -> teks {
+publik fungsi json_tambah_awalan(buf: teks, kunci: teks) -> teks {
     state k_esc: teks = json_escape(kunci);
     state dasar: teks;
     state t1: teks;
@@ -176,7 +176,7 @@ fungsi json_tambah_awalan(buf: teks, kunci: teks) -> teks {
     kembali res;
 }
 
-fungsi json_tambah_teks(buf: teks, kunci: teks, nilai: teks) -> teks {
+publik fungsi json_tambah_teks(buf: teks, kunci: teks, nilai: teks) -> teks {
     state pre: teks = json_tambah_awalan(buf, kunci);
     state v_esc: teks = json_escape(nilai);
     state t1: teks = teks_gabung(pre, "\"");
@@ -187,14 +187,14 @@ fungsi json_tambah_teks(buf: teks, kunci: teks, nilai: teks) -> teks {
     kembali res;
 }
 
-fungsi json_tambah_int(buf: teks, kunci: teks, nilai: int) -> teks {
+publik fungsi json_tambah_int(buf: teks, kunci: teks, nilai: int) -> teks {
     state pre: teks = json_tambah_awalan(buf, kunci);
     state v_str: teks = int_ke_teks(nilai);
     state res: teks = teks_gabung(pre, v_str);
     kembali res;
 }
 
-fungsi json_tambah_bool(buf: teks, kunci: teks, nilai: bool) -> teks {
+publik fungsi json_tambah_bool(buf: teks, kunci: teks, nilai: bool) -> teks {
     state pre: teks = json_tambah_awalan(buf, kunci);
     state res: teks;
     jika (nilai) {
@@ -205,18 +205,18 @@ fungsi json_tambah_bool(buf: teks, kunci: teks, nilai: bool) -> teks {
     kembali res;
 }
 
-fungsi json_objek_tutup(buf: teks) -> teks {
+publik fungsi json_objek_tutup(buf: teks) -> teks {
     state res: teks = teks_gabung(buf, "}");
     kembali res;
 }
 
 # --- Bagian 2: Tokenizer & Extractor ---
 
-fungsi json_is_digit(c: int) -> bool {
+publik fungsi json_is_digit(c: int) -> bool {
     kembali c >= 48 && c <= 57;
 }
 
-fungsi json_is_hex(c: int) -> bool {
+publik fungsi json_is_hex(c: int) -> bool {
     jika (c >= 48 && c <= 57) {
         kembali benar;
     }
@@ -229,7 +229,7 @@ fungsi json_is_hex(c: int) -> bool {
     kembali salah;
 }
 
-fungsi json_cocok_kata(json: teks, pos: int, kata: teks) -> bool {
+publik fungsi json_cocok_kata(json: teks, pos: int, kata: teks) -> bool {
     state n: int = panjang(json);
     state nk: int = panjang(kata);
     state i: int = 0;
@@ -245,7 +245,7 @@ fungsi json_cocok_kata(json: teks, pos: int, kata: teks) -> bool {
     kembali benar;
 }
 
-fungsi json_baca_token(json: teks, pos: int) -> TokenJson {
+publik fungsi json_baca_token(json: teks, pos: int) -> TokenJson {
     state tok: TokenJson;
     state n: int = panjang(json);
     state i: int = pos;
@@ -417,7 +417,7 @@ fungsi json_baca_token(json: teks, pos: int) -> TokenJson {
     kembali tok;
 }
 
-fungsi json_unescape_slice(json: teks, awal: int, akhir: int) -> teks {
+publik fungsi json_unescape_slice(json: teks, awal: int, akhir: int) -> teks {
     state chunk: int[256];
     state res: teks = teks_salin("");
     state next_res: teks;
@@ -535,7 +535,7 @@ fungsi json_unescape_slice(json: teks, awal: int, akhir: int) -> teks {
     kembali res;
 }
 
-fungsi json_lewati_nilai_depth(json: teks, pos: int, depth: int) -> int {
+publik fungsi json_lewati_nilai_depth(json: teks, pos: int, depth: int) -> int {
     state tok: TokenJson;
     state nxt: TokenJson;
     state p: int;
@@ -599,7 +599,7 @@ fungsi json_lewati_nilai_depth(json: teks, pos: int, depth: int) -> int {
     kembali 0 - 1;
 }
 
-fungsi json_valid_objek(json: teks) -> bool {
+publik fungsi json_valid_objek(json: teks) -> bool {
     state tok: TokenJson = json_baca_token(json, 0);
     state akhir_obj: int;
     state eof_tok: TokenJson;
@@ -614,7 +614,7 @@ fungsi json_valid_objek(json: teks) -> bool {
     kembali eof_tok.jenis == Akhir;
 }
 
-fungsi json_ambil_teks(json: teks, kunci: teks) -> HasilJsonTeks {
+publik fungsi json_ambil_teks(json: teks, kunci: teks) -> HasilJsonTeks {
     state res: HasilJsonTeks;
     state tok: TokenJson;
     state colon: TokenJson;
@@ -672,7 +672,7 @@ fungsi json_ambil_teks(json: teks, kunci: teks) -> HasilJsonTeks {
     kembali res;
 }
 
-fungsi json_ambil_int(json: teks, kunci: teks) -> HasilJsonInt {
+publik fungsi json_ambil_int(json: teks, kunci: teks) -> HasilJsonInt {
     state res: HasilJsonInt;
     state tok: TokenJson;
     state colon: TokenJson;
