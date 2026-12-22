@@ -1,5 +1,5 @@
-# Alir v3.0 — phase 0 harness.
-# Compiler v3 akan ditulis dalam Alir v0.x dan dibangun dari seed v0.2
+# Alir v3.2 — harness compiler, tes, fuzz, bench, metrics, docs-check.
+# Compiler v3 ditulis dalam Alir v0.x dan dibangun dari seed v0.2 beku
 # (lihat docs/adr/0002-bahasa-implementasi-dan-bootstrap.md).
 
 ROOT    := ..
@@ -12,7 +12,7 @@ SEED_OUT_CFLAGS ?= $(CFLAGS) -Wno-unused-function -Wno-unused-variable -Wno-unus
 SEED    := build/seed
 SEED_C  := $(ROOT)/selfhost/compiler.c
 
-.PHONY: all seed compiler check test test-sanitize test-fuzz test-fuzz-long bench docs docs-check dist-check clean
+.PHONY: all seed compiler check test test-sanitize test-fuzz test-fuzz-long bench metrics docs docs-check dist-check clean
 
 all: seed compiler
 
@@ -68,10 +68,14 @@ test-fuzz-long: compiler
 bench: compiler
 	python3 bench/run.py
 
-docs:
-	@for f in docs/spec.md docs/adr/*.md; do \
-	  test -s "$$f" || { echo "missing: $$f" >&2; exit 1; }; \
-	done
+metrics:
+	python3 tests/metrics.py --root $(ROOT)
+
+docs: docs-check
+
+docs-check:
+	python3 tests/version-check.py
+	python3 tests/docs-check.py --root $(ROOT)
 	@echo "docs ok"
 
 clean:
@@ -80,5 +84,3 @@ clean:
 dist-check:
 	$(ROOT)/v3/tests/dist-check.sh
 
-docs-check:
-	python3 tests/docs-check.py --root $(ROOT)

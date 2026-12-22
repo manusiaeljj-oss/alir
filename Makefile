@@ -87,3 +87,9 @@ release-check:
 	make -C v3 test-sanitize
 	make -C v3 test-fuzz
 	@echo "release-check: OK"
+
+metrics:
+	make -C v3 metrics
+
+docs-check:
+	make -C v3 docs-check

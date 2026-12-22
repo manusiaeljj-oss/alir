@@ -7,6 +7,12 @@ dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
 (belum ada)
 
+## v3.2.0 - belum dirilis
+
+Sedang dikerjakan dalam fase 0–5 (integritas rilis, kebersihan build,
+dokumentasi/metrics, sistem modul, dogfooding lexer). Detail final ditambahkan
+pada penutup rilis.
+
 ## v3.1.0 - 2026-12-21
 
 Rilis nilai agregat: backend C native merepresentasikan array/struktur kecil

@@ -1,6 +1,6 @@
 # Spesifikasi Bahasa Alir v3.1
 
-Status: **v3.1.0 (2026-12-21)**. v3.1 menambahkan representasi nilai C untuk
+Status: **v3.2.0 (2026-12-22)**. v3.1 menambahkan representasi nilai C untuk
 agregat di backend native; semantik bahasa di dokumen ini tidak berubah.
 ADR 0005 merinci keputusan representasi.
 Dokumen ini adalah sumber kebenaran untuk implementasi compiler `v3/`.

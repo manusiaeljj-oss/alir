@@ -1,6 +1,6 @@
 # ADR 0004 — Budget "kecil" dan batas resource
 
-- Status: diterima (direvisi 2026-12-21 untuk v3.0.0)
+- Status: diterima (direvisi 2026-12-21 untuk v3.0.0); usulan revisi v3.2.0 **diusulkan** (menunggu persetujuan reviewer)
 - Tanggal: 2026-12-20
 - Referensi pengukuran: Termux aarch64, seed v0.2.9 (`selfhost/compiler.c`),
   `gcc` = clang 21.1.8, `-std=c11 -O2`, seed 153.696 byte (strip) dan ~55 ms
@@ -109,3 +109,57 @@ Semua 11 limit di tabel atas tetap default dan dapat diubah lewat
 `--limit nama=nilai` / `ALIR_LIMIT_<NAMA>`; melebihi limit = diagnostik
 kompilasi jelas kode keluar 1 (kecuali berkas root tidak terbaca = 2).
 Batas arena sesi memakai pesan `batas arena terlampaui pada sesi kompilasi`.
+
+## Usulan revisi v3.2.0 (status: diusulkan 2026-12-22)
+
+Data terukur dengan `make -C v3 metrics` (definisi LOC sama dengan ADR ini:
+`v3/compiler.alir` + `v3/src/*.flow` kecuali `src/rt_text.flow`, tanpa
+komentar/baris kosong):
+
+### LOC efektif per berkas (v3.1.0, sebelum kode modul v3.2)
+
+| Berkas | LOC |
+|---|---:|
+| `v3/compiler.alir` | 774 |
+| `v3/src/cgen.flow` | 1861 |
+| `v3/src/ctx.flow` | 866 |
+| `v3/src/galat.flow` | 8 |
+| `v3/src/interp.flow` | 1052 |
+| `v3/src/ir.flow` | 1144 |
+| `v3/src/lexer.flow` | 281 |
+| `v3/src/opt.flow` | 1046 |
+| `v3/src/parser.flow` | 751 |
+| `v3/src/sema.flow` | 800 |
+| `v3/src/sema_tables.flow` | 496 |
+| `v3/src/verify.flow` | 739 |
+| **Total** | **9818** |
+
+Pertumbuhan v3.0.0 → v3.1.0: **8.837 → 9.818 (+981)**, seluruhnya di
+`v3/src/cgen.flow` (+962: representasi nilai C, `--explain-memory`) dan
+`v3/compiler.alir` (+19: flag CLI). Sisa ke batas keras lama 10.000 hanya
+182 baris; sistem modul (ADR 0006) dan source map tidak mungkin muat tanpa
+mengakali hitungan atau meminifikasi kode.
+
+### Metrik lain v3.1.0 (reference Termux aarch64)
+
+- `v3/compiler.c` kanonik: ~1.322.570 B (batas lama 3 MiB tetap).
+- Binary stage-1 `-O2` stripped: ~532.960 B, **melewati** batas lama 512 KiB
+  karena runtime/verifier/optimizer v3.1 dan anotasi `ALIR_UNUSED`.
+- Bootstrap seed: ~138 ms; self-host kanonik: ~581 ms (di bawah batas lama).
+- LOC kode native dogfooding (Fase 5, di luar compiler) dihitung terpisah dan
+  tidak membebani LOC compiler.
+
+### Usulan batas baru (dipakai sampai diputuskan reviewer)
+
+| Metrik | Batas keras usulan | Target usulan | Alasan |
+|---|---:|---:|---|
+| LOC efektif compiler | ≤ 13.000 | ≤ 12.000 | memberi ruang ~2.400-3.100 baris untuk sistem modul + source map + tes internal tanpa meminifikasi |
+| Ukuran binary stage-1 `-O2` stripped | ≤ 640 KiB | ≤ 600 KiB | v3.1 sudah 520,5 KiB; fitur modul menambah kode compiler |
+| Waktu bootstrap seed | ≤ 500 ms | ≤ 300 ms | tidak berubah; v3.1 ~138 ms |
+| Waktu self-host kanonik | ≤ 2.000 ms | ≤ 1.000 ms | tidak berubah; v3.1 ~581 ms |
+| Ukuran `v3/compiler.c` kanonik | ≤ 3 MiB | ≤ 2 MiB | tidak berubah; v3.1 ~1,26 MiB |
+| Fixpoint CI total | ≤ 60 dtk | ≤ 20 dtk | tidak berubah |
+
+Status usulan ini **diusulkan**; angka di atas tidak mengubah batas lama
+sampai disetujui reviewer. `make docs-check` memakai angka metrics yang sama
+untuk memeriksa README.

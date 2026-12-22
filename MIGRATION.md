@@ -4,6 +4,13 @@ Dokumen ini merangkum **semua yang diterapkan/diubah** pada rilis v3.0.0 dan
 **apa yang wajib diganti** saat naik dari garis v0.2.9. Compiler v0.2 tetap
 tersedia sebagai seed beku dan suite regresi; produksi baru memakai `v3/`.
 
+## v3.1.0 → v3.2.0
+
+Perubahan perilaku modul (namespace per berkas, penegakan `publik`, alias/
+import tanpa alias, source map) diaktifkan di mode native. `--kompat-modul`
+tersedia sementara untuk perilaku lama dan akan dihapus di v3.3. Detail
+langkah migrasi dilengkapi pada Fase 4.
+
 ## v3.0.1 → v3.1.0: tidak ada perubahan wajib
 
 v3.1.0 hanya mengubah representasi backend C untuk agregat (array/struktur)
