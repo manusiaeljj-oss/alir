@@ -85,6 +85,12 @@ fungsi smap_file(line: int) -> teks {
     kembali smap_path_get(daftar_ambil(smap_lpaths, line - 1));
 }
 
+fungsi smap_file_idx(line: int) -> int {
+    jika (smap_on == 0) { kembali -1; }
+    jika (line < 1 || line > daftar_panjang(smap_lpaths)) { kembali -1; }
+    kembali daftar_ambil(smap_lpaths, line - 1);
+}
+
 fungsi smap_orig(line: int) -> int {
     jika (smap_on == 0) { kembali line; }
     jika (line < 1 || line > daftar_panjang(smap_lorig)) { kembali line; }

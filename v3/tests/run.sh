@@ -350,7 +350,7 @@ if [ -x "$alir" ]; then
     "$alir" "$tmp/mod/panik.alir" > /dev/null 2> "$tmp/mod/panik.err"
     rc=$?
     set -e
-    if [ "$rc" -eq 70 ] && grep -qF "baris 4" "$tmp/mod/panik.err"; then
+    if [ "$rc" -eq 70 ] && grep -qF "berkas $tmp/mod/b.alir, baris 4" "$tmp/mod/panik.err"; then
         ok
     else
         bad "modul: panic runtime tidak menunjuk baris asli modul"

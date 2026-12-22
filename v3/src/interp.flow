@@ -37,16 +37,29 @@ fungsi ip_kode_pesan(code: int) -> teks {
 }
 
 fungsi ip_panic(c: Ctx, code: int, line: int, col: int) -> int {
+    state fi: int = smap_file_idx(line);
+    state fp: teks = "";
+    jika (fi > 0) { fp = smap_path_get(fi); }
     line = smap_orig(line);
     tulis_galat("alir panic [");
     tulis_galat(ip_kode_nama(code));
     tulis_galat("]: ");
     tulis_galat(ip_kode_pesan(code));
-    tulis_galat(" (baris ");
-    tulis_galat_int(line);
-    tulis_galat(", kolom ");
-    tulis_galat_int(col);
-    tulis_galat(")\n");
+    jika (fi > 0) {
+        tulis_galat(" (berkas ");
+        tulis_galat(fp);
+        tulis_galat(", baris ");
+        tulis_galat_int(line);
+        tulis_galat(", kolom ");
+        tulis_galat_int(col);
+        tulis_galat(")\n");
+    } selain {
+        tulis_galat(" (baris ");
+        tulis_galat_int(line);
+        tulis_galat(", kolom ");
+        tulis_galat_int(col);
+        tulis_galat(")\n");
+    }
     keluar(70);
     kembali 0;
 }

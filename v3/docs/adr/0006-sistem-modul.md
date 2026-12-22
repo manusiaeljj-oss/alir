@@ -44,9 +44,10 @@ Mekanisme ekspansi pra-lexer dipertahankan, tetapi setiap baris keluaran
 ekspansi dipetakan ke `(berkas asli, baris asli)`. Peta dipakai oleh:
 
 - `diag_loc`/`diag_tok` (galat lexer/parser/sema) → path, baris, snippet;
-- panic runtime interpreter dan backend C → nomor baris/kolom asli
-  (`cg_emit_tail`/`O_PANIC` memetakan line; interpreter `ip_panic` memetakan
-  line);
+- panic runtime interpreter dan backend C → berkas, baris, dan kolom asli
+  (`cg_emit_tail`/`O_PANIC` memetakan line ke indeks berkas+baris, runtime C
+  mendekode lewat tabel `alir_srcfiles`; interpreter `ip_panic` mencetak
+  `berkas <path>, baris <N>, kolom <M>` untuk modul non-root);
 - `--explain-checks` → path dan baris asli untuk tiap cek dan `unchecked`.
 
 Kolom dipertahankan untuk baris yang tidak ditulis ulang; baris dengan

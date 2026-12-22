@@ -5,7 +5,7 @@
 
 ## Konteks
 
-Compiler v3 (`v3/compiler.alir` + `v3/src/*.flow`, ~10.859 LOC efektif)
+Compiler v3 (`v3/compiler.alir` + `v3/src/*.flow`, ~10.920 LOC efektif)
 masih ditulis dalam dialek v0.x dan dibangun dengan `--kompat-v02`. Ia
 memakai `daftar_int` (daftar handle heap) secara masif dan satu FFI `write`
 di `src/galat.flow`. Program pengguna sudah aman secara konstruksi di mode
@@ -75,7 +75,7 @@ perubahan bahasa.
 | 10 | `src/cgen.flow` | 1861 | backend C; setelah IR |
 | 11 | `compiler.alir` driver | 1705 | CLI/ekspansi modul; terakhir |
 
-Total ~10.859 LOC; urutan ini menjaga setiap tahap dapat diuji differential
+Total ~10.920 LOC; urutan ini menjaga setiap tahap dapat diuji differential
 terhadap modul lama sebelum modul berikutnya dipindah. `v3/compiler.alir`
 tetap dibangun dengan seed v0.2 (`--fast` untuk stage-1 karena batas output
 seed 1 MiB; canonical `v3/compiler.c` tetap C penuh) selama transisi.
