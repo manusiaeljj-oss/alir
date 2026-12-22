@@ -12,8 +12,8 @@ Supresi yang tetap ada dan alasannya:
    dipanggil, dan runtime C selalu memancarkan seluruh helper untuk semua
    program. Atribut ini hanya mematikan `-Wunused-function` untuk simbol yang
    memang boleh tidak dipakai; tidak mengubah kode atau semantik.
-2. **`-Wno-unused-function` (seed) serta `-Wno-unused-function
-   -Wno-unused-variable -Wno-unused-but-set-variable` (C stage-1 hasil seed
+2. **`-Wno-unused-function` (seed) serta `-Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable
+   -Wno-parentheses-equality` (C stage-1 hasil seed
    v0.2)** hanya saat membangun seed v0.2 beku (`selfhost/compiler.c`) dan C
    stage-1 yang dihasilkan seed (`build/alir-v3` di `v3/Makefile`,
    `alir-v3.c` di `v3/tests/run.sh`, `v3.c` di `sanitize.sh`). Alasan:
