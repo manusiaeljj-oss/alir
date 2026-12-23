@@ -29,4 +29,19 @@ optimizer ≤ 60% waktu semula (≤ 204 ms), lexer ≤ 70% waktu semula.
 
 ## Hasil v3.4.0
 
-Diisi setelah Fase 1–3 selesai.
+### Fase 1 — optimizer (median 5 run, mesin sama)
+
+Perubahan: versi/epoch untuk fakta perbandingan (`cmp`), versi untuk copy
+propagation, epoch untuk tabel konstanta, blok kotor (dirty) pada fixpoint,
+muat batas interval secara malas di `opt_step`, replay tanpa propagasi ulang,
+dan indeks inkremental pada merge/load.
+
+| Metrik | v3.3.0 | v3.4.0 Fase 1 | Rasio |
+|---|---:|---:|---:|
+| `--emit-c` penuh | 742,4 ms | 585,2 ms | 78,8% |
+| optimizer (`--dump-ir` − `--dump-ir --no-opt`) | 340,0 ms | 142,3 ms | 41,9% |
+| `opt_merge` berubah / sama | 15.120 / 24.242 | 14.788 / 11.385 | — |
+| blok diproses (`passes`) | 28.847 | 19.101 | 66,2% |
+
+Golden `--emit-c` dan `--explain-checks` untuk 65 berkas korpus: 0 byte
+berbeda terhadap v3.3.0.
