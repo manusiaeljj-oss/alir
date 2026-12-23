@@ -348,7 +348,12 @@ berjalan tanpa rewind. `--explain-memory` mencetak `frame watermark: aktif`
 atau `dimatikan: <alasan> (baris N)` per fungsi. `--no-frame-rewind`
 menonaktifkan fitur; `--poison-rewind` / `ALIR_POISON_REWIND=1` menandai
 memori yang dibebaskan agar pemakaian handle basi menjadi panic
-deterministik. `--mem-stats` melaporkan `rewind=` dan `reclaimed_bytes=`.
+deterministik. `--mem-stats` melaporkan `rewind=` dan `reclaimed_bytes=`;
+`rewind=` menghitung jumlah pemanggilan `alir_arena_rewind` pada fungsi yang
+memasang watermark (termasuk jalur yang tidak membebaskan byte), sedangkan
+fungsi yang dilewati analisis kebutuhan alokasi tidak memasang watermark dan
+tampak `rewind=0`. `reclaimed_bytes=` menghitung byte arena yang benar-benar
+dipotong (byte sbyte/sinfo/cell/objek).
 
 Kembalian skalar/unit/struct nilai-C tanpa `teks` mereset pointer arena ke
 mark. Kembalian `teks` yang dialokasikan setelah mark disalin ke buffer

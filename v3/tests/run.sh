@@ -665,6 +665,15 @@ EOF
         cat "$tmp/sc.err" >&2
     fi
 
+    if "$alir" --opt-stats --emit-c "$opt_branch" > /dev/null 2> "$tmp/optstats.err" &&
+       grep -qE '^opt-stats: fn=0 name=div_pos blocks=[0-9]+ passes=[0-9]+ iter=[0-9]+ merge_changed=[0-9]+ merge_same=[0-9]+$' "$tmp/optstats.err" &&
+       grep -q 'merge_changed=' "$tmp/optstats.err" && grep -q 'merge_same=' "$tmp/optstats.err"; then
+        ok
+    else
+        bad "--opt-stats tidak mencetak statistik per fungsi"
+        head -8 "$tmp/optstats.err" >&2
+    fi
+
     if "$alir" --no-opt --explain-checks "$opt_branch" > "$tmp/noopt.explain" 2>"$tmp/no.err" &&
        grep -qF "chk_div dipertahankan" "$tmp/noopt.explain" &&
        ! grep -q "dieliminasi" "$tmp/noopt.explain"; then
@@ -874,4 +883,11 @@ EOF
 fi
 
 echo "v3 harness: $pass lulus, $fail gagal"
+if [ -f "$here/expected-count" ]; then
+    exp="$(tr -d '[:space:]' < "$here/expected-count")"
+    if [ "$pass" -ne "$exp" ]; then
+        echo "FAIL: jumlah cek harness $pass != expected-count $exp" >&2
+        fail=$((fail + 1))
+    fi
+fi
 [ "$fail" -eq 0 ]

@@ -5,6 +5,10 @@
 #   4. elisi cek hanya dengan bukti yang lolos verifier
 # Semua buffer kerja lokal fungsi; tidak ada state global mutable.
 
+state opt_stat_blocks: int = 0;
+state opt_stat_merge_changed: int = 0;
+state opt_stat_merge_same: int = 0;
+
 fungsi opt_const_ok(c: Ctx, r: int) -> bool {
     state t: int = reg_ty(c, r);
     jika (t == T_INT || t == T_BOOL) { kembali benar; }
@@ -473,6 +477,7 @@ fungsi opt_merge(in_st: daftar_int, reach: daftar_int, b: int, nregs: int,
             i = i + 1;
         }
         daftar_ubah(reach, b, 1);
+        opt_stat_merge_changed = opt_stat_merge_changed + 1;
         kembali 1;
     }
     selama (i < nregs) {
@@ -494,6 +499,11 @@ fungsi opt_merge(in_st: daftar_int, reach: daftar_int, b: int, nregs: int,
             changed = 1;
         }
         i = i + 1;
+    }
+    jika (changed == 1) {
+        opt_stat_merge_changed = opt_stat_merge_changed + 1;
+    } selain {
+        opt_stat_merge_same = opt_stat_merge_same + 1;
     }
     kembali changed;
 }
@@ -876,6 +886,7 @@ fungsi opt_block_pass(c: Ctx, base: int, nregs: int, b: int, bstart: int, bend: 
     state cond: int = -1;
     state bw: int = 0;
 
+    opt_stat_blocks = opt_stat_blocks + 1;
     opt_blk_load(work, in_st, b, nregs);
     i = 0;
     selama (i < nregs * 4) {
@@ -937,6 +948,47 @@ fungsi opt_has_check(c: Ctx, start: int, end: int) -> bool {
     kembali salah;
 }
 
+fungsi opt_stats_name(c: Ctx, row: int) -> int {
+    state t: int = iff(c, row, 7);
+    state off: int = 0;
+    state len: int = 0;
+    state i: int = 0;
+    state b: int[256];
+    jika (t < 0) {
+        tulis_galat("init");
+        kembali 0;
+    }
+    off = tk_off(c, t);
+    len = tk_len(c, t);
+    jika (len > 256) { len = 256; }
+    selama (i < len) {
+        b[i] = byte_teks(c.src, off + i);
+        i = i + 1;
+    }
+    tulis_galat(teks_dari_arr(b, 0, len));
+    kembali 0;
+}
+
+fungsi opt_stats_print(c: Ctx, row: int, nblocks: int, iter: int) -> int {
+    jika (rget(c, R_OPT_STATS) != 1) { kembali 0; }
+    tulis_galat("opt-stats: fn=");
+    tulis_galat_int(row);
+    tulis_galat(" name=");
+    opt_stats_name(c, row);
+    tulis_galat(" blocks=");
+    tulis_galat_int(nblocks);
+    tulis_galat(" passes=");
+    tulis_galat_int(opt_stat_blocks);
+    tulis_galat(" iter=");
+    tulis_galat_int(iter);
+    tulis_galat(" merge_changed=");
+    tulis_galat_int(opt_stat_merge_changed);
+    tulis_galat(" merge_same=");
+    tulis_galat_int(opt_stat_merge_same);
+    tulis_galat("\n");
+    kembali 0;
+}
+
 fungsi opt_fn(c: Ctx, row: int) -> int {
     state start: int = iff(c, row, 1);
     state end: int = iff(c, row, 2);
@@ -963,6 +1015,9 @@ fungsi opt_fn(c: Ctx, row: int) -> int {
     state widen: int = 0;
     state ch: int = 0;
 
+    opt_stat_blocks = 0;
+    opt_stat_merge_changed = 0;
+    opt_stat_merge_same = 0;
     # 1-2. Folding + copy propagation per blok.
     leaders = opt_build_blocks(c, start, end);
     nblocks = daftar_panjang(leaders) - 1;
@@ -976,8 +1031,14 @@ fungsi opt_fn(c: Ctx, row: int) -> int {
         opt_copyprop_block(c, base, nregs, bs, be, map);
         b = b + 1;
     }
-    jika (nblocks <= 0 || nregs <= 0) { kembali 0; }
-    jika (!opt_has_check(c, start, end)) { kembali 0; }
+    jika (nblocks <= 0 || nregs <= 0) {
+        opt_stats_print(c, row, nblocks, 0);
+        kembali 0;
+    }
+    jika (!opt_has_check(c, start, end)) {
+        opt_stats_print(c, row, nblocks, 0);
+        kembali 0;
+    }
 
     # 3. Analisis interval dataflow.
     label_blk = opt_zeros(end - start);
@@ -1015,7 +1076,10 @@ fungsi opt_fn(c: Ctx, row: int) -> int {
         iter = iter + 1;
     }
     jika (changed == 0) { converged = 1; }
-    jika (converged == 0) { kembali 0; }
+    jika (converged == 0) {
+        opt_stats_print(c, row, nblocks, iter);
+        kembali 0;
+    }
 
     # 4. Replay blok untuk bukti + elisi cek.
     b = 0;
@@ -1028,6 +1092,7 @@ fungsi opt_fn(c: Ctx, row: int) -> int {
         }
         b = b + 1;
     }
+    opt_stats_print(c, row, nblocks, iter);
     kembali 0;
 }
 

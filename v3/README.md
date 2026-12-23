@@ -16,7 +16,7 @@ karena memakai `daftar_int`; rencana dogfooding menyusul pada ADR 0007.
 | `v3/src/` | lexer, parser, sema, IR, verifier, optimizer, interpreter, codegen |
 | `v3/native/` | port native tahap pertama (`lexer.alir`) |
 | `v3/docs/` | spesifikasi, ADR 0001–0008, review v3.1, kebijakan warning |
-| `v3/tests/` | harness 193+ cek, fixture program/frame/diagnostik, fuzz, metrics |
+| `v3/tests/` | harness 194 cek, fixture program/frame/diagnostik, fuzz, metrics, profile |
 | `v3/bench/` | benchmark C/interpreter, `BASELINE-v3.0.1.md`, `RESULTS-v3.1.0.md`, `RESULTS-v3.3.0.md` |
 | `v3/alir` | tooling `run`, `build`, `test`, `fmt` + manifest `alir.toml` |
 | `selfhost/compiler.c` | seed v0.2 beku untuk bootstrap dari sumber |
@@ -41,6 +41,7 @@ make -C v3 test-fuzz     # fuzz lokal cepat (seed bisa diatur)
 make -C v3 test-fuzz-long
 make -C v3 bench         # benchmark C + interpreter (bisa ALIR_BENCH_TIMEOUT=2)
 make -C v3 metrics       # LOC efektif, ukuran binary, waktu bootstrap/self-host
+make -C v3 profile       # top-N fungsi (nama Alir) + waktu per fase
 make -C v3 docs-check    # path, ADR, versi, angka metrics
 ```
 
@@ -58,8 +59,9 @@ cc -std=c11 -O2 -Wall -Wextra -Werror program.c -o program
 
 Mode/opsi compiler: `--tokens`, `--parse`, `--typecheck`, `--dump-ir`,
 `--explain-checks`, `--explain-memory`, `--no-opt`, `--no-unboxed`,
-`--mem-stats`, `--no-frame-rewind`, `--poison-rewind`, `--kompat-v02`,
-`--limit nama=nilai`.
+`--mem-stats`, `--no-frame-rewind`, `--poison-rewind`, `--opt-stats`,
+`--kompat-v02`, `--limit nama=nilai`. `--opt-stats` mencetak statistik
+optimizer per fungsi ke stderr.
 Batas kompilasi diatur lewat `ALIR_LIMIT_<NAMA>`; batas memori runtime lewat
 `ALIR_MEM_LIMIT_BYTES`. Mode native v3.2 memakai sistem modul ber-namespace
 (ADR 0006); opsi usang `--kompat-modul` dihapus di v3.3 dan kini ditolak.
@@ -97,14 +99,15 @@ Manifest `alir.toml`: `nama = "..."`, `utama = "src/main.alir"`,
 
 | Metrik | Hasil | Batas ADR 0004 (v3.2) |
 |---|---:|---:|
-| LOC efektif compiler | 11344 | ≤13000 keras / ≤12000 target |
-| `v3/compiler.c` kanonik | 1502407 B | ≤3 MiB keras / ≤2 MiB target |
-| Binary stage-1 `-O2` stripped | 612560 B | ≤640 KiB keras / ≤600 KiB target |
-| Bootstrap seed → `compiler.alir` (median) | 169 ms | ≤500 ms / ≤300 ms |
-| Self-host kanonik `--emit-c` (median) | 772 ms | ≤2000 ms / ≤1000 ms |
+| LOC efektif compiler | 11411 | ≤13000 keras / ≤12000 target |
+| `v3/compiler.c` kanonik | 1508050 B | ≤3 MiB keras / ≤2 MiB target |
+| Binary stage-1 `-O2` stripped | 616032 B | ≤640 KiB keras / ≤600 KiB target |
+| Bootstrap seed → `compiler.alir` (median) | 172 ms | ≤500 ms / ≤300 ms |
+| Self-host kanonik `--emit-c` (median) | 770 ms | ≤2000 ms / ≤1000 ms |
 
-Angka deterministik (LOC/ukuran) diperiksa `make docs-check` terhadap
-`v3/tests/metrics.py`; waktu memakai toleransi lebar karena bergantung mesin.
+Angka deterministik (LOC, ukuran `compiler.c`, jumlah cek harness) diperiksa
+persis oleh `make docs-check`; ukuran binary stage-1 dan waktu hanya
+diperiksa terhadap batas keras ADR 0004 karena bergantung platform/mesin.
 
 ## Benchmark memori
 

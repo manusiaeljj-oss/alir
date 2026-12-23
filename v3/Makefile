@@ -12,7 +12,7 @@ SEED_OUT_CFLAGS ?= $(CFLAGS) -Wno-unused-function -Wno-unused-variable -Wno-unus
 SEED    := build/seed
 SEED_C  := $(ROOT)/selfhost/compiler.c
 
-.PHONY: all seed compiler check test test-sanitize test-lexer-native test-fuzz test-fuzz-long bench metrics docs docs-check dist-check clean
+.PHONY: all seed compiler check test test-sanitize test-lexer-native test-fuzz test-fuzz-long bench profile metrics docs docs-check dist-check clean
 
 all: seed compiler
 
@@ -72,6 +72,9 @@ test-fuzz-long: compiler
 bench: compiler
 	python3 bench/run.py
 	python3 bench/flat_check.py
+
+profile: compiler
+	python3 tests/profile.py
 
 metrics:
 	python3 tests/metrics.py --root $(ROOT)
