@@ -11,6 +11,67 @@
 #   variants stride 3: name_tok, enum_idx, ordinal
 
 # ---------------------------------------------------------------------------
+# Indeks hash nama (v3.4): bucket -> rantai baris tabel (nilai = row+1).
+# Menggantikan pencarian linear find_fn/find_struct/find_enum/sem_lookup.
+# ---------------------------------------------------------------------------
+state h_fn: daftar_int;
+state h_fn_nx: daftar_int;
+state h_st: daftar_int;
+state h_st_nx: daftar_int;
+state h_en: daftar_int;
+state h_en_nx: daftar_int;
+state h_sy: daftar_int;
+state h_sy_nx: daftar_int;
+
+fungsi sem_hash_init() -> int {
+    state i: int = 0;
+    h_fn = daftar_baru(); h_fn_nx = daftar_baru();
+    h_st = daftar_baru(); h_st_nx = daftar_baru();
+    h_en = daftar_baru(); h_en_nx = daftar_baru();
+    h_sy = daftar_baru(); h_sy_nx = daftar_baru();
+    selama (i < 512) {
+        daftar_dorong(h_fn, 0);
+        daftar_dorong(h_st, 0);
+        daftar_dorong(h_en, 0);
+        i = i + 1;
+    }
+    i = 0;
+    selama (i < 2048) { daftar_dorong(h_sy, 0); i = i + 1; }
+    kembali 0;
+}
+
+fungsi sem_hash(c: Ctx, tok: int, modn: int) -> int {
+    state off: int = tk_off(c, tok);
+    state len: int = tk_len(c, tok);
+    state src: teks = c.src;
+    state h: int = len % modn;
+    state i: int = 0;
+    selama (i < len) {
+        h = (h * 131 + byte_teks(src, off + i)) % modn;
+        i = i + 1;
+    }
+    kembali h;
+}
+
+fungsi sem_hadd(buckets: daftar_int, nexts: daftar_int, h: int, row: int) -> int {
+    daftar_dorong(nexts, daftar_ambil(buckets, h));
+    daftar_ubah(buckets, h, row + 1);
+    kembali 0;
+}
+
+fungsi sem_hfind(c: Ctx, tok: int, buckets: daftar_int, nexts: daftar_int,
+                 tbl: daftar_int, stride: int, modn: int) -> int {
+    state r: int = daftar_ambil(buckets, sem_hash(c, tok, modn));
+    state row: int = 0;
+    selama (r > 0) {
+        row = r - 1;
+        jika (tok_name_eq(c, tok, vg(tbl, row, 0, stride))) { kembali row; }
+        r = daftar_ambil(nexts, row);
+    }
+    kembali -1;
+}
+
+# ---------------------------------------------------------------------------
 # Token / nama
 # ---------------------------------------------------------------------------
 fungsi tok_is(c: Ctx, tok: int, lit: teks) -> bool {
@@ -91,62 +152,62 @@ fungsi sem_bind(c: Ctx, scope: int, tok: int, ty: int, kind: int, slot: int, ext
     vs(c.syms, idx, 5, 8, h);
     vs(c.syms, idx, 6, 8, slot);
     vs(c.syms, idx, 7, 8, extra);
+    sem_hadd(h_sy, h_sy_nx, sem_hash(c, tok, 2048), idx);
     sem_scope_set_head(c, scope, idx);
     kembali idx;
+}
+
+fungsi sem_scope_ancestor(c: Ctx, sc: int, target: int) -> bool {
+    state p: int = sc;
+    state td: int = 0;
+    state pd: int = 0;
+    jika (target < 0 || sc < 0) { kembali salah; }
+    td = vg(c.scopes, target, 2, 3);
+    pd = vg(c.scopes, p, 2, 3);
+    jika (td > pd) { kembali salah; }
+    selama (pd > td) {
+        p = sem_scope_parent(c, p);
+        pd = pd - 1;
+    }
+    kembali p == target;
 }
 
 fungsi sem_lookup(c: Ctx, tok: int) -> int {
     state off: int = tk_off(c, tok);
     state len: int = tk_len(c, tok);
     state sc: int = rget(c, R_CUR_SCOPE);
-    state s: int = -1;
-    selama (sc >= 0) {
-        s = sem_scope_head(c, sc);
-        selama (s >= 0) {
-            jika (slice_eq(c, vg(c.syms, s, 0, 8), vg(c.syms, s, 1, 8), off, len)) {
-                kembali s;
+    state r: int = 0;
+    state best: int = -1;
+    state bd: int = -1;
+    state row: int = 0;
+    state ss: int = 0;
+    state d: int = 0;
+    jika (sc < 0) { kembali -1; }
+    r = daftar_ambil(h_sy, sem_hash(c, tok, 2048));
+    selama (r > 0) {
+        row = r - 1;
+        jika (slice_eq(c, vg(c.syms, row, 0, 8), vg(c.syms, row, 1, 8), off, len)) {
+            ss = vg(c.syms, row, 4, 8);
+            jika (sem_scope_ancestor(c, sc, ss)) {
+                d = vg(c.scopes, ss, 2, 3);
+                jika (d > bd) { bd = d; best = row; }
             }
-            s = vg(c.syms, s, 5, 8);
         }
-        sc = sem_scope_parent(c, sc);
+        r = daftar_ambil(h_sy_nx, row);
     }
-    kembali -1;
+    kembali best;
 }
 
 fungsi find_struct(c: Ctx, tok: int) -> int {
-    state i: int = 0;
-    state n: int = vrows(c.structs, 5);
-    selama (i < n) {
-        jika (tok_name_eq(c, tok, vg(c.structs, i, 0, 5))) {
-            kembali i;
-        }
-        i = i + 1;
-    }
-    kembali -1;
+    kembali sem_hfind(c, tok, h_st, h_st_nx, c.structs, 5, 512);
 }
 
 fungsi find_enum(c: Ctx, tok: int) -> int {
-    state i: int = 0;
-    state n: int = vrows(c.enums, 5);
-    selama (i < n) {
-        jika (tok_name_eq(c, tok, vg(c.enums, i, 0, 5))) {
-            kembali i;
-        }
-        i = i + 1;
-    }
-    kembali -1;
+    kembali sem_hfind(c, tok, h_en, h_en_nx, c.enums, 5, 512);
 }
 
 fungsi find_fn(c: Ctx, tok: int) -> int {
-    state i: int = 0;
-    state n: int = vrows(c.fns, 8);
-    selama (i < n) {
-        jika (tok_name_eq(c, tok, vg(c.fns, i, 0, 8))) {
-            kembali i;
-        }
-        i = i + 1;
-    }
-    kembali -1;
+    kembali sem_hfind(c, tok, h_fn, h_fn_nx, c.fns, 8, 512);
 }
 
 fungsi find_field(c: Ctx, sidx: int, tok: int) -> int {
@@ -335,6 +396,7 @@ fungsi sema_ann(c: Ctx, ann: int, allow_slice: int, cur_struct: int) -> int {
 # Pass A: kumpulkan seluruh deklarasi tingkat atas ke scope global
 # ---------------------------------------------------------------------------
 fungsi sema_collect(c: Ctx) -> Ctx {
+    sem_hash_init();
     state gs: int = sem_scope_push(c, -1);
     rset(c, R_CUR_SCOPE, gs);
     rset(c, R_CUR_FN, -1);
@@ -384,6 +446,7 @@ fungsi sema_collect(c: Ctx) -> Ctx {
             vs(c.structs, sidx, 2, 5, cnt);
             vs(c.structs, sidx, 3, 5, sty);
             vs(c.structs, sidx, 4, 5, sym);
+            sem_hadd(h_st, h_st_nx, sem_hash(c, tok, 512), sidx);
             nd_set(c, node, 6, sty);
             nd_set(c, node, 7, sidx);
         } selain jika (kind == N_ENUM) {
@@ -398,6 +461,7 @@ fungsi sema_collect(c: Ctx) -> Ctx {
             vs(c.enums, eidx, 2, 5, 0);
             vs(c.enums, eidx, 3, 5, sty);
             vs(c.enums, eidx, 4, 5, sym);
+            sem_hadd(h_en, h_en_nx, sem_hash(c, tok, 512), eidx);
             vor = 0;
             vnode = nd_a(c, node);
             selama (vnode >= 0) {
@@ -436,6 +500,7 @@ fungsi sema_collect(c: Ctx) -> Ctx {
             vs(c.fns, fidx, 5, 8, nd_c(c, node));
             vs(c.fns, fidx, 6, 8, sym);
             vs(c.fns, fidx, 7, 8, 0);
+            sem_hadd(h_fn, h_fn_nx, sem_hash(c, tok, 512), fidx);
             nd_set(c, node, 7, fidx);
         } selain jika (kind == N_DECL) {
             tok = nd_tok(c, node);

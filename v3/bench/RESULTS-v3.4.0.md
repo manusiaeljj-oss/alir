@@ -85,3 +85,18 @@ golden C byte-identik.
   73,2 ms (58,8%); `--parse` 148,9 ms (72,1%); `--typecheck` 274,8 ms
   (84,6%). `compiler.c` tetap fixpoint 3-stage; harness 196 lulus; sanitizer
   dan fuzz lulus.
+
+### Fase 4 — tabel simbol (dikerjakan karena typecheck > 15%)
+
+Data pemicu (Fase 3, median 5 run): typecheck - parse = 274,8 - 148,9 =
+125,9 ms = 24,2% dari `--emit-c` 519,8 ms (>15%). Ditambahkan indeks hash
+nama sederhana (bucket `daftar_int` + rantai baris, tanpa pustaka) untuk
+`find_fn`, `find_struct`, `find_enum`, `sem_lookup`; `vfind_fnrow` memakai
+peta langsung fidx->baris IR dengan fallback scan. Urutan dan galat tidak
+berubah (harness/differential/lexer-native lulus).
+
+Hasil Fase 4 (median 5 run, mesin sama): `--typecheck` 273,3 ms (tidak lebih
+cepat dari 267,2 ms Fase 3 pada beban ini; biaya hash offset oleh scope kecil
+compiler), tetapi `--emit-c` turun dari 516,3 ms menjadi 491,4 ms karena
+`vfind_fnrow` O(1) di verifier. Rasio terhadap v3.3.0: 62,7% (target ≤65%
+tercapai).

@@ -85,6 +85,7 @@ fungsi v_need_type(c: Ctx, got: int, want: int, ins: int, msg: teks) -> int {
 fungsi vfind_fnrow(c: Ctx, fidx: int) -> int {
     state i: int = 0;
     state n: int = irfn_n(c);
+    jika (fidx >= 0 && fidx < n && iff(c, fidx, 0) == fidx) { kembali fidx; }
     selama (i < n) {
         jika (iff(c, i, 0) == fidx) { kembali i; }
         i = i + 1;
