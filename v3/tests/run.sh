@@ -440,6 +440,18 @@ if [ -x "$alir" ]; then
         head -6 "$tmp/mod/old.err" >&2
     fi
 
+    # Fase 5 v3.4: port native galat (tanpa FFI write), byte NUL dipertahankan.
+    printf 'impor "%s/native/galat.alir" sebagai G;\nG.galat_byte(65);\nG.galat_byte(0);\nG.galat_byte(66);\n' "$v3" > "$tmp/galat_drv.alir"
+    if "$alir" --emit-c "$tmp/galat_drv.alir" > "$tmp/galat_drv.c" 2> "$tmp/galat_drv.ce" &&
+       "$cc" -std=c11 -O0 -Wall -Wextra -Werror "$tmp/galat_drv.c" -o "$tmp/galat_drv.bin" 2> "$tmp/galat_drv.gcc" &&
+       "$tmp/galat_drv.bin" > /dev/null 2> "$tmp/galat_drv.err" &&
+       [ "$(od -An -t u1 "$tmp/galat_drv.err" | tr -d ' \n')" = "65066" ]; then
+        ok
+    else
+        bad "native/galat.alir tidak menulis byte 65,0,66 ke stderr"
+        head -6 "$tmp/galat_drv.ce" "$tmp/galat_drv.gcc" "$tmp/galat_drv.err" >&2 2>/dev/null || true
+    fi
+
     # Fase 2 v3.3: korpus escape/frame-aman, differential tiga arah dengan
     # poison rewind (interpreter == C tanpa rewind == C rewind+poison).
     for src in "$v3"/tests/frame/*.alir; do

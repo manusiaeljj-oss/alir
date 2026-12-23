@@ -1,0 +1,11 @@
+# Port native galat (ADR 0007 urutan 0; ADR 0009 daftar_int belum ada).
+# Mengganti FFI write pada src/galat.flow dengan tulis_galat; smap_* masih
+# menunggu daftar_int native sehingga tetap di src/galat.flow.
+publik fungsi galat_byte(b: int) -> int {
+    state a: int[1];
+    state t: teks = "";
+    a[0] = b;
+    t = teks_dari_arr(a, 0, 1);
+    tulis_galat(t);
+    kembali 1;
+}

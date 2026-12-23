@@ -109,12 +109,9 @@ fungsi opt_fold_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int, cv:
 
     opt_fold_epoch = opt_fold_epoch + 1;
     selama (i < bend) {
-        off = i * 10;
-        op = daftar_ambil(tbl, off);
-        d = daftar_ambil(tbl, off + 1);
-        a = daftar_ambil(tbl, off + 2);
-        b = daftar_ambil(tbl, off + 3);
-        aux = daftar_ambil(tbl, off + 5);
+        off = i * 10; op = daftar_ambil(tbl, off);
+        d = daftar_ambil(tbl, off + 1); a = daftar_ambil(tbl, off + 2);
+        b = daftar_ambil(tbl, off + 3); aux = daftar_ambil(tbl, off + 5);
         fl = daftar_ambil(tbl, off + 8);
         jika (op == O_CONST) {
             opt_cv_set(cv, base, nregs, d, aux);
@@ -134,8 +131,7 @@ fungsi opt_fold_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int, cv:
             ok = salah;
             jika (fl == 0 && opt_const_ok(c, d) &&
                 opt_cv_known(cv, base, nregs, a) && opt_cv_known(cv, base, nregs, b)) {
-                va = opt_cv_val(cv, base, nregs, a);
-                vb = opt_cv_val(cv, base, nregs, b);
+                va = opt_cv_val(cv, base, nregs, a); vb = opt_cv_val(cv, base, nregs, b);
                 jika (op == O_ADD) {
                     jika (!m_add_ovf(va, vb)) { res = va + vb; ok = benar; }
                 } selain jika (op == O_SUB) {
@@ -184,8 +180,7 @@ fungsi opt_fold_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int, cv:
             ok = salah;
             jika (fl == 0 && opt_const_ok(c, d) &&
                 opt_cv_known(cv, base, nregs, a) && opt_cv_known(cv, base, nregs, b)) {
-                va = opt_cv_val(cv, base, nregs, a);
-                vb = opt_cv_val(cv, base, nregs, b);
+                va = opt_cv_val(cv, base, nregs, a); vb = opt_cv_val(cv, base, nregs, b);
                 res = 0;
                 jika (op == O_LT && va < vb) { res = 1; }
                 selain jika (op == O_LE && va <= vb) { res = 1; }
@@ -205,8 +200,7 @@ fungsi opt_fold_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int, cv:
                 opt_cv_known(cv, base, nregs, a) && opt_cv_known(cv, base, nregs, b)) {
                 at = reg_ty(c, a);
                 jika (at == T_INT || at == T_BOOL || ty_kind(c, at) == TYK_ENUM) {
-                    va = opt_cv_val(cv, base, nregs, a);
-                    vb = opt_cv_val(cv, base, nregs, b);
+                    va = opt_cv_val(cv, base, nregs, a); vb = opt_cv_val(cv, base, nregs, b);
                     res = 0;
                     jika (op == O_EQ && va == vb) { res = 1; }
                     selain jika (op == O_NE && va != vb) { res = 1; }
@@ -222,8 +216,7 @@ fungsi opt_fold_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int, cv:
         } selain jika (op == O_NOT) {
             ok = salah;
             jika (fl == 0 && opt_const_ok(c, d) && opt_cv_known(cv, base, nregs, a)) {
-                va = opt_cv_val(cv, base, nregs, a);
-                res = 1 - va;
+                va = opt_cv_val(cv, base, nregs, a); res = 1 - va;
                 ok = benar;
             }
             jika (ok) {
@@ -298,8 +291,7 @@ fungsi opt_copyprop_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int,
 
     opt_cp_epoch = opt_cp_epoch + 1;
     selama (i < bend) {
-        off = i * 10;
-        op = daftar_ambil(tbl, off);
+        off = i * 10; op = daftar_ambil(tbl, off);
         d = daftar_ambil(tbl, off + 1);
         jika (op == O_MOV || op == O_CLONE || op == O_NEG || op == O_WNEG || op == O_RNEG ||
             op == O_NOT || op == O_CHK_RANGE || op == O_FLD_GET || op == O_SLICE_MAKE ||
@@ -321,12 +313,10 @@ fungsi opt_copyprop_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int,
             opt_rw(tbl, off, 2, map, base, nregs);
             opt_rw(tbl, off, 4, map, base, nregs);
         } selain jika (op == O_CALL || op == O_BUILTIN) {
-            start = ii(c, i, 2);
-            cnt = ii(c, i, 3);
+            start = ii(c, i, 2); cnt = ii(c, i, 3);
             k = 0;
             selama (k < cnt) {
-                r = daftar_ambil(c.ir_args, start + k);
-                m = opt_map_get(map, base, nregs, r);
+                r = daftar_ambil(c.ir_args, start + k); m = opt_map_get(map, base, nregs, r);
                 jika (m != r) { daftar_ubah(c.ir_args, start + k, m); }
                 k = k + 1;
             }
@@ -394,8 +384,7 @@ fungsi opt_cmp_copy(cmp: daftar_int, base: int, nregs: int, d: int, a: int) -> i
     jika (a < base || a - base >= nregs) { kembali 0; }
     si = (a - base) * 6;
     jika (daftar_ambil(cmp, si) != opt_cmp_epoch) { kembali 0; }
-    ra = daftar_ambil(cmp, si + 2);
-    rb = daftar_ambil(cmp, si + 3);
+    ra = daftar_ambil(cmp, si + 2); rb = daftar_ambil(cmp, si + 3);
     jika (opt_ver_at(base, nregs, ra) != daftar_ambil(cmp, si + 4) ||
         opt_ver_at(base, nregs, rb) != daftar_ambil(cmp, si + 5)) {
         kembali 0;
@@ -458,8 +447,7 @@ fungsi opt_blk_load(work: daftar_int, in_st: daftar_int, b: int, nregs: int) -> 
     state n: int = 2 * nregs;
     selama (i < n) {
         daftar_ubah(work, i, daftar_ambil(in_st, off));
-        off = off + 1;
-        i = i + 1;
+        off = off + 1; i = i + 1;
     }
     kembali 0;
 }
@@ -470,8 +458,7 @@ fungsi opt_blk_store(in_st: daftar_int, b: int, nregs: int, st: daftar_int) -> i
     state n: int = 2 * nregs;
     selama (i < n) {
         daftar_ubah(in_st, off, daftar_ambil(st, i));
-        off = off + 1;
-        i = i + 1;
+        off = off + 1; i = i + 1;
     }
     kembali 0;
 }
@@ -493,8 +480,7 @@ fungsi opt_merge(in_st: daftar_int, reach: daftar_int, b: int, nregs: int,
     jika (daftar_ambil(reach, b) == 0) {
         selama (i < n) {
             daftar_ubah(in_st, off, daftar_ambil(src, si));
-            off = off + 1;
-            si = si + 1;
+            off = off + 1; si = si + 1;
             i = i + 1;
         }
         daftar_ubah(reach, b, 1);
@@ -502,12 +488,9 @@ fungsi opt_merge(in_st: daftar_int, reach: daftar_int, b: int, nregs: int,
         kembali 1;
     }
     selama (i < nregs) {
-        oldlo = daftar_ambil(in_st, off);
-        oldhi = daftar_ambil(in_st, off + 1);
-        slo = daftar_ambil(src, si);
-        shi = daftar_ambil(src, si + 1);
-        nlo = oldlo;
-        nhi = oldhi;
+        oldlo = daftar_ambil(in_st, off); oldhi = daftar_ambil(in_st, off + 1);
+        slo = daftar_ambil(src, si); shi = daftar_ambil(src, si + 1);
+        nlo = oldlo; nhi = oldhi;
         jika (slo < nlo) { nlo = slo; }
         jika (shi > nhi) { nhi = shi; }
         jika (widen == 1) {
@@ -519,8 +502,7 @@ fungsi opt_merge(in_st: daftar_int, reach: daftar_int, b: int, nregs: int,
             daftar_ubah(in_st, off + 1, nhi);
             changed = 1;
         }
-        off = off + 2;
-        si = si + 2;
+        off = off + 2; si = si + 2;
         i = i + 1;
     }
     jika (changed == 1) {
@@ -588,17 +570,14 @@ fungsi opt_step(c: Ctx, base: int, nregs: int, ins: int, st: daftar_int,
         opt_iv_set(st, base, nregs, d, M_INT_MIN, M_INT_MAX);
     } selain jika (op == O_MOV) {
         jika (d != a) {
-            la = opt_iv_lo(st, base, nregs, a);
-            ha = opt_iv_hi(st, base, nregs, a);
+            la = opt_iv_lo(st, base, nregs, a); ha = opt_iv_hi(st, base, nregs, a);
             opt_touch(cmp, base, nregs, d);
             opt_iv_set(st, base, nregs, d, la, ha);
             opt_cmp_copy(cmp, base, nregs, d, a);
         }
     } selain jika (op == O_ADD) {
-        la = opt_iv_lo(st, base, nregs, a);
-        ha = opt_iv_hi(st, base, nregs, a);
-        lb = opt_iv_lo(st, base, nregs, b);
-        hb = opt_iv_hi(st, base, nregs, b);
+        la = opt_iv_lo(st, base, nregs, a); ha = opt_iv_hi(st, base, nregs, a);
+        lb = opt_iv_lo(st, base, nregs, b); hb = opt_iv_hi(st, base, nregs, b);
         opt_touch(cmp, base, nregs, d);
         jika (!m_add_ovf(la, lb) && !m_add_ovf(ha, hb)) {
             jika (emit == 1 && fl == 0) {
@@ -609,10 +588,8 @@ fungsi opt_step(c: Ctx, base: int, nregs: int, ins: int, st: daftar_int,
             opt_iv_set(st, base, nregs, d, M_INT_MIN, M_INT_MAX);
         }
     } selain jika (op == O_SUB) {
-        la = opt_iv_lo(st, base, nregs, a);
-        ha = opt_iv_hi(st, base, nregs, a);
-        lb = opt_iv_lo(st, base, nregs, b);
-        hb = opt_iv_hi(st, base, nregs, b);
+        la = opt_iv_lo(st, base, nregs, a); ha = opt_iv_hi(st, base, nregs, a);
+        lb = opt_iv_lo(st, base, nregs, b); hb = opt_iv_hi(st, base, nregs, b);
         opt_touch(cmp, base, nregs, d);
         jika (!m_sub_ovf(la, hb) && !m_sub_ovf(ha, lb)) {
             jika (emit == 1 && fl == 0) {
@@ -623,10 +600,8 @@ fungsi opt_step(c: Ctx, base: int, nregs: int, ins: int, st: daftar_int,
             opt_iv_set(st, base, nregs, d, M_INT_MIN, M_INT_MAX);
         }
     } selain jika (op == O_MUL) {
-        la = opt_iv_lo(st, base, nregs, a);
-        ha = opt_iv_hi(st, base, nregs, a);
-        lb = opt_iv_lo(st, base, nregs, b);
-        hb = opt_iv_hi(st, base, nregs, b);
+        la = opt_iv_lo(st, base, nregs, a); ha = opt_iv_hi(st, base, nregs, a);
+        lb = opt_iv_lo(st, base, nregs, b); hb = opt_iv_hi(st, base, nregs, b);
         opt_touch(cmp, base, nregs, d);
         ok = benar;
         jika (m_mul_ovf(la, lb) || m_mul_ovf(la, hb) ||
@@ -637,12 +612,9 @@ fungsi opt_step(c: Ctx, base: int, nregs: int, ins: int, st: daftar_int,
             jika (emit == 1 && fl == 0) {
                 opt_emit_proof(c, ins, 5, la, ha, lb, hb, 3, -1);
             }
-            p1 = la * lb;
-            p2 = la * hb;
-            p3 = ha * lb;
-            p4 = ha * hb;
-            rlo = p1;
-            rhi = p1;
+            p1 = la * lb; p2 = la * hb;
+            p3 = ha * lb; p4 = ha * hb;
+            rlo = p1; rhi = p1;
             jika (p2 < rlo) { rlo = p2; }
             jika (p2 > rhi) { rhi = p2; }
             jika (p3 < rlo) { rlo = p3; }
@@ -654,10 +626,8 @@ fungsi opt_step(c: Ctx, base: int, nregs: int, ins: int, st: daftar_int,
             opt_iv_set(st, base, nregs, d, M_INT_MIN, M_INT_MAX);
         }
     } selain jika (op == O_DIV || op == O_MOD) {
-        la = opt_iv_lo(st, base, nregs, a);
-        ha = opt_iv_hi(st, base, nregs, a);
-        lb = opt_iv_lo(st, base, nregs, b);
-        hb = opt_iv_hi(st, base, nregs, b);
+        la = opt_iv_lo(st, base, nregs, a); ha = opt_iv_hi(st, base, nregs, a);
+        lb = opt_iv_lo(st, base, nregs, b); hb = opt_iv_hi(st, base, nregs, b);
         opt_touch(cmp, base, nregs, d);
         ok = (lb > 0 || hb < 0) && !(la <= M_INT_MIN && lb <= (0 - 1) && hb >= (0 - 1));
         jika (ok && emit == 1 && fl == 0) {
@@ -678,8 +648,7 @@ fungsi opt_step(c: Ctx, base: int, nregs: int, ins: int, st: daftar_int,
             opt_iv_set(st, base, nregs, d, M_INT_MIN, M_INT_MAX);
         }
     } selain jika (op == O_NEG) {
-        la = opt_iv_lo(st, base, nregs, a);
-        ha = opt_iv_hi(st, base, nregs, a);
+        la = opt_iv_lo(st, base, nregs, a); ha = opt_iv_hi(st, base, nregs, a);
         opt_touch(cmp, base, nregs, d);
         jika (la > M_INT_MIN) {
             jika (emit == 1 && fl == 0) {
@@ -716,12 +685,10 @@ fungsi opt_step(c: Ctx, base: int, nregs: int, ins: int, st: daftar_int,
         jika (a >= base && a - base < nregs) {
             idx = (a - base) * 6;
             jika (daftar_ambil(cmp, idx) == opt_cmp_epoch) {
-                sra = daftar_ambil(cmp, idx + 2);
-                srb = daftar_ambil(cmp, idx + 3);
+                sra = daftar_ambil(cmp, idx + 2); srb = daftar_ambil(cmp, idx + 3);
                 jika (opt_ver_at(base, nregs, sra) == daftar_ambil(cmp, idx + 4) &&
                       opt_ver_at(base, nregs, srb) == daftar_ambil(cmp, idx + 5)) {
-                    svalid = 1;
-                    kind = daftar_ambil(cmp, idx + 1);
+                    svalid = 1; kind = daftar_ambil(cmp, idx + 1);
                 }
             }
         }
@@ -737,8 +704,7 @@ fungsi opt_step(c: Ctx, base: int, nregs: int, ins: int, st: daftar_int,
             opt_cmp_set(cmp, base, nregs, d, kind, sra, srb);
         }
     } selain jika (op == O_CHK_BOUNDS) {
-        la = opt_iv_lo(st, base, nregs, a);
-        ha = opt_iv_hi(st, base, nregs, a);
+        la = opt_iv_lo(st, base, nregs, a); ha = opt_iv_hi(st, base, nregs, a);
         jika (emit == 1 && fl == 0 && aux >= 0 && la >= 0 && ha < aux) {
             opt_emit_proof(c, ins, 1, la, ha, 0, 0, 3, aux);
         }
@@ -753,8 +719,7 @@ fungsi opt_step(c: Ctx, base: int, nregs: int, ins: int, st: daftar_int,
             opt_iv_set(st, base, nregs, d, la, ha);
         }
     } selain jika (op == O_CHK_RANGE) {
-        la = opt_iv_lo(st, base, nregs, a);
-        ha = opt_iv_hi(st, base, nregs, a);
+        la = opt_iv_lo(st, base, nregs, a); ha = opt_iv_hi(st, base, nregs, a);
         jika (emit == 1 && fl == 0 && b <= x && la >= b && ha <= x) {
             opt_emit_proof(c, ins, 2, la, ha, 0, 0, 3, x);
         }
@@ -787,8 +752,7 @@ fungsi opt_step(c: Ctx, base: int, nregs: int, ins: int, st: daftar_int,
     } selain jika (op == O_BUILTIN) {
         jika (d >= base) {
             opt_touch(cmp, base, nregs, d);
-            rlo = M_INT_MIN;
-            rhi = M_INT_MAX;
+            rlo = M_INT_MIN; rhi = M_INT_MAX;
             jika (aux == B_PANJANG) { rlo = 0; }
             selain jika (aux == B_BYTE_TEKS) { rlo = 0; rhi = 255; }
             selain jika (aux == B_BACA_FILE) { rlo = 0 - 1; }
@@ -861,8 +825,7 @@ fungsi opt_refine(c: Ctx, base: int, nregs: int, st: daftar_int,
     jika (creg < base || creg - base >= nregs) { kembali 0; }
     idx = (creg - base) * 6;
     jika (daftar_ambil(cmp, idx) != opt_cmp_epoch) { kembali 0; }
-    kind = daftar_ambil(cmp, idx + 1);
-    ra = daftar_ambil(cmp, idx + 2);
+    kind = daftar_ambil(cmp, idx + 1); ra = daftar_ambil(cmp, idx + 2);
     rb = daftar_ambil(cmp, idx + 3);
     jika (ra == rb) { kembali 0; }
     jika (ra < base || ra - base >= nregs || rb < base || rb - base >= nregs) { kembali 0; }
@@ -876,10 +839,8 @@ fungsi opt_refine(c: Ctx, base: int, nregs: int, st: daftar_int,
         selain jika (kind == 5) { kind = 6; }
         selain jika (kind == 6) { kind = 5; }
     }
-    la = opt_iv_lo(st, base, nregs, ra);
-    ha = opt_iv_hi(st, base, nregs, ra);
-    lb = opt_iv_lo(st, base, nregs, rb);
-    hb = opt_iv_hi(st, base, nregs, rb);
+    la = opt_iv_lo(st, base, nregs, ra); ha = opt_iv_hi(st, base, nregs, ra);
+    lb = opt_iv_lo(st, base, nregs, rb); hb = opt_iv_hi(st, base, nregs, rb);
     jika (kind == 1) {
         opt_rel_lt(st, base, nregs, ra, rb, la, ha, lb, hb);
     } selain jika (kind == 2) {
@@ -936,8 +897,7 @@ fungsi opt_block_pass(c: Ctx, base: int, nregs: int, b: int, bstart: int, bend: 
     state bw: int = 0;
     state ch: int = 0;
 
-    opt_stat_blocks = opt_stat_blocks + 1;
-    opt_cmp_epoch = opt_cmp_epoch + 1;
+    opt_stat_blocks = opt_stat_blocks + 1; opt_cmp_epoch = opt_cmp_epoch + 1;
     opt_blk_load(work, in_st, b, nregs);
     i = bstart;
     selama (i < bend) {
@@ -952,8 +912,7 @@ fungsi opt_block_pass(c: Ctx, base: int, nregs: int, b: int, bstart: int, bend: 
         }
         kembali changed;
     }
-    last = bend - 1;
-    op = ii(c, last, 0);
+    last = bend - 1; op = ii(c, last, 0);
     jika (op == O_JZ) {
         cond = ii(c, last, 2);
         opt_iv_copy(edge, work);
@@ -964,8 +923,7 @@ fungsi opt_block_pass(c: Ctx, base: int, nregs: int, b: int, bstart: int, bend: 
             changed = changed + ch;
         }
         opt_refine(c, base, nregs, work, cmp, cond, 0);
-        aux = ii(c, last, 5);
-        tb = opt_label_block(label_blk, fn_start, aux);
+        aux = ii(c, last, 5); tb = opt_label_block(label_blk, fn_start, aux);
         jika (tb >= 0) {
             bw = 0;
             jika (widen == 1 && tb <= b) { bw = 1; }
@@ -974,8 +932,7 @@ fungsi opt_block_pass(c: Ctx, base: int, nregs: int, b: int, bstart: int, bend: 
             changed = changed + ch;
         }
     } selain jika (op == O_JUMP) {
-        aux = ii(c, last, 5);
-        tb = opt_label_block(label_blk, fn_start, aux);
+        aux = ii(c, last, 5); tb = opt_label_block(label_blk, fn_start, aux);
         jika (tb >= 0) {
             bw = 0;
             jika (widen == 1 && tb <= b) { bw = 1; }
@@ -1014,8 +971,7 @@ fungsi opt_stats_name(c: Ctx, row: int) -> int {
         tulis_galat("init");
         kembali 0;
     }
-    off = tk_off(c, t);
-    len = tk_len(c, t);
+    off = tk_off(c, t); len = tk_len(c, t);
     jika (len > 256) { len = 256; }
     selama (i < len) {
         b[i] = byte_teks(c.src, off + i);
@@ -1071,22 +1027,16 @@ fungsi opt_fn(c: Ctx, row: int) -> int {
     state widen: int = 0;
     state ch: int = 0;
 
-    opt_stat_blocks = 0;
-    opt_stat_merge_changed = 0;
+    opt_stat_blocks = 0; opt_stat_merge_changed = 0;
     opt_stat_merge_same = 0;
     # 1-2. Folding + copy propagation per blok.
-    leaders = opt_build_blocks(c, start, end);
-    nblocks = daftar_panjang(leaders) - 1;
-    cv = opt_zeros(nregs * 2);
-    map = opt_zeros(nregs * 3);
-    opt_ver = opt_zeros(nregs);
-    opt_cmp_epoch = 0;
-    opt_fold_epoch = 0;
-    opt_cp_epoch = 0;
+    leaders = opt_build_blocks(c, start, end); nblocks = daftar_panjang(leaders) - 1;
+    cv = opt_zeros(nregs * 2); map = opt_zeros(nregs * 3);
+    opt_ver = opt_zeros(nregs); opt_cmp_epoch = 0;
+    opt_fold_epoch = 0; opt_cp_epoch = 0;
     b = 0;
     selama (b < nblocks) {
-        bs = daftar_ambil(leaders, b);
-        be = daftar_ambil(leaders, b + 1);
+        bs = daftar_ambil(leaders, b); be = daftar_ambil(leaders, b + 1);
         opt_fold_block(c, base, nregs, bs, be, cv);
         opt_copyprop_block(c, base, nregs, bs, be, map);
         b = b + 1;
@@ -1101,8 +1051,7 @@ fungsi opt_fn(c: Ctx, row: int) -> int {
     }
 
     # 3. Analisis interval dataflow.
-    label_blk = opt_zeros(end - start);
-    i = 0;
+    label_blk = opt_zeros(end - start); i = 0;
     selama (i < end - start) { daftar_ubah(label_blk, i, -1); i = i + 1; }
     b = 0;
     selama (b < nblocks) {
@@ -1110,19 +1059,15 @@ fungsi opt_fn(c: Ctx, row: int) -> int {
         daftar_ubah(label_blk, bs - start, b);
         b = b + 1;
     }
-    in_st = opt_zeros(nblocks * 2 * nregs);
-    reach = opt_zeros(nblocks);
-    opt_dirty = opt_zeros(nblocks);
-    work = opt_iv_new(nregs);
-    edge = opt_iv_new(nregs);
-    cmp = opt_zeros(nregs * 6);
+    in_st = opt_zeros(nblocks * 2 * nregs); reach = opt_zeros(nblocks);
+    opt_dirty = opt_zeros(nblocks); work = opt_iv_new(nregs);
+    edge = opt_iv_new(nregs); cmp = opt_zeros(nregs * 6);
     daftar_ubah(reach, 0, 1);
     daftar_ubah(opt_dirty, 0, 1);
     opt_blk_store(in_st, 0, nregs, work);
     iter = 0;
     selama (changed != 0 && iter < 64) {
-        changed = 0;
-        widen = 0;
+        changed = 0; widen = 0;
         jika (iter >= 1) { widen = 1; }
         b = 0;
         selama (b < nblocks) {
@@ -1210,8 +1155,7 @@ fungsi opt_explain(c: Ctx) -> int {
     state rt: int = -1;
 
     selama (row < nf) {
-        s = iff(c, row, 1);
-        e = iff(c, row, 2);
+        s = iff(c, row, 1); e = iff(c, row, 2);
         i = s;
         selama (i < e) {
             op = ii(c, i, 0);
@@ -1251,8 +1195,7 @@ fungsi opt_explain(c: Ctx) -> int {
         }
         row = row + 1;
     }
-    un = vrows(c.uc, 4);
-    k = 0;
+    un = vrows(c.uc, 4); k = 0;
     selama (k < un) {
         rt = vg(c.uc, k, 0, 4);
         tulis_teks("unchecked ");

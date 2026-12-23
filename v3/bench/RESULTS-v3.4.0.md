@@ -7,7 +7,8 @@ bergantung perangkat. Baseline v3.3.0 diukur dari `v3/compiler.c` v3.3.0
 ## Lingkungan baseline
 
 - Perangkat: Termux aarch64 (Android), `cc` = clang 21.1.8,
-  `-std=c11 -O2`, beban perangkat bervariasi.
+  `-std=c11 -O2`, beban perangkat bervariasi. Angka final di bawah diukur
+  berpasangan (v3.3.0 vs v3.4.0 bergantian) median 5 run.
 - Perintah: `alir-v3 --kompat-v02 <mode> compiler.alir`, median 5 run.
 - Self-host penuh = `--emit-c` (lexer + impor + parser + sema + IR +
   verifier + optimizer + verifier + cgen).
@@ -100,3 +101,34 @@ cepat dari 267,2 ms Fase 3 pada beban ini; biaya hash offset oleh scope kecil
 compiler), tetapi `--emit-c` turun dari 516,3 ms menjadi 491,4 ms karena
 `vfind_fnrow` O(1) di verifier. Rasio terhadap v3.3.0: 62,7% (target ≤65%
 tercapai).
+
+## Ringkasan final v3.4.0 (berpasangan, median 5 run)
+
+| Mode | v3.3.0 | v3.4.0 | Rasio | Target |
+|---|---:|---:|---:|---|
+| `--tokens` | 131,5 ms | 69,8 ms | 53,1% | ≤70% (lexer) |
+| `--parse` | 205,6 ms | 140,0 ms | 68,1% | — |
+| `--typecheck` | 318,7 ms | 270,2 ms | 84,8% | — |
+| `--no-opt --dump-ir` | 443,9 ms | 384,6 ms | 86,7% | — |
+| `--dump-ir` | 776,7 ms | 500,1 ms | 64,4% | — |
+| `--no-opt --emit-c` | 413,9 ms | 330,9 ms | 80,0% | — |
+| `--emit-c` penuh | 769,0 ms | 473,6 ms | **61,6%** | ≤65% |
+| optimizer (`--dump-ir` − `--no-opt --dump-ir`) | 332,8 ms | 115,5 ms | **34,7%** | ≤60% |
+
+`--typecheck` − `--parse` pada v3.4.0 = 130,2 ms (27,5% dari `--emit-c`),
+sehingga Fase 4 dikerjakan. Golden `--emit-checks`/`--explain-checks` Fase 1–2
+0 byte berbeda; Fase 3 mengubah teks C literal dan runtime, lalu
+`byte_roundtrip.alir` memverifikasi seluruh 256 byte. `make -C v3 metrics`
+final: LOC efektif 11.482, `compiler.c` 1.355.818 B, stage-1 stripped
+622.752 B (batas keras ≤640 KiB), bootstrap seed 180,1 ms, self-host 515,9 ms.
+Harness 197 lulus; lexer-native 102 berkas identik; sanitizer/fuzz bersih.
+
+### Fase 5 — persiapan native (data di ADR 0009)
+
+- `v3/native/galat.alir` mem-port `galat_byte` dengan `tulis_galat` (tanpa
+  FFI `write`), byte NUL dipertahankan; `smap_*` menunggu `daftar_int`
+  native (ADR 0009).
+- Pengukuran modul native vs `--kompat-v02`: lexer runtime 27,43 vs
+  26,18 ms; compile lexer 67,80 vs 61,81 ms; compile galat 43,66 vs 43,96 ms;
+  driver 50.000 `galat_byte` 19,91 vs 27,42 ms. Angka ini dilaporkan apa
+  adanya, bukan klaim kecepatan umum.

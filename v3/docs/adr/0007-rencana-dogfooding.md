@@ -62,7 +62,7 @@ perubahan bahasa.
 
 | Urutan | Modul | LOC | Alasan/ketergantungan |
 |---:|---|---:|---|
-| 0 | `src/galat.flow` | 8 | ganti FFI `write` dengan `tulis_galat`; daun |
+| 0 | `src/galat.flow` | 8 | **selesai** (`v3/native/galat.alir`) di v3.4.0; smap_* menunggu ADR 0009 |
 | 1 | `src/lexer.flow` | 281 | **selesai** di `v3/native/lexer.alir` |
 | 2 | `src/parser.flow` | 751 | butuh token/AST vektor aman; bergantung lexer |
 | 3 | `src/ctx.flow` | 903 | tabel simbol/tipe; butuh vektor |

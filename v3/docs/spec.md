@@ -1,8 +1,11 @@
-# Spesifikasi Bahasa Alir v3.3
+# Spesifikasi Bahasa Alir v3.4
 
-Status: **v3.3.0 (2026-12-22)**. v3.3 menambahkan frame watermark arena
-(ADR 0008) dan menghapus flag usang `--kompat-modul`; semantik bahasa inti
-tidak berubah. ADR 0005/0006 merinci representasi nilai C dan sistem modul.
+Status: **v3.4.0 (2026-12-23)**. v3.4 menambahkan pengukuran/profil
+(`--opt-stats`, `make profile`), optimasi optimizer/lexer/akses data, output
+C literal ringkas (octal/escape, tetap semantik byte sama), runtime yang lebih
+hemat, indeks hash sema, dan port native `galat_byte` (ADR 0009 masih
+usulan). Semantik bahasa inti tidak berubah; ADR 0005/0006/0008 merinci
+representasi nilai C, modul, dan frame watermark.
 Dokumen ini adalah sumber kebenaran untuk implementasi compiler `v3/`.
 
 Keputusan arsitektur ada di `adr/`:
@@ -251,6 +254,8 @@ Implementasi v3.0:
   menjalankan (fallback interpreter bila `cc` tidak ada; `--interp` memaksa
   interpreter). Tanpa berkas, entri diambil dari `alir.toml` (`utama`) atau
   `main.alir`/`src/main.alir`.
+- `alir-v3 --opt-stats` mencetak statistik optimizer per fungsi ke stderr;
+  `make -C v3 profile` mencetak top-N fungsi (nama Alir) + waktu per fase.
 - `alir build [opsi] [direktori|berkas.alir]` menghasilkan C lalu biner
   `build/<nama>` di direktori proyek (default nama = `nama` manifest atau
   nama direktori).

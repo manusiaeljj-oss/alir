@@ -1,6 +1,6 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v3.3.0** (frame watermark arena; lihat `CHANGELOG.md`).
+Status saat ini: rilis **v3.4.0** (optimizer, lexer/akses data, output C ringkas; lihat `CHANGELOG.md`).
 Ringkasan migrasi v0.2.9 tetap ada di `MIGRATION.md`; garis v0.2 terakhir
 bertag **v0.2.9**. Compiler v0.2 tetap self-hosting dan mandiri
 (tidak butuh `stage0.c` atau JavaScript).
@@ -103,13 +103,28 @@ bertag **v0.2.9**. Compiler v0.2 tetap self-hosting dan mandiri
 - v3.3.0 Fase 3: benchmark `loop_fungsi_teks`/`loop_fungsi_bersarang` datar
   terhadap N, `RESULTS-v3.3.0.md`, batas top-level didokumentasikan.
 
+## Selesai di v3.4.0
+
+- Fase 0: `make -C v3 profile`, `--opt-stats`, baseline
+  `RESULTS-v3.4.0.md`, `docs-check` lintas mesin dan CI.
+- Fase 1: optimizer versi/epoch + dirty blok; optimizer 115,5 ms (34,7%
+  baseline), golden bukti identik.
+- Fase 2: lexer byte cache/`lpeek` inline, akses baris IR, urutan alokasi
+  global (`cli_ebuf` sebelum `rawsrc`); `--tokens` turun >30%.
+- Fase 3: `cg_lit_tok`/`cg_emit_cstr` octal/escape ringkas, runtime
+  `alir_obj_new`/`alir_str_concat`, roundtrip 256 byte.
+- Fase 4: indeks hash sema + `vfind_fnrow` O(1); self-host final 61,6%
+  baseline (target ≤65%).
+- Fase 5: ADR 0009 (usulan `daftar_int` native), port native `galat_byte`,
+  data pengukuran native vs `--kompat-v02`.
+
 ## Berikutnya
 
-- ADR 0009: koleksi dinamis `daftar_int` native, termasuk generation counter
-  atau jaminan statis agar handle tidak lolos frame; mulai dari `daftar_int`
-  saja, bukan generics.
-- Dogfooding lanjutan sesuai ADR 0007: `galat.flow`, `parser.flow`,
-  `ctx.flow`, `sema_tables.flow`, ...; target `test-parser-native`.
+- v3.5.0: terima ADR 0009 dan implementasikan `daftar_int` native (generation
+  counter, growth di `alir_cells`, panic indeks 70, kompatibilitas ADR 0008);
+  mulai dari `daftar_int` saja, bukan generics.
+- Dogfooding lanjutan sesuai ADR 0007: `parser.flow`, `ctx.flow`,
+  `sema_tables.flow`, ...; target `test-parser-native`.
 - Reklamasi per-iterasi untuk loop top-level (kandidat ADR 0010).
 - Oracle independen pengganti `stage0` (sekarang tinggal `make rust-oracle` dan
   `.expected`): mis. interpreter referensi untuk differential test.

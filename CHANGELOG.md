@@ -3,6 +3,81 @@
 Format mengikuti urutan terbaru di atas. Perubahan setelah rilis terbaru
 dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
+## v3.4.0 - 2026-12-23
+
+Rilis performa compiler dan persiapan dogfooding: optimizer lebih cepat,
+lexer/akses data dirapikan, output C lebih kecil, runtime startup/teks
+dioptimasi, tabel simbol memakai indeks hash, dan `galat.flow` diport ke
+native. Tidak ada perubahan semantik bahasa inti; interpreter referensi
+tidak diubah.
+
+### Fase 0 — baseline, profil, `--opt-stats`, docs-check lintas mesin
+- `make -C v3 profile` membangun `compiler.c` dengan `-pg` (fallback
+  instrumentasi bila toolchain tidak mendukung) dan mencetak top-N fungsi
+  dengan nama Alir + waktu per fase.
+- `--opt-stats` mencetak per fungsi: jumlah blok, passes, iterasi fixpoint,
+  `opt_merge` berubah/sama.
+- `docs-check`/`metrics_check`: LOC, ukuran `compiler.c`, jumlah cek harness
+  dicek persis; ukuran binary stage-1 dan waktu hanya dicek terhadap batas
+  keras ADR 0004 (bisa hijau di perangkat/CI berbeda).
+- CI v3 menjalankan `make -C v3 docs-check`; `spec.md` menjelaskan `rewind=`.
+- Baseline v3.3.0 dan metode ukur dicatat di `v3/bench/RESULTS-v3.4.0.md`.
+
+### Fase 1 — optimizer
+- Fakta perbandingan `cmp` memakai epoch + versi operan (ABA aman dalam
+  analisis), copy propagation memakai versi/epoch, tabel konstanta memakai
+  epoch, fixpoint memakai blok kotor (dirty), batas interval dimuat malas,
+  replay melewati propagasi, dan indeks merge/load inkremental.
+- Optimizer turun dari 332,8 ms ke 115,5 ms (34,7%; target ≤60%) pada
+  pengukuran berpasangan; golden `--emit-c`/`--explain-checks` korpus 0
+  byte berbeda.
+
+### Fase 2 — lexer dan akses data
+- `lpeek` dihapus/di-inline; `lex_token`, `slice_is`, `slice_eq` meng-cache
+  `c.src`; loop membaca byte sekali per karakter; `nx2` tak terpakai dihapus.
+- Akses baris `ir_ins` dihitung sekali per instruksi di optimizer;
+  `cli_ebuf` dipindah sebelum `rawsrc` agar startup tidak menyalin ulang
+  array besar (hemat ~40 ms; limit/semantik tetap).
+- `--tokens` turun 131,5 → 69,8 ms (53,1%; target lexer ≤70%); golden C
+  byte-identik; investigasi 162 `alir_str_concat` (98 salin non-append,
+  ~5,1 MB) dicatat.
+
+### Fase 3 — ukuran output C dan runtime
+- `cg_lit_tok`/`cg_emit_cstr`: printable ASCII apa adanya kecuali `"`, `\`,
+  `?` (trigraf), byte lain octal 3 digit. `v3/compiler.c` turun
+  1.520.865 → 1.355.828 B lanjutan (total -9,7% vs v3.3.0).
+- `alir_obj_new` melewati inisialisasi anak untuk array skalar;
+  `alir_str_concat` memakai alias O(1) saat `h1`/`h2` kontigu (menghapus
+  salinan berulang `cli_append_range`).
+- Test `v3/tests/programs/byte_roundtrip.alir` untuk seluruh 256 byte
+  (NUL, 0x80–0xff, `??/`, kutip, backslash, kontrol sebelum `a`/`0`).
+
+### Fase 4 — tabel simbol (karena typecheck >15%)
+- Indeks hash nama sederhana (bucket + rantai baris `daftar_int`, tanpa
+  pustaka) untuk `find_fn`, `find_struct`, `find_enum`, `sem_lookup`;
+  `vfind_fnrow` memakai peta langsung fidx→baris IR dengan fallback scan.
+- Typecheck - parse = 130,2 ms dari emit 473,6 ms (27,5% pada data akhir),
+  sehingga fase ini dikerjakan; urutan/ galat tidak berubah.
+- `--emit-c` final 473,6 ms vs baseline 769,0 ms = 61,6% (target ≤65%).
+
+### Fase 5 — persiapan `daftar_int` native dan dogfooding
+- ADR 0009 (status diusulkan): `daftar_int` native — generation counter +
+  jaminan statis handle tidak lolos frame, kepemilikan buffer saat growth 2x,
+  kapasitas/`alir_cells` + panic `indeks` 70 lewat `alir_chk_bounds`,
+  kompatibilitas ADR 0008, dan data pemicu opsi 2 ADR 0007.
+- `v3/native/galat.alir` mem-port `galat_byte` (`tulis_galat`, byte NUL
+  dipertahankan) tanpa FFI `write`; `smap_*` menunggu `daftar_int` native.
+- Pengukuran native vs `--kompat-v02` pada modul native dicatat di ADR 0009
+  (lexer ~1,05x lebih lambat pada runtime, galat driver ~0,73x pada 50.000
+  panggilan).
+
+### Verifikasi
+- `make -C v3 all check` fixpoint 3-stage; harness 197 lulus; lexer-native
+  102 berkas identik; sanitizer dan fuzz bersih; `make release-check` lulus.
+- Metrik: LOC efektif 11.482, `v3/compiler.c` 1.355.818 B, stage-1 stripped
+  622.752 B (batas keras ≤640 KiB), bootstrap seed 180 ms, self-host 516 ms.
+- Paket `dist/alir-3.4.0.tar.gz`.
+
 ## v3.3.0 - 2026-12-22
 
 Rilis ini menghapus flag usang `--kompat-modul` dan menambahkan frame

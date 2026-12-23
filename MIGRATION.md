@@ -4,6 +4,25 @@ Dokumen ini merangkum **semua yang diterapkan/diubah** pada rilis v3.0.0 dan
 **apa yang wajib diganti** saat naik dari garis v0.2.9. Compiler v0.2 tetap
 tersedia sebagai seed beku dan suite regresi; produksi baru memakai `v3/`.
 
+## v3.3.0 → v3.4.0
+
+Rilis ini berfokus pada performa compiler dan persiapan dogfooding; sintaks
+dan semantik bahasa inti tidak berubah, dan interpreter referensi tetap.
+Yang perlu diketahui:
+
+1. Opsi baru `--opt-stats` (stderr) mencetak statistik optimizer per fungsi;
+   `make -C v3 profile` mencetak top-N fungsi (nama Alir) + waktu per fase.
+2. C hasil `--emit-c` berubah secara tekstual karena `cg_lit_tok`/
+   `cg_emit_cstr` kini memakai octal 3 digit untuk byte non-printable dan
+   meng-escape `?` (trigraf); perilaku byte tetap sama. Golden teks C v3.3
+   tidak berlaku lagi; golden `--explain-checks` dan semantik tidak berubah.
+3. Runtime hasil generate dioptimasi (`alir_obj_new` untuk array skalar,
+   `alir_str_concat` alias kontigu O(1)); tidak ada perubahan API pengguna.
+4. `v3/native/galat.alir` mem-port `galat_byte` (tanpa FFI `write`);
+   `daftar_int` native masih berupa usulan di ADR 0009 (v3.5.0).
+5. `docs-check` tidak lagi membandingkan ukuran binary/waktu antar mesin;
+   metrik deterministik (LOC, ukuran `compiler.c`, jumlah cek) tetap persis.
+
 ## v3.2.0 → v3.3.0
 
 Rilis v3.3.0 menghapus flag usang dan menambahkan frame watermark arena untuk

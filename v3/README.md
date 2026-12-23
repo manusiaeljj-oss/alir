@@ -1,4 +1,4 @@
-# Alir v3.3.0
+# Alir v3.4.0
 
 Bahasa sistem kecil yang deterministik dan self-hosted. **Jaminan "aman
 secara konstruksi" berlaku untuk PROGRAM yang dikompilasi compiler v3 di luar
@@ -14,10 +14,10 @@ karena memakai `daftar_int`; rencana dogfooding menyusul pada ADR 0007.
 | `v3/compiler.alir` | sumber compiler v3 (Alir v0.x, modul di `v3/src/`) |
 | `v3/compiler.c` | C11 kanonik = hasil v3 compile `compiler.alir` (stage-2) |
 | `v3/src/` | lexer, parser, sema, IR, verifier, optimizer, interpreter, codegen |
-| `v3/native/` | port native tahap pertama (`lexer.alir`) |
-| `v3/docs/` | spesifikasi, ADR 0001–0008, review v3.1, kebijakan warning |
-| `v3/tests/` | harness 194 cek, fixture program/frame/diagnostik, fuzz, metrics, profile |
-| `v3/bench/` | benchmark C/interpreter, `BASELINE-v3.0.1.md`, `RESULTS-v3.1.0.md`, `RESULTS-v3.3.0.md` |
+| `v3/native/` | port native tahap pertama (`lexer.alir`) dan `galat.alir` |
+| `v3/docs/` | spesifikasi, ADR 0001–0009, review v3.1, kebijakan warning |
+| `v3/tests/` | harness 197 cek, fixture program/frame/diagnostik, fuzz, metrics, profile |
+| `v3/bench/` | benchmark C/interpreter, `BASELINE-v3.0.1.md`, `RESULTS-v3.1.0.md`, `RESULTS-v3.3.0.md`, `RESULTS-v3.4.0.md` |
 | `v3/alir` | tooling `run`, `build`, `test`, `fmt` + manifest `alir.toml` |
 | `selfhost/compiler.c` | seed v0.2 beku untuk bootstrap dari sumber |
 
@@ -94,16 +94,17 @@ Manifest `alir.toml`: `nama = "..."`, `utama = "src/main.alir"`,
 - `v3/docs/adr/0006-sistem-modul.md` — namespace, `publik`, alias, source map
 - `v3/docs/adr/0007-rencana-dogfooding.md` — celah dan urutan port native
 - `v3/docs/adr/0008-frame-watermark-arena.md` — frame watermark arena dan aturan frame-aman
+- `v3/docs/adr/0009-daftar-int-native.md` — usulan `daftar_int` native (generation, growth, ADR 0008)
 
 ## Metrics (diukur oleh `make -C v3 metrics`)
 
 | Metrik | Hasil | Batas ADR 0004 (v3.2) |
 |---|---:|---:|
-| LOC efektif compiler | 11411 | ≤13000 keras / ≤12000 target |
-| `v3/compiler.c` kanonik | 1508050 B | ≤3 MiB keras / ≤2 MiB target |
-| Binary stage-1 `-O2` stripped | 616032 B | ≤640 KiB keras / ≤600 KiB target |
-| Bootstrap seed → `compiler.alir` (median) | 172 ms | ≤500 ms / ≤300 ms |
-| Self-host kanonik `--emit-c` (median) | 770 ms | ≤2000 ms / ≤1000 ms |
+| LOC efektif compiler | 11482 | ≤13000 keras / ≤12000 target |
+| `v3/compiler.c` kanonik | 1355818 B | ≤3 MiB keras / ≤2 MiB target |
+| Binary stage-1 `-O2` stripped | 622752 B | ≤640 KiB keras / ≤600 KiB target |
+| Bootstrap seed → `compiler.alir` (median) | 180 ms | ≤500 ms / ≤300 ms |
+| Self-host kanonik `--emit-c` (median) | 516 ms | ≤2000 ms / ≤1000 ms |
 
 Angka deterministik (LOC, ukuran `compiler.c`, jumlah cek harness) diperiksa
 persis oleh `make docs-check`; ukuran binary stage-1 dan waktu hanya
@@ -111,8 +112,9 @@ diperiksa terhadap batas keras ADR 0004 karena bergantung platform/mesin.
 
 ## Benchmark memori
 
-Hasil lengkap dan perintah reproduksi: `v3/bench/RESULTS-v3.3.0.md`,
-`v3/bench/RESULTS-v3.1.0.md`; baseline: `v3/bench/BASELINE-v3.0.1.md`.
+Hasil lengkap dan perintah reproduksi: `v3/bench/RESULTS-v3.4.0.md`,
+`v3/bench/RESULTS-v3.3.0.md`, `v3/bench/RESULTS-v3.1.0.md`; baseline:
+`v3/bench/BASELINE-v3.0.1.md`.
 Jalankan `make -C v3 bench` (reproduksi angka maxrss + `--mem-stats` +
 `v3/bench/flat_check.py`). Ringkas pada perangkat referensi:
 
@@ -146,5 +148,12 @@ terhadap `baseline_kosong` pada mesin yang sama, bukan angka absolut.
   `s = f(i)` di loop top-level) tetap menumpuk; pola server 24/7 adalah loop
   top-level hanya memanggil handler pengembali skalar. Mode `--kompat-v02`
   tidak memakai rewind.
+- v3.4.0 mengoptimasi compiler tanpa mengubah semantik: optimizer versi/epoch
+  dan blok kotor, lexer/akses data, literal C ringkas (octal/escape), runtime
+  array/teks, indeks hash sema, dan `v3/native/galat.alir` (tanpa FFI
+  `write`). Self-host final ~61,6% baseline v3.3.0 pada mesin ukur yang sama;
+  rincian di `v3/bench/RESULTS-v3.4.0.md`.
+- `daftar_int` native masih usulan (ADR 0009) untuk v3.5.0; `smap_*` di
+  `v3/src/galat.flow` menunggu koleksi tersebut.
 - Batas resource compiler mengikuti ADR 0004 revisi v3.2 yang disetujui
   2026-12-22.

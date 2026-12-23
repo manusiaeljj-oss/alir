@@ -47,8 +47,7 @@ fungsi sem_hash(c: Ctx, tok: int, modn: int) -> int {
     state h: int = len % modn;
     state i: int = 0;
     selama (i < len) {
-        h = (h * 131 + byte_teks(src, off + i)) % modn;
-        i = i + 1;
+        h = (h * 131 + byte_teks(src, off + i)) % modn; i = i + 1;
     }
     kembali h;
 }
@@ -132,8 +131,7 @@ fungsi sem_bind(c: Ctx, scope: int, tok: int, ty: int, kind: int, slot: int, ext
         jika (slice_eq(c, vg(c.syms, s, 0, 8), vg(c.syms, s, 1, 8), off, len)) {
             dup = s;
         }
-        cnt = cnt + 1;
-        s = vg(c.syms, s, 5, 8);
+        cnt = cnt + 1; s = vg(c.syms, s, 5, 8);
     }
     jika (cnt >= rget(c, R_LIMIT_SYM)) {
         diag_tok(c, tok, "E3021", "jumlah simbol dalam satu scope melebihi batas",
@@ -162,12 +160,10 @@ fungsi sem_scope_ancestor(c: Ctx, sc: int, target: int) -> bool {
     state td: int = 0;
     state pd: int = 0;
     jika (target < 0 || sc < 0) { kembali salah; }
-    td = vg(c.scopes, target, 2, 3);
-    pd = vg(c.scopes, p, 2, 3);
+    td = vg(c.scopes, target, 2, 3); pd = vg(c.scopes, p, 2, 3);
     jika (td > pd) { kembali salah; }
     selama (pd > td) {
-        p = sem_scope_parent(c, p);
-        pd = pd - 1;
+        p = sem_scope_parent(c, p); pd = pd - 1;
     }
     kembali p == target;
 }
@@ -360,8 +356,7 @@ fungsi sema_ann(c: Ctx, ann: int, allow_slice: int, cur_struct: int) -> int {
     }
 
     jika (k == AN_ARRAY) {
-        elem = sema_ann(c, an_elem(c, ann), 0, cur_struct);
-        nlen = an_len(c, ann);
+        elem = sema_ann(c, an_elem(c, ann), 0, cur_struct); nlen = an_len(c, ann);
         jika (nlen > 1073741824) {
             diag_tok(c, dtok, "E3005", "ukuran array melebihi batas 1<<30",
                      "perkecil ukuran array");
@@ -379,8 +374,7 @@ fungsi sema_ann(c: Ctx, ann: int, allow_slice: int, cur_struct: int) -> int {
             diag_tok(c, dtok, "E3005", "slice hanya boleh menjadi tipe parameter fungsi",
                      "gunakan array tetap T[N] atau simpan di struktur");
         }
-        elem = sema_ann(c, an_elem(c, ann), 0, cur_struct);
-        kk = ty_kind(c, elem);
+        elem = sema_ann(c, an_elem(c, ann), 0, cur_struct); kk = ty_kind(c, elem);
         jika (elem == T_UNIT || kk == TYK_SLICE) {
             diag_tok(c, dtok, "E3005", "elemen slice tidak boleh kosong atau slice",
                      "gunakan T[] dengan elemen non-slice");
@@ -426,8 +420,7 @@ fungsi sema_collect(c: Ctx) -> Ctx {
         jika (kind == N_STRUKTUR) {
             tok = nd_tok(c, node);
             sem_check_decl_name(c, tok);
-            start = vrows(c.sfields, 3);
-            cnt = 0;
+            start = vrows(c.sfields, 3); cnt = 0;
             fld = nd_a(c, node);
             selama (fld >= 0) {
                 sem_check_decl_name(c, nd_tok(c, fld));
@@ -435,11 +428,9 @@ fungsi sema_collect(c: Ctx) -> Ctx {
                 vs(c.sfields, fr, 0, 3, nd_tok(c, fld));
                 vs(c.sfields, fr, 1, 3, nd_a(c, fld));
                 vs(c.sfields, fr, 2, 3, T_ERR);
-                cnt = cnt + 1;
-                fld = nd_next(c, fld);
+                cnt = cnt + 1; fld = nd_next(c, fld);
             }
-            sidx = vnew(c.structs, 5);
-            sty = ty_new(c, TYK_STRUCT, sidx, 0);
+            sidx = vnew(c.structs, 5); sty = ty_new(c, TYK_STRUCT, sidx, 0);
             sym = sem_bind(c, gs, tok, sty, S_TYPE, sidx, sidx);
             vs(c.structs, sidx, 0, 5, tok);
             vs(c.structs, sidx, 1, 5, start);
@@ -452,18 +443,15 @@ fungsi sema_collect(c: Ctx) -> Ctx {
         } selain jika (kind == N_ENUM) {
             tok = nd_tok(c, node);
             sem_check_decl_name(c, tok);
-            eidx = vnew(c.enums, 5);
-            start = vrows(c.variants, 3);
-            sty = ty_new(c, TYK_ENUM, eidx, 0);
-            sym = sem_bind(c, gs, tok, sty, S_TYPE, eidx, eidx);
+            eidx = vnew(c.enums, 5); start = vrows(c.variants, 3);
+            sty = ty_new(c, TYK_ENUM, eidx, 0); sym = sem_bind(c, gs, tok, sty, S_TYPE, eidx, eidx);
             vs(c.enums, eidx, 0, 5, tok);
             vs(c.enums, eidx, 1, 5, start);
             vs(c.enums, eidx, 2, 5, 0);
             vs(c.enums, eidx, 3, 5, sty);
             vs(c.enums, eidx, 4, 5, sym);
             sem_hadd(h_en, h_en_nx, sem_hash(c, tok, 512), eidx);
-            vor = 0;
-            vnode = nd_a(c, node);
+            vor = 0; vnode = nd_a(c, node);
             selama (vnode >= 0) {
                 vtok = nd_tok(c, vnode);
                 sem_check_decl_name(c, vtok);
@@ -472,8 +460,7 @@ fungsi sema_collect(c: Ctx) -> Ctx {
                 vs(c.variants, vr, 1, 3, eidx);
                 vs(c.variants, vr, 2, 3, vor);
                 sem_bind(c, gs, vtok, sty, S_VARIANT, vor, eidx);
-                vor = vor + 1;
-                vnode = nd_next(c, vnode);
+                vor = vor + 1; vnode = nd_next(c, vnode);
             }
             vs(c.enums, eidx, 2, 5, vor);
             nd_set(c, node, 6, sty);
@@ -490,8 +477,7 @@ fungsi sema_collect(c: Ctx) -> Ctx {
                 diag_tok(c, tok, "E3021", "jumlah fungsi melebihi batas",
                          "naikkan --limit jumlah-fungsi atau pecah program");
             }
-            fidx = vnew(c.fns, 8);
-            sym = sem_bind(c, gs, tok, T_ERR, S_FN, fidx, fidx);
+            fidx = vnew(c.fns, 8); sym = sem_bind(c, gs, tok, T_ERR, S_FN, fidx, fidx);
             vs(c.fns, fidx, 0, 8, tok);
             vs(c.fns, fidx, 1, 8, nd_b(c, node));
             vs(c.fns, fidx, 2, 8, T_ERR);
@@ -543,13 +529,10 @@ fungsi sema_resolve(c: Ctx) -> Ctx {
     selama (node >= 0) {
         kind = nd_kind(c, node);
         jika (kind == N_STRUKTUR) {
-            sidx = nd_sym(c, node);
-            start = vg(c.structs, sidx, 1, 5);
-            cnt = vg(c.structs, sidx, 2, 5);
-            i = 0;
+            sidx = nd_sym(c, node); start = vg(c.structs, sidx, 1, 5);
+            cnt = vg(c.structs, sidx, 2, 5); i = 0;
             selama (i < cnt) {
-                row = start + i;
-                ty = sema_ann(c, vg(c.sfields, row, 1, 3), 0, sidx);
+                row = start + i; ty = sema_ann(c, vg(c.sfields, row, 1, 3), 0, sidx);
                 vs(c.sfields, row, 2, 3, ty);
                 j = 0;
                 selama (j < i) {
@@ -579,8 +562,7 @@ fungsi sema_resolve(c: Ctx) -> Ctx {
             vs(c.fns, fidx, 2, 8, rty);
             pstart = vrows(c.fnpt, 3);
             vs(c.fns, fidx, 4, 8, pstart);
-            pnode = nd_a(c, node);
-            pcount = 0;
+            pnode = nd_a(c, node); pcount = 0;
             selama (pnode >= 0) {
                 sem_check_decl_name(c, nd_tok(c, pnode));
                 pty = sema_ann(c, nd_a(c, pnode), 1, -1);
@@ -602,13 +584,11 @@ fungsi sema_resolve(c: Ctx) -> Ctx {
                     }
                     j = j + 1;
                 }
-                pcount = pcount + 1;
-                pnode = nd_next(c, pnode);
+                pcount = pcount + 1; pnode = nd_next(c, pnode);
             }
             vs(c.fns, fidx, 3, 8, pcount);
         } selain jika (kind == N_DECL) {
-            sym = nd_sym(c, node);
-            ty = sema_ann(c, nd_a(c, node), 0, -1);
+            sym = nd_sym(c, node); ty = sema_ann(c, nd_a(c, node), 0, -1);
             jika (ty == T_UNIT) {
                 diag_tok(c, nd_tok(c, node), "E3006", "variabel tidak boleh bertipe kosong",
                          "tipe kosong hanya untuk nilai balik fungsi");
