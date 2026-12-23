@@ -50,7 +50,6 @@ state cli_lim_ir: int = 2000000;
 state cli_lim_out: int = 67108864;
 state cli_lim_mod: int = 256;
 state cli_lim_arena: int = 536870912;
-state cli_ebuf: int[1048576];
 state cli_tmp: int[256];
 state cli_pbuf: int[32768];
 state cli_exp_seen: teks = "";

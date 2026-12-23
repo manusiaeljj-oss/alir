@@ -54,14 +54,14 @@ fungsi opt_zeros(n: int) -> daftar_int {
     kembali v;
 }
 
-fungsi opt_set_const(c: Ctx, ins: int, d: int, val: int) -> int {
-    ii_set(c, ins, 0, O_CONST);
-    ii_set(c, ins, 1, d);
-    ii_set(c, ins, 2, -1);
-    ii_set(c, ins, 3, -1);
-    ii_set(c, ins, 4, -1);
-    ii_set(c, ins, 5, val);
-    ii_set(c, ins, 8, 0);
+fungsi opt_set_const(tbl: daftar_int, off: int, d: int, val: int) -> int {
+    daftar_ubah(tbl, off, O_CONST);
+    daftar_ubah(tbl, off + 1, d);
+    daftar_ubah(tbl, off + 2, -1);
+    daftar_ubah(tbl, off + 3, -1);
+    daftar_ubah(tbl, off + 4, -1);
+    daftar_ubah(tbl, off + 5, val);
+    daftar_ubah(tbl, off + 8, 0);
     kembali 0;
 }
 
@@ -104,15 +104,18 @@ fungsi opt_fold_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int, cv:
     state res: int = 0;
     state ok: bool = salah;
     state at: int = T_ERR;
+    state tbl: daftar_int = c.ir_ins;
+    state off: int = 0;
 
     opt_fold_epoch = opt_fold_epoch + 1;
     selama (i < bend) {
-        op = ii(c, i, 0);
-        d = ii(c, i, 1);
-        a = ii(c, i, 2);
-        b = ii(c, i, 3);
-        aux = ii(c, i, 5);
-        fl = ii(c, i, 8);
+        off = i * 10;
+        op = daftar_ambil(tbl, off);
+        d = daftar_ambil(tbl, off + 1);
+        a = daftar_ambil(tbl, off + 2);
+        b = daftar_ambil(tbl, off + 3);
+        aux = daftar_ambil(tbl, off + 5);
+        fl = daftar_ambil(tbl, off + 8);
         jika (op == O_CONST) {
             opt_cv_set(cv, base, nregs, d, aux);
         } selain jika (op == O_CONST_TEKS) {
@@ -121,7 +124,7 @@ fungsi opt_fold_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int, cv:
             ok = salah;
             jika (fl == 0 && opt_const_ok(c, d) && opt_cv_known(cv, base, nregs, a)) {
                 res = opt_cv_val(cv, base, nregs, a);
-                opt_set_const(c, i, d, res);
+                opt_set_const(tbl, off, d, res);
                 opt_cv_set(cv, base, nregs, d, res);
                 ok = benar;
             }
@@ -156,7 +159,7 @@ fungsi opt_fold_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int, cv:
                 }
             }
             jika (ok) {
-                opt_set_const(c, i, d, res);
+                opt_set_const(tbl, off, d, res);
                 opt_cv_set(cv, base, nregs, d, res);
             } selain {
                 opt_cv_clr(cv, base, nregs, d);
@@ -172,7 +175,7 @@ fungsi opt_fold_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int, cv:
                 }
             }
             jika (ok) {
-                opt_set_const(c, i, d, res);
+                opt_set_const(tbl, off, d, res);
                 opt_cv_set(cv, base, nregs, d, res);
             } selain {
                 opt_cv_clr(cv, base, nregs, d);
@@ -191,7 +194,7 @@ fungsi opt_fold_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int, cv:
                 ok = benar;
             }
             jika (ok) {
-                opt_set_const(c, i, d, res);
+                opt_set_const(tbl, off, d, res);
                 opt_cv_set(cv, base, nregs, d, res);
             } selain {
                 opt_cv_clr(cv, base, nregs, d);
@@ -211,7 +214,7 @@ fungsi opt_fold_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int, cv:
                 }
             }
             jika (ok) {
-                opt_set_const(c, i, d, res);
+                opt_set_const(tbl, off, d, res);
                 opt_cv_set(cv, base, nregs, d, res);
             } selain {
                 opt_cv_clr(cv, base, nregs, d);
@@ -224,7 +227,7 @@ fungsi opt_fold_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int, cv:
                 ok = benar;
             }
             jika (ok) {
-                opt_set_const(c, i, d, res);
+                opt_set_const(tbl, off, d, res);
                 opt_cv_set(cv, base, nregs, d, res);
             } selain {
                 opt_cv_clr(cv, base, nregs, d);
@@ -271,11 +274,11 @@ fungsi opt_map_get(map: daftar_int, base: int, nregs: int, r: int) -> int {
     kembali t;
 }
 
-fungsi opt_rw(c: Ctx, ins: int, field: int, map: daftar_int, base: int, nregs: int) -> int {
-    state r: int = ii(c, ins, field);
+fungsi opt_rw(tbl: daftar_int, off: int, field: int, map: daftar_int, base: int, nregs: int) -> int {
+    state r: int = daftar_ambil(tbl, off + field);
     state m: int = r;
     jika (r >= base) { m = opt_map_get(map, base, nregs, r); }
-    jika (m != r) { ii_set(c, ins, field, m); }
+    jika (m != r) { daftar_ubah(tbl, off + field, m); }
     kembali m;
 }
 
@@ -290,30 +293,33 @@ fungsi opt_copyprop_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int,
     state m: int = 0;
     state canon: int = 0;
     state mver: int = 0;
+    state tbl: daftar_int = c.ir_ins;
+    state off: int = 0;
 
     opt_cp_epoch = opt_cp_epoch + 1;
     selama (i < bend) {
-        op = ii(c, i, 0);
-        d = ii(c, i, 1);
+        off = i * 10;
+        op = daftar_ambil(tbl, off);
+        d = daftar_ambil(tbl, off + 1);
         jika (op == O_MOV || op == O_CLONE || op == O_NEG || op == O_WNEG || op == O_RNEG ||
             op == O_NOT || op == O_CHK_RANGE || op == O_FLD_GET || op == O_SLICE_MAKE ||
             op == O_COPY_INTO) {
-            opt_rw(c, i, 2, map, base, nregs);
+            opt_rw(tbl, off, 2, map, base, nregs);
         } selain jika (op == O_ADD || op == O_SUB || op == O_MUL || op == O_DIV || op == O_MOD ||
                       op == O_WADD || op == O_WSUB || op == O_WMUL || op == O_RADD || op == O_RSUB ||
                       op == O_RMUL || op == O_RDIV || op == O_RMOD || op == O_EQ || op == O_NE ||
                       op == O_LT || op == O_LE || op == O_GT || op == O_GE || op == O_CHK_BOUNDS ||
                       op == O_IDX_GET || op == O_RAW_IDX_GET || op == O_JZ || op == O_RET ||
                       op == O_GSTORE) {
-            opt_rw(c, i, 2, map, base, nregs);
-            opt_rw(c, i, 3, map, base, nregs);
+            opt_rw(tbl, off, 2, map, base, nregs);
+            opt_rw(tbl, off, 3, map, base, nregs);
         } selain jika (op == O_IDX_SET || op == O_RAW_IDX_SET) {
-            opt_rw(c, i, 2, map, base, nregs);
-            opt_rw(c, i, 3, map, base, nregs);
-            opt_rw(c, i, 4, map, base, nregs);
+            opt_rw(tbl, off, 2, map, base, nregs);
+            opt_rw(tbl, off, 3, map, base, nregs);
+            opt_rw(tbl, off, 4, map, base, nregs);
         } selain jika (op == O_FLD_SET) {
-            opt_rw(c, i, 2, map, base, nregs);
-            opt_rw(c, i, 4, map, base, nregs);
+            opt_rw(tbl, off, 2, map, base, nregs);
+            opt_rw(tbl, off, 4, map, base, nregs);
         } selain jika (op == O_CALL || op == O_BUILTIN) {
             start = ii(c, i, 2);
             cnt = ii(c, i, 3);
@@ -326,7 +332,7 @@ fungsi opt_copyprop_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int,
             }
         }
         jika (op == O_MOV) {
-            canon = ii(c, i, 2);
+            canon = daftar_ambil(tbl, off + 2);
             opt_kill_map(map, base, nregs, d);
             jika (d != canon && d >= base && d - base < nregs) {
                 mver = 0;
@@ -548,13 +554,15 @@ fungsi opt_emit_proof(c: Ctx, ins: int, pk: int, lo1: int, hi1: int,
 # ---------------------------------------------------------------------------
 fungsi opt_step(c: Ctx, base: int, nregs: int, ins: int, st: daftar_int,
                 cmp: daftar_int, emit: int) -> int {
-    state op: int = ii(c, ins, 0);
-    state d: int = ii(c, ins, 1);
-    state a: int = ii(c, ins, 2);
-    state b: int = ii(c, ins, 3);
-    state x: int = ii(c, ins, 4);
-    state aux: int = ii(c, ins, 5);
-    state fl: int = ii(c, ins, 8);
+    state tbl: daftar_int = c.ir_ins;
+    state off: int = ins * 10;
+    state op: int = daftar_ambil(tbl, off);
+    state d: int = daftar_ambil(tbl, off + 1);
+    state a: int = daftar_ambil(tbl, off + 2);
+    state b: int = daftar_ambil(tbl, off + 3);
+    state x: int = daftar_ambil(tbl, off + 4);
+    state aux: int = daftar_ambil(tbl, off + 5);
+    state fl: int = daftar_ambil(tbl, off + 8);
     state la: int = 0;
     state ha: int = 0;
     state lb: int = 0;
@@ -1137,10 +1145,11 @@ fungsi opt_fn(c: Ctx, row: int) -> int {
         kembali 0;
     }
 
-    # 4. Replay blok untuk bukti + elisi cek.
+    # 4. Replay blok untuk bukti + elisi cek (hanya blok yang memuat cek).
     b = 0;
     selama (b < nblocks) {
-        jika (daftar_ambil(reach, b) == 1) {
+        jika (daftar_ambil(reach, b) == 1 &&
+              opt_has_check(c, daftar_ambil(leaders, b), daftar_ambil(leaders, b + 1))) {
             ch = opt_block_pass(c, base, nregs, b,
                                 daftar_ambil(leaders, b), daftar_ambil(leaders, b + 1),
                                 in_st, reach, 0, cmp, work, edge, label_blk,

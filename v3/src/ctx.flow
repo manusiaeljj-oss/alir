@@ -207,8 +207,10 @@ state LIM_MOD_DEFAULT: int = 256;
 state LIM_ARENA_DEFAULT: int = 536870912;
 state IO_MAX: int = 8388608;
 
-# Buffer baca berkas mentah (satu-satunya array besar; dipakai baca_file).
-# Ini bukan state sesi: hanya buffer I/O yang diisi ulang per sesi.
+# Buffer baca berkas mentah dan buffer environ (array besar; dipakai baca_file).
+# cli_ebuf dideklarasikan sebelum rawsrc agar alokasi global tidak memicu
+# realloc besar setelah rawsrc (lihat ADR 0004 catatan startup/alloc).
+state cli_ebuf: int[1048576];
 state rawsrc: int[8388608];
 
 # ---------------------------------------------------------------------------
@@ -443,11 +445,12 @@ fungsi byte_at(c: Ctx, off: int) -> int {
 
 fungsi slice_is(c: Ctx, off: int, len: int, lit: teks) -> bool {
     state i: int = 0;
+    state src: teks = c.src;
     jika (len != panjang(lit)) {
         kembali salah;
     }
     selama (i < len) {
-        jika (byte_teks(c.src, off + i) != byte_teks(lit, i)) {
+        jika (byte_teks(src, off + i) != byte_teks(lit, i)) {
             kembali salah;
         }
         i = i + 1;
@@ -457,11 +460,12 @@ fungsi slice_is(c: Ctx, off: int, len: int, lit: teks) -> bool {
 
 fungsi slice_eq(c: Ctx, o1: int, l1: int, o2: int, l2: int) -> bool {
     state i: int = 0;
+    state src: teks = c.src;
     jika (l1 != l2) {
         kembali salah;
     }
     selama (i < l1) {
-        jika (byte_teks(c.src, o1 + i) != byte_teks(c.src, o2 + i)) {
+        jika (byte_teks(src, o1 + i) != byte_teks(src, o2 + i)) {
             kembali salah;
         }
         i = i + 1;
