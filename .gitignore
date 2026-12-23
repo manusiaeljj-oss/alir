@@ -12,3 +12,7 @@ dist/
 
 # Local test logs
 selfhost/test-results/
+
+# Python cache
+__pycache__/
+*.pyc

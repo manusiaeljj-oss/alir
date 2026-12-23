@@ -344,7 +344,7 @@ if [ -x "$alir" ]; then
     # Program v3: output expected + differential interpreter vs C.
     for name in arith arith_literals struct_values opt_branch loop_checks \
                 unchecked_checks builtins shortcircuit zero_values strings \
-                stdlib_teks stdlib_json nul_stderr \
+                stdlib_teks stdlib_json nul_stderr byte_roundtrip \
                 gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang; do
         check_valid "$v3/tests/programs/$name.alir"
     done
@@ -353,7 +353,7 @@ if [ -x "$alir" ]; then
     # --no-unboxed (backend tabel lama di mode native).
     for name in arith arith_literals struct_values opt_branch loop_checks \
                 unchecked_checks builtins shortcircuit zero_values strings \
-                stdlib_teks stdlib_json nul_stderr \
+                stdlib_teks stdlib_json nul_stderr byte_roundtrip \
                 gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang; do
         check_valid "$v3/tests/programs/$name.alir" --no-unboxed
     done

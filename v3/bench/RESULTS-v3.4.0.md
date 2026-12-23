@@ -69,3 +69,19 @@ antaranya jalur salin non-append (4,29 MB salinan `h1` + 0,86 MB `h2`,
 pola `cli_append_range`/`cli_ob_flush` membuat `chunk` setelah akumulator);
 perbaikan alias kontigu dilakukan di runtime Fase 3 karena Fase 2 wajib
 golden C byte-identik.
+
+### Fase 3 — ukuran output C dan runtime startup
+
+- `cg_lit_tok` dan `cg_emit_cstr`: ASCII printable `0x20..0x7e` apa adanya
+  (kecuali `"`, `\`, `?` di-escape), byte lain octal 3 digit; aman di depan
+  digit heksadesimal dan trigraf. `v3/compiler.c` turun dari 1.520.865 B
+  (Fase 2) menjadi 1.348.934 B (-11,3%; -10,2% vs v3.3.0 1.502.407 B).
+- Runtime: `alir_obj_new` melewati loop inisialisasi anak untuk array
+  elemen-skalar; `alir_str_concat` memakai alias O(1) bila `h1` dan `h2`
+  kontigu di arena (pola akumulasi `cli_append_range`), menghilangkan
+  salinan berulang. Test `byte_roundtrip.alir` memverifikasi 256 byte
+  (NUL, 0x80..0xff, `??/`, kutip, backslash, kontrol sebelum `a`/`0`).
+- v3.4.0 Fase 3 self-host: 519,8 ms vs v3.3.0 790,0 ms (65,8%); `--tokens`
+  73,2 ms (58,8%); `--parse` 148,9 ms (72,1%); `--typecheck` 274,8 ms
+  (84,6%). `compiler.c` tetap fixpoint 3-stage; harness 196 lulus; sanitizer
+  dan fuzz lulus.

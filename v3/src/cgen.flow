@@ -390,19 +390,19 @@ fungsi cg_emit_cstr(c: Ctx, ctr: daftar_int, s: teks) -> int {
     state i: int = 0;
     state n: int = panjang(s);
     state b: int = 0;
-    state hx: teks = "0123456789abcdef";
     cg_w(c, ctr, "\"");
     selama (i < n) {
         b = byte_teks(s, i);
-        jika (b == 34 || b == 92) {
+        jika (b == 34 || b == 92 || b == 63) {
             cg_w(c, ctr, "\\");
             cg_byte(c, ctr, b);
-        } selain jika (b >= 32 && b < 127) {
+        } selain jika (b >= 32 && b <= 126) {
             cg_byte(c, ctr, b);
         } selain {
-            cg_w(c, ctr, "\\x");
-            cg_byte(c, ctr, byte_teks(hx, b / 16));
-            cg_byte(c, ctr, byte_teks(hx, b % 16));
+            cg_byte(c, ctr, 92);
+            cg_byte(c, ctr, 48 + b / 64);
+            cg_byte(c, ctr, 48 + (b / 8) % 8);
+            cg_byte(c, ctr, 48 + b % 8);
         }
         i = i + 1;
     }
@@ -430,14 +430,21 @@ fungsi cg_lit_tok(c: Ctx, ctr: daftar_int, tok: int) -> int {
     state bs: daftar_int = tok_bytes(c, tok);
     state i: int = 0;
     state n: int = daftar_panjang(bs);
-    state hx: teks = "0123456789abcdef";
     state b: int = 0;
     cg_w(c, ctr, "(const unsigned char *)\"");
     selama (i < n) {
         b = daftar_ambil(bs, i);
-        cg_w(c, ctr, "\\x");
-        cg_byte(c, ctr, byte_teks(hx, b / 16));
-        cg_byte(c, ctr, byte_teks(hx, b % 16));
+        jika (b == 34 || b == 92 || b == 63) {
+            cg_w(c, ctr, "\\");
+            cg_byte(c, ctr, b);
+        } selain jika (b >= 32 && b <= 126) {
+            cg_byte(c, ctr, b);
+        } selain {
+            cg_byte(c, ctr, 92);
+            cg_byte(c, ctr, 48 + b / 64);
+            cg_byte(c, ctr, 48 + (b / 8) % 8);
+            cg_byte(c, ctr, 48 + b % 8);
+        }
         i = i + 1;
     }
     cg_w(c, ctr, "\"");
