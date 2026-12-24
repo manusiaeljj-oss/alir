@@ -555,7 +555,7 @@ fungsi cg_metadata(c: Ctx, ctr: daftar_int) -> int {
 
 fungsi cg_head(c: Ctx, ctr: daftar_int) -> int {
     cg_w(c, ctr, "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n");
-    cg_w(c, ctr, "#include <string.h>\n#include <inttypes.h>\n#define ALIR_UNUSED __attribute__((unused))\n\n");
+    cg_w(c, ctr, "#include <string.h>\n#include <inttypes.h>\n#include <unistd.h>\n#include <fcntl.h>\n#include <errno.h>\n#define ALIR_UNUSED __attribute__((unused))\n\n");
     kembali 0;
 }
 
@@ -1166,6 +1166,27 @@ fungsi cg_ins(c: Ctx, ctr: daftar_int, row: int, ins: int) -> int {
             cg_r(c, ctr, base, a);
             cg_emit_tail(c, ctr, base, line, col);
         }
+    } selain jika (op == O_BNOT) {
+        cg_w(c, ctr, "    ");
+        cg_r(c, ctr, base, d);
+        cg_w(c, ctr, " = alir_bnot(");
+        cg_r(c, ctr, base, a);
+        cg_w(c, ctr, ");\n");
+    } selain jika (op == O_BAND || op == O_BOR || op == O_BXOR ||
+                  op == O_SHL || op == O_SHR || op == O_USHR) {
+        cg_w(c, ctr, "    ");
+        cg_r(c, ctr, base, d);
+        cg_w(c, ctr, " = ");
+        jika (op == O_BAND) { cg_w(c, ctr, "alir_band("); }
+        selain jika (op == O_BOR) { cg_w(c, ctr, "alir_bor("); }
+        selain jika (op == O_BXOR) { cg_w(c, ctr, "alir_bxor("); }
+        selain jika (op == O_SHL) { cg_w(c, ctr, "alir_shl("); }
+        selain jika (op == O_SHR) { cg_w(c, ctr, "alir_shr("); }
+        selain { cg_w(c, ctr, "alir_ushr("); }
+        cg_r(c, ctr, base, a);
+        cg_w(c, ctr, ", ");
+        cg_r(c, ctr, base, b);
+        cg_w(c, ctr, ");\n");
     } selain jika (op == O_WADD || op == O_RADD) {
         cg_w(c, ctr, "    ");
         cg_r(c, ctr, base, d);
@@ -1290,6 +1311,18 @@ fungsi cg_ins(c: Ctx, ctr: daftar_int, row: int, ins: int) -> int {
             cg_int(c, ctr, b);
             cg_w(c, ctr, ", ");
             cg_int(c, ctr, x);
+            cg_emit_tail(c, ctr, base, line, col);
+        }
+    } selain jika (op == O_CHK_SHIFT) {
+        cg_w(c, ctr, "    ");
+        cg_r(c, ctr, base, d);
+        jika (el) {
+            cg_w(c, ctr, " = ");
+            cg_r(c, ctr, base, a);
+            cg_w(c, ctr, ";\n");
+        } selain {
+            cg_w(c, ctr, " = alir_chk_shift(");
+            cg_r(c, ctr, base, a);
             cg_emit_tail(c, ctr, base, line, col);
         }
     } selain jika (op == O_IDX_GET || op == O_RAW_IDX_GET) {
@@ -2046,6 +2079,10 @@ fungsi cg_fscan(c: Ctx, node: int) -> int {
     }
     jika (k == N_UNARY) {
         cg_fscan(c, nd_b(c, node));
+        kembali 0;
+    }
+    jika (k == N_PAREN) {
+        cg_fscan(c, nd_a(c, node));
         kembali 0;
     }
     jika (k == N_BINARY) {

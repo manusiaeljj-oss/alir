@@ -140,6 +140,7 @@ fungsi vproof(c: Ctx, ins: int, op: int) -> int {
     selain jika (op == O_DIV) { want = 6; }
     selain jika (op == O_MOD) { want = 7; }
     selain jika (op == O_NEG) { want = 8; }
+    selain jika (op == O_CHK_SHIFT) { want = 9; }
     selain { vfail(c, "flag eliminated pada operasi yang bukan cek", ins); }
     jika (pk != want) { vfail(c, "jenis bukti tidak cocok dengan instruksi", ins); }
 
@@ -189,6 +190,12 @@ fungsi vproof(c: Ctx, ins: int, op: int) -> int {
     jika (pk == 8) {
         jika (lo1 <= 0 - 9223372036854775807 - 1) {
             vfail(c, "bukti negasi masih dapat INT64_MIN", ins);
+        }
+        kembali 0;
+    }
+    jika (pk == 9) {
+        jika (lo1 < 0 || hi1 > 63) {
+            vfail(c, "bukti cacah geser di luar 0..63", ins);
         }
         kembali 0;
     }
@@ -428,11 +435,23 @@ fungsi verify_instruction(c: Ctx, def: daftar_int, ins: int, base: int, n: int,
         vbin_int(c, def, base, n, ins, dest);
         kembali 0;
     }
-    jika (op == O_NEG || op == O_WNEG || op == O_RNEG) {
-        vuse(c, def, a, base, n, ins, "operan negasi belum terdefinisi");
-        vdef(c, def, dest, base, n, ins, "dest negasi tidak valid");
-        v_need_type(c, reg_ty(c, dest), T_INT, ins, "dest negasi harus int");
-        v_need_type(c, reg_ty(c, a), T_INT, ins, "operan negasi harus int");
+    jika (op == O_NEG || op == O_WNEG || op == O_RNEG || op == O_BNOT) {
+        vuse(c, def, a, base, n, ins, "operan negasi/bit belum terdefinisi");
+        vdef(c, def, dest, base, n, ins, "dest negasi/bit tidak valid");
+        v_need_type(c, reg_ty(c, dest), T_INT, ins, "dest negasi/bit harus int");
+        v_need_type(c, reg_ty(c, a), T_INT, ins, "operan negasi/bit harus int");
+        kembali 0;
+    }
+    jika (op == O_BAND || op == O_BOR || op == O_BXOR || op == O_SHL || op == O_SHR || op == O_USHR) {
+        vbin_int(c, def, base, n, ins, dest);
+        kembali 0;
+    }
+    jika (op == O_CHK_SHIFT) {
+        vuse(c, def, a, base, n, ins, "cacah chk_shift belum terdefinisi");
+        vdef(c, def, dest, base, n, ins, "dest chk_shift tidak valid");
+        v_need_type(c, reg_ty(c, a), T_INT, ins, "cacah chk_shift harus int");
+        v_need_type(c, reg_ty(c, dest), T_INT, ins, "dest chk_shift harus int");
+        jika (aux != 63) { vfail(c, "batas chk_shift harus 63", ins); }
         kembali 0;
     }
     jika (op == O_LT || op == O_LE || op == O_GT || op == O_GE) {
@@ -705,7 +724,7 @@ fungsi verify_module(c: Ctx) -> Ctx {
         state plo: int = vg(c.ir_proofs, i, 2, 8);
         state phi: int = vg(c.ir_proofs, i, 3, 8);
         jika (pins < 0 || pins >= ni) { vfail(c, "baris bukti menunjuk instruksi liar", -1); }
-        jika (ppk < 1 || ppk > 8) { vfail(c, "jenis bukti tidak valid", pins); }
+        jika (ppk < 1 || ppk > 9) { vfail(c, "jenis bukti tidak valid", pins); }
         jika (psrc < 1 || psrc > 4) { vfail(c, "sumber bukti tidak valid", pins); }
         jika (plo > phi) { vfail(c, "interval bukti terbalik", pins); }
         i = i + 1;

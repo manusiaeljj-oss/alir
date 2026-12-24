@@ -27,6 +27,15 @@ def gen_int(depth=0, vars_=("a", "b", "c", "x")):
             return str(rng.choice(CONSTS))
         return rng.choice(vars_)
     op = rng.choice(["+", "-", "*", "/", "%", "+%", "-%", "*%"])
+    if rng.random() < 0.35:
+        op = rng.choice(["&", "|", "^"])
+        return "(" + gen_int(depth + 1, vars_) + " " + op + " " + gen_int(depth + 1, vars_) + ")"
+    if rng.random() < 0.25:
+        op = rng.choice(["<<", ">>", ">>>"])
+        cnt = rng.choice(["0", "1", "31", "32", "62", "63", "64", "-1"])
+        return "(" + gen_int(depth + 1, vars_) + " " + op + " " + cnt + ")"
+    if rng.random() < 0.12:
+        return "(~" + gen_int(depth + 1, vars_) + ")"
     return "(" + gen_int(depth + 1, vars_) + " " + op + " " + gen_int(depth + 1, vars_) + ")"
 
 

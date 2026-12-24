@@ -61,6 +61,13 @@ state K_STAREQ: int = 69;
 state K_SLASHEQ: int = 70;
 state K_PERCENTEQ: int = 71;
 state K_NEQ: int = 72;
+state K_AMP: int = 73;
+state K_PIPE: int = 74;
+state K_CARET: int = 75;
+state K_TILDE: int = 76;
+state K_SHL: int = 77;
+state K_SHR: int = 78;
+state K_USHR: int = 79;
 
 # ---------------------------------------------------------------------------
 # Tipe semantik: id < 5 adalah primitif; id >= 5 menunjuk baris tabel types.
@@ -94,6 +101,7 @@ state N_CALL: int = 7;
 state N_FIELD: int = 8;
 state N_INDEX: int = 9;
 state N_INIT: int = 10;
+state N_PAREN: int = 11;
 state N_BLOCK: int = 20;
 state N_DECL: int = 21;
 state N_PARAM: int = 22;
@@ -725,6 +733,13 @@ fungsi tok_desc(kind: int) -> teks {
     jika (kind == K_STAREQ) { kembali "'*='"; }
     jika (kind == K_SLASHEQ) { kembali "'/='"; }
     jika (kind == K_PERCENTEQ) { kembali "'%='"; }
+    jika (kind == K_AMP) { kembali "'&'"; }
+    jika (kind == K_PIPE) { kembali "'|'"; }
+    jika (kind == K_CARET) { kembali "'^'"; }
+    jika (kind == K_TILDE) { kembali "'~'"; }
+    jika (kind == K_SHL) { kembali "'<<'"; }
+    jika (kind == K_SHR) { kembali "'>>'"; }
+    jika (kind == K_USHR) { kembali "'>>>'"; }
     kembali "token";
 }
 
@@ -771,6 +786,14 @@ state O_RAW_IDX_SET: int = 45;
 state O_FLD_GET: int = 46;
 state O_FLD_SET: int = 47;
 state O_SLICE_MAKE: int = 48;
+state O_BAND: int = 80;
+state O_BOR: int = 81;
+state O_BXOR: int = 82;
+state O_BNOT: int = 83;
+state O_SHL: int = 84;
+state O_SHR: int = 85;
+state O_USHR: int = 86;
+state O_CHK_SHIFT: int = 87;
 state O_CALL: int = 50;
 state O_BUILTIN: int = 51;
 state O_JUMP: int = 60;
@@ -951,6 +974,89 @@ fungsi m_wmul(a: int, b: int) -> int {
     kembali m_wadd(m_wadd(m_wadd(p0, p1), p2), p3);
 }
 
+
+# ---------------------------------------------------------------------------
+# Bitwise 64-bit dua-komplemen tanpa operator bit di sumber (dibangun seed).
+# ---------------------------------------------------------------------------
+fungsi m_shamt(n: int) -> int {
+    state r: int = n % 64;
+    jika (r < 0) { r = r + 64; }
+    kembali r;
+}
+
+fungsi m_bitop(a: int, b: int, mode: int) -> int {
+    state x: int = a;
+    state y: int = b;
+    state res: int = 0;
+    state place: int = 1;
+    state i: int = 0;
+    state ra: int = 0;
+    state rb: int = 0;
+    state bit: int = 0;
+    selama (i < 64) {
+        ra = x % 2;
+        jika (ra < 0) { ra = ra + 2; }
+        x = (x - ra) / 2;
+        rb = y % 2;
+        jika (rb < 0) { rb = rb + 2; }
+        y = (y - rb) / 2;
+        bit = 0;
+        jika (mode == 0) { jika (ra == 1 && rb == 1) { bit = 1; } }
+        selain jika (mode == 1) { jika (ra == 1 || rb == 1) { bit = 1; } }
+        selain { jika (ra != rb) { bit = 1; } }
+        jika (bit == 1) { res = m_wadd(res, place); }
+        place = m_wadd(place, place);
+        i = i + 1;
+    }
+    kembali res;
+}
+
+fungsi m_band(a: int, b: int) -> int { kembali m_bitop(a, b, 0); }
+fungsi m_bor(a: int, b: int) -> int { kembali m_bitop(a, b, 1); }
+fungsi m_bxor(a: int, b: int) -> int { kembali m_bitop(a, b, 2); }
+fungsi m_bnot(a: int) -> int { kembali m_wsub(0 - 1, a); }
+
+fungsi m_shl(a: int, n: int) -> int {
+    state k: int = m_shamt(n);
+    state r: int = a;
+    state i: int = 0;
+    selama (i < k) {
+        r = m_wadd(r, r);
+        i = i + 1;
+    }
+    kembali r;
+}
+
+fungsi m_shr(a: int, n: int) -> int {
+    state k: int = m_shamt(n);
+    state v: int = a;
+    state i: int = 0;
+    state q: int = 0;
+    state rem: int = 0;
+    selama (i < k) {
+        q = v / 2;
+        rem = v % 2;
+        jika (v < 0 && rem != 0) { q = q - 1; }
+        v = q;
+        i = i + 1;
+    }
+    kembali v;
+}
+
+fungsi m_ushr(a: int, n: int) -> int {
+    state k: int = m_shamt(n);
+    state q: int = 0;
+    state place: int = 1;
+    state i: int = 0;
+    jika (k == 0) { kembali a; }
+    jika (a >= 0) { kembali m_shr(a, k); }
+    q = m_shr(a, k);
+    selama (i < 64 - k) {
+        place = m_wadd(place, place);
+        i = i + 1;
+    }
+    kembali m_wadd(place, q);
+}
 
 # ---------------------------------------------------------------------------
 # Dekode literal teks (token K_TEKS) menjadi daftar byte setelah escape.

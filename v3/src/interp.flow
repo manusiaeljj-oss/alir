@@ -934,6 +934,27 @@ fungsi interp_run(c: Ctx, argbase: int) -> Ctx {
         } selain jika (op == O_NEG) {
             daftar_ubah(c.ip_regs, d, ip_neg_chk(c, daftar_ambil(c.ip_regs, a), line, col));
             ip = ip + 1;
+        } selain jika (op == O_BNOT) {
+            daftar_ubah(c.ip_regs, d, m_bnot(daftar_ambil(c.ip_regs, a)));
+            ip = ip + 1;
+        } selain jika (op == O_BAND) {
+            daftar_ubah(c.ip_regs, d, m_band(daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b)));
+            ip = ip + 1;
+        } selain jika (op == O_BOR) {
+            daftar_ubah(c.ip_regs, d, m_bor(daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b)));
+            ip = ip + 1;
+        } selain jika (op == O_BXOR) {
+            daftar_ubah(c.ip_regs, d, m_bxor(daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b)));
+            ip = ip + 1;
+        } selain jika (op == O_SHL) {
+            daftar_ubah(c.ip_regs, d, m_shl(daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b)));
+            ip = ip + 1;
+        } selain jika (op == O_SHR) {
+            daftar_ubah(c.ip_regs, d, m_shr(daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b)));
+            ip = ip + 1;
+        } selain jika (op == O_USHR) {
+            daftar_ubah(c.ip_regs, d, m_ushr(daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b)));
+            ip = ip + 1;
         } selain jika (op == O_WADD || op == O_RADD) {
             daftar_ubah(c.ip_regs, d, m_wadd(daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b)));
             ip = ip + 1;
@@ -1000,6 +1021,13 @@ fungsi interp_run(c: Ctx, argbase: int) -> Ctx {
         } selain jika (op == O_CHK_RANGE) {
             va = daftar_ambil(c.ip_regs, a);
             jika (va < b || va > x) {
+                ip_panic(c, PK_RENTANG, line, col);
+            }
+            daftar_ubah(c.ip_regs, d, va);
+            ip = ip + 1;
+        } selain jika (op == O_CHK_SHIFT) {
+            va = daftar_ambil(c.ip_regs, a);
+            jika (va < 0 || va > 63) {
                 ip_panic(c, PK_RENTANG, line, col);
             }
             daftar_ubah(c.ip_regs, d, va);

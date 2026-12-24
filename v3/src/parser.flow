@@ -245,6 +245,39 @@ fungsi p_bin(c: Ctx, op: int, tok: int, lhs: int, rhs: int) -> int {
     kembali n;
 }
 
+fungsi p_bitop(op: int) -> bool {
+    kembali op == K_AMP || op == K_PIPE || op == K_CARET;
+}
+
+fungsi p_shiftop(op: int) -> bool {
+    kembali op == K_SHL || op == K_SHR || op == K_USHR;
+}
+
+fungsi p_mix_check(c: Ctx, tok: int, op: int, node: int) -> bool {
+    state k: int = nd_kind(c, node);
+    state lop: int = 0;
+    jika (k != N_BINARY) { kembali salah; }
+    lop = nd_a(c, node);
+    jika (p_bitop(lop) && lop != op) {
+        diag_tok(c, tok, "E2012", "campuran operator bit wajib memakai kurung",
+                 "tulis (a & b) | c atau a & (b | c)");
+        kembali benar;
+    }
+    kembali salah;
+}
+
+fungsi p_mark_paren(c: Ctx, tok: int, e: int) -> int {
+    state k: int = nd_kind(c, e);
+    state op: int = 0;
+    jika (k == N_BINARY) {
+        op = nd_a(c, e);
+        jika (p_bitop(op) || p_shiftop(op)) {
+            kembali nd_make(c, N_PAREN, tok, e, -1, -1, 0);
+        }
+    }
+    kembali e;
+}
+
 fungsi p_or(c: Ctx) -> int {
     p_enter(c);
     state tok: int = pcur(c);
@@ -292,9 +325,80 @@ fungsi p_eq(c: Ctx) -> int {
     kembali left;
 }
 
-fungsi p_rel(c: Ctx) -> int {
+fungsi p_bor(c: Ctx) -> int {
+    state tok: int = pcur(c);
+    state left: int = p_bxor(c);
+    state op: int = 0;
+    state right: int = -1;
+    selama (p_at(c, K_PIPE)) {
+        op = ptk(c);
+        tok = pcur(c);
+        padv(c);
+        right = p_bxor(c);
+        jika (p_mix_check(c, tok, op, left)) { kembali left; }
+        jika (p_mix_check(c, tok, op, right)) { kembali left; }
+        left = p_bin(c, op, tok, left, right);
+    }
+    kembali left;
+}
+
+fungsi p_bxor(c: Ctx) -> int {
+    state tok: int = pcur(c);
+    state left: int = p_band(c);
+    state op: int = 0;
+    state right: int = -1;
+    selama (p_at(c, K_CARET)) {
+        op = ptk(c);
+        tok = pcur(c);
+        padv(c);
+        right = p_band(c);
+        jika (p_mix_check(c, tok, op, left)) { kembali left; }
+        jika (p_mix_check(c, tok, op, right)) { kembali left; }
+        left = p_bin(c, op, tok, left, right);
+    }
+    kembali left;
+}
+
+fungsi p_band(c: Ctx) -> int {
+    state tok: int = pcur(c);
+    state left: int = p_shift(c);
+    state op: int = 0;
+    state right: int = -1;
+    selama (p_at(c, K_AMP)) {
+        op = ptk(c);
+        tok = pcur(c);
+        padv(c);
+        right = p_shift(c);
+        jika (p_mix_check(c, tok, op, left)) { kembali left; }
+        jika (p_mix_check(c, tok, op, right)) { kembali left; }
+        left = p_bin(c, op, tok, left, right);
+    }
+    kembali left;
+}
+
+fungsi p_shift(c: Ctx) -> int {
     state tok: int = pcur(c);
     state left: int = p_add(c);
+    state op: int = 0;
+    state right: int = -1;
+    selama (p_at(c, K_SHL) || p_at(c, K_SHR) || p_at(c, K_USHR)) {
+        op = ptk(c);
+        tok = pcur(c);
+        jika (nd_kind(c, left) == N_BINARY && p_shiftop(nd_a(c, left))) {
+            diag_tok(c, tok, "E2013", "rantai operator geser wajib memakai kurung",
+                     "tulis (a << b) << c atau a << (b << c)");
+            kembali left;
+        }
+        padv(c);
+        right = p_add(c);
+        left = p_bin(c, op, tok, left, right);
+    }
+    kembali left;
+}
+
+fungsi p_rel(c: Ctx) -> int {
+    state tok: int = pcur(c);
+    state left: int = p_bor(c);
     state op: int = 0;
     state right: int = -1;
     selama (p_at(c, K_LT) || p_at(c, K_LE) || p_at(c, K_GT) || p_at(c, K_GE)) {
@@ -344,7 +448,7 @@ fungsi p_unary(c: Ctx) -> int {
     state operand: int = -1;
     state r: int = -1;
     p_enter(c);
-    jika (k == K_MINUS || k == K_MINUSP || k == K_BANG) {
+    jika (k == K_MINUS || k == K_MINUSP || k == K_BANG || k == K_TILDE) {
         padv(c);
         jika (k == K_MINUS && p_at(c, K_INT)) {
             neg = pcur(c);
@@ -463,7 +567,7 @@ fungsi p_primary(c: Ctx) -> int {
         padv(c);
         e = p_or(c);
         p_expect(c, K_RPAREN);
-        kembali e;
+        kembali p_mark_paren(c, t, e);
     }
     diag_tok(c, t, "E2008", "diharapkan ekspresi", "periksa token di sekitar sini");
     kembali -1;

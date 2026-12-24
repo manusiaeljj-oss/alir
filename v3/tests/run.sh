@@ -345,7 +345,7 @@ if [ -x "$alir" ]; then
     for name in arith arith_literals struct_values opt_branch loop_checks \
                 unchecked_checks builtins shortcircuit zero_values strings \
                 stdlib_teks stdlib_json nul_stderr byte_roundtrip \
-                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang; do
+                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang bitops; do
         check_valid "$v3/tests/programs/$name.alir"
     done
     check_c_only "$v3/tests/programs/gabung_loop.alir"
@@ -354,7 +354,7 @@ if [ -x "$alir" ]; then
     for name in arith arith_literals struct_values opt_branch loop_checks \
                 unchecked_checks builtins shortcircuit zero_values strings \
                 stdlib_teks stdlib_json nul_stderr byte_roundtrip \
-                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang; do
+                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang bitops; do
         check_valid "$v3/tests/programs/$name.alir" --no-unboxed
     done
     check_valid "$v3/tests/programs/argv.alir" -- satu dua
@@ -851,6 +851,14 @@ EOF
     cli_rc2 "limit nilai bukan angka" --limit token=abc "$arith"
     cli_rc2 "argumen posisional berlebih" "$arith" ekstra
     if "$alir" --help >/dev/null 2>"$tmp/help.err"; then ok; else bad "--help gagal"; fi
+
+    # Fase 1 v3.5: grid operator bit, panic, UBSan, presedensi, optimizer.
+    if "$here/bitops.sh" "$alir" > "$tmp/bitops.out" 2>"$tmp/bitops.err"; then
+        ok
+    else
+        bad "bitops.sh gagal"
+        cat "$tmp/bitops.out" "$tmp/bitops.err" >&2
+    fi
 
     # Definisi seed v3: compiler.c kanonik = hasil v3 compile compiler.alir.
     # CI membangun stage-1 dari seed v0.2, membandingkan keluarannya dengan

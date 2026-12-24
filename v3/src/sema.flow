@@ -79,6 +79,11 @@ fungsi sema_unary(c: Ctx, node: int) -> int {
             diag_mismatch(c, nd_tok(c, node), "E3011", "operan '!'", t, T_BOOL);
         }
         r = T_BOOL;
+    } selain jika (op == K_TILDE) {
+        jika (t != T_INT) {
+            diag_mismatch(c, nd_tok(c, node), "E3011", "operan '~'", t, T_INT);
+        }
+        r = T_INT;
     } selain {
         diag_tok(c, nd_tok(c, node), "E3011", "operator unary tidak dikenal",
                  "gunakan -, -%, atau !");
@@ -129,6 +134,15 @@ fungsi sema_binary(c: Ctx, node: int) -> int {
             diag_mismatch(c, tok, "E3011", "operan kanan logika", rt, T_BOOL);
         }
         r = T_BOOL;
+    } selain jika (op == K_AMP || op == K_PIPE || op == K_CARET ||
+                  op == K_SHL || op == K_SHR || op == K_USHR) {
+        jika (lt != T_INT) {
+            diag_mismatch(c, tok, "E3011", "operan kiri bit", lt, T_INT);
+        }
+        jika (rt != T_INT) {
+            diag_mismatch(c, tok, "E3011", "operan kanan bit", rt, T_INT);
+        }
+        r = T_INT;
     } selain {
         diag_tok(c, tok, "E3011", "operator biner tidak dikenal", "periksa operator yang dipakai");
     }
@@ -465,6 +479,11 @@ fungsi sema_expr(c: Ctx, node: int) -> int {
     }
     jika (k == N_IDENT) {
         kembali sema_ident(c, node);
+    }
+    jika (k == N_PAREN) {
+        t = sema_expr(c, nd_a(c, node));
+        nd_set(c, node, 6, t);
+        kembali t;
     }
     jika (k == N_UNARY) {
         kembali sema_unary(c, node);

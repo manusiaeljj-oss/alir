@@ -22,8 +22,9 @@ fungsi opt_const_ok(c: Ctx, r: int) -> bool {
 }
 
 fungsi opt_check_op(op: int) -> bool {
-    kembali op == O_CHK_BOUNDS || op == O_CHK_RANGE || op == O_ADD || op == O_SUB ||
-           op == O_MUL || op == O_DIV || op == O_MOD || op == O_NEG;
+    kembali op == O_CHK_BOUNDS || op == O_CHK_RANGE || op == O_CHK_SHIFT ||
+           op == O_ADD || op == O_SUB || op == O_MUL || op == O_DIV ||
+           op == O_MOD || op == O_NEG;
 }
 
 fungsi opt_term(op: int) -> bool {
@@ -37,6 +38,8 @@ fungsi opt_writes_dest(op: int) -> bool {
         op == O_WNEG || op == O_RADD || op == O_RSUB || op == O_RMUL || op == O_RDIV ||
         op == O_RMOD || op == O_RNEG || op == O_EQ || op == O_NE || op == O_LT || op == O_LE ||
         op == O_GT || op == O_GE || op == O_NOT || op == O_CHK_BOUNDS || op == O_CHK_RANGE ||
+        op == O_CHK_SHIFT || op == O_BNOT || op == O_BAND || op == O_BOR || op == O_BXOR ||
+        op == O_SHL || op == O_SHR || op == O_USHR ||
         op == O_IDX_GET || op == O_RAW_IDX_GET || op == O_FLD_GET || op == O_SLICE_MAKE ||
         op == O_CALL || op == O_BUILTIN || op == O_GLOAD) {
         kembali benar;
@@ -160,6 +163,39 @@ fungsi opt_fold_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int, cv:
             } selain {
                 opt_cv_clr(cv, base, nregs, d);
             }
+        } selain jika (op == O_BAND || op == O_BOR || op == O_BXOR ||
+                      op == O_SHL || op == O_SHR || op == O_USHR) {
+            ok = salah;
+            jika (fl == 0 && opt_const_ok(c, d) &&
+                opt_cv_known(cv, base, nregs, a) && opt_cv_known(cv, base, nregs, b)) {
+                va = opt_cv_val(cv, base, nregs, a); vb = opt_cv_val(cv, base, nregs, b);
+                jika (op == O_BAND) { res = m_band(va, vb); }
+                selain jika (op == O_BOR) { res = m_bor(va, vb); }
+                selain jika (op == O_BXOR) { res = m_bxor(va, vb); }
+                selain jika (op == O_SHL) { res = m_shl(va, vb); }
+                selain jika (op == O_SHR) { res = m_shr(va, vb); }
+                selain { res = m_ushr(va, vb); }
+                ok = benar;
+            }
+            jika (ok) {
+                opt_set_const(tbl, off, d, res);
+                opt_cv_set(cv, base, nregs, d, res);
+            } selain {
+                opt_cv_clr(cv, base, nregs, d);
+            }
+        } selain jika (op == O_BNOT) {
+            ok = salah;
+            jika (fl == 0 && opt_const_ok(c, d) && opt_cv_known(cv, base, nregs, a)) {
+                va = opt_cv_val(cv, base, nregs, a);
+                res = m_bnot(va);
+                ok = benar;
+            }
+            jika (ok) {
+                opt_set_const(tbl, off, d, res);
+                opt_cv_set(cv, base, nregs, d, res);
+            } selain {
+                opt_cv_clr(cv, base, nregs, d);
+            }
         } selain jika (op == O_NEG || op == O_WNEG) {
             ok = salah;
             jika (fl == 0 && opt_const_ok(c, d) && opt_cv_known(cv, base, nregs, a)) {
@@ -225,7 +261,7 @@ fungsi opt_fold_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int, cv:
             } selain {
                 opt_cv_clr(cv, base, nregs, d);
             }
-        } selain jika (op == O_CHK_BOUNDS || op == O_CHK_RANGE) {
+        } selain jika (op == O_CHK_BOUNDS || op == O_CHK_RANGE || op == O_CHK_SHIFT) {
             # Jangan hapus instruksi cek saat folding: cukup teruskan konstanta
             # agar analisis interval membuktikan/mempertahankannya secara eksplisit.
             jika (opt_const_ok(c, d) && opt_cv_known(cv, base, nregs, a)) {
@@ -294,13 +330,15 @@ fungsi opt_copyprop_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int,
         off = i * 10; op = daftar_ambil(tbl, off);
         d = daftar_ambil(tbl, off + 1);
         jika (op == O_MOV || op == O_CLONE || op == O_NEG || op == O_WNEG || op == O_RNEG ||
-            op == O_NOT || op == O_CHK_RANGE || op == O_FLD_GET || op == O_SLICE_MAKE ||
-            op == O_COPY_INTO) {
+            op == O_NOT || op == O_BNOT || op == O_CHK_RANGE || op == O_CHK_SHIFT ||
+            op == O_FLD_GET || op == O_SLICE_MAKE || op == O_COPY_INTO) {
             opt_rw(tbl, off, 2, map, base, nregs);
         } selain jika (op == O_ADD || op == O_SUB || op == O_MUL || op == O_DIV || op == O_MOD ||
                       op == O_WADD || op == O_WSUB || op == O_WMUL || op == O_RADD || op == O_RSUB ||
                       op == O_RMUL || op == O_RDIV || op == O_RMOD || op == O_EQ || op == O_NE ||
                       op == O_LT || op == O_LE || op == O_GT || op == O_GE || op == O_CHK_BOUNDS ||
+                      op == O_BAND || op == O_BOR || op == O_BXOR || op == O_SHL ||
+                      op == O_SHR || op == O_USHR ||
                       op == O_IDX_GET || op == O_RAW_IDX_GET || op == O_JZ || op == O_RET ||
                       op == O_GSTORE) {
             opt_rw(tbl, off, 2, map, base, nregs);
@@ -658,6 +696,75 @@ fungsi opt_step(c: Ctx, base: int, nregs: int, ins: int, st: daftar_int,
         } selain {
             opt_iv_set(st, base, nregs, d, M_INT_MIN, M_INT_MAX);
         }
+    } selain jika (op == O_BNOT) {
+        la = opt_iv_lo(st, base, nregs, a); ha = opt_iv_hi(st, base, nregs, a);
+        opt_touch(cmp, base, nregs, d);
+        rlo = m_wsub(m_wneg(ha), 1);
+        rhi = m_wsub(m_wneg(la), 1);
+        opt_iv_set(st, base, nregs, d, rlo, rhi);
+    } selain jika (op == O_BAND) {
+        la = opt_iv_lo(st, base, nregs, a); ha = opt_iv_hi(st, base, nregs, a);
+        lb = opt_iv_lo(st, base, nregs, b); hb = opt_iv_hi(st, base, nregs, b);
+        opt_touch(cmp, base, nregs, d);
+        rlo = M_INT_MIN; rhi = M_INT_MAX;
+        jika (la >= 0 && lb >= 0) {
+            rlo = 0; rhi = ha;
+            jika (hb < rhi) { rhi = hb; }
+        } selain jika (la >= 0) {
+            rlo = 0; rhi = ha;
+        } selain jika (lb >= 0) {
+            rlo = 0; rhi = hb;
+        }
+        opt_iv_set(st, base, nregs, d, rlo, rhi);
+    } selain jika (op == O_BOR) {
+        la = opt_iv_lo(st, base, nregs, a); ha = opt_iv_hi(st, base, nregs, a);
+        lb = opt_iv_lo(st, base, nregs, b); hb = opt_iv_hi(st, base, nregs, b);
+        opt_touch(cmp, base, nregs, d);
+        rlo = M_INT_MIN; rhi = M_INT_MAX;
+        jika (la >= 0 && lb >= 0) {
+            rlo = la;
+            jika (lb > rlo) { rlo = lb; }
+            rhi = M_INT_MAX;
+        }
+        opt_iv_set(st, base, nregs, d, rlo, rhi);
+    } selain jika (op == O_BXOR) {
+        la = opt_iv_lo(st, base, nregs, a); ha = opt_iv_hi(st, base, nregs, a);
+        lb = opt_iv_lo(st, base, nregs, b); hb = opt_iv_hi(st, base, nregs, b);
+        opt_touch(cmp, base, nregs, d);
+        rlo = M_INT_MIN; rhi = M_INT_MAX;
+        jika (la >= 0 && lb >= 0) { rlo = 0; rhi = M_INT_MAX; }
+        opt_iv_set(st, base, nregs, d, rlo, rhi);
+    } selain jika (op == O_SHL || op == O_SHR || op == O_USHR) {
+        la = opt_iv_lo(st, base, nregs, a); ha = opt_iv_hi(st, base, nregs, a);
+        lb = opt_iv_lo(st, base, nregs, b); hb = opt_iv_hi(st, base, nregs, b);
+        opt_touch(cmp, base, nregs, d);
+        rlo = M_INT_MIN; rhi = M_INT_MAX;
+        jika (op == O_SHL && lb == hb) {
+            kind = m_shamt(lb);
+            jika (kind == 0) {
+                rlo = la; rhi = ha;
+            } selain jika (kind <= 62) {
+                p1 = 1; idx = 0;
+                selama (idx < kind) { p1 = m_wadd(p1, p1); idx = idx + 1; }
+                jika (!m_mul_ovf(la, p1) && !m_mul_ovf(ha, p1)) {
+                    rlo = m_wmul(la, p1); rhi = m_wmul(ha, p1);
+                }
+            } selain jika (la == 0 && ha == 0) {
+                rlo = 0; rhi = 0;
+            }
+        } selain jika (op == O_SHR && lb >= 0 && hb <= 63) {
+            rlo = m_shr(la, hb); rhi = m_shr(ha, lb);
+        } selain jika (op == O_USHR && lb >= 0 && hb <= 63) {
+            jika (lb == 0 && hb == 0) {
+                rlo = la; rhi = ha;
+            } selain jika (lb >= 1) {
+                rlo = 0;
+                p1 = ha;
+                jika (la <= 0 - 1 && ha >= 0 - 1) { p1 = 0 - 1; }
+                rhi = m_ushr(p1, lb);
+            }
+        }
+        opt_iv_set(st, base, nregs, d, rlo, rhi);
     } selain jika (op == O_WADD || op == O_WSUB || op == O_WMUL || op == O_WNEG ||
                   op == O_RADD || op == O_RSUB || op == O_RMUL || op == O_RDIV ||
                   op == O_RMOD || op == O_RNEG) {
@@ -713,6 +820,21 @@ fungsi opt_step(c: Ctx, base: int, nregs: int, ins: int, st: daftar_int,
         jika (rlo < 0) { rlo = 0; }
         rhi = ha;
         jika (aux >= 0 && rhi > aux - 1) { rhi = aux - 1; }
+        jika (rlo <= rhi) {
+            opt_iv_set(st, base, nregs, d, rlo, rhi);
+        } selain {
+            opt_iv_set(st, base, nregs, d, la, ha);
+        }
+    } selain jika (op == O_CHK_SHIFT) {
+        la = opt_iv_lo(st, base, nregs, a); ha = opt_iv_hi(st, base, nregs, a);
+        jika (emit == 1 && fl == 0 && la >= 0 && ha <= 63) {
+            opt_emit_proof(c, ins, 9, la, ha, 0, 0, 3, -1);
+        }
+        opt_touch(cmp, base, nregs, d);
+        rlo = la;
+        jika (rlo < 0) { rlo = 0; }
+        rhi = ha;
+        jika (rhi > 63) { rhi = 63; }
         jika (rlo <= rhi) {
             opt_iv_set(st, base, nregs, d, rlo, rhi);
         } selain {
@@ -1132,6 +1254,7 @@ fungsi opt_proof_find(c: Ctx, ins: int) -> int {
 fungsi opt_op_name(op: int) -> teks {
     jika (op == O_CHK_BOUNDS) { kembali "chk_bounds"; }
     jika (op == O_CHK_RANGE) { kembali "chk_range"; }
+    jika (op == O_CHK_SHIFT) { kembali "chk_shift"; }
     jika (op == O_ADD) { kembali "chk_add"; }
     jika (op == O_SUB) { kembali "chk_sub"; }
     jika (op == O_MUL) { kembali "chk_mul"; }

@@ -68,6 +68,10 @@ fungsi lex_op1(ch: int) -> int {
     jika (ch == 60) { kembali K_LT; }
     jika (ch == 62) { kembali K_GT; }
     jika (ch == 33) { kembali K_BANG; }
+    jika (ch == 38) { kembali K_AMP; }
+    jika (ch == 124) { kembali K_PIPE; }
+    jika (ch == 94) { kembali K_CARET; }
+    jika (ch == 126) { kembali K_TILDE; }
     kembali -1;
 }
 
@@ -294,6 +298,13 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                 selain jika (ch == 62 && nx == 61) { kind = K_GE; len = 2; }
                 selain jika (ch == 38 && nx == 38) { kind = K_ANDAND; len = 2; }
                 selain jika (ch == 124 && nx == 124) { kind = K_OROR; len = 2; }
+                selain jika (ch == 60 && nx == 60) { kind = K_SHL; len = 2; }
+                selain jika (ch == 62 && nx == 62) {
+                    kind = K_SHR; len = 2;
+                    jika (pos + 2 < n && byte_teks(src, pos + 2) == 62) {
+                        kind = K_USHR; len = 3;
+                    }
+                }
                 selain {
                     kind = lex_op1(ch);
                 }

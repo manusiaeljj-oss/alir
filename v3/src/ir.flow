@@ -432,6 +432,9 @@ fungsi ir_lower_expr(c: Ctx, node: int) -> int {
     state ar: int = -1;
     state sreg: int = -1;
 
+    jika (k == N_PAREN) {
+        kembali ir_lower_expr(c, nd_a(c, node));
+    }
     jika (k == N_INT) {
         d = ir_reg(c, T_INT);
         t_ignore(c, ir_emit(c, O_CONST, d, -1, -1, -1, nd_a(c, node), tok));
@@ -477,6 +480,8 @@ fungsi ir_lower_expr(c: Ctx, node: int) -> int {
             }
         } selain jika (op == K_MINUSP) {
             t_ignore(c, ir_emit(c, O_WNEG, d, a, -1, -1, 0, tok));
+        } selain jika (op == K_TILDE) {
+            t_ignore(c, ir_emit(c, O_BNOT, d, a, -1, -1, 0, tok));
         } selain {
             t_ignore(c, ir_emit(c, O_NOT, d, a, -1, -1, 0, tok));
         }
@@ -521,6 +526,25 @@ fungsi ir_lower_expr(c: Ctx, node: int) -> int {
         rr = ir_lower_expr(c, nd_c(c, node));
         d = ir_reg(c, ty);
         raw = rget(c, R_UC_CUR) >= 0;
+        jika (op == K_AMP) { t_ignore(c, ir_emit(c, O_BAND, d, lr, rr, -1, 0, tok)); kembali d; }
+        jika (op == K_PIPE) { t_ignore(c, ir_emit(c, O_BOR, d, lr, rr, -1, 0, tok)); kembali d; }
+        jika (op == K_CARET) { t_ignore(c, ir_emit(c, O_BXOR, d, lr, rr, -1, 0, tok)); kembali d; }
+        jika (op == K_SHL || op == K_SHR || op == K_USHR) {
+            jika (raw) {
+                ir_uc_count(c);
+                jika (op == K_SHL) { ins = ir_emit(c, O_SHL, d, lr, rr, -1, 0, tok); }
+                selain jika (op == K_SHR) { ins = ir_emit(c, O_SHR, d, lr, rr, -1, 0, tok); }
+                selain { ins = ir_emit(c, O_USHR, d, lr, rr, -1, 0, tok); }
+                ir_set_flag(c, ins, F_UC);
+            } selain {
+                chk = ir_reg(c, T_INT);
+                t_ignore(c, ir_emit(c, O_CHK_SHIFT, chk, rr, -1, -1, 63, tok));
+                jika (op == K_SHL) { t_ignore(c, ir_emit(c, O_SHL, d, lr, chk, -1, 0, tok)); }
+                selain jika (op == K_SHR) { t_ignore(c, ir_emit(c, O_SHR, d, lr, chk, -1, 0, tok)); }
+                selain { t_ignore(c, ir_emit(c, O_USHR, d, lr, chk, -1, 0, tok)); }
+            }
+            kembali d;
+        }
         jika (op == K_PLUS || op == K_MINUS || op == K_STAR || op == K_SLASH || op == K_PERCENT) {
             jika (raw) {
                 ir_uc_count(c);

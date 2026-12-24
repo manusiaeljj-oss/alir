@@ -1,0 +1,24 @@
+state mn: int = 0 - 9223372036854775807 - 1;
+state neg: int = -1;
+state aa: int = 0 - 6148914691236517206;
+
+fungsi sor(x: int, k: int) -> int {
+    kembali (x & 255) | ((x >> 1) & 1);
+}
+
+cetak(aa & 255);
+cetak(aa | 15);
+cetak(aa ^ neg);
+cetak(~aa);
+cetak(1 << 63);
+cetak(mn >> 1);
+cetak(mn >>> 1);
+cetak(neg >> 63);
+cetak(neg >>> 63);
+cetak((aa & 255) << 8);
+cetak(sor(aa, 3));
+jika (aa & 255 == 170) { cetak(1); } selain { cetak(0); }
+jika ((aa & 255) == 170) { cetak(2); } selain { cetak(0); }
+state x: int = 0x1234;
+cetak(x ^ 0x00FF);
+cetak((x & 0x0F0F) | 0x00F0);
