@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 200809L
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29538,7 +29539,7 @@ static ALIR_UNUSED int64_t alir_f315(int64_t p0, int64_t p1) {
     r[0] = p0;
     r[1] = p1;
     r[2] = r[0];
-    r[3] = alir_tokstr(67039, (const unsigned char *)"#include <stdint.h>\012#include <stdio.h>\012#include <stdlib.h>\012", 59, 8080, 18);
+    r[3] = alir_tokstr(67039, (const unsigned char *)"#define _POSIX_C_SOURCE 200809L\012#include <stdint.h>\012#include <stdio.h>\012#include <stdlib.h>\012", 91, 8080, 18);
     r[4] = alir_f291(r[0], r[1], r[3]);
     r[5] = r[0];
     r[6] = alir_tokstr(67048, (const unsigned char *)"#include <string.h>\012#include <inttypes.h>\012#include <unistd.h>\012#include <fcntl.h>\012#include <errno.h>\012#define ALIR_UNUSED __attribute__((unused))\012\012", 145, 8081, 18);

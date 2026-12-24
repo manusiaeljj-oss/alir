@@ -103,7 +103,7 @@ Manifest `alir.toml`: `nama = "..."`, `utama = "src/main.alir"`,
 | Metrik | Hasil | Batas ADR 0004 (v3.2) |
 |---|---:|---:|
 | LOC efektif compiler | 12324 | ≤13000 keras / ≤12000 target |
-| `v3/compiler.c` kanonik | 1470467 B | ≤3 MiB keras / ≤2 MiB target |
+| `v3/compiler.c` kanonik | 1470534 B | ≤3 MiB keras / ≤2 MiB target |
 | Binary stage-1 `-O2` stripped | 654608 B | ≤640 KiB keras / ≤600 KiB target |
 | Bootstrap seed → `compiler.alir` (median) | 165 ms | ≤500 ms / ≤300 ms |
 | Self-host kanonik `--emit-c` (median) | 488 ms | ≤2000 ms / ≤1000 ms |
