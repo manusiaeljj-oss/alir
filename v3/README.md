@@ -117,10 +117,10 @@ pemasang `skills/install.sh`.
 | Metrik | Hasil | Batas ADR 0004 (v3.2) |
 |---|---:|---:|
 | LOC efektif compiler | 13020 | ≤15000 keras / ≤14000 target (ADR 0015) |
-| `v3/compiler.c` kanonik | 1690110 B | ≤3 MiB keras / ≤2 MiB target |
-| Binary stage-1 `-O2` stripped | 816232 B | ≤1 MiB keras / ≤900 KiB target (ADR 0015) |
-| Bootstrap seed → `compiler.alir` (median) | 270 ms | ≤500 ms / ≤300 ms |
-| Self-host kanonik `--emit-c` (median) | 661 ms | ≤2000 ms / ≤1000 ms |
+| `v3/compiler.c` kanonik | 1690177 B | ≤3 MiB keras / ≤2 MiB target |
+| Binary stage-1 `-O2` stripped | 816264 B | ≤1 MiB keras / ≤900 KiB target (ADR 0015) |
+| Bootstrap seed → `compiler.alir` (median) | 238 ms | ≤500 ms / ≤300 ms |
+| Self-host kanonik `--emit-c` (median) | 642 ms | ≤2000 ms / ≤1000 ms |
 
 Angka deterministik (LOC, ukuran `compiler.c`, jumlah cek harness) diperiksa
 persis oleh `make docs-check`; ukuran binary stage-1 dan waktu hanya
@@ -187,3 +187,5 @@ terhadap `baseline_kosong` pada mesin yang sama, bukan angka absolut.
   memakai array tetap.
 - Batas resource compiler mengikuti ADR 0015 (revisi budget v3.6.0);
   batas resource kompilasi (`--limit`) mengikuti ADR 0004.
+- `cg_head` mendefinisikan `_POSIX_C_SOURCE 200809L` sebelum include
+  pertama (PR #16) agar `pwrite` terdeklarasi di glibc `-std=c11 -Werror`.

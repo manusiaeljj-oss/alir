@@ -68,10 +68,10 @@ kesamaan bit, batas keras, dan tren.
 | Metrik | v3.6.0 | Batas keras baru | Target |
 |---|---:|---:|---:|
 | LOC efektif compiler | **13.020** | ≤15.000 | ≤14.000 |
-| `v3/compiler.c` kanonik | **1.690.110 B** | ≤3 MiB | ≤2 MiB |
-| Binary stage-1 `-O2` stripped | **816.232 B** | ≤1 MiB (1.048.576 B) | ≤900 KiB |
-| Bootstrap seed → `compiler.alir` | ~270 ms | ≤500 ms | ≤300 ms |
-| Self-host kanonik `--emit-c` | ~661 ms | ≤2.000 ms | ≤1.000 ms |
+| `v3/compiler.c` kanonik | **1.690.177 B** | ≤3 MiB | ≤2 MiB |
+| Binary stage-1 `-O2` stripped | **816.264 B** | ≤1 MiB (1.048.576 B) | ≤900 KiB |
+| Bootstrap seed → `compiler.alir` | ~238 ms | ≤500 ms | ≤300 ms |
+| Self-host kanonik `--emit-c` | ~642 ms | ≤2.000 ms | ≤1.000 ms |
 
 Alasan revisi budget ada di `v3/docs/adr/0015-budget-v3.6.md` (runtime float
 C ikut tertaut ke stage-1 karena interpreter memanggil helper yang sama).

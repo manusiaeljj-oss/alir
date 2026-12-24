@@ -19,8 +19,8 @@ interpreter memakai helper yang sama. Angka terukur pada Termux aarch64
 | Metrik | Batas lama | v3.5.0 | v3.6.0 (setelah Fase 2 + `--versi`) |
 |---|---:|---:|---:|
 | LOC efektif compiler | ≤ 13.000 | 12.324 | **13.020** |
-| `v3/compiler.c` kanonik | ≤ 3 MiB | 1.470.467 B | **1.690.110 B** |
-| Binary stage-1 `-O2` stripped | ≤ 640 KiB | 654.608 B | **816.232 B** |
+| `v3/compiler.c` kanonik | ≤ 3 MiB | 1.470.467 B | **1.690.177 B** |
+| Binary stage-1 `-O2` stripped | ≤ 640 KiB | 654.608 B | **816.264 B** |
 | Bootstrap seed → `compiler.alir` | ≤ 500 ms | ~180 ms | ~270 ms |
 | Self-host kanonik `--emit-c` | ≤ 2.000 ms | ~502 ms | ~661 ms |
 
@@ -43,10 +43,10 @@ Penyebab kenaikan:
 | Metrik | Batas keras baru | Target baru | Alasan |
 |---|---:|---:|---|
 | LOC efektif compiler | ≤ 15.000 | ≤ 14.000 | ruang untuk float + builtin + pengunci versi; masih kecil |
-| Binary stage-1 `-O2` stripped | ≤ 1 MiB (1.048.576 B) | ≤ 900 KiB | v3.6.0 terukur ~797 KiB (816.232 B); ~232 KiB ruang |
+| Binary stage-1 `-O2` stripped | ≤ 1 MiB (1.048.576 B) | ≤ 900 KiB | v3.6.0 terukur ~797 KiB (816.264 B); ~232 KiB ruang |
 | `v3/compiler.c` kanonik | ≤ 3 MiB (tetap) | ≤ 2 MiB | v3.6.0 ~1,69 MB, masih di bawah target |
-| Waktu bootstrap seed | ≤ 500 ms (tetap) | ≤ 300 ms | v3.6.0 ~270 ms |
-| Waktu self-host kanonik | ≤ 2.000 ms (tetap) | ≤ 1.000 ms | v3.6.0 ~661 ms |
+| Waktu bootstrap seed | ≤ 500 ms (tetap) | ≤ 300 ms | v3.6.0 ~238 ms |
+| Waktu self-host kanonik | ≤ 2.000 ms (tetap) | ≤ 1.000 ms | v3.6.0 ~642 ms |
 | Fixpoint CI total | ≤ 60 dtk (tetap) | ≤ 20 dtk | tidak berubah |
 
 Batas resource kompilasi (`--limit ...`) dan batas runtime tidak berubah.

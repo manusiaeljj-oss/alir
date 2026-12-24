@@ -74,7 +74,7 @@ interpreter referensi tetap menjadi oracle. Fase 4 `daftar_int` native (ADR
 - `scripts/naik-versi-check.sh [--lama BIN] [--baru BIN] proyek`: build +
   run + test dengan dua compiler, bandingkan keluaran, keluar bukan nol bila
   berbeda; `v3/tests/version.sh` menguji pin/versi/corpus/skrip.
-- ADR 0015 merevisi budget dengan data (LOC 13.020, stage-1 816.232 B):
+- ADR 0015 merevisi budget dengan data (LOC 13.020, stage-1 816.264 B):
   batas keras LOC 15.000 (target 14.000), stage-1 1 MiB (target 900 KiB);
   `metrics_check.py` memakai batas baru.
 
@@ -112,9 +112,13 @@ interpreter referensi tetap menjadi oracle. Fase 4 `daftar_int` native (ADR
   `docs-check`, `release-check` hijau; C kanonik lolos
   `-std=c11 -O2 -Wall -Wextra -Werror` GCC dan Clang.
 - Metrics final: LOC efektif **13.020** (≤15.000), `v3/compiler.c`
-  **1.690.110 B** (≤3 MiB), stage-1 stripped **816.232 B** (≤1 MiB),
-  bootstrap seed ~270 ms, self-host ~661 ms.
+  **1.690.177 B** (≤3 MiB), stage-1 stripped **816.264 B** (≤1 MiB),
+  bootstrap seed ~238 ms, self-host ~642 ms.
 - Paket `dist/alir-3.6.0.tar.gz`; tag `v3.6.0` + GitHub Release.
+- Menggabungkan perbaikan PR #16: `cg_head` mendefinisikan
+  `_POSIX_C_SOURCE 200809L` sebelum `#include` pertama agar `pwrite`
+  terdeklarasi di glibc `-std=c11 -Werror`; `v3/compiler.c` kanonik
+  diregenerasi (+67 B dari basis v3.5.0).
 
 ## v3.5.0 - 2026-12-24
 

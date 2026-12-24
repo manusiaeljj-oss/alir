@@ -563,7 +563,7 @@ fungsi cg_metadata(c: Ctx, ctr: daftar_int) -> int {
 }
 
 fungsi cg_head(c: Ctx, ctr: daftar_int) -> int {
-    cg_w(c, ctr, "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n");
+    cg_w(c, ctr, "#define _POSIX_C_SOURCE 200809L\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n");
     cg_w(c, ctr, "#include <string.h>\n#include <inttypes.h>\n#include <unistd.h>\n#include <fcntl.h>\n#include <errno.h>\n#define ALIR_UNUSED __attribute__((unused))\n#if defined(__clang__)\n#pragma STDC FP_CONTRACT OFF\n#endif\n\n");
     kembali 0;
 }
