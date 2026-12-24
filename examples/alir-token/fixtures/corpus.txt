@@ -1,0 +1,13 @@
+Alir adalah bahasa sistem kecil yang aman dan deterministik.
+Compiler Alir membaca sumber, memeriksa tipe, membentuk IR, lalu menghasilkan C11.
+Setiap byte adalah data; setiap operasi diperiksa; setiap kesalahan memiliki kode.
+Tokenisasi byte-level memecah teks menjadi pasangan byte yang sering muncul.
+Pasangan yang paling sering digabung lebih dulu, lalu digabung lagi sampai batas kosakata.
+Alir adalah bahasa sistem kecil yang aman dan deterministik.
+Tokenisasi byte-level memecah teks menjadi pasangan byte yang sering muncul.
+Setiap byte adalah data; setiap operasi diperiksa; setiap kesalahan memiliki kode.
+Contoh huruf: a b c d e f g; angka: 0 1 2 3 4 5 6 7 8 9.
+Tanda baca: titik, koma, titik dua, titik koma, tanda tanya? tanda seru!
+Unicode ringan: é — ✓ tetap menjadi byte pada arus data.
+Alir adalah bahasa sistem kecil yang aman dan deterministik.
+Pasangan yang paling sering digabung lebih dulu, lalu digabung lagi sampai batas kosakata.

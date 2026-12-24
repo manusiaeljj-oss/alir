@@ -1,0 +1,4 @@
+Alir adalah bahasa sistem kecil yang aman dan deterministik.
+Tokenisasi byte-level memecah teks menjadi pasangan byte yang sering muncul.
+Contoh huruf: a b c d e f g; angka: 0 1 2 3 4 5 6 7 8 9.
+Tanda baca: titik, koma, titik dua, titik koma, tanda tanya? tanda seru!

@@ -1,0 +1,414 @@
+# alir-token — pelatih/encoder/decoder BPE byte-level (algoritma minbpe
+# BasicTokenizer), memakai array tetap + operator bit + I/O mentah v3.5.0.
+#
+# Pemakaian:
+#   alir-token train <korpus> <ukuran-vocab> <model>
+#   alir-token encode <model> <masukan> > ids.txt
+#   alir-token decode <model> <ids.txt> <keluaran>
+# Ukuran vocab 256..384 (hingga 128 merge). Model berformat minbpe v1.
+
+state MAX_IN: int = 1200000;
+state MAX_MERGES: int = 128;
+state MAXVOC: int = 384;
+state MAX_STAT: int = 147456;
+state ids: int[1200000];
+state work: int[1200000];
+state stat: int[147456];
+state ml: int[128];
+state mr: int[128];
+state nm: int = 0;
+state nvoc: int = 256;
+state outn: int = 0;
+state g_val: int = 0;
+state g_end: int = 0;
+
+fungsi gagal(msg: teks) -> int {
+    tulis_galat("alir-token: ");
+    tulis_galat(msg);
+    tulis_galat("\n");
+    keluar(1);
+    kembali 1;
+}
+
+fungsi pakai() -> int {
+    tulis_galat("pemakaian: alir-token train <korpus> <vocab> <model> | ");
+    tulis_galat("encode <model> <masukan> | decode <model> <ids> <keluaran>\n");
+    keluar(2);
+    kembali 2;
+}
+
+fungsi int_teks(x: int) -> teks {
+    state v: int = x;
+    state neg: int = 0;
+    state digs: int[32];
+    state outp: int[32];
+    state n: int = 0;
+    state k: int = 0;
+    state i: int = 0;
+    jika (v < 0) {
+        neg = 1;
+        v = 0 - v;
+    }
+    jika (v == 0) {
+        digs[0] = 48;
+        n = 1;
+    } selain {
+        selama (v > 0) {
+            digs[n] = 48 + v % 10;
+            n = n + 1;
+            v = v / 10;
+        }
+    }
+    jika (neg == 1) {
+        outp[k] = 45;
+        k = k + 1;
+    }
+    i = n - 1;
+    selama (i >= 0) {
+        outp[k] = digs[i];
+        k = k + 1;
+        i = i - 1;
+    }
+    kembali teks_dari_arr(outp, 0, k);
+}
+
+# Parse int desimal dari teks atau dari array ids (byte). Hasil di g_val/g_end.
+fungsi parse_teks(s: teks, awal: int, n: int) -> bool {
+    state i: int = awal;
+    state v: int = 0;
+    state neg: int = 0;
+    state ada: bool = salah;
+    state jalan: bool = benar;
+    state b: int = 0;
+    selama (i < n && (byte_teks(s, i) == 32 || byte_teks(s, i) == 9)) { i = i + 1; }
+    jika (i < n && byte_teks(s, i) == 45) { neg = 1; i = i + 1; }
+    selama (i < n && jalan) {
+        b = byte_teks(s, i);
+        jika (b >= 48 && b <= 57) {
+            ada = benar;
+            v = v * 10 + (b - 48);
+            i = i + 1;
+        } selain { jalan = salah; }
+    }
+    jika (!ada) { kembali salah; }
+    jika (neg == 1) { v = 0 - v; }
+    g_val = v;
+    g_end = i;
+    kembali benar;
+}
+
+fungsi parse_arr(awal: int, n: int) -> bool {
+    state i: int = awal;
+    state v: int = 0;
+    state ada: bool = salah;
+    state jalan: bool = benar;
+    state b: int = 0;
+    selama (i < n && (ids[i] == 32 || ids[i] == 9)) { i = i + 1; }
+    selama (i < n && jalan) {
+        b = ids[i];
+        jika (b >= 48 && b <= 57) {
+            ada = benar;
+            v = v * 10 + (b - 48);
+            i = i + 1;
+        } selain { jalan = salah; }
+    }
+    jika (!ada) { kembali salah; }
+    g_val = v;
+    g_end = i;
+    kembali benar;
+}
+
+fungsi baca_korpus(path: teks) -> int {
+    state n: int = baca_file(path, ids, MAX_IN);
+    jika (n < 0) { gagal("gagal membaca berkas masukan"); }
+    kembali n;
+}
+
+fungsi tulis_arr_file(path: teks, arr: int[], n: int) -> int {
+    state r: int = tulis_file(path, arr, 0, n);
+    jika (r != n) { gagal("gagal menulis berkas keluaran"); }
+    kembali r;
+}
+
+fungsi latih(n0: int, vocab: int) -> int {
+    state n: int = n0;
+    state V: int = vocab;
+    state nmerge: int = V - 256;
+    state i: int = 0;
+    state j: int = 0;
+    state key: int = 0;
+    state c: int = 0;
+    state bestc: int = 0;
+    state bestkey: int = 0;
+    state a: int = 0;
+    state b: int = 0;
+    state w: int = 0;
+    state r: int = 0;
+    jika (nmerge > 0 && n < 2) { gagal("korpus terlalu pendek untuk merge"); }
+    selama (i < nmerge) {
+        j = 0;
+        selama (j < V * V) {
+            stat[j] = 0;
+            j = j + 1;
+        }
+        j = 0;
+        selama (j + 1 < n) {
+            key = ids[j] * V + ids[j + 1];
+            stat[key] = stat[key] + 1;
+            j = j + 1;
+        }
+        bestc = 0;
+        bestkey = 0;
+        j = 0;
+        selama (j + 1 < n) {
+            key = ids[j] * V + ids[j + 1];
+            c = stat[key];
+            jika (c > bestc) {
+                bestc = c;
+                bestkey = key;
+            }
+            j = j + 1;
+        }
+        jika (bestc == 0) { gagal("tidak ada pasangan untuk di-merge"); }
+        a = bestkey / V;
+        b = bestkey % V;
+        ml[i] = a;
+        mr[i] = b;
+        w = 0;
+        r = 0;
+        selama (r < n) {
+            jika (r + 1 < n && ids[r] == a && ids[r + 1] == b) {
+                ids[w] = 256 + i;
+                w = w + 1;
+                r = r + 2;
+            } selain {
+                ids[w] = ids[r];
+                w = w + 1;
+                r = r + 1;
+            }
+        }
+        n = w;
+        i = i + 1;
+    }
+    nm = nmerge;
+    nvoc = V;
+    kembali 0;
+}
+
+fungsi simpan_model(path: teks) -> int {
+    state s: teks = "minbpe v1\n\n0\n";
+    state i: int = 0;
+    state n: int = 0;
+    selama (i < nm) {
+        s = teks_gabung(s, int_teks(ml[i]));
+        s = teks_gabung(s, " ");
+        s = teks_gabung(s, int_teks(mr[i]));
+        s = teks_gabung(s, "\n");
+        i = i + 1;
+    }
+    n = panjang(s);
+    jika (n > MAX_IN) { gagal("model terlalu besar"); }
+    i = 0;
+    selama (i < n) {
+        work[i] = byte_teks(s, i);
+        i = i + 1;
+    }
+    kembali tulis_arr_file(path, work, n);
+}
+
+fungsi muat_model(path: teks) -> int {
+    state n: int = baca_korpus(path);
+    state pos: int = 0;
+    state line: int = 0;
+    state m: int = 0;
+    state p0: int = 0;
+    state p1: int = 0;
+    state b: int = 0;
+    # Lewati tiga baris header: versi, pola, jumlah special token.
+    selama (line < 3) {
+        jika (pos >= n) { gagal("model minbpe tidak lengkap"); }
+        selama (pos < n && ids[pos] != 10) { pos = pos + 1; }
+        jika (pos < n) { pos = pos + 1; }
+        line = line + 1;
+    }
+    selama (m < MAX_MERGES) {
+        selama (pos < n && (ids[pos] == 32 || ids[pos] == 9 || ids[pos] == 10 || ids[pos] == 13)) { pos = pos + 1; }
+        jika (pos >= n) { m = MAX_MERGES; }
+        selain {
+            jika (!parse_arr(pos, n)) { m = MAX_MERGES; }
+            selain {
+                p0 = g_val;
+                pos = g_end;
+                selama (pos < n && (ids[pos] == 32 || ids[pos] == 9)) { pos = pos + 1; }
+                jika (!parse_arr(pos, n)) { gagal("baris merge model rusak"); }
+                p1 = g_val;
+                pos = g_end;
+                ml[m] = p0;
+                mr[m] = p1;
+                m = m + 1;
+                selama (pos < n && ids[pos] != 10) { pos = pos + 1; }
+                jika (pos < n) { pos = pos + 1; }
+            }
+        }
+    }
+    jika (m >= MAX_MERGES && pos < n) {
+        # Cek apakah masih ada baris merge tambahan.
+        selama (pos < n && (ids[pos] == 32 || ids[pos] == 9 || ids[pos] == 10 || ids[pos] == 13)) { pos = pos + 1; }
+        jika (pos < n) { gagal("jumlah merge model melebihi batas"); }
+    }
+    nm = m;
+    nvoc = 256 + m;
+    kembali m;
+}
+
+fungsi siap_mtab() -> int {
+    state i: int = 0;
+    state lim: int = nvoc * nvoc;
+    selama (i < lim) {
+        stat[i] = 0;
+        i = i + 1;
+    }
+    i = 0;
+    selama (i < nm) {
+        stat[ml[i] * nvoc + mr[i]] = 256 + i;
+        i = i + 1;
+    }
+    kembali 0;
+}
+
+fungsi encode_ids(n0: int) -> int {
+    state n: int = n0;
+    state i: int = 0;
+    state t: int = 0;
+    state best: int = -1;
+    state a: int = 0;
+    state b: int = 0;
+    state w: int = 0;
+    state r: int = 0;
+    state jalan: bool = benar;
+    selama (jalan) {
+        best = -1;
+        i = 0;
+        selama (i + 1 < n) {
+            t = stat[ids[i] * nvoc + ids[i + 1]];
+            jika (t != 0) {
+                jika (best < 0 || t < best) { best = t; }
+            }
+            i = i + 1;
+        }
+        jika (best < 0) {
+            jalan = salah;
+        } selain {
+            a = ml[best - 256];
+            b = mr[best - 256];
+            w = 0;
+            r = 0;
+            selama (r < n) {
+                jika (r + 1 < n && ids[r] == a && ids[r + 1] == b) {
+                    ids[w] = best;
+                    w = w + 1;
+                    r = r + 2;
+                } selain {
+                    ids[w] = ids[r];
+                    w = w + 1;
+                    r = r + 1;
+                }
+            }
+            n = w;
+        }
+    }
+    kembali n;
+}
+
+fungsi cetak_ids(n: int) -> int {
+    state i: int = 0;
+    selama (i < n) {
+        jika (i > 0) { tulis_teks(" "); }
+        tulis_teks(int_teks(ids[i]));
+        i = i + 1;
+    }
+    tulis_teks("\n");
+    kembali 0;
+}
+
+fungsi expand(tok: int) -> int {
+    state k: int = tok - 256;
+    jika (tok < 0 || tok >= nvoc) { gagal("id token tidak dikenal"); }
+    jika (tok < 256) {
+        jika (outn >= MAX_IN) { gagal("keluaran melebihi batas"); }
+        work[outn] = tok;
+        outn = outn + 1;
+    } selain {
+        jika (k < 0 || k >= nm) { gagal("id token tidak valid"); }
+        expand(ml[k]);
+        expand(mr[k]);
+    }
+    kembali 0;
+}
+
+fungsi decode_ids(n: int) -> int {
+    state pos: int = 0;
+    state tok: int = 0;
+    state r: int = 0;
+    outn = 0;
+    selama (benar) {
+        selama (pos < n && (ids[pos] == 32 || ids[pos] == 9 || ids[pos] == 10 || ids[pos] == 13)) { pos = pos + 1; }
+        jika (pos >= n) { kembali outn; }
+        jika (!parse_arr(pos, n)) { gagal("berkas id rusak"); }
+        tok = g_val;
+        pos = g_end;
+        r = expand(tok);
+    }
+    kembali outn;
+}
+
+fungsi cmd_train() -> int {
+    state v: int = 0;
+    state n: int = 0;
+    state sv: teks = "";
+    jika (argc() != 5) { kembali pakai(); }
+    sv = arg(3);
+    jika (!parse_teks(sv, 0, panjang(sv))) { kembali pakai(); }
+    v = g_val;
+    jika (g_end != panjang(sv)) { kembali pakai(); }
+    jika (v < 256 || v > MAXVOC) { gagal("ukuran vocab harus 256..384"); }
+    n = baca_korpus(arg(2));
+    latih(n, v);
+    simpan_model(arg(4));
+    kembali 0;
+}
+
+fungsi cmd_encode() -> int {
+    state n: int = 0;
+    jika (argc() != 4) { kembali pakai(); }
+    muat_model(arg(2));
+    siap_mtab();
+    n = baca_korpus(arg(3));
+    n = encode_ids(n);
+    cetak_ids(n);
+    kembali 0;
+}
+
+fungsi cmd_decode() -> int {
+    state n: int = 0;
+    state outn2: int = 0;
+    jika (argc() != 5) { kembali pakai(); }
+    muat_model(arg(2));
+    n = baca_korpus(arg(3));
+    outn2 = decode_ids(n);
+    tulis_arr_file(arg(4), work, outn2);
+    kembali 0;
+}
+
+state cmd: teks = "";
+jika (argc() < 2) { pakai(); }
+cmd = arg(1);
+jika (cmd == "train") {
+    cmd_train();
+} selain jika (cmd == "encode") {
+    cmd_encode();
+} selain jika (cmd == "decode") {
+    cmd_decode();
+} selain {
+    pakai();
+}

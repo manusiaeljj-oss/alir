@@ -868,6 +868,14 @@ EOF
         cat "$tmp/io.out" "$tmp/io.err" >&2
     fi
 
+    # Fase 3 v3.5: alir-token (BPE byte-level) vs fixture minbpe, interp vs C.
+    if "$root/examples/alir-token/test.sh" "$alir" > "$tmp/tok.out" 2>"$tmp/tok.err"; then
+        ok
+    else
+        bad "alir-token test.sh gagal"
+        cat "$tmp/tok.out" "$tmp/tok.err" >&2
+    fi
+
     # Definisi seed v3: compiler.c kanonik = hasil v3 compile compiler.alir.
     # CI membangun stage-1 dari seed v0.2, membandingkan keluarannya dengan
     # v3/compiler.c, lalu membuktikan fixpoint dari compiler.c tersebut.
