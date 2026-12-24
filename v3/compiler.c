@@ -45,35 +45,35 @@ typedef struct { int64_t handle; int64_t len; int64_t *ptr; } AlirSlice;
 
 static ALIR_UNUSED void alir_panic(int64_t code, int64_t line, int64_t col) {
 #ifdef ALIR_SRCMAP
-    int64_t alir_pf = 0;
+int64_t alir_pf = 0;
 #endif
-    const char *name = "panic";
-    const char *msg = "panic eksplisit";
-    if (code == 1) { name = "overflow"; msg = "overflow aritmetika int"; }
-    else if (code == 2) { name = "bagi-nol"; msg = "pembagian dengan nol"; }
+const char *name = "panic";
+const char *msg = "panic eksplisit";
+if (code == 1) { name = "overflow"; msg = "overflow aritmetika int"; }
+else if (code == 2) { name = "bagi-nol"; msg = "pembagian dengan nol"; }
     else if (code == 3) { name = "modulo-nol"; msg = "modulo dengan nol"; }
-    else if (code == 4) { name = "indeks"; msg = "indeks di luar batas"; }
-    else if (code == 5) { name = "rentang"; msg = "nilai di luar rentang"; }
-    else if (code == 6) { name = "argumen"; msg = "argumen di luar batas"; }
-    else if (code == 7) { name = "alokasi"; msg = "alokasi arena gagal"; }
-    else if (code == 9) { name = "handle-basi"; msg = "handle arena sudah dibebaskan"; }
+else if (code == 4) { name = "indeks"; msg = "indeks di luar batas"; }
+else if (code == 5) { name = "rentang"; msg = "nilai di luar rentang"; }
+else if (code == 6) { name = "argumen"; msg = "argumen di luar batas"; }
+else if (code == 7) { name = "alokasi"; msg = "alokasi arena gagal"; }
+else if (code == 9) { name = "handle-basi"; msg = "handle arena sudah dibebaskan"; }
 #ifdef ALIR_SRCMAP
-    if (line >= 1000000000000LL) {
-        alir_pf = line / 1000000000000LL;
-        line = line % 1000000000000LL;
-    }
+if (line >= 1000000000000LL) {
+alir_pf = line / 1000000000000LL;
+line = line % 1000000000000LL;
+}
 #endif
 #ifdef ALIR_SRCMAP
-    if (alir_pf > 0) {
-        fprintf(stderr, "alir panic [%s]: %s (berkas %s, baris %" PRId64 ", kolom %" PRId64 ")\n", name, msg, alir_srcfiles[alir_pf], line, col);
-    } else {
-        fprintf(stderr, "alir panic [%s]: %s (baris %" PRId64 ", kolom %" PRId64 ")\n", name, msg, line, col);
-    }
+if (alir_pf > 0) {
+fprintf(stderr, "alir panic [%s]: %s (berkas %s, baris %" PRId64 ", kolom %" PRId64 ")\n", name, msg, alir_srcfiles[alir_pf], line, col);
+} else {
+fprintf(stderr, "alir panic [%s]: %s (baris %" PRId64 ", kolom %" PRId64 ")\n", name, msg, line, col);
+}
 #else
-    fprintf(stderr, "alir panic [%s]: %s (baris %" PRId64 ", kolom %" PRId64 ")\n", name, msg, line, col);
+fprintf(stderr, "alir panic [%s]: %s (baris %" PRId64 ", kolom %" PRId64 ")\n", name, msg, line, col);
 #endif
-    fflush(NULL);
-    exit(70);
+fflush(NULL);
+exit(70);
 }
 
 static ALIR_UNUSED void alir_oom(int64_t l, int64_t c) { alir_panic(7, l, c); }
@@ -82,8 +82,8 @@ static ALIR_UNUSED void alir_oom(int64_t l, int64_t c) { alir_panic(7, l, c); }
 static ALIR_UNUSED int64_t alir_pk_nobj, alir_pk_ncell, alir_pk_nsbyte, alir_pk_nsinfo;
 #define ALIR_STAT_PEAK() do { if (alir_nobj > alir_pk_nobj) { alir_pk_nobj = alir_nobj; } if (alir_ncell > alir_pk_ncell) { alir_pk_ncell = alir_ncell; } if (alir_nsbyte > alir_pk_nsbyte) { alir_pk_nsbyte = alir_nsbyte; } if (alir_nsinfo > alir_pk_nsinfo) { alir_pk_nsinfo = alir_nsinfo; } } while (0)
 static ALIR_UNUSED void alir_stats_print(void) {
-    ALIR_STAT_PEAK();
-    fprintf(stderr, "alir-stats: obj=%" PRId64 " cell=%" PRId64 " sbyte=%" PRId64 " sinfo=%" PRId64 " rewind=%" PRId64 " reclaimed_bytes=%" PRId64 "\n", alir_pk_nobj, alir_pk_ncell, alir_pk_nsbyte, alir_pk_nsinfo, alir_rewinds, alir_reclaimed);
+ALIR_STAT_PEAK();
+fprintf(stderr, "alir-stats: obj=%" PRId64 " cell=%" PRId64 " sbyte=%" PRId64 " sinfo=%" PRId64 " rewind=%" PRId64 " reclaimed_bytes=%" PRId64 "\n", alir_pk_nobj, alir_pk_ncell, alir_pk_nsbyte, alir_pk_nsinfo, alir_rewinds, alir_reclaimed);
 }
 #else
 #define ALIR_STAT_PEAK() ((void)0)
@@ -91,804 +91,804 @@ static ALIR_UNUSED void alir_stats_print(void) {
 static ALIR_UNUSED int64_t alir_mem_limit = -1;
 static ALIR_UNUSED int64_t alir_mem_used = 0;
 static ALIR_UNUSED int64_t alir_mem_parse(const char *s) {
-    int64_t v = 0;
-    int64_t i = 0;
-    int64_t d;
-    if (s == NULL || s[0] == '\0') { return -1; }
-    while (s[i] != '\0') {
-        d = (int64_t)(s[i] - '0');
-        if (d < 0 || d > 9) { return -1; }
-        if (v > (INT64_MAX - d) / 10) { return -1; }
-        v = v * 10 + d;
-        i = i + 1;
-    }
-    return v;
+int64_t v = 0;
+int64_t i = 0;
+int64_t d;
+if (s == NULL || s[0] == '\0') { return -1; }
+while (s[i] != '\0') {
+d = (int64_t)(s[i] - '0');
+if (d < 0 || d > 9) { return -1; }
+if (v > (INT64_MAX - d) / 10) { return -1; }
+v = v * 10 + d;
+i = i + 1;
+}
+return v;
 }
 static ALIR_UNUSED void alir_mem_init(void) {
-    const char *s = getenv("ALIR_MEM_LIMIT_BYTES");
-    int64_t v;
-    if (s == NULL || s[0] == '\0') { s = getenv("ALIR_RUNTIME_LIMIT_BYTES"); }
-    if (s != NULL) {
-        v = alir_mem_parse(s);
-        if (v > 0) { alir_mem_limit = v; }
-    }
-    s = getenv("ALIR_POISON_REWIND");
-    if (s != NULL && s[0] != '\0' && !(s[0] == '0' && s[1] == '\0')) { alir_poison_on = 1; }
+const char *s = getenv("ALIR_MEM_LIMIT_BYTES");
+int64_t v;
+if (s == NULL || s[0] == '\0') { s = getenv("ALIR_RUNTIME_LIMIT_BYTES"); }
+if (s != NULL) {
+v = alir_mem_parse(s);
+if (v > 0) { alir_mem_limit = v; }
+}
+s = getenv("ALIR_POISON_REWIND");
+if (s != NULL && s[0] != '\0' && !(s[0] == '0' && s[1] == '\0')) { alir_poison_on = 1; }
 #ifdef ALIR_STATS
-    atexit(alir_stats_print);
+atexit(alir_stats_print);
 #endif
 }
 static ALIR_UNUSED void alir_mem_add(int64_t delta, int64_t l, int64_t c) {
-    if (delta < 0) { delta = 0; }
-    if (alir_mem_limit >= 0 && (delta > alir_mem_limit - alir_mem_used)) { alir_oom(l, c); }
-    alir_mem_used = alir_mem_used + delta;
+if (delta < 0) { delta = 0; }
+if (alir_mem_limit >= 0 && (delta > alir_mem_limit - alir_mem_used)) { alir_oom(l, c); }
+alir_mem_used = alir_mem_used + delta;
 }
 
 typedef struct { int64_t nobj, ncell, nsbyte, nsinfo; } AlirMark;
 static ALIR_UNUSED void alir_handle_panic(void) { alir_panic(9, 0, 0); }
 static ALIR_UNUSED AlirMark alir_arena_mark(void) {
-    AlirMark m;
-    m.nobj = alir_nobj;
-    m.ncell = alir_ncell;
-    m.nsbyte = alir_nsbyte;
-    m.nsinfo = alir_nsinfo;
-    return m;
+AlirMark m;
+m.nobj = alir_nobj;
+m.ncell = alir_ncell;
+m.nsbyte = alir_nsbyte;
+m.nsinfo = alir_nsinfo;
+return m;
 }
 static ALIR_UNUSED void alir_arena_rewind(AlirMark m) {
-    int64_t i;
-    int64_t freed;
-    if (m.nobj < 0 || m.ncell < 0 || m.nsbyte < 0 || m.nsinfo < 0) { alir_handle_panic(); }
-    if (alir_poison_on) {
-        for (i = m.nsbyte; i < alir_nsbyte; i++) { alir_sbytes[i] = (unsigned char)0xA5; }
-        for (i = m.ncell; i < alir_ncell; i++) { alir_cells[i] = INT64_C(0x5A5A5A5A5A5A5A5A); }
-        for (i = m.nobj; i < alir_nobj; i++) {
-            alir_objs[i].ty = -1;
-            alir_objs[i].start = -1;
-            alir_objs[i].count = -1;
-        }
-        for (i = m.nsinfo; i < alir_nsinfo; i++) { alir_sinfo[i] = -1; }
-    }
-    freed = (alir_nsbyte - m.nsbyte) + (alir_nsinfo - m.nsinfo) * (int64_t)sizeof(int64_t) +
-            (alir_ncell - m.ncell) * (int64_t)sizeof(int64_t) +
-            (alir_nobj - m.nobj) * (int64_t)sizeof(AlirObj);
-    if (freed > 0) { alir_reclaimed = alir_reclaimed + freed; }
-    alir_nobj = m.nobj;
-    alir_ncell = m.ncell;
-    alir_nsbyte = m.nsbyte;
-    alir_nsinfo = m.nsinfo;
-    alir_rewinds = alir_rewinds + 1;
+int64_t i;
+int64_t freed;
+if (m.nobj < 0 || m.ncell < 0 || m.nsbyte < 0 || m.nsinfo < 0) { alir_handle_panic(); }
+if (alir_poison_on) {
+for (i = m.nsbyte; i < alir_nsbyte; i++) { alir_sbytes[i] = (unsigned char)0xA5; }
+for (i = m.ncell; i < alir_ncell; i++) { alir_cells[i] = INT64_C(0x5A5A5A5A5A5A5A5A); }
+for (i = m.nobj; i < alir_nobj; i++) {
+alir_objs[i].ty = -1;
+alir_objs[i].start = -1;
+alir_objs[i].count = -1;
+}
+for (i = m.nsinfo; i < alir_nsinfo; i++) { alir_sinfo[i] = -1; }
+}
+freed = (alir_nsbyte - m.nsbyte) + (alir_nsinfo - m.nsinfo) * (int64_t)sizeof(int64_t) +
+(alir_ncell - m.ncell) * (int64_t)sizeof(int64_t) +
+(alir_nobj - m.nobj) * (int64_t)sizeof(AlirObj);
+if (freed > 0) { alir_reclaimed = alir_reclaimed + freed; }
+alir_nobj = m.nobj;
+alir_ncell = m.ncell;
+alir_nsbyte = m.nsbyte;
+alir_nsinfo = m.nsinfo;
+alir_rewinds = alir_rewinds + 1;
 }
 
 static ALIR_UNUSED void alir_need_i64(int64_t **p, int64_t *cap, int64_t need, int64_t l, int64_t c) {
-    int64_t nc;
-    int64_t *np;
-    if (need < 0) { alir_oom(l, c); }
-    if (need <= *cap) { return; }
-    nc = *cap ? *cap : 16;
-    while (nc < need) {
-        if (nc > INT64_MAX / 2) { alir_oom(l, c); }
+int64_t nc;
+int64_t *np;
+if (need < 0) { alir_oom(l, c); }
+if (need <= *cap) { return; }
+nc = *cap ? *cap : 16;
+while (nc < need) {
+if (nc > INT64_MAX / 2) { alir_oom(l, c); }
         nc = nc * 2;
-    }
-    if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(int64_t)) { alir_oom(l, c); }
-    alir_mem_add((nc - *cap) * (int64_t)sizeof(int64_t), l, c);
-    np = (int64_t *)realloc(*p, (size_t)nc * sizeof(int64_t));
-    if (np == NULL) { alir_oom(l, c); }
-    *p = np;
-    *cap = nc;
+}
+if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(int64_t)) { alir_oom(l, c); }
+alir_mem_add((nc - *cap) * (int64_t)sizeof(int64_t), l, c);
+np = (int64_t *)realloc(*p, (size_t)nc * sizeof(int64_t));
+if (np == NULL) { alir_oom(l, c); }
+*p = np;
+*cap = nc;
 }
 
 static ALIR_UNUSED void alir_need_u8(unsigned char **p, int64_t *cap, int64_t need, int64_t l, int64_t c) {
-    int64_t nc;
-    unsigned char *np;
-    if (need < 0) { alir_oom(l, c); }
-    if (need <= *cap) { return; }
-    nc = *cap ? *cap : 16;
-    while (nc < need) {
-        if (nc > INT64_MAX / 2) { alir_oom(l, c); }
-        nc = nc * 2;
-    }
-    if ((uint64_t)nc > (uint64_t)SIZE_MAX) { alir_oom(l, c); }
-    alir_mem_add(nc - *cap, l, c);
-    np = (unsigned char *)realloc(*p, (size_t)nc);
-    if (np == NULL) { alir_oom(l, c); }
-    *p = np;
-    *cap = nc;
+int64_t nc;
+unsigned char *np;
+if (need < 0) { alir_oom(l, c); }
+if (need <= *cap) { return; }
+nc = *cap ? *cap : 16;
+while (nc < need) {
+if (nc > INT64_MAX / 2) { alir_oom(l, c); }
+nc = nc * 2;
+}
+if ((uint64_t)nc > (uint64_t)SIZE_MAX) { alir_oom(l, c); }
+alir_mem_add(nc - *cap, l, c);
+np = (unsigned char *)realloc(*p, (size_t)nc);
+if (np == NULL) { alir_oom(l, c); }
+*p = np;
+*cap = nc;
 }
 
 static ALIR_UNUSED void alir_need_obj(int64_t need, int64_t l, int64_t c) {
-    int64_t nc;
-    AlirObj *np;
-    if (need < 0) { alir_oom(l, c); }
+int64_t nc;
+AlirObj *np;
+if (need < 0) { alir_oom(l, c); }
     if (need <= alir_cobj) { return; }
-    nc = alir_cobj ? alir_cobj : 16;
-    while (nc < need) {
-        if (nc > INT64_MAX / 2) { alir_oom(l, c); }
-        nc = nc * 2;
-    }
-    if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(AlirObj)) { alir_oom(l, c); }
-    alir_mem_add((nc - alir_cobj) * (int64_t)sizeof(AlirObj), l, c);
-    np = (AlirObj *)realloc(alir_objs, (size_t)nc * sizeof(AlirObj));
-    if (np == NULL) { alir_oom(l, c); }
-    alir_objs = np;
-    alir_cobj = nc;
+nc = alir_cobj ? alir_cobj : 16;
+while (nc < need) {
+if (nc > INT64_MAX / 2) { alir_oom(l, c); }
+nc = nc * 2;
+}
+if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(AlirObj)) { alir_oom(l, c); }
+alir_mem_add((nc - alir_cobj) * (int64_t)sizeof(AlirObj), l, c);
+np = (AlirObj *)realloc(alir_objs, (size_t)nc * sizeof(AlirObj));
+if (np == NULL) { alir_oom(l, c); }
+alir_objs = np;
+alir_cobj = nc;
 }
 
 static ALIR_UNUSED int64_t alir_child_ty(int64_t ty, int64_t i) {
-    if (alir_marr[ty]) { return alir_mchild[alir_mcstart[ty]]; }
-    return alir_mchild[alir_mcstart[ty] + i];
+if (alir_marr[ty]) { return alir_mchild[alir_mcstart[ty]]; }
+return alir_mchild[alir_mcstart[ty] + i];
 }
 
 static ALIR_UNUSED int64_t alir_obj_ty(int64_t h) {
-    if (alir_poison_on && h > alir_nobj) { alir_handle_panic(); }
-    if (h <= 0 || h > alir_nobj) { return 0; }
-    return alir_objs[h - 1].ty;
+if (alir_poison_on && h > alir_nobj) { alir_handle_panic(); }
+if (h <= 0 || h > alir_nobj) { return 0; }
+return alir_objs[h - 1].ty;
 }
 static ALIR_UNUSED int64_t alir_obj_start(int64_t h) {
-    if (alir_poison_on && h > alir_nobj) { alir_handle_panic(); }
-    if (h <= 0 || h > alir_nobj) { return 0; }
-    return alir_objs[h - 1].start;
+if (alir_poison_on && h > alir_nobj) { alir_handle_panic(); }
+if (h <= 0 || h > alir_nobj) { return 0; }
+return alir_objs[h - 1].start;
 }
 static ALIR_UNUSED int64_t alir_obj_count(int64_t h) {
     if (alir_poison_on && h > alir_nobj) { alir_handle_panic(); }
-    if (h <= 0 || h > alir_nobj) { return 0; }
-    return alir_objs[h - 1].count;
+if (h <= 0 || h > alir_nobj) { return 0; }
+return alir_objs[h - 1].count;
 }
 
 static ALIR_UNUSED int64_t alir_obj_new(int64_t ty, int64_t l, int64_t c) {
-    int64_t cnt;
-    int64_t start;
-    int64_t row;
-    int64_t k;
-    if (ty < 0 || ty >= ALIR_NTYPE) { alir_panic(8, l, c); }
-    cnt = alir_mcnt[ty];
-    if (cnt < 0) { cnt = 0; }
-    start = alir_ncell;
-    if (cnt > INT64_MAX - start) { alir_oom(l, c); }
-    alir_need_i64(&alir_cells, &alir_ccell, start + cnt, l, c);
-    for (k = 0; k < cnt; k++) { alir_cells[start + k] = 0; }
-    alir_ncell = start + cnt;
-    row = alir_nobj;
-    alir_need_obj(row + 1, l, c);
-    alir_objs[row].ty = ty;
-    alir_objs[row].start = start;
-    alir_objs[row].count = cnt;
-    alir_nobj = row + 1;
-    if (!alir_marr[ty] || alir_magg[alir_mchild[alir_mcstart[ty]]]) {
-    for (k = 0; k < cnt; k++) {
-        int64_t et = alir_child_ty(ty, k);
-        if (alir_magg[et]) {
-            int64_t ch = alir_obj_new(et, l, c);
+int64_t cnt;
+int64_t start;
+int64_t row;
+int64_t k;
+if (ty < 0 || ty >= ALIR_NTYPE) { alir_panic(8, l, c); }
+cnt = alir_mcnt[ty];
+if (cnt < 0) { cnt = 0; }
+start = alir_ncell;
+if (cnt > INT64_MAX - start) { alir_oom(l, c); }
+alir_need_i64(&alir_cells, &alir_ccell, start + cnt, l, c);
+for (k = 0; k < cnt; k++) { alir_cells[start + k] = 0; }
+alir_ncell = start + cnt;
+row = alir_nobj;
+alir_need_obj(row + 1, l, c);
+alir_objs[row].ty = ty;
+alir_objs[row].start = start;
+alir_objs[row].count = cnt;
+alir_nobj = row + 1;
+if (!alir_marr[ty] || alir_magg[alir_mchild[alir_mcstart[ty]]]) {
+for (k = 0; k < cnt; k++) {
+int64_t et = alir_child_ty(ty, k);
+if (alir_magg[et]) {
+int64_t ch = alir_obj_new(et, l, c);
             alir_cells[start + k] = ch;
-        }
-    }
-    }
-    return row + 1;
+}
+}
+}
+return row + 1;
 }
 
 static ALIR_UNUSED int64_t alir_slice_new(int64_t ty, int64_t src, int64_t l, int64_t c) {
-    int64_t row;
-    int64_t srow;
-    (void)ty;
-    if (src <= 0) { alir_panic(4, l, c); }
-    row = alir_nobj;
-    alir_need_obj(row + 1, l, c);
-    srow = src - 1;
-    alir_objs[row].ty = ty;
-    alir_objs[row].start = alir_objs[srow].start;
-    alir_objs[row].count = alir_objs[srow].count;
-    alir_nobj = row + 1;
-    return row + 1;
+int64_t row;
+int64_t srow;
+(void)ty;
+if (src <= 0) { alir_panic(4, l, c); }
+row = alir_nobj;
+alir_need_obj(row + 1, l, c);
+srow = src - 1;
+alir_objs[row].ty = ty;
+alir_objs[row].start = alir_objs[srow].start;
+alir_objs[row].count = alir_objs[srow].count;
+alir_nobj = row + 1;
+return row + 1;
 }
 
 static ALIR_UNUSED void alir_copy_into(int64_t dh, int64_t sh, int64_t l, int64_t c) {
-    int64_t ty;
-    int64_t dst;
-    int64_t sst;
-    int64_t cnt;
-    int64_t i;
-    if (dh == sh || dh <= 0 || sh <= 0) { return; }
-    ty = alir_obj_ty(dh);
-    dst = alir_obj_start(dh);
-    sst = alir_obj_start(sh);
-    cnt = alir_obj_count(dh);
-    if (cnt > alir_obj_count(sh)) { cnt = alir_obj_count(sh); }
+int64_t ty;
+int64_t dst;
+int64_t sst;
+int64_t cnt;
+int64_t i;
+if (dh == sh || dh <= 0 || sh <= 0) { return; }
+ty = alir_obj_ty(dh);
+dst = alir_obj_start(dh);
+sst = alir_obj_start(sh);
+cnt = alir_obj_count(dh);
+if (cnt > alir_obj_count(sh)) { cnt = alir_obj_count(sh); }
     for (i = 0; i < cnt; i++) {
-        int64_t et = alir_child_ty(ty, i);
-        int64_t sv = alir_cells[sst + i];
-        if (alir_magg[et]) {
-            int64_t dv = alir_cells[dst + i];
-            if (dv > 0) {
-                alir_copy_into(dv, sv, l, c);
-            } else {
-                int64_t ch = alir_obj_new(et, l, c);
-                alir_copy_into(ch, sv, l, c);
-                alir_cells[dst + i] = ch;
-            }
-        } else {
-            alir_cells[dst + i] = sv;
-        }
-    }
+int64_t et = alir_child_ty(ty, i);
+int64_t sv = alir_cells[sst + i];
+if (alir_magg[et]) {
+int64_t dv = alir_cells[dst + i];
+if (dv > 0) {
+alir_copy_into(dv, sv, l, c);
+} else {
+int64_t ch = alir_obj_new(et, l, c);
+alir_copy_into(ch, sv, l, c);
+alir_cells[dst + i] = ch;
+}
+} else {
+alir_cells[dst + i] = sv;
+}
+}
 }
 
 static ALIR_UNUSED int64_t alir_clone(int64_t src, int64_t l, int64_t c) {
-    int64_t ty;
-    int64_t h;
-    if (src <= 0) { alir_panic(4, l, c); }
-    ty = alir_obj_ty(src);
-    h = alir_obj_new(ty, l, c);
-    alir_copy_into(h, src, l, c);
-    return h;
+int64_t ty;
+int64_t h;
+if (src <= 0) { alir_panic(4, l, c); }
+ty = alir_obj_ty(src);
+h = alir_obj_new(ty, l, c);
+alir_copy_into(h, src, l, c);
+return h;
 }
 
 static ALIR_UNUSED int64_t alir_slot_get(int64_t base, int64_t slot, int64_t l, int64_t c) {
-    int64_t cnt;
+int64_t cnt;
     if (base <= 0) { alir_panic(4, l, c); }
-    cnt = alir_obj_count(base);
-    if (slot < 0 || slot >= cnt) { alir_panic(4, l, c); }
-    return alir_cells[alir_obj_start(base) + slot];
+cnt = alir_obj_count(base);
+if (slot < 0 || slot >= cnt) { alir_panic(4, l, c); }
+return alir_cells[alir_obj_start(base) + slot];
 }
 
 static ALIR_UNUSED void alir_slot_store(int64_t base, int64_t slot, int64_t val, int64_t is_agg, int64_t l, int64_t c) {
-    int64_t pos;
-    if (base <= 0) { alir_panic(4, l, c); }
-    if (slot < 0 || slot >= alir_obj_count(base)) { alir_panic(4, l, c); }
-    pos = alir_obj_start(base) + slot;
-    if (is_agg) {
-        int64_t cur = alir_cells[pos];
-        if (cur > 0) {
-            alir_copy_into(cur, val, l, c);
-        } else {
-            int64_t ch = alir_clone(val, l, c);
-            alir_cells[pos] = ch;
-        }
-    } else {
-        alir_cells[pos] = val;
-    }
+int64_t pos;
+if (base <= 0) { alir_panic(4, l, c); }
+if (slot < 0 || slot >= alir_obj_count(base)) { alir_panic(4, l, c); }
+pos = alir_obj_start(base) + slot;
+if (is_agg) {
+int64_t cur = alir_cells[pos];
+if (cur > 0) {
+alir_copy_into(cur, val, l, c);
+} else {
+int64_t ch = alir_clone(val, l, c);
+alir_cells[pos] = ch;
+}
+} else {
+alir_cells[pos] = val;
+}
 }
 
 static ALIR_UNUSED int64_t alir_idx_get(int64_t base, int64_t idx, int64_t l, int64_t c) {
-    int64_t cnt;
-    if (base <= 0) { alir_panic(4, l, c); }
+int64_t cnt;
+if (base <= 0) { alir_panic(4, l, c); }
     cnt = alir_obj_count(base);
-    if (idx < 0 || idx >= cnt) { alir_panic(4, l, c); }
-    return alir_cells[alir_obj_start(base) + idx];
+if (idx < 0 || idx >= cnt) { alir_panic(4, l, c); }
+return alir_cells[alir_obj_start(base) + idx];
 }
 
 static ALIR_UNUSED void alir_idx_set(int64_t base, int64_t idx, int64_t val, int64_t is_agg, int64_t l, int64_t c) {
-    int64_t pos;
-    if (base <= 0) { alir_panic(4, l, c); }
-    if (idx < 0 || idx >= alir_obj_count(base)) { alir_panic(4, l, c); }
-    pos = alir_obj_start(base) + idx;
-    if (is_agg) {
-        int64_t cur = alir_cells[pos];
-        if (cur > 0) {
-            alir_copy_into(cur, val, l, c);
-        } else {
-            int64_t ch = alir_clone(val, l, c);
-            alir_cells[pos] = ch;
-        }
-    } else {
-        alir_cells[pos] = val;
-    }
+int64_t pos;
+if (base <= 0) { alir_panic(4, l, c); }
+if (idx < 0 || idx >= alir_obj_count(base)) { alir_panic(4, l, c); }
+pos = alir_obj_start(base) + idx;
+if (is_agg) {
+int64_t cur = alir_cells[pos];
+if (cur > 0) {
+alir_copy_into(cur, val, l, c);
+} else {
+int64_t ch = alir_clone(val, l, c);
+alir_cells[pos] = ch;
+}
+} else {
+alir_cells[pos] = val;
+}
 }
 
 static ALIR_UNUSED int64_t alir_chk_bounds(int64_t idx, int64_t base, int64_t bound, int64_t is_teks, int64_t l, int64_t c) {
-    if (bound < 0) {
+if (bound < 0) {
         bound = is_teks ? ((base > 0 && base * 2 + 1 < alir_nsinfo) ? alir_sinfo[base * 2 + 1] : 0) : alir_obj_count(base);
-    }
-    if (idx < 0 || idx >= bound) { alir_panic(4, l, c); }
-    return idx;
+}
+if (idx < 0 || idx >= bound) { alir_panic(4, l, c); }
+return idx;
 }
 
 static ALIR_UNUSED int64_t alir_chk_range(int64_t val, int64_t lo, int64_t hi, int64_t l, int64_t c) {
-    if (val < lo || val > hi) { alir_panic(5, l, c); }
-    return val;
+if (val < lo || val > hi) { alir_panic(5, l, c); }
+return val;
 }
 
 static ALIR_UNUSED int64_t alir_slen(int64_t h) {
-    if (h <= 0) { return 0; }
-    if (alir_poison_on && h * 2 + 1 >= alir_nsinfo) { alir_handle_panic(); }
-    if (h * 2 + 1 >= alir_nsinfo) { return 0; }
-    return alir_sinfo[h * 2 + 1];
+if (h <= 0) { return 0; }
+if (alir_poison_on && h * 2 + 1 >= alir_nsinfo) { alir_handle_panic(); }
+if (h * 2 + 1 >= alir_nsinfo) { return 0; }
+return alir_sinfo[h * 2 + 1];
 }
 
 static ALIR_UNUSED int64_t alir_sbyte(int64_t h, int64_t i) {
-    if (h <= 0 || h * 2 + 1 >= alir_nsinfo) { alir_handle_panic(); }
-    return (int64_t)alir_sbytes[alir_sinfo[h * 2] + i];
+if (h <= 0 || h * 2 + 1 >= alir_nsinfo) { alir_handle_panic(); }
+return (int64_t)alir_sbytes[alir_sinfo[h * 2] + i];
 }
 
 static ALIR_UNUSED int64_t alir_txt_get(int64_t h, int64_t idx, int64_t l, int64_t c) {
-    int64_t n = alir_slen(h);
-    if (idx < 0 || idx >= n) { alir_panic(4, l, c); }
-    return alir_sbyte(h, idx);
+int64_t n = alir_slen(h);
+if (idx < 0 || idx >= n) { alir_panic(4, l, c); }
+return alir_sbyte(h, idx);
 }
 
 static ALIR_UNUSED int64_t alir_chk_bounds_n(int64_t idx, int64_t bound, int64_t l, int64_t c) {
-    if (idx < 0 || idx >= bound) { alir_panic(4, l, c); }
-    return idx;
+if (idx < 0 || idx >= bound) { alir_panic(4, l, c); }
+return idx;
 }
 static ALIR_UNUSED int64_t alir_slice_len(AlirSlice s) {
-    if (s.handle == 0) { return s.len; }
-    return alir_obj_count(s.handle);
+if (s.handle == 0) { return s.len; }
+return alir_obj_count(s.handle);
 }
 static ALIR_UNUSED int64_t alir_chk_bounds_slice(AlirSlice s, int64_t idx, int64_t l, int64_t c) {
-    if (idx < 0 || idx >= alir_slice_len(s)) { alir_panic(4, l, c); }
-    return idx;
+if (idx < 0 || idx >= alir_slice_len(s)) { alir_panic(4, l, c); }
+return idx;
 }
 static ALIR_UNUSED int64_t alir_slice_get_i64(AlirSlice s, int64_t idx, int64_t l, int64_t c) {
-    if (s.handle == 0) {
-        if (idx < 0 || idx >= s.len) { alir_panic(4, l, c); }
-        return s.ptr[idx];
-    }
-    return alir_idx_get(s.handle, idx, l, c);
+if (s.handle == 0) {
+if (idx < 0 || idx >= s.len) { alir_panic(4, l, c); }
+return s.ptr[idx];
+}
+return alir_idx_get(s.handle, idx, l, c);
 }
 static ALIR_UNUSED void alir_slice_set_i64(AlirSlice s, int64_t idx, int64_t val, int64_t l, int64_t c) {
-    if (s.handle == 0) {
-        if (idx < 0 || idx >= s.len) { alir_panic(4, l, c); }
-        s.ptr[idx] = val;
-        return;
-    }
-    alir_idx_set(s.handle, idx, val, 0, l, c);
+if (s.handle == 0) {
+if (idx < 0 || idx >= s.len) { alir_panic(4, l, c); }
+s.ptr[idx] = val;
+return;
+}
+alir_idx_set(s.handle, idx, val, 0, l, c);
 }
 static ALIR_UNUSED void alir_bi_tulis_arr_val(const int64_t *p, int64_t count, int64_t start, int64_t len, int64_t l, int64_t c) {
-    int64_t i;
-    if (count < 0 || start < 0 || len < 0 || start > count || len > count - start) { alir_panic(4, l, c); }
-    for (i = 0; i < len; i++) {
-        int64_t b = p[start + i] % 256;
-        if (b < 0) { b = b + 256; }
-        (void)fputc((int)b, stdout);
-    }
+int64_t i;
+if (count < 0 || start < 0 || len < 0 || start > count || len > count - start) { alir_panic(4, l, c); }
+for (i = 0; i < len; i++) {
+int64_t b = p[start + i] % 256;
+if (b < 0) { b = b + 256; }
+(void)fputc((int)b, stdout);
+}
 }
 static ALIR_UNUSED void alir_bi_tulis_arr_slice(AlirSlice s, int64_t start, int64_t len, int64_t l, int64_t c) {
-    int64_t cnt = alir_slice_len(s);
-    int64_t i;
-    if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }
-    for (i = 0; i < len; i++) {
-        int64_t v = s.handle == 0 ? s.ptr[start + i] : alir_slice_get_i64(s, start + i, l, c);
-        int64_t b = v % 256;
-        if (b < 0) { b = b + 256; }
-        (void)fputc((int)b, stdout);
-    }
+int64_t cnt = alir_slice_len(s);
+int64_t i;
+if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }
+for (i = 0; i < len; i++) {
+int64_t v = s.handle == 0 ? s.ptr[start + i] : alir_slice_get_i64(s, start + i, l, c);
+int64_t b = v % 256;
+if (b < 0) { b = b + 256; }
+(void)fputc((int)b, stdout);
+}
 }
 static ALIR_UNUSED int64_t alir_bi_teks_dari_arr_val(const int64_t *p, int64_t count, int64_t start, int64_t len, int64_t l, int64_t c) {
-    int64_t i;
-    int64_t ns;
-    int64_t row;
-    if (count < 0 || start < 0 || len < 0 || start > count || len > count - start) { alir_panic(4, l, c); }
-    for (i = 0; i < len; i++) {
-        int64_t v = p[start + i];
-        if (v < 0 || v > 255) { alir_panic(5, l, c); }
-    }
-    if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }
-    ns = alir_nsbyte;
-    alir_need_u8(&alir_sbytes, &alir_csbyte, ns + len, l, c);
-    for (i = 0; i < len; i++) { alir_sbytes[ns + i] = (unsigned char)p[start + i]; }
-    alir_nsbyte = ns + len;
-    alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
-    row = alir_nsinfo / 2;
-    alir_sinfo[alir_nsinfo] = ns;
-    alir_sinfo[alir_nsinfo + 1] = len;
-    alir_nsinfo = alir_nsinfo + 2;
-    return row;
+int64_t i;
+int64_t ns;
+int64_t row;
+if (count < 0 || start < 0 || len < 0 || start > count || len > count - start) { alir_panic(4, l, c); }
+for (i = 0; i < len; i++) {
+int64_t v = p[start + i];
+if (v < 0 || v > 255) { alir_panic(5, l, c); }
+}
+if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }
+ns = alir_nsbyte;
+alir_need_u8(&alir_sbytes, &alir_csbyte, ns + len, l, c);
+for (i = 0; i < len; i++) { alir_sbytes[ns + i] = (unsigned char)p[start + i]; }
+alir_nsbyte = ns + len;
+alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
+row = alir_nsinfo / 2;
+alir_sinfo[alir_nsinfo] = ns;
+alir_sinfo[alir_nsinfo + 1] = len;
+alir_nsinfo = alir_nsinfo + 2;
+return row;
 }
 static ALIR_UNUSED int64_t alir_bi_teks_dari_arr_slice(AlirSlice s, int64_t start, int64_t len, int64_t l, int64_t c) {
-    int64_t i;
-    int64_t ns;
-    int64_t row;
-    int64_t cnt = alir_slice_len(s);
-    if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }
-    for (i = 0; i < len; i++) {
-        int64_t v = s.handle == 0 ? s.ptr[start + i] : alir_slice_get_i64(s, start + i, l, c);
-        if (v < 0 || v > 255) { alir_panic(5, l, c); }
-    }
-    if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }
-    ns = alir_nsbyte;
-    alir_need_u8(&alir_sbytes, &alir_csbyte, ns + len, l, c);
-    for (i = 0; i < len; i++) {
-        int64_t v = s.handle == 0 ? s.ptr[start + i] : alir_slice_get_i64(s, start + i, l, c);
-        alir_sbytes[ns + i] = (unsigned char)v;
-    }
-    alir_nsbyte = ns + len;
-    alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
-    row = alir_nsinfo / 2;
-    alir_sinfo[alir_nsinfo] = ns;
-    alir_sinfo[alir_nsinfo + 1] = len;
-    alir_nsinfo = alir_nsinfo + 2;
-    return row;
+int64_t i;
+int64_t ns;
+int64_t row;
+int64_t cnt = alir_slice_len(s);
+if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }
+for (i = 0; i < len; i++) {
+int64_t v = s.handle == 0 ? s.ptr[start + i] : alir_slice_get_i64(s, start + i, l, c);
+if (v < 0 || v > 255) { alir_panic(5, l, c); }
+}
+if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }
+ns = alir_nsbyte;
+alir_need_u8(&alir_sbytes, &alir_csbyte, ns + len, l, c);
+for (i = 0; i < len; i++) {
+int64_t v = s.handle == 0 ? s.ptr[start + i] : alir_slice_get_i64(s, start + i, l, c);
+alir_sbytes[ns + i] = (unsigned char)v;
+}
+alir_nsbyte = ns + len;
+alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
+row = alir_nsinfo / 2;
+alir_sinfo[alir_nsinfo] = ns;
+alir_sinfo[alir_nsinfo + 1] = len;
+alir_nsinfo = alir_nsinfo + 2;
+return row;
 }
 static ALIR_UNUSED int64_t alir_bi_baca_file_val(int64_t ph, int64_t *p, int64_t count, int64_t cap, int64_t l, int64_t c) {
-    int64_t plen;
-    int64_t readcap;
-    int64_t total;
-    int64_t i;
-    char path[8193];
-    FILE *f;
-    unsigned char *buf = NULL;
-    unsigned char chunk[4096];
-    size_t got;
-    (void)l; (void)c;
-    if (count < 0 || cap < 0 || cap > count) { return -1; }
-    plen = alir_slen(ph);
-    if (plen > 8192) { return -1; }
-    for (i = 0; i < plen; i++) {
-        int64_t b = alir_sbyte(ph, i);
-        if (b == 0) { return -1; }
-        path[i] = (char)b;
-    }
-    path[plen] = '\0';
-    readcap = cap;
-    if (readcap > 8388608) { readcap = 8388608; }
-    f = fopen(path, "rb");
-    if (f == NULL) { return -1; }
-    if (readcap > 0) {
-        buf = (unsigned char *)malloc((size_t)readcap);
-        if (buf == NULL) { fclose(f); return -1; }
-    }
-    total = 0;
-    while ((got = fread(chunk, 1u, sizeof(chunk), f)) > 0) {
-        if ((int64_t)got > readcap - total) { free(buf); fclose(f); return -1; }
-        memcpy(buf + total, chunk, got);
-        total = total + (int64_t)got;
-    }
-    if (ferror(f)) { free(buf); fclose(f); return -1; }
-    fclose(f);
-    for (i = 0; i < total; i++) { p[i] = (int64_t)buf[i]; }
-    free(buf);
-    return total;
+int64_t plen;
+int64_t readcap;
+int64_t total;
+int64_t i;
+char path[8193];
+FILE *f;
+unsigned char *buf = NULL;
+unsigned char chunk[4096];
+size_t got;
+(void)l; (void)c;
+if (count < 0 || cap < 0 || cap > count) { return -1; }
+plen = alir_slen(ph);
+if (plen > 8192) { return -1; }
+for (i = 0; i < plen; i++) {
+int64_t b = alir_sbyte(ph, i);
+if (b == 0) { return -1; }
+path[i] = (char)b;
+}
+path[plen] = '\0';
+readcap = cap;
+if (readcap > 8388608) { readcap = 8388608; }
+f = fopen(path, "rb");
+if (f == NULL) { return -1; }
+if (readcap > 0) {
+buf = (unsigned char *)malloc((size_t)readcap);
+if (buf == NULL) { fclose(f); return -1; }
+}
+total = 0;
+while ((got = fread(chunk, 1u, sizeof(chunk), f)) > 0) {
+if ((int64_t)got > readcap - total) { free(buf); fclose(f); return -1; }
+memcpy(buf + total, chunk, got);
+total = total + (int64_t)got;
+}
+if (ferror(f)) { free(buf); fclose(f); return -1; }
+fclose(f);
+for (i = 0; i < total; i++) { p[i] = (int64_t)buf[i]; }
+free(buf);
+return total;
 }
 static ALIR_UNUSED int64_t alir_bi_baca_file_slice(int64_t ph, AlirSlice s, int64_t cap, int64_t l, int64_t c) {
-    int64_t plen;
-    int64_t readcap;
-    int64_t total;
-    int64_t i;
-    int64_t count = alir_slice_len(s);
-    char path[8193];
-    FILE *f;
-    unsigned char *buf = NULL;
-    unsigned char chunk[4096];
-    size_t got;
-    if (cap < 0 || cap > count) { return -1; }
-    plen = alir_slen(ph);
-    if (plen > 8192) { return -1; }
-    for (i = 0; i < plen; i++) {
-        int64_t b = alir_sbyte(ph, i);
-        if (b == 0) { return -1; }
-        path[i] = (char)b;
-    }
-    path[plen] = '\0';
-    readcap = cap;
-    if (readcap > 8388608) { readcap = 8388608; }
-    f = fopen(path, "rb");
-    if (f == NULL) { return -1; }
-    if (readcap > 0) {
-        buf = (unsigned char *)malloc((size_t)readcap);
-        if (buf == NULL) { fclose(f); return -1; }
-    }
-    total = 0;
-    while ((got = fread(chunk, 1u, sizeof(chunk), f)) > 0) {
-        if ((int64_t)got > readcap - total) { free(buf); fclose(f); return -1; }
-        memcpy(buf + total, chunk, got);
-        total = total + (int64_t)got;
-    }
-    if (ferror(f)) { free(buf); fclose(f); return -1; }
-    fclose(f);
-    for (i = 0; i < total; i++) { alir_slice_set_i64(s, i, (int64_t)buf[i], l, c); }
-    free(buf);
-    return total;
+int64_t plen;
+int64_t readcap;
+int64_t total;
+int64_t i;
+int64_t count = alir_slice_len(s);
+char path[8193];
+FILE *f;
+unsigned char *buf = NULL;
+unsigned char chunk[4096];
+size_t got;
+if (cap < 0 || cap > count) { return -1; }
+plen = alir_slen(ph);
+if (plen > 8192) { return -1; }
+for (i = 0; i < plen; i++) {
+int64_t b = alir_sbyte(ph, i);
+if (b == 0) { return -1; }
+path[i] = (char)b;
+}
+path[plen] = '\0';
+readcap = cap;
+if (readcap > 8388608) { readcap = 8388608; }
+f = fopen(path, "rb");
+if (f == NULL) { return -1; }
+if (readcap > 0) {
+buf = (unsigned char *)malloc((size_t)readcap);
+if (buf == NULL) { fclose(f); return -1; }
+}
+total = 0;
+while ((got = fread(chunk, 1u, sizeof(chunk), f)) > 0) {
+if ((int64_t)got > readcap - total) { free(buf); fclose(f); return -1; }
+memcpy(buf + total, chunk, got);
+total = total + (int64_t)got;
+}
+if (ferror(f)) { free(buf); fclose(f); return -1; }
+fclose(f);
+for (i = 0; i < total; i++) { alir_slice_set_i64(s, i, (int64_t)buf[i], l, c); }
+free(buf);
+return total;
 }
 static ALIR_UNUSED int64_t alir_stdin_fill(int64_t cap, unsigned char **out, int64_t l, int64_t c) {
-    int64_t readcap = cap;
-    unsigned char *buf = NULL;
-    int64_t total = 0;
-    ssize_t n = 0;
-    int eof = 0;
-    unsigned char probe = 0;
-    (void)l; (void)c;
-    if (readcap > 8388608) { readcap = 8388608; }
-    if (readcap > 0) {
-        buf = (unsigned char *)malloc((size_t)readcap);
-        if (buf == NULL) { return -1; }
-    }
-    while (total < readcap) {
-        n = read(0, buf + total, (size_t)(readcap - total));
-        if (n < 0) {
-            if (errno == EINTR) { continue; }
-            free(buf);
-            return -1;
-        }
-        if (n == 0) { eof = 1; break; }
-        total = total + (int64_t)n;
-    }
-    if (!eof) {
-        do { n = read(0, &probe, 1u); } while (n < 0 && errno == EINTR);
-        if (n < 0) { free(buf); return -1; }
-        if (n > 0) { free(buf); return -1; }
-    }
-    *out = buf;
-    return total;
+int64_t readcap = cap;
+unsigned char *buf = NULL;
+int64_t total = 0;
+ssize_t n = 0;
+int eof = 0;
+unsigned char probe = 0;
+(void)l; (void)c;
+if (readcap > 8388608) { readcap = 8388608; }
+if (readcap > 0) {
+buf = (unsigned char *)malloc((size_t)readcap);
+if (buf == NULL) { return -1; }
+}
+while (total < readcap) {
+n = read(0, buf + total, (size_t)(readcap - total));
+if (n < 0) {
+if (errno == EINTR) { continue; }
+free(buf);
+return -1;
+}
+if (n == 0) { eof = 1; break; }
+total = total + (int64_t)n;
+}
+if (!eof) {
+do { n = read(0, &probe, 1u); } while (n < 0 && errno == EINTR);
+if (n < 0) { free(buf); return -1; }
+if (n > 0) { free(buf); return -1; }
+}
+*out = buf;
+return total;
 }
 static ALIR_UNUSED int64_t alir_bi_baca_stdin_val(int64_t *p, int64_t count, int64_t cap, int64_t l, int64_t c) {
-    int64_t n;
-    int64_t i;
-    unsigned char *buf = NULL;
-    if (count < 0 || cap < 0 || cap > count) { return -1; }
-    n = alir_stdin_fill(cap, &buf, l, c);
-    if (n < 0) { return -1; }
-    for (i = 0; i < n; i++) { p[i] = (int64_t)buf[i]; }
-    free(buf);
-    return n;
+int64_t n;
+int64_t i;
+unsigned char *buf = NULL;
+if (count < 0 || cap < 0 || cap > count) { return -1; }
+n = alir_stdin_fill(cap, &buf, l, c);
+if (n < 0) { return -1; }
+for (i = 0; i < n; i++) { p[i] = (int64_t)buf[i]; }
+free(buf);
+return n;
 }
 static ALIR_UNUSED int64_t alir_bi_baca_stdin_slice(AlirSlice s, int64_t cap, int64_t l, int64_t c) {
-    int64_t count = alir_slice_len(s);
-    int64_t n;
-    int64_t i;
-    unsigned char *buf = NULL;
-    if (cap < 0 || cap > count) { return -1; }
-    n = alir_stdin_fill(cap, &buf, l, c);
-    if (n < 0) { return -1; }
-    for (i = 0; i < n; i++) {
-        if (s.handle == 0) { s.ptr[i] = (int64_t)buf[i]; }
-        else { alir_idx_set(s.handle, i, (int64_t)buf[i], 0, l, c); }
-    }
-    free(buf);
-    return n;
+int64_t count = alir_slice_len(s);
+int64_t n;
+int64_t i;
+unsigned char *buf = NULL;
+if (cap < 0 || cap > count) { return -1; }
+n = alir_stdin_fill(cap, &buf, l, c);
+if (n < 0) { return -1; }
+for (i = 0; i < n; i++) {
+if (s.handle == 0) { s.ptr[i] = (int64_t)buf[i]; }
+else { alir_idx_set(s.handle, i, (int64_t)buf[i], 0, l, c); }
+}
+free(buf);
+return n;
 }
 static ALIR_UNUSED int64_t alir_bi_baca_stdin(int64_t arrh, int64_t cap, int64_t l, int64_t c) {
-    int64_t astart;
-    int64_t acount;
-    int64_t n;
-    int64_t i;
-    unsigned char *buf = NULL;
-    if (arrh <= 0) { return -1; }
-    astart = alir_obj_start(arrh);
-    acount = alir_obj_count(arrh);
-    if (cap < 0 || cap > acount) { return -1; }
-    n = alir_stdin_fill(cap, &buf, l, c);
-    if (n < 0) { return -1; }
-    for (i = 0; i < n; i++) { alir_cells[astart + i] = (int64_t)buf[i]; }
-    free(buf);
-    return n;
+int64_t astart;
+int64_t acount;
+int64_t n;
+int64_t i;
+unsigned char *buf = NULL;
+if (arrh <= 0) { return -1; }
+astart = alir_obj_start(arrh);
+acount = alir_obj_count(arrh);
+if (cap < 0 || cap > acount) { return -1; }
+n = alir_stdin_fill(cap, &buf, l, c);
+if (n < 0) { return -1; }
+for (i = 0; i < n; i++) { alir_cells[astart + i] = (int64_t)buf[i]; }
+free(buf);
+return n;
 }
 static ALIR_UNUSED int64_t alir_write_path(int64_t ph, char *path) {
-    int64_t plen = alir_slen(ph);
-    int64_t i;
-    if (plen > 8192) { return -1; }
-    for (i = 0; i < plen; i++) {
-        int64_t b = alir_sbyte(ph, i);
-        if (b == 0) { return -1; }
-        path[i] = (char)b;
-    }
-    path[plen] = 0;
-    return plen;
+int64_t plen = alir_slen(ph);
+int64_t i;
+if (plen > 8192) { return -1; }
+for (i = 0; i < plen; i++) {
+int64_t b = alir_sbyte(ph, i);
+if (b == 0) { return -1; }
+path[i] = (char)b;
+}
+path[plen] = 0;
+return plen;
 }
 static ALIR_UNUSED int64_t alir_write_chunk(int fd, unsigned char *buf, int64_t chunk) {
-    int64_t off = 0;
-    while (off < chunk) {
-        ssize_t w;
-        do { w = write(fd, buf + off, (size_t)(chunk - off)); } while (w < 0 && errno == EINTR);
-        if (w <= 0) { return -1; }
-        off = off + (int64_t)w;
-    }
-    return 0;
+int64_t off = 0;
+while (off < chunk) {
+ssize_t w;
+do { w = write(fd, buf + off, (size_t)(chunk - off)); } while (w < 0 && errno == EINTR);
+if (w <= 0) { return -1; }
+off = off + (int64_t)w;
+}
+return 0;
 }
 static ALIR_UNUSED int64_t alir_bi_tulis_file_val(int64_t ph, int64_t *p, int64_t count, int64_t start, int64_t len, int64_t l, int64_t c) {
-    char path[8193];
-    unsigned char buf[4096];
-    int64_t i = 0;
-    int64_t j;
-    int64_t chunk;
-    int64_t v;
-    int fd;
-    (void)l; (void)c;
-    if (count < 0 || start < 0 || len < 0 || start > count || len > count - start) { return -1; }
+char path[8193];
+unsigned char buf[4096];
+int64_t i = 0;
+int64_t j;
+int64_t chunk;
+int64_t v;
+int fd;
+(void)l; (void)c;
+if (count < 0 || start < 0 || len < 0 || start > count || len > count - start) { return -1; }
     if (alir_write_path(ph, path) < 0) { return -1; }
-    do { fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666); } while (fd < 0 && errno == EINTR);
-    if (fd < 0) { return -1; }
-    while (i < len) {
-        chunk = len - i;
-        if (chunk > 4096) { chunk = 4096; }
-        for (j = 0; j < chunk; j++) {
-            v = p[start + i + j] % 256;
-            if (v < 0) { v = v + 256; }
-            buf[j] = (unsigned char)v;
-        }
-        if (alir_write_chunk(fd, buf, chunk) != 0) { (void)close(fd); return -1; }
-        i = i + chunk;
-    }
-    if (close(fd) != 0) { return -1; }
-    return len;
+do { fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666); } while (fd < 0 && errno == EINTR);
+if (fd < 0) { return -1; }
+while (i < len) {
+chunk = len - i;
+if (chunk > 4096) { chunk = 4096; }
+for (j = 0; j < chunk; j++) {
+v = p[start + i + j] % 256;
+if (v < 0) { v = v + 256; }
+buf[j] = (unsigned char)v;
+}
+if (alir_write_chunk(fd, buf, chunk) != 0) { (void)close(fd); return -1; }
+i = i + chunk;
+}
+if (close(fd) != 0) { return -1; }
+return len;
 }
 static ALIR_UNUSED int64_t alir_bi_tulis_file_slice(int64_t ph, AlirSlice s, int64_t start, int64_t len, int64_t l, int64_t c) {
-    char path[8193];
-    unsigned char buf[4096];
-    int64_t i = 0;
-    int64_t j;
-    int64_t chunk;
-    int64_t count = alir_slice_len(s);
-    int64_t v;
-    int fd;
-    if (start < 0 || len < 0 || start > count || len > count - start) { return -1; }
-    if (alir_write_path(ph, path) < 0) { return -1; }
-    do { fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666); } while (fd < 0 && errno == EINTR);
-    if (fd < 0) { return -1; }
-    while (i < len) {
-        chunk = len - i;
-        if (chunk > 4096) { chunk = 4096; }
-        for (j = 0; j < chunk; j++) {
-            v = (s.handle == 0) ? s.ptr[start + i + j] : alir_slice_get_i64(s, start + i + j, l, c);
-            v = v % 256;
-            if (v < 0) { v = v + 256; }
-            buf[j] = (unsigned char)v;
-        }
-        if (alir_write_chunk(fd, buf, chunk) != 0) { (void)close(fd); return -1; }
-        i = i + chunk;
-    }
-    if (close(fd) != 0) { return -1; }
-    return len;
+char path[8193];
+unsigned char buf[4096];
+int64_t i = 0;
+int64_t j;
+int64_t chunk;
+int64_t count = alir_slice_len(s);
+int64_t v;
+int fd;
+if (start < 0 || len < 0 || start > count || len > count - start) { return -1; }
+if (alir_write_path(ph, path) < 0) { return -1; }
+do { fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666); } while (fd < 0 && errno == EINTR);
+if (fd < 0) { return -1; }
+while (i < len) {
+chunk = len - i;
+if (chunk > 4096) { chunk = 4096; }
+for (j = 0; j < chunk; j++) {
+v = (s.handle == 0) ? s.ptr[start + i + j] : alir_slice_get_i64(s, start + i + j, l, c);
+v = v % 256;
+if (v < 0) { v = v + 256; }
+buf[j] = (unsigned char)v;
+}
+if (alir_write_chunk(fd, buf, chunk) != 0) { (void)close(fd); return -1; }
+i = i + chunk;
+}
+if (close(fd) != 0) { return -1; }
+return len;
 }
 static ALIR_UNUSED int64_t alir_bi_tulis_file(int64_t ph, int64_t arrh, int64_t start, int64_t len, int64_t l, int64_t c) {
-    char path[8193];
-    unsigned char buf[4096];
-    int64_t astart;
-    int64_t acount;
-    int64_t i = 0;
-    int64_t j;
-    int64_t chunk;
-    int64_t v;
-    int fd;
-    (void)l; (void)c;
-    if (arrh <= 0) { return -1; }
-    astart = alir_obj_start(arrh);
-    acount = alir_obj_count(arrh);
-    if (start < 0 || len < 0 || start > acount || len > acount - start) { return -1; }
-    if (alir_write_path(ph, path) < 0) { return -1; }
-    do { fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666); } while (fd < 0 && errno == EINTR);
-    if (fd < 0) { return -1; }
-    while (i < len) {
-        chunk = len - i;
-        if (chunk > 4096) { chunk = 4096; }
-        for (j = 0; j < chunk; j++) {
-            v = alir_cells[astart + start + i + j] % 256;
-            if (v < 0) { v = v + 256; }
-            buf[j] = (unsigned char)v;
-        }
-        if (alir_write_chunk(fd, buf, chunk) != 0) { (void)close(fd); return -1; }
-        i = i + chunk;
-    }
-    if (close(fd) != 0) { return -1; }
-    return len;
+char path[8193];
+unsigned char buf[4096];
+int64_t astart;
+int64_t acount;
+int64_t i = 0;
+int64_t j;
+int64_t chunk;
+int64_t v;
+int fd;
+(void)l; (void)c;
+if (arrh <= 0) { return -1; }
+astart = alir_obj_start(arrh);
+acount = alir_obj_count(arrh);
+if (start < 0 || len < 0 || start > acount || len > acount - start) { return -1; }
+if (alir_write_path(ph, path) < 0) { return -1; }
+do { fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666); } while (fd < 0 && errno == EINTR);
+if (fd < 0) { return -1; }
+while (i < len) {
+chunk = len - i;
+if (chunk > 4096) { chunk = 4096; }
+for (j = 0; j < chunk; j++) {
+v = alir_cells[astart + start + i + j] % 256;
+if (v < 0) { v = v + 256; }
+buf[j] = (unsigned char)v;
+}
+if (alir_write_chunk(fd, buf, chunk) != 0) { (void)close(fd); return -1; }
+i = i + chunk;
+}
+if (close(fd) != 0) { return -1; }
+return len;
 }
 static ALIR_UNUSED int64_t alir_bi_ext_alok(int64_t n, int64_t l, int64_t c) {
-    void *p;
-    if (n < 0) { alir_panic(8, l, c); }
-    p = calloc(1u, n == 0 ? 1u : (size_t)n);
-    if (p == NULL) { alir_oom(l, c); }
-    return (int64_t)(intptr_t)p;
+void *p;
+if (n < 0) { alir_panic(8, l, c); }
+p = calloc(1u, n == 0 ? 1u : (size_t)n);
+if (p == NULL) { alir_oom(l, c); }
+return (int64_t)(intptr_t)p;
 }
 static ALIR_UNUSED int64_t alir_bi_ext_bebas(int64_t p, int64_t l, int64_t c) {
-    (void)l; (void)c;
-    if (p != 0) { free((void *)(intptr_t)p); }
-    return 0;
+(void)l; (void)c;
+if (p != 0) { free((void *)(intptr_t)p); }
+return 0;
 }
 static ALIR_UNUSED int64_t alir_bi_ext_ptr_set(int64_t p, int64_t off, int64_t val, int64_t l, int64_t c) {
-    if (p == 0 || off < 0) { alir_panic(8, l, c); }
-    ((unsigned char *)(intptr_t)p)[off] = (unsigned char)(val & 255);
-    return val;
+if (p == 0 || off < 0) { alir_panic(8, l, c); }
+((unsigned char *)(intptr_t)p)[off] = (unsigned char)(val & 255);
+return val;
 }
 static ALIR_UNUSED int64_t alir_bi_ext_ptr_byte(int64_t p, int64_t off, int64_t l, int64_t c) {
-    if (p == 0 || off < 0) { alir_panic(8, l, c); }
-    return (int64_t)((unsigned char *)(intptr_t)p)[off];
+if (p == 0 || off < 0) { alir_panic(8, l, c); }
+return (int64_t)((unsigned char *)(intptr_t)p)[off];
 }
 static ALIR_UNUSED int64_t alir_bi_ext_errno(void) { return (int64_t)(intptr_t)&errno; }
 static ALIR_UNUSED int64_t alir_bi_ext_read(int64_t fd, int64_t buf, int64_t n, int64_t l, int64_t c) {
-    ssize_t r;
-    (void)l; (void)c;
-    do { r = read((int)fd, (void *)(intptr_t)buf, (size_t)n); } while (r < 0 && errno == EINTR);
-    return (int64_t)r;
+ssize_t r;
+(void)l; (void)c;
+do { r = read((int)fd, (void *)(intptr_t)buf, (size_t)n); } while (r < 0 && errno == EINTR);
+return (int64_t)r;
 }
 static ALIR_UNUSED int64_t alir_bi_ext_open(int64_t path, int64_t flags, int64_t mode, int64_t l, int64_t c) {
-    int fd;
-    (void)l; (void)c;
-    do { fd = open((const char *)(intptr_t)path, (int)flags, (mode_t)mode); } while (fd < 0 && errno == EINTR);
-    return (int64_t)fd;
+int fd;
+(void)l; (void)c;
+do { fd = open((const char *)(intptr_t)path, (int)flags, (mode_t)mode); } while (fd < 0 && errno == EINTR);
+return (int64_t)fd;
 }
 static ALIR_UNUSED int64_t alir_bi_ext_pwrite(int64_t fd, int64_t buf, int64_t n, int64_t off, int64_t l, int64_t c) {
-    ssize_t r;
-    (void)l; (void)c;
-    do { r = pwrite((int)fd, (const void *)(intptr_t)buf, (size_t)n, (off_t)off); } while (r < 0 && errno == EINTR);
-    return (int64_t)r;
+ssize_t r;
+(void)l; (void)c;
+do { r = pwrite((int)fd, (const void *)(intptr_t)buf, (size_t)n, (off_t)off); } while (r < 0 && errno == EINTR);
+return (int64_t)r;
 }
 static ALIR_UNUSED int64_t alir_bi_ext_close(int64_t fd, int64_t l, int64_t c) {
-    (void)l; (void)c;
-    return (int64_t)close((int)fd);
+(void)l; (void)c;
+return (int64_t)close((int)fd);
 }
 static ALIR_UNUSED int64_t alir_snew(const unsigned char *bytes, int64_t len, int64_t l, int64_t c) {
-    int64_t start;
-    int64_t row;
-    int64_t i;
-    if (len < 0) { alir_oom(l, c); }
-    if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }
-    start = alir_nsbyte;
-    alir_need_u8(&alir_sbytes, &alir_csbyte, start + len, l, c);
-    for (i = 0; i < len; i++) { alir_sbytes[start + i] = bytes[i]; }
-    alir_nsbyte = start + len;
-    alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
-    row = alir_nsinfo / 2;
-    alir_sinfo[alir_nsinfo] = start;
-    alir_sinfo[alir_nsinfo + 1] = len;
-    alir_nsinfo = alir_nsinfo + 2;
-    return row;
+int64_t start;
+int64_t row;
+int64_t i;
+if (len < 0) { alir_oom(l, c); }
+if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }
+start = alir_nsbyte;
+alir_need_u8(&alir_sbytes, &alir_csbyte, start + len, l, c);
+for (i = 0; i < len; i++) { alir_sbytes[start + i] = bytes[i]; }
+alir_nsbyte = start + len;
+alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
+row = alir_nsinfo / 2;
+alir_sinfo[alir_nsinfo] = start;
+alir_sinfo[alir_nsinfo + 1] = len;
+alir_nsinfo = alir_nsinfo + 2;
+return row;
 }
 
 static ALIR_UNUSED int64_t alir_arena_ret_teks(AlirMark m, int64_t h, int64_t l, int64_t c) {
-    int64_t n;
-    int64_t i;
-    unsigned char *tmp = NULL;
-    if (h > 0 && h * 2 + 1 >= m.nsinfo) {
-        n = alir_slen(h);
-        if (n > 0) {
-            tmp = (unsigned char *)malloc((size_t)n);
-            if (tmp == NULL) { alir_oom(l, c); }
-            for (i = 0; i < n; i++) { tmp[i] = alir_sbytes[alir_sinfo[h * 2] + i]; }
-        }
-        alir_arena_rewind(m);
-        h = alir_snew(tmp, n, l, c);
-        free(tmp);
-        return h;
-    }
-    alir_arena_rewind(m);
-    return h;
+int64_t n;
+int64_t i;
+unsigned char *tmp = NULL;
+if (h > 0 && h * 2 + 1 >= m.nsinfo) {
+n = alir_slen(h);
+if (n > 0) {
+tmp = (unsigned char *)malloc((size_t)n);
+if (tmp == NULL) { alir_oom(l, c); }
+for (i = 0; i < n; i++) { tmp[i] = alir_sbytes[alir_sinfo[h * 2] + i]; }
+}
+alir_arena_rewind(m);
+h = alir_snew(tmp, n, l, c);
+free(tmp);
+return h;
+}
+alir_arena_rewind(m);
+return h;
 }
 
 static ALIR_UNUSED int64_t alir_str_eq(int64_t h1, int64_t h2) {
-    int64_t l1 = alir_slen(h1);
-    int64_t l2 = alir_slen(h2);
-    int64_t i;
-    if (h1 == h2) { return 1; }
-    if (l1 != l2) { return 0; }
-    for (i = 0; i < l1; i++) {
+int64_t l1 = alir_slen(h1);
+int64_t l2 = alir_slen(h2);
+int64_t i;
+if (h1 == h2) { return 1; }
+if (l1 != l2) { return 0; }
+for (i = 0; i < l1; i++) {
         if (alir_sbyte(h1, i) != alir_sbyte(h2, i)) { return 0; }
-    }
-    return 1;
+}
+return 1;
 }
 
 static ALIR_UNUSED int64_t alir_tokstr(int64_t tok, const unsigned char *bytes, int64_t len, int64_t l, int64_t c) {
-    if (tok < 0 || tok >= ALIR_NTOK) { return 0; }
-    if (alir_tokset[tok]) { return alir_tokcache[tok]; }
-    alir_tokcache[tok] = alir_snew(bytes, len, l, c);
-    alir_tokset[tok] = 1;
-    return alir_tokcache[tok];
+if (tok < 0 || tok >= ALIR_NTOK) { return 0; }
+if (alir_tokset[tok]) { return alir_tokcache[tok]; }
+alir_tokcache[tok] = alir_snew(bytes, len, l, c);
+alir_tokset[tok] = 1;
+return alir_tokcache[tok];
 }
 static ALIR_UNUSED int64_t alir_tokget(int64_t tok) {
-    if (tok < 0 || tok >= ALIR_NTOK) { return 0; }
-    if (!alir_tokset[tok]) { alir_handle_panic(); }
-    return alir_tokcache[tok];
+if (tok < 0 || tok >= ALIR_NTOK) { return 0; }
+if (!alir_tokset[tok]) { alir_handle_panic(); }
+return alir_tokcache[tok];
 }
 
 static ALIR_UNUSED int64_t alir_add_ovf(int64_t a, int64_t b) {
-    if (b > 0) { return a > INT64_MAX - b; }
-    if (b < 0) { return a < INT64_MIN - b; }
-    return 0;
+if (b > 0) { return a > INT64_MAX - b; }
+if (b < 0) { return a < INT64_MIN - b; }
+return 0;
 }
 static ALIR_UNUSED int64_t alir_sub_ovf(int64_t a, int64_t b) {
-    if (b > 0) { return a < INT64_MIN + b; }
-    if (b < 0) { return a > INT64_MAX + b; }
-    return 0;
+if (b > 0) { return a < INT64_MIN + b; }
+if (b < 0) { return a > INT64_MAX + b; }
+return 0;
 }
 static ALIR_UNUSED int64_t alir_mul_ovf(int64_t a, int64_t b) {
-    if (a == 0 || b == 0) { return 0; }
-    if (a == -1 && b == INT64_MIN) { return 1; }
+if (a == 0 || b == 0) { return 0; }
+if (a == -1 && b == INT64_MIN) { return 1; }
     if (a == INT64_MIN && b == -1) { return 1; }
-    if (a > 0) {
-        if (b > 0) { return a > INT64_MAX / b; }
-        return b < INT64_MIN / a;
-    }
-    if (b > 0) { return a < INT64_MIN / b; }
-    return a < INT64_MAX / b;
+if (a > 0) {
+if (b > 0) { return a > INT64_MAX / b; }
+return b < INT64_MIN / a;
+}
+if (b > 0) { return a < INT64_MIN / b; }
+return a < INT64_MAX / b;
 }
 static ALIR_UNUSED int64_t alir_u2i(uint64_t u) {
-    if (u <= (uint64_t)INT64_MAX) { return (int64_t)u; }
-    return (int64_t)(u - ((uint64_t)INT64_MAX + UINT64_C(1))) + INT64_MIN;
+if (u <= (uint64_t)INT64_MAX) { return (int64_t)u; }
+return (int64_t)(u - ((uint64_t)INT64_MAX + UINT64_C(1))) + INT64_MIN;
 }
 static ALIR_UNUSED int64_t alir_wadd(int64_t a, int64_t b) { return alir_u2i((uint64_t)a + (uint64_t)b); }
 static ALIR_UNUSED int64_t alir_wsub(int64_t a, int64_t b) { return alir_u2i((uint64_t)a - (uint64_t)b); }
@@ -901,261 +901,261 @@ static ALIR_UNUSED int64_t alir_bnot(int64_t a) { return (int64_t)(~(uint64_t)a)
 static ALIR_UNUSED int64_t alir_shl(int64_t a, int64_t n) { return (int64_t)((uint64_t)a << ((uint64_t)n & 63u)); }
 static ALIR_UNUSED int64_t alir_ushr(int64_t a, int64_t n) { return (int64_t)((uint64_t)a >> ((uint64_t)n & 63u)); }
 static ALIR_UNUSED int64_t alir_shr(int64_t a, int64_t n) {
-    uint64_t sh = (uint64_t)n & 63u;
-    uint64_t ux = (uint64_t)a;
-    if (a >= 0) { return (int64_t)(ux >> sh); }
-    return (int64_t)(~((~ux) >> sh));
+uint64_t sh = (uint64_t)n & 63u;
+uint64_t ux = (uint64_t)a;
+if (a >= 0) { return (int64_t)(ux >> sh); }
+return (int64_t)(~((~ux) >> sh));
 }
 static ALIR_UNUSED int64_t alir_chk_shift(int64_t n, int64_t l, int64_t c) {
-    if (n < 0 || n > 63) { alir_panic(5, l, c); }
-    return n;
+if (n < 0 || n > 63) { alir_panic(5, l, c); }
+return n;
 }
 
 static ALIR_UNUSED int64_t alir_add_chk(int64_t a, int64_t b, int64_t l, int64_t c) {
     int64_t z;
-    if (__builtin_add_overflow(a, b, &z)) { alir_panic(1, l, c); }
-    return z;
+if (__builtin_add_overflow(a, b, &z)) { alir_panic(1, l, c); }
+return z;
 }
 static ALIR_UNUSED int64_t alir_sub_chk(int64_t a, int64_t b, int64_t l, int64_t c) {
-    int64_t z;
-    if (__builtin_sub_overflow(a, b, &z)) { alir_panic(1, l, c); }
-    return z;
+int64_t z;
+if (__builtin_sub_overflow(a, b, &z)) { alir_panic(1, l, c); }
+return z;
 }
 static ALIR_UNUSED int64_t alir_mul_chk(int64_t a, int64_t b, int64_t l, int64_t c) {
-    int64_t z;
-    if (__builtin_mul_overflow(a, b, &z)) { alir_panic(1, l, c); }
-    return z;
+int64_t z;
+if (__builtin_mul_overflow(a, b, &z)) { alir_panic(1, l, c); }
+return z;
 }
 static ALIR_UNUSED int64_t alir_neg_chk(int64_t a, int64_t l, int64_t c) {
-    if (a == INT64_MIN) { alir_panic(1, l, c); }
-    return -a;
+if (a == INT64_MIN) { alir_panic(1, l, c); }
+return -a;
 }
 static ALIR_UNUSED int64_t alir_div_chk(int64_t a, int64_t b, int64_t is_mod, int64_t l, int64_t c) {
-    int64_t res;
-    if (b == 0) { alir_panic(is_mod ? 3 : 2, l, c); }
-    if (a == INT64_MIN && b == -1) { alir_panic(1, l, c); }
-    if (is_mod) { res = a % b; } else { res = a / b; }
-    return res;
+int64_t res;
+if (b == 0) { alir_panic(is_mod ? 3 : 2, l, c); }
+if (a == INT64_MIN && b == -1) { alir_panic(1, l, c); }
+if (is_mod) { res = a % b; } else { res = a / b; }
+return res;
 }
 static ALIR_UNUSED int64_t alir_div_raw(int64_t a, int64_t b, int64_t is_mod) {
-    if (is_mod) { return a % b; }
+if (is_mod) { return a % b; }
     return a / b;
 }
 
 static ALIR_UNUSED void alir_bi_cetak(int64_t v) {
-    printf("%" PRId64 "\n", v);
+printf("%" PRId64 "\n", v);
 }
 static ALIR_UNUSED void alir_bi_cetak_teks(int64_t h) {
-    int64_t n = alir_slen(h);
-    if (n > 0) { (void)fwrite(alir_sbytes + alir_sinfo[h * 2], 1u, (size_t)n, stdout); }
-    (void)fputc('\n', stdout);
+int64_t n = alir_slen(h);
+if (n > 0) { (void)fwrite(alir_sbytes + alir_sinfo[h * 2], 1u, (size_t)n, stdout); }
+(void)fputc('\n', stdout);
 }
 static ALIR_UNUSED void alir_bi_tulis_teks(int64_t h) {
-    int64_t n = alir_slen(h);
-    if (n > 0) { (void)fwrite(alir_sbytes + alir_sinfo[h * 2], 1u, (size_t)n, stdout); }
+int64_t n = alir_slen(h);
+if (n > 0) { (void)fwrite(alir_sbytes + alir_sinfo[h * 2], 1u, (size_t)n, stdout); }
 }
 static ALIR_UNUSED void alir_bi_tulis_galat(int64_t h) {
-    int64_t n = alir_slen(h);
-    if (n > 0) { (void)fwrite(alir_sbytes + alir_sinfo[h * 2], 1u, (size_t)n, stderr); }
+int64_t n = alir_slen(h);
+if (n > 0) { (void)fwrite(alir_sbytes + alir_sinfo[h * 2], 1u, (size_t)n, stderr); }
 }
 static ALIR_UNUSED void alir_bi_tulis_galat_int(int64_t v) {
-    fprintf(stderr, "%" PRId64, v);
+fprintf(stderr, "%" PRId64, v);
 }
 static ALIR_UNUSED void alir_bi_tulis_byte(int64_t v, int64_t l, int64_t c) {
-    if (v < 0 || v > 255) { alir_panic(5, l, c); }
-    (void)fputc((int)v, stdout);
+if (v < 0 || v > 255) { alir_panic(5, l, c); }
+(void)fputc((int)v, stdout);
 }
 static ALIR_UNUSED void alir_bi_tulis_arr(int64_t h, int64_t start, int64_t len, int64_t l, int64_t c) {
-    int64_t st;
-    int64_t cnt;
-    int64_t i;
-    if (h <= 0) { alir_panic(4, l, c); }
-    st = alir_obj_start(h);
-    cnt = alir_obj_count(h);
-    if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }
-    for (i = 0; i < len; i++) {
-        int64_t b = alir_cells[st + start + i] % 256;
-        if (b < 0) { b = b + 256; }
-        (void)fputc((int)b, stdout);
-    }
+int64_t st;
+int64_t cnt;
+int64_t i;
+if (h <= 0) { alir_panic(4, l, c); }
+st = alir_obj_start(h);
+cnt = alir_obj_count(h);
+if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }
+for (i = 0; i < len; i++) {
+int64_t b = alir_cells[st + start + i] % 256;
+if (b < 0) { b = b + 256; }
+(void)fputc((int)b, stdout);
+}
 }
 static ALIR_UNUSED int64_t alir_bi_panjang(int64_t v, int64_t is_teks) {
-    if (is_teks) { return alir_slen(v); }
-    return alir_obj_count(v);
+if (is_teks) { return alir_slen(v); }
+return alir_obj_count(v);
 }
 static ALIR_UNUSED int64_t alir_bi_byte_teks(int64_t h, int64_t idx, int64_t l, int64_t c) {
-    int64_t n = alir_slen(h);
-    if (idx < 0 || idx >= n) { alir_panic(4, l, c); }
-    return alir_sbyte(h, idx);
+int64_t n = alir_slen(h);
+if (idx < 0 || idx >= n) { alir_panic(4, l, c); }
+return alir_sbyte(h, idx);
 }
 static ALIR_UNUSED int64_t alir_bi_baca_file(int64_t ph, int64_t arrh, int64_t cap, int64_t l, int64_t c) {
-    int64_t astart;
-    int64_t acount;
-    int64_t plen;
-    int64_t readcap;
-    int64_t total;
-    int64_t i;
-    char path[8193];
-    FILE *f;
-    unsigned char *buf = NULL;
-    unsigned char chunk[4096];
-    size_t got;
-    (void)l; (void)c;
-    if (arrh <= 0) { return -1; }
-    astart = alir_obj_start(arrh);
-    acount = alir_obj_count(arrh);
-    if (cap < 0 || cap > acount) { return -1; }
-    plen = alir_slen(ph);
-    if (plen > 8192) { return -1; }
-    for (i = 0; i < plen; i++) {
-        int64_t b = alir_sbyte(ph, i);
-        if (b == 0) { return -1; }
-        path[i] = (char)b;
-    }
-    path[plen] = '\0';
-    readcap = cap;
-    if (readcap > 8388608) { readcap = 8388608; }
-    f = fopen(path, "rb");
-    if (f == NULL) { return -1; }
-    if (readcap > 0) {
+int64_t astart;
+int64_t acount;
+int64_t plen;
+int64_t readcap;
+int64_t total;
+int64_t i;
+char path[8193];
+FILE *f;
+unsigned char *buf = NULL;
+unsigned char chunk[4096];
+size_t got;
+(void)l; (void)c;
+if (arrh <= 0) { return -1; }
+astart = alir_obj_start(arrh);
+acount = alir_obj_count(arrh);
+if (cap < 0 || cap > acount) { return -1; }
+plen = alir_slen(ph);
+if (plen > 8192) { return -1; }
+for (i = 0; i < plen; i++) {
+int64_t b = alir_sbyte(ph, i);
+if (b == 0) { return -1; }
+path[i] = (char)b;
+}
+path[plen] = '\0';
+readcap = cap;
+if (readcap > 8388608) { readcap = 8388608; }
+f = fopen(path, "rb");
+if (f == NULL) { return -1; }
+if (readcap > 0) {
         buf = (unsigned char *)malloc((size_t)readcap);
-        if (buf == NULL) { fclose(f); return -1; }
-    }
-    total = 0;
-    while ((got = fread(chunk, 1u, sizeof(chunk), f)) > 0) {
-        if ((int64_t)got > readcap - total) {
-            free(buf);
-            fclose(f);
-            return -1;
-        }
-        memcpy(buf + total, chunk, got);
-        total = total + (int64_t)got;
-    }
-    if (ferror(f)) {
-        free(buf);
-        fclose(f);
-        return -1;
-    }
-    fclose(f);
-    for (i = 0; i < total; i++) { alir_cells[astart + i] = (int64_t)buf[i]; }
-    free(buf);
-    return total;
+if (buf == NULL) { fclose(f); return -1; }
+}
+total = 0;
+while ((got = fread(chunk, 1u, sizeof(chunk), f)) > 0) {
+if ((int64_t)got > readcap - total) {
+free(buf);
+fclose(f);
+return -1;
+}
+memcpy(buf + total, chunk, got);
+total = total + (int64_t)got;
+}
+if (ferror(f)) {
+free(buf);
+fclose(f);
+return -1;
+}
+fclose(f);
+for (i = 0; i < total; i++) { alir_cells[astart + i] = (int64_t)buf[i]; }
+free(buf);
+return total;
 }
 static ALIR_UNUSED int64_t alir_bi_arg(int64_t idx, int64_t l, int64_t c) {
-    if (idx < 0 || idx >= alir_argc_v) { alir_panic(6, l, c); }
-    return alir_argv_h[idx];
+if (idx < 0 || idx >= alir_argc_v) { alir_panic(6, l, c); }
+return alir_argv_h[idx];
 }
 static ALIR_UNUSED void alir_bi_keluar(int64_t code, int64_t l, int64_t c) {
-    if (code < 0 || code > 255) { alir_panic(5, l, c); }
+if (code < 0 || code > 255) { alir_panic(5, l, c); }
     fflush(NULL);
-    exit((int)code);
-    (void)l; (void)c;
+exit((int)code);
+(void)l; (void)c;
 }
 static ALIR_UNUSED int64_t alir_bi_alokasi_teks(int64_t n, int64_t compat, int64_t l, int64_t c) {
-    int64_t start;
-    int64_t row;
-    if (n < 0) { alir_panic(7, l, c); }
-    if (compat != 0) { n = 0; }
-    if ((uint64_t)n > (uint64_t)SIZE_MAX - 1u || alir_nsbyte > INT64_MAX - n) { alir_oom(l, c); }
-    start = alir_nsbyte;
-    alir_need_u8(&alir_sbytes, &alir_csbyte, start + n, l, c);
-    if (n > 0) { memset(alir_sbytes + start, 0, (size_t)n); }
-    alir_nsbyte = start + n;
-    alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
-    row = alir_nsinfo / 2;
-    alir_sinfo[alir_nsinfo] = start;
-    alir_sinfo[alir_nsinfo + 1] = n;
-    alir_nsinfo = alir_nsinfo + 2;
-    return row;
+int64_t start;
+int64_t row;
+if (n < 0) { alir_panic(7, l, c); }
+if (compat != 0) { n = 0; }
+if ((uint64_t)n > (uint64_t)SIZE_MAX - 1u || alir_nsbyte > INT64_MAX - n) { alir_oom(l, c); }
+start = alir_nsbyte;
+alir_need_u8(&alir_sbytes, &alir_csbyte, start + n, l, c);
+if (n > 0) { memset(alir_sbytes + start, 0, (size_t)n); }
+alir_nsbyte = start + n;
+alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
+row = alir_nsinfo / 2;
+alir_sinfo[alir_nsinfo] = start;
+alir_sinfo[alir_nsinfo + 1] = n;
+alir_nsinfo = alir_nsinfo + 2;
+return row;
 }
 static ALIR_UNUSED int64_t alir_str_concat(int64_t h1, int64_t h2, int64_t l, int64_t c) {
-    int64_t l1 = alir_slen(h1);
+int64_t l1 = alir_slen(h1);
     int64_t l2 = alir_slen(h2);
-    int64_t n;
-    int64_t start;
-    int64_t row;
-    int64_t i;
-    int64_t start_b;
-    int64_t start2;
-    int64_t append;
-    if (l2 > INT64_MAX - l1) { alir_oom(l, c); }
-    n = l1 + l2;
-    if (h1 > 0 && h2 > 0 && h1 * 2 + 1 < alir_nsinfo && h2 * 2 + 1 < alir_nsinfo) {
-        start = alir_sinfo[h1 * 2];
-        start2 = alir_sinfo[h2 * 2];
-        if (start + l1 == start2) {
-            alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
-            row = alir_nsinfo / 2;
-            alir_sinfo[alir_nsinfo] = start;
-            alir_sinfo[alir_nsinfo + 1] = n;
-            alir_nsinfo = alir_nsinfo + 2;
-            return row;
-        }
-    }
-    append = 0;
-    if (h1 > 0 && h1 * 2 + 1 < alir_nsinfo &&
-        alir_sinfo[h1 * 2] + l1 == alir_nsbyte) {
-        append = 1;
-        start = alir_sinfo[h1 * 2];
-    }
-    if (append) {
-        start_b = 0;
-        if (h2 > 0 && h2 * 2 + 1 < alir_nsinfo) { start_b = alir_sinfo[h2 * 2]; }
-        if (alir_nsbyte > INT64_MAX - l2) { alir_oom(l, c); }
-        alir_need_u8(&alir_sbytes, &alir_csbyte, alir_nsbyte + l2, l, c);
-        for (i = 0; i < l2; i++) { alir_sbytes[alir_nsbyte + i] = alir_sbytes[start_b + i]; }
-        alir_nsbyte = alir_nsbyte + l2;
-        alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
-        row = alir_nsinfo / 2;
-        alir_sinfo[alir_nsinfo] = start;
-        alir_sinfo[alir_nsinfo + 1] = n;
-        alir_nsinfo = alir_nsinfo + 2;
-        return row;
-    }
-    if (alir_nsbyte > INT64_MAX - n) { alir_oom(l, c); }
-    start = alir_nsbyte;
-    alir_need_u8(&alir_sbytes, &alir_csbyte, start + n, l, c);
-    for (i = 0; i < l1; i++) { alir_sbytes[start + i] = alir_sbytes[alir_sinfo[h1 * 2] + i]; }
-    for (i = 0; i < l2; i++) { alir_sbytes[start + l1 + i] = alir_sbytes[alir_sinfo[h2 * 2] + i]; }
-    alir_nsbyte = start + n;
-    alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
-    row = alir_nsinfo / 2;
-    alir_sinfo[alir_nsinfo] = start;
-    alir_sinfo[alir_nsinfo + 1] = n;
-    alir_nsinfo = alir_nsinfo + 2;
-    return row;
+int64_t n;
+int64_t start;
+int64_t row;
+int64_t i;
+int64_t start_b;
+int64_t start2;
+int64_t append;
+if (l2 > INT64_MAX - l1) { alir_oom(l, c); }
+n = l1 + l2;
+if (h1 > 0 && h2 > 0 && h1 * 2 + 1 < alir_nsinfo && h2 * 2 + 1 < alir_nsinfo) {
+start = alir_sinfo[h1 * 2];
+start2 = alir_sinfo[h2 * 2];
+if (start + l1 == start2) {
+alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
+row = alir_nsinfo / 2;
+alir_sinfo[alir_nsinfo] = start;
+alir_sinfo[alir_nsinfo + 1] = n;
+alir_nsinfo = alir_nsinfo + 2;
+return row;
+}
+}
+append = 0;
+if (h1 > 0 && h1 * 2 + 1 < alir_nsinfo &&
+alir_sinfo[h1 * 2] + l1 == alir_nsbyte) {
+append = 1;
+start = alir_sinfo[h1 * 2];
+}
+if (append) {
+start_b = 0;
+if (h2 > 0 && h2 * 2 + 1 < alir_nsinfo) { start_b = alir_sinfo[h2 * 2]; }
+if (alir_nsbyte > INT64_MAX - l2) { alir_oom(l, c); }
+alir_need_u8(&alir_sbytes, &alir_csbyte, alir_nsbyte + l2, l, c);
+for (i = 0; i < l2; i++) { alir_sbytes[alir_nsbyte + i] = alir_sbytes[start_b + i]; }
+alir_nsbyte = alir_nsbyte + l2;
+alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
+row = alir_nsinfo / 2;
+alir_sinfo[alir_nsinfo] = start;
+alir_sinfo[alir_nsinfo + 1] = n;
+alir_nsinfo = alir_nsinfo + 2;
+return row;
+}
+if (alir_nsbyte > INT64_MAX - n) { alir_oom(l, c); }
+start = alir_nsbyte;
+alir_need_u8(&alir_sbytes, &alir_csbyte, start + n, l, c);
+for (i = 0; i < l1; i++) { alir_sbytes[start + i] = alir_sbytes[alir_sinfo[h1 * 2] + i]; }
+for (i = 0; i < l2; i++) { alir_sbytes[start + l1 + i] = alir_sbytes[alir_sinfo[h2 * 2] + i]; }
+alir_nsbyte = start + n;
+alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
+row = alir_nsinfo / 2;
+alir_sinfo[alir_nsinfo] = start;
+alir_sinfo[alir_nsinfo + 1] = n;
+alir_nsinfo = alir_nsinfo + 2;
+return row;
 }
 static ALIR_UNUSED int64_t alir_bi_teks_salin(int64_t h, int64_t l, int64_t c) {
-    return alir_str_concat(h, 0, l, c);
+return alir_str_concat(h, 0, l, c);
 }
 static ALIR_UNUSED int64_t alir_bi_teks_gabung(int64_t h1, int64_t h2, int64_t l, int64_t c) {
-    return alir_str_concat(h1, h2, l, c);
+return alir_str_concat(h1, h2, l, c);
 }
 static ALIR_UNUSED int64_t alir_bi_teks_dari_arr(int64_t h, int64_t start, int64_t len, int64_t l, int64_t c) {
-    int64_t st;
-    int64_t cnt;
-    int64_t i;
-    int64_t ns;
-    int64_t row;
-    if (h <= 0) { alir_panic(4, l, c); }
-    st = alir_obj_start(h);
-    cnt = alir_obj_count(h);
-    if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }
-    for (i = 0; i < len; i++) {
-        int64_t v = alir_cells[st + start + i];
-        if (v < 0 || v > 255) { alir_panic(5, l, c); }
-    }
-    if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }
-    ns = alir_nsbyte;
-    alir_need_u8(&alir_sbytes, &alir_csbyte, ns + len, l, c);
-    for (i = 0; i < len; i++) { alir_sbytes[ns + i] = (unsigned char)alir_cells[st + start + i]; }
+int64_t st;
+int64_t cnt;
+int64_t i;
+int64_t ns;
+int64_t row;
+if (h <= 0) { alir_panic(4, l, c); }
+st = alir_obj_start(h);
+cnt = alir_obj_count(h);
+if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }
+for (i = 0; i < len; i++) {
+int64_t v = alir_cells[st + start + i];
+if (v < 0 || v > 255) { alir_panic(5, l, c); }
+}
+if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }
+ns = alir_nsbyte;
+alir_need_u8(&alir_sbytes, &alir_csbyte, ns + len, l, c);
+for (i = 0; i < len; i++) { alir_sbytes[ns + i] = (unsigned char)alir_cells[st + start + i]; }
     alir_nsbyte = ns + len;
-    alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
-    row = alir_nsinfo / 2;
-    alir_sinfo[alir_nsinfo] = ns;
-    alir_sinfo[alir_nsinfo + 1] = len;
-    alir_nsinfo = alir_nsinfo + 2;
-    return row;
+alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);
+row = alir_nsinfo / 2;
+alir_sinfo[alir_nsinfo] = ns;
+alir_sinfo[alir_nsinfo + 1] = len;
+alir_nsinfo = alir_nsinfo + 2;
+return row;
 }
 
 typedef struct { int64_t *data; int64_t len; int64_t cap; } AlirDaftar;
@@ -1164,92 +1164,92 @@ static ALIR_UNUSED int64_t alir_ndaftar;
 static ALIR_UNUSED int64_t alir_cdaftar;
 
 static ALIR_UNUSED void alir_daftar_fail(const char *msg) {
-    fprintf(stderr, "alir: %s\n", msg);
-    fflush(NULL);
-    exit(1);
+fprintf(stderr, "alir: %s\n", msg);
+fflush(NULL);
+exit(1);
 }
 static ALIR_UNUSED AlirDaftar *alir_daftar_get(int64_t h) {
-    if (h <= 0 || h > alir_ndaftar) { alir_daftar_fail("daftar tidak dikenal"); }
-    return &alir_daftars[h - 1];
+if (h <= 0 || h > alir_ndaftar) { alir_daftar_fail("daftar tidak dikenal"); }
+return &alir_daftars[h - 1];
 }
 static ALIR_UNUSED int64_t alir_daftar_baru(int64_t l, int64_t c) {
-    int64_t row = alir_ndaftar;
-    AlirDaftar *np;
-    if (row >= alir_cdaftar) {
-        int64_t nc = alir_cdaftar ? alir_cdaftar : 16;
-        while (nc <= row) {
-            if (nc > INT64_MAX / 2) { alir_oom(l, c); }
-            nc = nc * 2;
-        }
-        if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(AlirDaftar)) { alir_oom(l, c); }
-        np = (AlirDaftar *)realloc(alir_daftars, (size_t)nc * sizeof(AlirDaftar));
-        if (np == NULL) { alir_oom(l, c); }
-        alir_daftars = np;
-        alir_cdaftar = nc;
-    }
-    alir_daftars[row].data = NULL;
-    alir_daftars[row].len = 0;
-    alir_daftars[row].cap = 0;
-    alir_ndaftar = row + 1;
-    return row + 1;
+int64_t row = alir_ndaftar;
+AlirDaftar *np;
+if (row >= alir_cdaftar) {
+int64_t nc = alir_cdaftar ? alir_cdaftar : 16;
+while (nc <= row) {
+if (nc > INT64_MAX / 2) { alir_oom(l, c); }
+nc = nc * 2;
+}
+if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(AlirDaftar)) { alir_oom(l, c); }
+np = (AlirDaftar *)realloc(alir_daftars, (size_t)nc * sizeof(AlirDaftar));
+if (np == NULL) { alir_oom(l, c); }
+alir_daftars = np;
+alir_cdaftar = nc;
+}
+alir_daftars[row].data = NULL;
+alir_daftars[row].len = 0;
+alir_daftars[row].cap = 0;
+alir_ndaftar = row + 1;
+return row + 1;
 }
 static ALIR_UNUSED void alir_daftar_grow(AlirDaftar *d, int64_t need, int64_t l, int64_t c) {
-    int64_t nc = d->cap ? d->cap : 4;
-    int64_t *nd;
-    if (need < 0) { alir_oom(l, c); }
-    while (nc < need) {
-        if (nc > INT64_MAX / 2) { alir_oom(l, c); }
-        nc = nc * 2;
-    }
-    if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(int64_t)) { alir_oom(l, c); }
-    nd = (int64_t *)realloc(d->data, (size_t)nc * sizeof(int64_t));
-    if (nd == NULL) { alir_oom(l, c); }
-    d->data = nd;
-    d->cap = nc;
+int64_t nc = d->cap ? d->cap : 4;
+int64_t *nd;
+if (need < 0) { alir_oom(l, c); }
+while (nc < need) {
+if (nc > INT64_MAX / 2) { alir_oom(l, c); }
+nc = nc * 2;
+}
+if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(int64_t)) { alir_oom(l, c); }
+nd = (int64_t *)realloc(d->data, (size_t)nc * sizeof(int64_t));
+if (nd == NULL) { alir_oom(l, c); }
+d->data = nd;
+d->cap = nc;
 }
 static ALIR_UNUSED int64_t alir_bi_daftar_panjang(int64_t h, int64_t l, int64_t c) {
-    (void)l; (void)c;
-    return alir_daftar_get(h)->len;
+(void)l; (void)c;
+return alir_daftar_get(h)->len;
 }
 static ALIR_UNUSED int64_t alir_bi_daftar_dorong(int64_t h, int64_t v, int64_t l, int64_t c) {
-    AlirDaftar *d = alir_daftar_get(h);
-    if (d->len == d->cap) { alir_daftar_grow(d, d->len + 1, l, c); }
-    d->data[d->len++] = v;
-    return v;
+AlirDaftar *d = alir_daftar_get(h);
+if (d->len == d->cap) { alir_daftar_grow(d, d->len + 1, l, c); }
+d->data[d->len++] = v;
+return v;
 }
 static ALIR_UNUSED int64_t alir_bi_daftar_ambil(int64_t h, int64_t i, int64_t l, int64_t c) {
-    AlirDaftar *d = alir_daftar_get(h);
-    (void)l; (void)c;
-    if (i < 0 || i >= d->len) { alir_daftar_fail("indeks daftar di luar batas"); }
-    return d->data[i];
+AlirDaftar *d = alir_daftar_get(h);
+(void)l; (void)c;
+if (i < 0 || i >= d->len) { alir_daftar_fail("indeks daftar di luar batas"); }
+return d->data[i];
 }
 static ALIR_UNUSED int64_t alir_bi_daftar_ubah(int64_t h, int64_t i, int64_t v, int64_t l, int64_t c) {
-    AlirDaftar *d = alir_daftar_get(h);
-    (void)l; (void)c;
-    if (i < 0 || i >= d->len) { alir_daftar_fail("indeks daftar di luar batas"); }
-    d->data[i] = v;
-    return v;
+AlirDaftar *d = alir_daftar_get(h);
+(void)l; (void)c;
+if (i < 0 || i >= d->len) { alir_daftar_fail("indeks daftar di luar batas"); }
+d->data[i] = v;
+return v;
 }
 static ALIR_UNUSED int64_t alir_bi_daftar_bebas(int64_t h, int64_t l, int64_t c) {
-    (void)h; (void)l; (void)c;
-    return 0;
+(void)h; (void)l; (void)c;
+return 0;
 }
 
 static ALIR_UNUSED void alir_rt_init(void) {
-    alir_mem_init();
-    alir_need_i64(&alir_sinfo, &alir_csinfo, 2, 1, 1);
-    alir_sinfo[0] = 0;
-    alir_sinfo[1] = 0;
-    alir_nsinfo = 2;
+alir_mem_init();
+alir_need_i64(&alir_sinfo, &alir_csinfo, 2, 1, 1);
+alir_sinfo[0] = 0;
+alir_sinfo[1] = 0;
+alir_nsinfo = 2;
 }
 static ALIR_UNUSED int64_t alir_bi_write(int64_t fd, int64_t h, int64_t n, int64_t l, int64_t c) {
-    int64_t i;
-    FILE *f;
-    (void)l; (void)c;
-    if (n < 0 || n > alir_slen(h)) { return -1; }
-    if (fd == 1) { f = stdout; } else if (fd == 2) { f = stderr; } else { return -1; }
-    for (i = 0; i < n; i++) { (void)fputc((int)alir_sbyte(h, i), f); }
-    return n;
+int64_t i;
+FILE *f;
+(void)l; (void)c;
+if (n < 0 || n > alir_slen(h)) { return -1; }
+if (fd == 1) { f = stdout; } else if (fd == 2) { f = stderr; } else { return -1; }
+for (i = 0; i < n; i++) { (void)fputc((int)alir_sbyte(h, i), f); }
+return n;
 }
 
 static ALIR_UNUSED int64_t alir_globals[369];
@@ -27598,91 +27598,91 @@ L_23156: ;
     r[17] = alir_f291(r[0], r[1], r[16]);
 L_23166: ;
     r[18] = r[0];
-    r[19] = alir_tokstr(62634, (const unsigned char *)"/* Runtime Alir v3 untuk C11. Semantik mengikuti interpreter referensi. */\012typedef struct { int64_t ty, start, count; } AlirObj;\012static ALIR_UNUSED AlirObj *alir_objs;\012static ALIR_UNUSED int64_t alir_nobj;\012static ALIR_UNUSED int64_t alir_cobj;\012static ALIR_UNUSED int64_t *alir_cells;\012static ALIR_UNUSED int64_t alir_ncell;\012static ALIR_UNUSED int64_t alir_ccell;\012static ALIR_UNUSED unsigned char *alir_sbytes;\012static ALIR_UNUSED int64_t alir_nsbyte;\012static ALIR_UNUSED int64_t alir_csbyte;\012static ALIR_UNUSED int64_t *alir_sinfo;\012static ALIR_UNUSED int64_t alir_nsinfo;\012static ALIR_UNUSED int64_t alir_csinfo;\012static ALIR_UNUSED int64_t alir_rewinds;\012static ALIR_UNUSED int64_t alir_reclaimed;\012#if defined(ALIR_POISON_DEFAULT)\012static ALIR_UNUSED int64_t alir_poison_on = 1;\012#else\012static ALIR_UNUSED int64_t alir_poison_on = 0;\012#endif\012static ALIR_UNUSED int64_t alir_argc_v;\012static ALIR_UNUSED int64_t *alir_argv_h;\012static ALIR_UNUSED int64_t alir_tokcache[ALIR_NTOK];\012static ALIR_UNUSED unsigned char alir_tokset[ALIR_NTOK];\012typedef struct { int64_t handle; int64_t len; int64_t *ptr; } AlirSlice;\012\012static ALIR_UNUSED void alir_panic(int64_t code, int64_t line, int64_t col) {\012#ifdef ALIR_SRCMAP\012    int64_t alir_pf = 0;\012#endif\012    const char *name = \"panic\";\012    const char *msg = \"panic eksplisit\";\012    if (code == 1) { name = \"overflow\"; msg = \"overflow aritmetika int\"; }\012    else if (code == 2) { name = \"bagi-nol\"; msg = \"pembagian dengan nol\"; }\012", 1452, 7492, 18);
+    r[19] = alir_tokstr(62634, (const unsigned char *)"/* Runtime Alir v3 untuk C11. Semantik mengikuti interpreter referensi. */\012typedef struct { int64_t ty, start, count; } AlirObj;\012static ALIR_UNUSED AlirObj *alir_objs;\012static ALIR_UNUSED int64_t alir_nobj;\012static ALIR_UNUSED int64_t alir_cobj;\012static ALIR_UNUSED int64_t *alir_cells;\012static ALIR_UNUSED int64_t alir_ncell;\012static ALIR_UNUSED int64_t alir_ccell;\012static ALIR_UNUSED unsigned char *alir_sbytes;\012static ALIR_UNUSED int64_t alir_nsbyte;\012static ALIR_UNUSED int64_t alir_csbyte;\012static ALIR_UNUSED int64_t *alir_sinfo;\012static ALIR_UNUSED int64_t alir_nsinfo;\012static ALIR_UNUSED int64_t alir_csinfo;\012static ALIR_UNUSED int64_t alir_rewinds;\012static ALIR_UNUSED int64_t alir_reclaimed;\012#if defined(ALIR_POISON_DEFAULT)\012static ALIR_UNUSED int64_t alir_poison_on = 1;\012#else\012static ALIR_UNUSED int64_t alir_poison_on = 0;\012#endif\012static ALIR_UNUSED int64_t alir_argc_v;\012static ALIR_UNUSED int64_t *alir_argv_h;\012static ALIR_UNUSED int64_t alir_tokcache[ALIR_NTOK];\012static ALIR_UNUSED unsigned char alir_tokset[ALIR_NTOK];\012typedef struct { int64_t handle; int64_t len; int64_t *ptr; } AlirSlice;\012\012static ALIR_UNUSED void alir_panic(int64_t code, int64_t line, int64_t col) {\012#ifdef ALIR_SRCMAP\012int64_t alir_pf = 0;\012#endif\012const char *name = \"panic\";\012const char *msg = \"panic eksplisit\";\012if (code == 1) { name = \"overflow\"; msg = \"overflow aritmetika int\"; }\012else if (code == 2) { name = \"bagi-nol\"; msg = \"pembagian dengan nol\"; }\012", 1432, 7492, 18);
     r[20] = alir_f291(r[0], r[1], r[19]);
     r[21] = r[0];
-    r[22] = alir_tokstr(62643, (const unsigned char *)"    else if (code == 3) { name = \"modulo-nol\"; msg = \"modulo dengan nol\"; }\012    else if (code == 4) { name = \"indeks\"; msg = \"indeks di luar batas\"; }\012    else if (code == 5) { name = \"rentang\"; msg = \"nilai di luar rentang\"; }\012    else if (code == 6) { name = \"argumen\"; msg = \"argumen di luar batas\"; }\012    else if (code == 7) { name = \"alokasi\"; msg = \"alokasi arena gagal\"; }\012    else if (code == 9) { name = \"handle-basi\"; msg = \"handle arena sudah dibebaskan\"; }\012#ifdef ALIR_SRCMAP\012    if (line >= 1000000000000LL) {\012        alir_pf = line / 1000000000000LL;\012        line = line % 1000000000000LL;\012    }\012#endif\012#ifdef ALIR_SRCMAP\012    if (alir_pf > 0) {\012        fprintf(stderr, \"alir panic [%s]: %s (berkas %s, baris %\" PRId64 \", kolom %\" PRId64 \")\\n\", name, msg, alir_srcfiles[alir_pf], line, col);\012    } else {\012        fprintf(stderr, \"alir panic [%s]: %s (baris %\" PRId64 \", kolom %\" PRId64 \")\\n\", name, msg, line, col);\012    }\012#else\012    fprintf(stderr, \"alir panic [%s]: %s (baris %\" PRId64 \", kolom %\" PRId64 \")\\n\", name, msg, line, col);\012#endif\012    fflush(NULL);\012    exit(70);\012}\012\012static ALIR_UNUSED void alir_oom(int64_t l, int64_t c) { alir_panic(7, l, c); }\012\012#ifdef ALIR_STATS\012static ALIR_UNUSED int64_t alir_pk_nobj, alir_pk_ncell, alir_pk_nsbyte, alir_pk_nsinfo;\012#define ALIR_STAT_PEAK() do { if (alir_nobj > alir_pk_nobj) { alir_pk_nobj = alir_nobj; } if (alir_ncell > alir_pk_ncell) { alir_pk_ncell = alir_ncell; } if (alir_nsbyte > alir_pk_nsbyte) { alir_pk_nsbyte = alir_nsbyte; } if (alir_nsinfo > alir_pk_nsinfo) { alir_pk_nsinfo = alir_nsinfo; } } while (0)\012static ALIR_UNUSED void alir_stats_print(void) {\012    ALIR_STAT_PEAK();\012    fprintf(stderr, \"alir-stats: obj=%\" PRId64 \" cell=%\" PRId64 \" sbyte=%\" PRId64 \" sinfo=%\" PRId64 \" rewind=%\" PRId64 \" reclaimed_bytes=%\" PRId64 \"\\n\", alir_pk_nobj, alir_pk_ncell, alir_pk_nsbyte, alir_pk_nsinfo, alir_rewinds, alir_reclaimed);\012}\012#else\012#define ALIR_STAT_PEAK() ((void)0)\012#endif\012static ALIR_UNUSED int64_t alir_mem_limit = -1;\012static ALIR_UNUSED int64_t alir_mem_used = 0;\012static ALIR_UNUSED int64_t alir_mem_parse(const char *s) {\012    int64_t v = 0;\012    int64_t i = 0;\012    int64_t d;\012    if (s == NULL || s[0] == '\\0') { return -1; }\012    while (s[i] != '\\0') {\012        d = (int64_t)(s[i] - '0');\012        if (d < 0 || d > 9) { return -1; }\012        if (v > (INT64_MAX - d) / 10) { return -1; }\012        v = v * 10 + d;\012        i = i + 1;\012    }\012    return v;\012}\012static ALIR_UNUSED void alir_mem_init(void) {\012    const char *s = getenv(\"ALIR_MEM_LIMIT_BYTES\");\012    int64_t v;\012    if (s == NULL || s[0] == '\\0') { s = getenv(\"ALIR_RUNTIME_LIMIT_BYTES\"); }\012    if (s != NULL) {\012        v = alir_mem_parse(s);\012        if (v > 0) { alir_mem_limit = v; }\012    }\012    s = getenv(\"ALIR_POISON_REWIND\");\012    if (s != NULL && s[0] != '\\0' && !(s[0] == '0' && s[1] == '\\0')) { alir_poison_on = 1; }\012#ifdef ALIR_STATS\012    atexit(alir_stats_print);\012#endif\012}\012static ALIR_UNUSED void alir_mem_add(int64_t delta, int64_t l, int64_t c) {\012    if (delta < 0) { delta = 0; }\012    if (alir_mem_limit >= 0 && (delta > alir_mem_limit - alir_mem_used)) { alir_oom(l, c); }\012    alir_mem_used = alir_mem_used + delta;\012}\012\012typedef struct { int64_t nobj, ncell, nsbyte, nsinfo; } AlirMark;\012static ALIR_UNUSED void alir_handle_panic(void) { alir_panic(9, 0, 0); }\012static ALIR_UNUSED AlirMark alir_arena_mark(void) {\012    AlirMark m;\012    m.nobj = alir_nobj;\012    m.ncell = alir_ncell;\012    m.nsbyte = alir_nsbyte;\012    m.nsinfo = alir_nsinfo;\012    return m;\012}\012static ALIR_UNUSED void alir_arena_rewind(AlirMark m) {\012    int64_t i;\012    int64_t freed;\012    if (m.nobj < 0 || m.ncell < 0 || m.nsbyte < 0 || m.nsinfo < 0) { alir_handle_panic(); }\012    if (alir_poison_on) {\012        for (i = m.nsbyte; i < alir_nsbyte; i++) { alir_sbytes[i] = (unsigned char)0xA5; }\012        for (i = m.ncell; i < alir_ncell; i++) { alir_cells[i] = INT64_C(0x5A5A5A5A5A5A5A5A); }\012        for (i = m.nobj; i < alir_nobj; i++) {\012            alir_objs[i].ty = -1;\012            alir_objs[i].start = -1;\012            alir_objs[i].count = -1;\012        }\012        for (i = m.nsinfo; i < alir_nsinfo; i++) { alir_sinfo[i] = -1; }\012    }\012    freed = (alir_nsbyte - m.nsbyte) + (alir_nsinfo - m.nsinfo) * (int64_t)sizeof(int64_t) +\012            (alir_ncell - m.ncell) * (int64_t)sizeof(int64_t) +\012            (alir_nobj - m.nobj) * (int64_t)sizeof(AlirObj);\012    if (freed > 0) { alir_reclaimed = alir_reclaimed + freed; }\012    alir_nobj = m.nobj;\012    alir_ncell = m.ncell;\012    alir_nsbyte = m.nsbyte;\012    alir_nsinfo = m.nsinfo;\012    alir_rewinds = alir_rewinds + 1;\012}\012\012static ALIR_UNUSED void alir_need_i64(int64_t **p, int64_t *cap, int64_t need, int64_t l, int64_t c) {\012    int64_t nc;\012    int64_t *np;\012    if (need < 0) { alir_oom(l, c); }\012    if (need <= *cap) { return; }\012    nc = *cap \? *cap : 16;\012    while (nc < need) {\012        if (nc > INT64_MAX / 2) { alir_oom(l, c); }\012", 4861, 7493, 18);
+    r[22] = alir_tokstr(62643, (const unsigned char *)"    else if (code == 3) { name = \"modulo-nol\"; msg = \"modulo dengan nol\"; }\012else if (code == 4) { name = \"indeks\"; msg = \"indeks di luar batas\"; }\012else if (code == 5) { name = \"rentang\"; msg = \"nilai di luar rentang\"; }\012else if (code == 6) { name = \"argumen\"; msg = \"argumen di luar batas\"; }\012else if (code == 7) { name = \"alokasi\"; msg = \"alokasi arena gagal\"; }\012else if (code == 9) { name = \"handle-basi\"; msg = \"handle arena sudah dibebaskan\"; }\012#ifdef ALIR_SRCMAP\012if (line >= 1000000000000LL) {\012alir_pf = line / 1000000000000LL;\012line = line % 1000000000000LL;\012}\012#endif\012#ifdef ALIR_SRCMAP\012if (alir_pf > 0) {\012fprintf(stderr, \"alir panic [%s]: %s (berkas %s, baris %\" PRId64 \", kolom %\" PRId64 \")\\n\", name, msg, alir_srcfiles[alir_pf], line, col);\012} else {\012fprintf(stderr, \"alir panic [%s]: %s (baris %\" PRId64 \", kolom %\" PRId64 \")\\n\", name, msg, line, col);\012}\012#else\012fprintf(stderr, \"alir panic [%s]: %s (baris %\" PRId64 \", kolom %\" PRId64 \")\\n\", name, msg, line, col);\012#endif\012fflush(NULL);\012exit(70);\012}\012\012static ALIR_UNUSED void alir_oom(int64_t l, int64_t c) { alir_panic(7, l, c); }\012\012#ifdef ALIR_STATS\012static ALIR_UNUSED int64_t alir_pk_nobj, alir_pk_ncell, alir_pk_nsbyte, alir_pk_nsinfo;\012#define ALIR_STAT_PEAK() do { if (alir_nobj > alir_pk_nobj) { alir_pk_nobj = alir_nobj; } if (alir_ncell > alir_pk_ncell) { alir_pk_ncell = alir_ncell; } if (alir_nsbyte > alir_pk_nsbyte) { alir_pk_nsbyte = alir_nsbyte; } if (alir_nsinfo > alir_pk_nsinfo) { alir_pk_nsinfo = alir_nsinfo; } } while (0)\012static ALIR_UNUSED void alir_stats_print(void) {\012ALIR_STAT_PEAK();\012fprintf(stderr, \"alir-stats: obj=%\" PRId64 \" cell=%\" PRId64 \" sbyte=%\" PRId64 \" sinfo=%\" PRId64 \" rewind=%\" PRId64 \" reclaimed_bytes=%\" PRId64 \"\\n\", alir_pk_nobj, alir_pk_ncell, alir_pk_nsbyte, alir_pk_nsinfo, alir_rewinds, alir_reclaimed);\012}\012#else\012#define ALIR_STAT_PEAK() ((void)0)\012#endif\012static ALIR_UNUSED int64_t alir_mem_limit = -1;\012static ALIR_UNUSED int64_t alir_mem_used = 0;\012static ALIR_UNUSED int64_t alir_mem_parse(const char *s) {\012int64_t v = 0;\012int64_t i = 0;\012int64_t d;\012if (s == NULL || s[0] == '\\0') { return -1; }\012while (s[i] != '\\0') {\012d = (int64_t)(s[i] - '0');\012if (d < 0 || d > 9) { return -1; }\012if (v > (INT64_MAX - d) / 10) { return -1; }\012v = v * 10 + d;\012i = i + 1;\012}\012return v;\012}\012static ALIR_UNUSED void alir_mem_init(void) {\012const char *s = getenv(\"ALIR_MEM_LIMIT_BYTES\");\012int64_t v;\012if (s == NULL || s[0] == '\\0') { s = getenv(\"ALIR_RUNTIME_LIMIT_BYTES\"); }\012if (s != NULL) {\012v = alir_mem_parse(s);\012if (v > 0) { alir_mem_limit = v; }\012}\012s = getenv(\"ALIR_POISON_REWIND\");\012if (s != NULL && s[0] != '\\0' && !(s[0] == '0' && s[1] == '\\0')) { alir_poison_on = 1; }\012#ifdef ALIR_STATS\012atexit(alir_stats_print);\012#endif\012}\012static ALIR_UNUSED void alir_mem_add(int64_t delta, int64_t l, int64_t c) {\012if (delta < 0) { delta = 0; }\012if (alir_mem_limit >= 0 && (delta > alir_mem_limit - alir_mem_used)) { alir_oom(l, c); }\012alir_mem_used = alir_mem_used + delta;\012}\012\012typedef struct { int64_t nobj, ncell, nsbyte, nsinfo; } AlirMark;\012static ALIR_UNUSED void alir_handle_panic(void) { alir_panic(9, 0, 0); }\012static ALIR_UNUSED AlirMark alir_arena_mark(void) {\012AlirMark m;\012m.nobj = alir_nobj;\012m.ncell = alir_ncell;\012m.nsbyte = alir_nsbyte;\012m.nsinfo = alir_nsinfo;\012return m;\012}\012static ALIR_UNUSED void alir_arena_rewind(AlirMark m) {\012int64_t i;\012int64_t freed;\012if (m.nobj < 0 || m.ncell < 0 || m.nsbyte < 0 || m.nsinfo < 0) { alir_handle_panic(); }\012if (alir_poison_on) {\012for (i = m.nsbyte; i < alir_nsbyte; i++) { alir_sbytes[i] = (unsigned char)0xA5; }\012for (i = m.ncell; i < alir_ncell; i++) { alir_cells[i] = INT64_C(0x5A5A5A5A5A5A5A5A); }\012for (i = m.nobj; i < alir_nobj; i++) {\012alir_objs[i].ty = -1;\012alir_objs[i].start = -1;\012alir_objs[i].count = -1;\012}\012for (i = m.nsinfo; i < alir_nsinfo; i++) { alir_sinfo[i] = -1; }\012}\012freed = (alir_nsbyte - m.nsbyte) + (alir_nsinfo - m.nsinfo) * (int64_t)sizeof(int64_t) +\012(alir_ncell - m.ncell) * (int64_t)sizeof(int64_t) +\012(alir_nobj - m.nobj) * (int64_t)sizeof(AlirObj);\012if (freed > 0) { alir_reclaimed = alir_reclaimed + freed; }\012alir_nobj = m.nobj;\012alir_ncell = m.ncell;\012alir_nsbyte = m.nsbyte;\012alir_nsinfo = m.nsinfo;\012alir_rewinds = alir_rewinds + 1;\012}\012\012static ALIR_UNUSED void alir_need_i64(int64_t **p, int64_t *cap, int64_t need, int64_t l, int64_t c) {\012int64_t nc;\012int64_t *np;\012if (need < 0) { alir_oom(l, c); }\012if (need <= *cap) { return; }\012nc = *cap \? *cap : 16;\012while (nc < need) {\012if (nc > INT64_MAX / 2) { alir_oom(l, c); }\012", 4437, 7493, 18);
     r[23] = alir_f291(r[0], r[1], r[22]);
     r[24] = r[0];
-    r[25] = alir_tokstr(62652, (const unsigned char *)"        nc = nc * 2;\012    }\012    if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(int64_t)) { alir_oom(l, c); }\012    alir_mem_add((nc - *cap) * (int64_t)sizeof(int64_t), l, c);\012    np = (int64_t *)realloc(*p, (size_t)nc * sizeof(int64_t));\012    if (np == NULL) { alir_oom(l, c); }\012    *p = np;\012    *cap = nc;\012}\012\012static ALIR_UNUSED void alir_need_u8(unsigned char **p, int64_t *cap, int64_t need, int64_t l, int64_t c) {\012    int64_t nc;\012    unsigned char *np;\012    if (need < 0) { alir_oom(l, c); }\012    if (need <= *cap) { return; }\012    nc = *cap \? *cap : 16;\012    while (nc < need) {\012        if (nc > INT64_MAX / 2) { alir_oom(l, c); }\012        nc = nc * 2;\012    }\012    if ((uint64_t)nc > (uint64_t)SIZE_MAX) { alir_oom(l, c); }\012    alir_mem_add(nc - *cap, l, c);\012    np = (unsigned char *)realloc(*p, (size_t)nc);\012    if (np == NULL) { alir_oom(l, c); }\012    *p = np;\012    *cap = nc;\012}\012\012static ALIR_UNUSED void alir_need_obj(int64_t need, int64_t l, int64_t c) {\012    int64_t nc;\012    AlirObj *np;\012    if (need < 0) { alir_oom(l, c); }\012", 1022, 7494, 18);
+    r[25] = alir_tokstr(62652, (const unsigned char *)"        nc = nc * 2;\012}\012if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(int64_t)) { alir_oom(l, c); }\012alir_mem_add((nc - *cap) * (int64_t)sizeof(int64_t), l, c);\012np = (int64_t *)realloc(*p, (size_t)nc * sizeof(int64_t));\012if (np == NULL) { alir_oom(l, c); }\012*p = np;\012*cap = nc;\012}\012\012static ALIR_UNUSED void alir_need_u8(unsigned char **p, int64_t *cap, int64_t need, int64_t l, int64_t c) {\012int64_t nc;\012unsigned char *np;\012if (need < 0) { alir_oom(l, c); }\012if (need <= *cap) { return; }\012nc = *cap \? *cap : 16;\012while (nc < need) {\012if (nc > INT64_MAX / 2) { alir_oom(l, c); }\012nc = nc * 2;\012}\012if ((uint64_t)nc > (uint64_t)SIZE_MAX) { alir_oom(l, c); }\012alir_mem_add(nc - *cap, l, c);\012np = (unsigned char *)realloc(*p, (size_t)nc);\012if (np == NULL) { alir_oom(l, c); }\012*p = np;\012*cap = nc;\012}\012\012static ALIR_UNUSED void alir_need_obj(int64_t need, int64_t l, int64_t c) {\012int64_t nc;\012AlirObj *np;\012if (need < 0) { alir_oom(l, c); }\012", 914, 7494, 18);
     r[26] = alir_f291(r[0], r[1], r[25]);
     r[27] = r[0];
-    r[28] = alir_tokstr(62661, (const unsigned char *)"    if (need <= alir_cobj) { return; }\012    nc = alir_cobj \? alir_cobj : 16;\012    while (nc < need) {\012        if (nc > INT64_MAX / 2) { alir_oom(l, c); }\012        nc = nc * 2;\012    }\012    if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(AlirObj)) { alir_oom(l, c); }\012    alir_mem_add((nc - alir_cobj) * (int64_t)sizeof(AlirObj), l, c);\012    np = (AlirObj *)realloc(alir_objs, (size_t)nc * sizeof(AlirObj));\012    if (np == NULL) { alir_oom(l, c); }\012    alir_objs = np;\012    alir_cobj = nc;\012}\012\012static ALIR_UNUSED int64_t alir_child_ty(int64_t ty, int64_t i) {\012    if (alir_marr[ty]) { return alir_mchild[alir_mcstart[ty]]; }\012    return alir_mchild[alir_mcstart[ty] + i];\012}\012\012static ALIR_UNUSED int64_t alir_obj_ty(int64_t h) {\012    if (alir_poison_on && h > alir_nobj) { alir_handle_panic(); }\012    if (h <= 0 || h > alir_nobj) { return 0; }\012    return alir_objs[h - 1].ty;\012}\012static ALIR_UNUSED int64_t alir_obj_start(int64_t h) {\012    if (alir_poison_on && h > alir_nobj) { alir_handle_panic(); }\012    if (h <= 0 || h > alir_nobj) { return 0; }\012    return alir_objs[h - 1].start;\012}\012static ALIR_UNUSED int64_t alir_obj_count(int64_t h) {\012", 1121, 7495, 18);
+    r[28] = alir_tokstr(62661, (const unsigned char *)"    if (need <= alir_cobj) { return; }\012nc = alir_cobj \? alir_cobj : 16;\012while (nc < need) {\012if (nc > INT64_MAX / 2) { alir_oom(l, c); }\012nc = nc * 2;\012}\012if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(AlirObj)) { alir_oom(l, c); }\012alir_mem_add((nc - alir_cobj) * (int64_t)sizeof(AlirObj), l, c);\012np = (AlirObj *)realloc(alir_objs, (size_t)nc * sizeof(AlirObj));\012if (np == NULL) { alir_oom(l, c); }\012alir_objs = np;\012alir_cobj = nc;\012}\012\012static ALIR_UNUSED int64_t alir_child_ty(int64_t ty, int64_t i) {\012if (alir_marr[ty]) { return alir_mchild[alir_mcstart[ty]]; }\012return alir_mchild[alir_mcstart[ty] + i];\012}\012\012static ALIR_UNUSED int64_t alir_obj_ty(int64_t h) {\012if (alir_poison_on && h > alir_nobj) { alir_handle_panic(); }\012if (h <= 0 || h > alir_nobj) { return 0; }\012return alir_objs[h - 1].ty;\012}\012static ALIR_UNUSED int64_t alir_obj_start(int64_t h) {\012if (alir_poison_on && h > alir_nobj) { alir_handle_panic(); }\012if (h <= 0 || h > alir_nobj) { return 0; }\012return alir_objs[h - 1].start;\012}\012static ALIR_UNUSED int64_t alir_obj_count(int64_t h) {\012", 1037, 7495, 18);
     r[29] = alir_f291(r[0], r[1], r[28]);
     r[30] = r[0];
-    r[31] = alir_tokstr(62670, (const unsigned char *)"    if (alir_poison_on && h > alir_nobj) { alir_handle_panic(); }\012    if (h <= 0 || h > alir_nobj) { return 0; }\012    return alir_objs[h - 1].count;\012}\012\012static ALIR_UNUSED int64_t alir_obj_new(int64_t ty, int64_t l, int64_t c) {\012    int64_t cnt;\012    int64_t start;\012    int64_t row;\012    int64_t k;\012    if (ty < 0 || ty >= ALIR_NTYPE) { alir_panic(8, l, c); }\012    cnt = alir_mcnt[ty];\012    if (cnt < 0) { cnt = 0; }\012    start = alir_ncell;\012    if (cnt > INT64_MAX - start) { alir_oom(l, c); }\012    alir_need_i64(&alir_cells, &alir_ccell, start + cnt, l, c);\012    for (k = 0; k < cnt; k++) { alir_cells[start + k] = 0; }\012    alir_ncell = start + cnt;\012    row = alir_nobj;\012    alir_need_obj(row + 1, l, c);\012    alir_objs[row].ty = ty;\012    alir_objs[row].start = start;\012    alir_objs[row].count = cnt;\012    alir_nobj = row + 1;\012    if (!alir_marr[ty] || alir_magg[alir_mchild[alir_mcstart[ty]]]) {\012    for (k = 0; k < cnt; k++) {\012        int64_t et = alir_child_ty(ty, k);\012        if (alir_magg[et]) {\012            int64_t ch = alir_obj_new(et, l, c);\012", 1040, 7496, 18);
+    r[31] = alir_tokstr(62670, (const unsigned char *)"    if (alir_poison_on && h > alir_nobj) { alir_handle_panic(); }\012if (h <= 0 || h > alir_nobj) { return 0; }\012return alir_objs[h - 1].count;\012}\012\012static ALIR_UNUSED int64_t alir_obj_new(int64_t ty, int64_t l, int64_t c) {\012int64_t cnt;\012int64_t start;\012int64_t row;\012int64_t k;\012if (ty < 0 || ty >= ALIR_NTYPE) { alir_panic(8, l, c); }\012cnt = alir_mcnt[ty];\012if (cnt < 0) { cnt = 0; }\012start = alir_ncell;\012if (cnt > INT64_MAX - start) { alir_oom(l, c); }\012alir_need_i64(&alir_cells, &alir_ccell, start + cnt, l, c);\012for (k = 0; k < cnt; k++) { alir_cells[start + k] = 0; }\012alir_ncell = start + cnt;\012row = alir_nobj;\012alir_need_obj(row + 1, l, c);\012alir_objs[row].ty = ty;\012alir_objs[row].start = start;\012alir_objs[row].count = cnt;\012alir_nobj = row + 1;\012if (!alir_marr[ty] || alir_magg[alir_mchild[alir_mcstart[ty]]]) {\012for (k = 0; k < cnt; k++) {\012int64_t et = alir_child_ty(ty, k);\012if (alir_magg[et]) {\012int64_t ch = alir_obj_new(et, l, c);\012", 924, 7496, 18);
     r[32] = alir_f291(r[0], r[1], r[31]);
     r[33] = r[0];
-    r[34] = alir_tokstr(62679, (const unsigned char *)"            alir_cells[start + k] = ch;\012        }\012    }\012    }\012    return row + 1;\012}\012\012static ALIR_UNUSED int64_t alir_slice_new(int64_t ty, int64_t src, int64_t l, int64_t c) {\012    int64_t row;\012    int64_t srow;\012    (void)ty;\012    if (src <= 0) { alir_panic(4, l, c); }\012    row = alir_nobj;\012    alir_need_obj(row + 1, l, c);\012    srow = src - 1;\012    alir_objs[row].ty = ty;\012    alir_objs[row].start = alir_objs[srow].start;\012    alir_objs[row].count = alir_objs[srow].count;\012    alir_nobj = row + 1;\012    return row + 1;\012}\012\012static ALIR_UNUSED void alir_copy_into(int64_t dh, int64_t sh, int64_t l, int64_t c) {\012    int64_t ty;\012    int64_t dst;\012    int64_t sst;\012    int64_t cnt;\012    int64_t i;\012    if (dh == sh || dh <= 0 || sh <= 0) { return; }\012    ty = alir_obj_ty(dh);\012    dst = alir_obj_start(dh);\012    sst = alir_obj_start(sh);\012    cnt = alir_obj_count(dh);\012    if (cnt > alir_obj_count(sh)) { cnt = alir_obj_count(sh); }\012", 920, 7497, 18);
+    r[34] = alir_tokstr(62679, (const unsigned char *)"            alir_cells[start + k] = ch;\012}\012}\012}\012return row + 1;\012}\012\012static ALIR_UNUSED int64_t alir_slice_new(int64_t ty, int64_t src, int64_t l, int64_t c) {\012int64_t row;\012int64_t srow;\012(void)ty;\012if (src <= 0) { alir_panic(4, l, c); }\012row = alir_nobj;\012alir_need_obj(row + 1, l, c);\012srow = src - 1;\012alir_objs[row].ty = ty;\012alir_objs[row].start = alir_objs[srow].start;\012alir_objs[row].count = alir_objs[srow].count;\012alir_nobj = row + 1;\012return row + 1;\012}\012\012static ALIR_UNUSED void alir_copy_into(int64_t dh, int64_t sh, int64_t l, int64_t c) {\012int64_t ty;\012int64_t dst;\012int64_t sst;\012int64_t cnt;\012int64_t i;\012if (dh == sh || dh <= 0 || sh <= 0) { return; }\012ty = alir_obj_ty(dh);\012dst = alir_obj_start(dh);\012sst = alir_obj_start(sh);\012cnt = alir_obj_count(dh);\012if (cnt > alir_obj_count(sh)) { cnt = alir_obj_count(sh); }\012", 808, 7497, 18);
     r[35] = alir_f291(r[0], r[1], r[34]);
     r[36] = r[0];
-    r[37] = alir_tokstr(62688, (const unsigned char *)"    for (i = 0; i < cnt; i++) {\012        int64_t et = alir_child_ty(ty, i);\012        int64_t sv = alir_cells[sst + i];\012        if (alir_magg[et]) {\012            int64_t dv = alir_cells[dst + i];\012            if (dv > 0) {\012                alir_copy_into(dv, sv, l, c);\012            } else {\012                int64_t ch = alir_obj_new(et, l, c);\012                alir_copy_into(ch, sv, l, c);\012                alir_cells[dst + i] = ch;\012            }\012        } else {\012            alir_cells[dst + i] = sv;\012        }\012    }\012}\012\012static ALIR_UNUSED int64_t alir_clone(int64_t src, int64_t l, int64_t c) {\012    int64_t ty;\012    int64_t h;\012    if (src <= 0) { alir_panic(4, l, c); }\012    ty = alir_obj_ty(src);\012    h = alir_obj_new(ty, l, c);\012    alir_copy_into(h, src, l, c);\012    return h;\012}\012\012static ALIR_UNUSED int64_t alir_slot_get(int64_t base, int64_t slot, int64_t l, int64_t c) {\012    int64_t cnt;\012", 883, 7498, 18);
+    r[37] = alir_tokstr(62688, (const unsigned char *)"    for (i = 0; i < cnt; i++) {\012int64_t et = alir_child_ty(ty, i);\012int64_t sv = alir_cells[sst + i];\012if (alir_magg[et]) {\012int64_t dv = alir_cells[dst + i];\012if (dv > 0) {\012alir_copy_into(dv, sv, l, c);\012} else {\012int64_t ch = alir_obj_new(et, l, c);\012alir_copy_into(ch, sv, l, c);\012alir_cells[dst + i] = ch;\012}\012} else {\012alir_cells[dst + i] = sv;\012}\012}\012}\012\012static ALIR_UNUSED int64_t alir_clone(int64_t src, int64_t l, int64_t c) {\012int64_t ty;\012int64_t h;\012if (src <= 0) { alir_panic(4, l, c); }\012ty = alir_obj_ty(src);\012h = alir_obj_new(ty, l, c);\012alir_copy_into(h, src, l, c);\012return h;\012}\012\012static ALIR_UNUSED int64_t alir_slot_get(int64_t base, int64_t slot, int64_t l, int64_t c) {\012int64_t cnt;\012", 683, 7498, 18);
     r[38] = alir_f291(r[0], r[1], r[37]);
     r[39] = r[0];
-    r[40] = alir_tokstr(62697, (const unsigned char *)"    if (base <= 0) { alir_panic(4, l, c); }\012    cnt = alir_obj_count(base);\012    if (slot < 0 || slot >= cnt) { alir_panic(4, l, c); }\012    return alir_cells[alir_obj_start(base) + slot];\012}\012\012static ALIR_UNUSED void alir_slot_store(int64_t base, int64_t slot, int64_t val, int64_t is_agg, int64_t l, int64_t c) {\012    int64_t pos;\012    if (base <= 0) { alir_panic(4, l, c); }\012    if (slot < 0 || slot >= alir_obj_count(base)) { alir_panic(4, l, c); }\012    pos = alir_obj_start(base) + slot;\012    if (is_agg) {\012        int64_t cur = alir_cells[pos];\012        if (cur > 0) {\012            alir_copy_into(cur, val, l, c);\012        } else {\012            int64_t ch = alir_clone(val, l, c);\012            alir_cells[pos] = ch;\012        }\012    } else {\012        alir_cells[pos] = val;\012    }\012}\012\012static ALIR_UNUSED int64_t alir_idx_get(int64_t base, int64_t idx, int64_t l, int64_t c) {\012    int64_t cnt;\012    if (base <= 0) { alir_panic(4, l, c); }\012", 923, 7499, 18);
+    r[40] = alir_tokstr(62697, (const unsigned char *)"    if (base <= 0) { alir_panic(4, l, c); }\012cnt = alir_obj_count(base);\012if (slot < 0 || slot >= cnt) { alir_panic(4, l, c); }\012return alir_cells[alir_obj_start(base) + slot];\012}\012\012static ALIR_UNUSED void alir_slot_store(int64_t base, int64_t slot, int64_t val, int64_t is_agg, int64_t l, int64_t c) {\012int64_t pos;\012if (base <= 0) { alir_panic(4, l, c); }\012if (slot < 0 || slot >= alir_obj_count(base)) { alir_panic(4, l, c); }\012pos = alir_obj_start(base) + slot;\012if (is_agg) {\012int64_t cur = alir_cells[pos];\012if (cur > 0) {\012alir_copy_into(cur, val, l, c);\012} else {\012int64_t ch = alir_clone(val, l, c);\012alir_cells[pos] = ch;\012}\012} else {\012alir_cells[pos] = val;\012}\012}\012\012static ALIR_UNUSED int64_t alir_idx_get(int64_t base, int64_t idx, int64_t l, int64_t c) {\012int64_t cnt;\012if (base <= 0) { alir_panic(4, l, c); }\012", 799, 7499, 18);
     r[41] = alir_f291(r[0], r[1], r[40]);
     r[42] = r[0];
-    r[43] = alir_tokstr(62706, (const unsigned char *)"    cnt = alir_obj_count(base);\012    if (idx < 0 || idx >= cnt) { alir_panic(4, l, c); }\012    return alir_cells[alir_obj_start(base) + idx];\012}\012\012static ALIR_UNUSED void alir_idx_set(int64_t base, int64_t idx, int64_t val, int64_t is_agg, int64_t l, int64_t c) {\012    int64_t pos;\012    if (base <= 0) { alir_panic(4, l, c); }\012    if (idx < 0 || idx >= alir_obj_count(base)) { alir_panic(4, l, c); }\012    pos = alir_obj_start(base) + idx;\012    if (is_agg) {\012        int64_t cur = alir_cells[pos];\012        if (cur > 0) {\012            alir_copy_into(cur, val, l, c);\012        } else {\012            int64_t ch = alir_clone(val, l, c);\012            alir_cells[pos] = ch;\012        }\012    } else {\012        alir_cells[pos] = val;\012    }\012}\012\012static ALIR_UNUSED int64_t alir_chk_bounds(int64_t idx, int64_t base, int64_t bound, int64_t is_teks, int64_t l, int64_t c) {\012    if (bound < 0) {\012", 864, 7500, 18);
+    r[43] = alir_tokstr(62706, (const unsigned char *)"    cnt = alir_obj_count(base);\012if (idx < 0 || idx >= cnt) { alir_panic(4, l, c); }\012return alir_cells[alir_obj_start(base) + idx];\012}\012\012static ALIR_UNUSED void alir_idx_set(int64_t base, int64_t idx, int64_t val, int64_t is_agg, int64_t l, int64_t c) {\012int64_t pos;\012if (base <= 0) { alir_panic(4, l, c); }\012if (idx < 0 || idx >= alir_obj_count(base)) { alir_panic(4, l, c); }\012pos = alir_obj_start(base) + idx;\012if (is_agg) {\012int64_t cur = alir_cells[pos];\012if (cur > 0) {\012alir_copy_into(cur, val, l, c);\012} else {\012int64_t ch = alir_clone(val, l, c);\012alir_cells[pos] = ch;\012}\012} else {\012alir_cells[pos] = val;\012}\012}\012\012static ALIR_UNUSED int64_t alir_chk_bounds(int64_t idx, int64_t base, int64_t bound, int64_t is_teks, int64_t l, int64_t c) {\012if (bound < 0) {\012", 748, 7500, 18);
     r[44] = alir_f291(r[0], r[1], r[43]);
     r[45] = r[0];
-    r[46] = alir_tokstr(62715, (const unsigned char *)"        bound = is_teks \? ((base > 0 && base * 2 + 1 < alir_nsinfo) \? alir_sinfo[base * 2 + 1] : 0) : alir_obj_count(base);\012    }\012    if (idx < 0 || idx >= bound) { alir_panic(4, l, c); }\012    return idx;\012}\012\012static ALIR_UNUSED int64_t alir_chk_range(int64_t val, int64_t lo, int64_t hi, int64_t l, int64_t c) {\012    if (val < lo || val > hi) { alir_panic(5, l, c); }\012    return val;\012}\012\012static ALIR_UNUSED int64_t alir_slen(int64_t h) {\012    if (h <= 0) { return 0; }\012    if (alir_poison_on && h * 2 + 1 >= alir_nsinfo) { alir_handle_panic(); }\012    if (h * 2 + 1 >= alir_nsinfo) { return 0; }\012    return alir_sinfo[h * 2 + 1];\012}\012\012static ALIR_UNUSED int64_t alir_sbyte(int64_t h, int64_t i) {\012    if (h <= 0 || h * 2 + 1 >= alir_nsinfo) { alir_handle_panic(); }\012    return (int64_t)alir_sbytes[alir_sinfo[h * 2] + i];\012}\012\012static ALIR_UNUSED int64_t alir_txt_get(int64_t h, int64_t idx, int64_t l, int64_t c) {\012    int64_t n = alir_slen(h);\012    if (idx < 0 || idx >= n) { alir_panic(4, l, c); }\012    return alir_sbyte(h, idx);\012}\012\012", 1022, 7501, 18);
+    r[46] = alir_tokstr(62715, (const unsigned char *)"        bound = is_teks \? ((base > 0 && base * 2 + 1 < alir_nsinfo) \? alir_sinfo[base * 2 + 1] : 0) : alir_obj_count(base);\012}\012if (idx < 0 || idx >= bound) { alir_panic(4, l, c); }\012return idx;\012}\012\012static ALIR_UNUSED int64_t alir_chk_range(int64_t val, int64_t lo, int64_t hi, int64_t l, int64_t c) {\012if (val < lo || val > hi) { alir_panic(5, l, c); }\012return val;\012}\012\012static ALIR_UNUSED int64_t alir_slen(int64_t h) {\012if (h <= 0) { return 0; }\012if (alir_poison_on && h * 2 + 1 >= alir_nsinfo) { alir_handle_panic(); }\012if (h * 2 + 1 >= alir_nsinfo) { return 0; }\012return alir_sinfo[h * 2 + 1];\012}\012\012static ALIR_UNUSED int64_t alir_sbyte(int64_t h, int64_t i) {\012if (h <= 0 || h * 2 + 1 >= alir_nsinfo) { alir_handle_panic(); }\012return (int64_t)alir_sbytes[alir_sinfo[h * 2] + i];\012}\012\012static ALIR_UNUSED int64_t alir_txt_get(int64_t h, int64_t idx, int64_t l, int64_t c) {\012int64_t n = alir_slen(h);\012if (idx < 0 || idx >= n) { alir_panic(4, l, c); }\012return alir_sbyte(h, idx);\012}\012\012", 966, 7501, 18);
     r[47] = alir_f291(r[0], r[1], r[46]);
     r[48] = r[0];
-    r[49] = alir_tokstr(62724, (const unsigned char *)"static ALIR_UNUSED int64_t alir_chk_bounds_n(int64_t idx, int64_t bound, int64_t l, int64_t c) {\012    if (idx < 0 || idx >= bound) { alir_panic(4, l, c); }\012    return idx;\012}\012static ALIR_UNUSED int64_t alir_slice_len(AlirSlice s) {\012    if (s.handle == 0) { return s.len; }\012    return alir_obj_count(s.handle);\012}\012static ALIR_UNUSED int64_t alir_chk_bounds_slice(AlirSlice s, int64_t idx, int64_t l, int64_t c) {\012    if (idx < 0 || idx >= alir_slice_len(s)) { alir_panic(4, l, c); }\012    return idx;\012}\012static ALIR_UNUSED int64_t alir_slice_get_i64(AlirSlice s, int64_t idx, int64_t l, int64_t c) {\012    if (s.handle == 0) {\012        if (idx < 0 || idx >= s.len) { alir_panic(4, l, c); }\012        return s.ptr[idx];\012    }\012    return alir_idx_get(s.handle, idx, l, c);\012}\012static ALIR_UNUSED void alir_slice_set_i64(AlirSlice s, int64_t idx, int64_t val, int64_t l, int64_t c) {\012    if (s.handle == 0) {\012        if (idx < 0 || idx >= s.len) { alir_panic(4, l, c); }\012        s.ptr[idx] = val;\012        return;\012    }\012    alir_idx_set(s.handle, idx, val, 0, l, c);\012}\012static ALIR_UNUSED void alir_bi_tulis_arr_val(const int64_t *p, int64_t count, int64_t start, int64_t len, int64_t l, int64_t c) {\012    int64_t i;\012    if (count < 0 || start < 0 || len < 0 || start > count || len > count - start) { alir_panic(4, l, c); }\012    for (i = 0; i < len; i++) {\012        int64_t b = p[start + i] % 256;\012        if (b < 0) { b = b + 256; }\012        (void)fputc((int)b, stdout);\012    }\012}\012static ALIR_UNUSED void alir_bi_tulis_arr_slice(AlirSlice s, int64_t start, int64_t len, int64_t l, int64_t c) {\012    int64_t cnt = alir_slice_len(s);\012    int64_t i;\012    if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }\012    for (i = 0; i < len; i++) {\012        int64_t v = s.handle == 0 \? s.ptr[start + i] : alir_slice_get_i64(s, start + i, l, c);\012        int64_t b = v % 256;\012        if (b < 0) { b = b + 256; }\012        (void)fputc((int)b, stdout);\012    }\012}\012", 1951, 7502, 18);
+    r[49] = alir_tokstr(62724, (const unsigned char *)"static ALIR_UNUSED int64_t alir_chk_bounds_n(int64_t idx, int64_t bound, int64_t l, int64_t c) {\012if (idx < 0 || idx >= bound) { alir_panic(4, l, c); }\012return idx;\012}\012static ALIR_UNUSED int64_t alir_slice_len(AlirSlice s) {\012if (s.handle == 0) { return s.len; }\012return alir_obj_count(s.handle);\012}\012static ALIR_UNUSED int64_t alir_chk_bounds_slice(AlirSlice s, int64_t idx, int64_t l, int64_t c) {\012if (idx < 0 || idx >= alir_slice_len(s)) { alir_panic(4, l, c); }\012return idx;\012}\012static ALIR_UNUSED int64_t alir_slice_get_i64(AlirSlice s, int64_t idx, int64_t l, int64_t c) {\012if (s.handle == 0) {\012if (idx < 0 || idx >= s.len) { alir_panic(4, l, c); }\012return s.ptr[idx];\012}\012return alir_idx_get(s.handle, idx, l, c);\012}\012static ALIR_UNUSED void alir_slice_set_i64(AlirSlice s, int64_t idx, int64_t val, int64_t l, int64_t c) {\012if (s.handle == 0) {\012if (idx < 0 || idx >= s.len) { alir_panic(4, l, c); }\012s.ptr[idx] = val;\012return;\012}\012alir_idx_set(s.handle, idx, val, 0, l, c);\012}\012static ALIR_UNUSED void alir_bi_tulis_arr_val(const int64_t *p, int64_t count, int64_t start, int64_t len, int64_t l, int64_t c) {\012int64_t i;\012if (count < 0 || start < 0 || len < 0 || start > count || len > count - start) { alir_panic(4, l, c); }\012for (i = 0; i < len; i++) {\012int64_t b = p[start + i] % 256;\012if (b < 0) { b = b + 256; }\012(void)fputc((int)b, stdout);\012}\012}\012static ALIR_UNUSED void alir_bi_tulis_arr_slice(AlirSlice s, int64_t start, int64_t len, int64_t l, int64_t c) {\012int64_t cnt = alir_slice_len(s);\012int64_t i;\012if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }\012for (i = 0; i < len; i++) {\012int64_t v = s.handle == 0 \? s.ptr[start + i] : alir_slice_get_i64(s, start + i, l, c);\012int64_t b = v % 256;\012if (b < 0) { b = b + 256; }\012(void)fputc((int)b, stdout);\012}\012}\012", 1771, 7502, 18);
     r[50] = alir_f291(r[0], r[1], r[49]);
     r[51] = r[0];
-    r[52] = alir_tokstr(62733, (const unsigned char *)"static ALIR_UNUSED int64_t alir_bi_teks_dari_arr_val(const int64_t *p, int64_t count, int64_t start, int64_t len, int64_t l, int64_t c) {\012    int64_t i;\012    int64_t ns;\012    int64_t row;\012    if (count < 0 || start < 0 || len < 0 || start > count || len > count - start) { alir_panic(4, l, c); }\012    for (i = 0; i < len; i++) {\012        int64_t v = p[start + i];\012        if (v < 0 || v > 255) { alir_panic(5, l, c); }\012    }\012    if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }\012    ns = alir_nsbyte;\012    alir_need_u8(&alir_sbytes, &alir_csbyte, ns + len, l, c);\012    for (i = 0; i < len; i++) { alir_sbytes[ns + i] = (unsigned char)p[start + i]; }\012    alir_nsbyte = ns + len;\012    alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012    row = alir_nsinfo / 2;\012    alir_sinfo[alir_nsinfo] = ns;\012    alir_sinfo[alir_nsinfo + 1] = len;\012    alir_nsinfo = alir_nsinfo + 2;\012    return row;\012}\012static ALIR_UNUSED int64_t alir_bi_teks_dari_arr_slice(AlirSlice s, int64_t start, int64_t len, int64_t l, int64_t c) {\012    int64_t i;\012    int64_t ns;\012    int64_t row;\012    int64_t cnt = alir_slice_len(s);\012    if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }\012    for (i = 0; i < len; i++) {\012        int64_t v = s.handle == 0 \? s.ptr[start + i] : alir_slice_get_i64(s, start + i, l, c);\012        if (v < 0 || v > 255) { alir_panic(5, l, c); }\012    }\012    if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }\012    ns = alir_nsbyte;\012    alir_need_u8(&alir_sbytes, &alir_csbyte, ns + len, l, c);\012    for (i = 0; i < len; i++) {\012        int64_t v = s.handle == 0 \? s.ptr[start + i] : alir_slice_get_i64(s, start + i, l, c);\012        alir_sbytes[ns + i] = (unsigned char)v;\012    }\012    alir_nsbyte = ns + len;\012    alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012    row = alir_nsinfo / 2;\012    alir_sinfo[alir_nsinfo] = ns;\012    alir_sinfo[alir_nsinfo + 1] = len;\012    alir_nsinfo = alir_nsinfo + 2;\012    return row;\012}\012", 1957, 7503, 18);
+    r[52] = alir_tokstr(62733, (const unsigned char *)"static ALIR_UNUSED int64_t alir_bi_teks_dari_arr_val(const int64_t *p, int64_t count, int64_t start, int64_t len, int64_t l, int64_t c) {\012int64_t i;\012int64_t ns;\012int64_t row;\012if (count < 0 || start < 0 || len < 0 || start > count || len > count - start) { alir_panic(4, l, c); }\012for (i = 0; i < len; i++) {\012int64_t v = p[start + i];\012if (v < 0 || v > 255) { alir_panic(5, l, c); }\012}\012if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }\012ns = alir_nsbyte;\012alir_need_u8(&alir_sbytes, &alir_csbyte, ns + len, l, c);\012for (i = 0; i < len; i++) { alir_sbytes[ns + i] = (unsigned char)p[start + i]; }\012alir_nsbyte = ns + len;\012alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012row = alir_nsinfo / 2;\012alir_sinfo[alir_nsinfo] = ns;\012alir_sinfo[alir_nsinfo + 1] = len;\012alir_nsinfo = alir_nsinfo + 2;\012return row;\012}\012static ALIR_UNUSED int64_t alir_bi_teks_dari_arr_slice(AlirSlice s, int64_t start, int64_t len, int64_t l, int64_t c) {\012int64_t i;\012int64_t ns;\012int64_t row;\012int64_t cnt = alir_slice_len(s);\012if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }\012for (i = 0; i < len; i++) {\012int64_t v = s.handle == 0 \? s.ptr[start + i] : alir_slice_get_i64(s, start + i, l, c);\012if (v < 0 || v > 255) { alir_panic(5, l, c); }\012}\012if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }\012ns = alir_nsbyte;\012alir_need_u8(&alir_sbytes, &alir_csbyte, ns + len, l, c);\012for (i = 0; i < len; i++) {\012int64_t v = s.handle == 0 \? s.ptr[start + i] : alir_slice_get_i64(s, start + i, l, c);\012alir_sbytes[ns + i] = (unsigned char)v;\012}\012alir_nsbyte = ns + len;\012alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012row = alir_nsinfo / 2;\012alir_sinfo[alir_nsinfo] = ns;\012alir_sinfo[alir_nsinfo + 1] = len;\012alir_nsinfo = alir_nsinfo + 2;\012return row;\012}\012", 1765, 7503, 18);
     r[53] = alir_f291(r[0], r[1], r[52]);
     r[54] = r[0];
-    r[55] = alir_tokstr(62742, (const unsigned char *)"static ALIR_UNUSED int64_t alir_bi_baca_file_val(int64_t ph, int64_t *p, int64_t count, int64_t cap, int64_t l, int64_t c) {\012    int64_t plen;\012    int64_t readcap;\012    int64_t total;\012    int64_t i;\012    char path[8193];\012    FILE *f;\012    unsigned char *buf = NULL;\012    unsigned char chunk[4096];\012    size_t got;\012    (void)l; (void)c;\012    if (count < 0 || cap < 0 || cap > count) { return -1; }\012    plen = alir_slen(ph);\012    if (plen > 8192) { return -1; }\012    for (i = 0; i < plen; i++) {\012        int64_t b = alir_sbyte(ph, i);\012        if (b == 0) { return -1; }\012        path[i] = (char)b;\012    }\012    path[plen] = '\\0';\012    readcap = cap;\012    if (readcap > 8388608) { readcap = 8388608; }\012    f = fopen(path, \"rb\");\012    if (f == NULL) { return -1; }\012    if (readcap > 0) {\012        buf = (unsigned char *)malloc((size_t)readcap);\012        if (buf == NULL) { fclose(f); return -1; }\012    }\012    total = 0;\012    while ((got = fread(chunk, 1u, sizeof(chunk), f)) > 0) {\012        if ((int64_t)got > readcap - total) { free(buf); fclose(f); return -1; }\012        memcpy(buf + total, chunk, got);\012        total = total + (int64_t)got;\012    }\012    if (ferror(f)) { free(buf); fclose(f); return -1; }\012    fclose(f);\012    for (i = 0; i < total; i++) { p[i] = (int64_t)buf[i]; }\012    free(buf);\012    return total;\012}\012static ALIR_UNUSED int64_t alir_bi_baca_file_slice(int64_t ph, AlirSlice s, int64_t cap, int64_t l, int64_t c) {\012    int64_t plen;\012    int64_t readcap;\012    int64_t total;\012    int64_t i;\012    int64_t count = alir_slice_len(s);\012    char path[8193];\012    FILE *f;\012    unsigned char *buf = NULL;\012    unsigned char chunk[4096];\012    size_t got;\012    if (cap < 0 || cap > count) { return -1; }\012    plen = alir_slen(ph);\012    if (plen > 8192) { return -1; }\012    for (i = 0; i < plen; i++) {\012        int64_t b = alir_sbyte(ph, i);\012        if (b == 0) { return -1; }\012        path[i] = (char)b;\012    }\012    path[plen] = '\\0';\012    readcap = cap;\012    if (readcap > 8388608) { readcap = 8388608; }\012    f = fopen(path, \"rb\");\012    if (f == NULL) { return -1; }\012    if (readcap > 0) {\012        buf = (unsigned char *)malloc((size_t)readcap);\012        if (buf == NULL) { fclose(f); return -1; }\012    }\012    total = 0;\012    while ((got = fread(chunk, 1u, sizeof(chunk), f)) > 0) {\012        if ((int64_t)got > readcap - total) { free(buf); fclose(f); return -1; }\012        memcpy(buf + total, chunk, got);\012        total = total + (int64_t)got;\012    }\012    if (ferror(f)) { free(buf); fclose(f); return -1; }\012    fclose(f);\012    for (i = 0; i < total; i++) { alir_slice_set_i64(s, i, (int64_t)buf[i], l, c); }\012    free(buf);\012    return total;\012}\012", 2599, 7504, 18);
+    r[55] = alir_tokstr(62742, (const unsigned char *)"static ALIR_UNUSED int64_t alir_bi_baca_file_val(int64_t ph, int64_t *p, int64_t count, int64_t cap, int64_t l, int64_t c) {\012int64_t plen;\012int64_t readcap;\012int64_t total;\012int64_t i;\012char path[8193];\012FILE *f;\012unsigned char *buf = NULL;\012unsigned char chunk[4096];\012size_t got;\012(void)l; (void)c;\012if (count < 0 || cap < 0 || cap > count) { return -1; }\012plen = alir_slen(ph);\012if (plen > 8192) { return -1; }\012for (i = 0; i < plen; i++) {\012int64_t b = alir_sbyte(ph, i);\012if (b == 0) { return -1; }\012path[i] = (char)b;\012}\012path[plen] = '\\0';\012readcap = cap;\012if (readcap > 8388608) { readcap = 8388608; }\012f = fopen(path, \"rb\");\012if (f == NULL) { return -1; }\012if (readcap > 0) {\012buf = (unsigned char *)malloc((size_t)readcap);\012if (buf == NULL) { fclose(f); return -1; }\012}\012total = 0;\012while ((got = fread(chunk, 1u, sizeof(chunk), f)) > 0) {\012if ((int64_t)got > readcap - total) { free(buf); fclose(f); return -1; }\012memcpy(buf + total, chunk, got);\012total = total + (int64_t)got;\012}\012if (ferror(f)) { free(buf); fclose(f); return -1; }\012fclose(f);\012for (i = 0; i < total; i++) { p[i] = (int64_t)buf[i]; }\012free(buf);\012return total;\012}\012static ALIR_UNUSED int64_t alir_bi_baca_file_slice(int64_t ph, AlirSlice s, int64_t cap, int64_t l, int64_t c) {\012int64_t plen;\012int64_t readcap;\012int64_t total;\012int64_t i;\012int64_t count = alir_slice_len(s);\012char path[8193];\012FILE *f;\012unsigned char *buf = NULL;\012unsigned char chunk[4096];\012size_t got;\012if (cap < 0 || cap > count) { return -1; }\012plen = alir_slen(ph);\012if (plen > 8192) { return -1; }\012for (i = 0; i < plen; i++) {\012int64_t b = alir_sbyte(ph, i);\012if (b == 0) { return -1; }\012path[i] = (char)b;\012}\012path[plen] = '\\0';\012readcap = cap;\012if (readcap > 8388608) { readcap = 8388608; }\012f = fopen(path, \"rb\");\012if (f == NULL) { return -1; }\012if (readcap > 0) {\012buf = (unsigned char *)malloc((size_t)readcap);\012if (buf == NULL) { fclose(f); return -1; }\012}\012total = 0;\012while ((got = fread(chunk, 1u, sizeof(chunk), f)) > 0) {\012if ((int64_t)got > readcap - total) { free(buf); fclose(f); return -1; }\012memcpy(buf + total, chunk, got);\012total = total + (int64_t)got;\012}\012if (ferror(f)) { free(buf); fclose(f); return -1; }\012fclose(f);\012for (i = 0; i < total; i++) { alir_slice_set_i64(s, i, (int64_t)buf[i], l, c); }\012free(buf);\012return total;\012}\012", 2231, 7504, 18);
     r[56] = alir_f291(r[0], r[1], r[55]);
     r[57] = r[0];
-    r[58] = alir_tokstr(62751, (const unsigned char *)"static ALIR_UNUSED int64_t alir_stdin_fill(int64_t cap, unsigned char **out, int64_t l, int64_t c) {\012    int64_t readcap = cap;\012    unsigned char *buf = NULL;\012    int64_t total = 0;\012    ssize_t n = 0;\012    int eof = 0;\012    unsigned char probe = 0;\012    (void)l; (void)c;\012    if (readcap > 8388608) { readcap = 8388608; }\012    if (readcap > 0) {\012        buf = (unsigned char *)malloc((size_t)readcap);\012        if (buf == NULL) { return -1; }\012    }\012    while (total < readcap) {\012        n = read(0, buf + total, (size_t)(readcap - total));\012        if (n < 0) {\012            if (errno == EINTR) { continue; }\012            free(buf);\012            return -1;\012        }\012        if (n == 0) { eof = 1; break; }\012        total = total + (int64_t)n;\012    }\012    if (!eof) {\012        do { n = read(0, &probe, 1u); } while (n < 0 && errno == EINTR);\012        if (n < 0) { free(buf); return -1; }\012        if (n > 0) { free(buf); return -1; }\012    }\012    *out = buf;\012    return total;\012}\012static ALIR_UNUSED int64_t alir_bi_baca_stdin_val(int64_t *p, int64_t count, int64_t cap, int64_t l, int64_t c) {\012    int64_t n;\012    int64_t i;\012    unsigned char *buf = NULL;\012    if (count < 0 || cap < 0 || cap > count) { return -1; }\012    n = alir_stdin_fill(cap, &buf, l, c);\012    if (n < 0) { return -1; }\012    for (i = 0; i < n; i++) { p[i] = (int64_t)buf[i]; }\012    free(buf);\012    return n;\012}\012static ALIR_UNUSED int64_t alir_bi_baca_stdin_slice(AlirSlice s, int64_t cap, int64_t l, int64_t c) {\012    int64_t count = alir_slice_len(s);\012    int64_t n;\012    int64_t i;\012    unsigned char *buf = NULL;\012    if (cap < 0 || cap > count) { return -1; }\012    n = alir_stdin_fill(cap, &buf, l, c);\012    if (n < 0) { return -1; }\012    for (i = 0; i < n; i++) {\012        if (s.handle == 0) { s.ptr[i] = (int64_t)buf[i]; }\012        else { alir_idx_set(s.handle, i, (int64_t)buf[i], 0, l, c); }\012    }\012    free(buf);\012    return n;\012}\012static ALIR_UNUSED int64_t alir_bi_baca_stdin(int64_t arrh, int64_t cap, int64_t l, int64_t c) {\012    int64_t astart;\012    int64_t acount;\012    int64_t n;\012    int64_t i;\012    unsigned char *buf = NULL;\012    if (arrh <= 0) { return -1; }\012    astart = alir_obj_start(arrh);\012    acount = alir_obj_count(arrh);\012    if (cap < 0 || cap > acount) { return -1; }\012    n = alir_stdin_fill(cap, &buf, l, c);\012    if (n < 0) { return -1; }\012    for (i = 0; i < n; i++) { alir_cells[astart + i] = (int64_t)buf[i]; }\012    free(buf);\012    return n;\012}\012static ALIR_UNUSED int64_t alir_write_path(int64_t ph, char *path) {\012    int64_t plen = alir_slen(ph);\012    int64_t i;\012    if (plen > 8192) { return -1; }\012    for (i = 0; i < plen; i++) {\012        int64_t b = alir_sbyte(ph, i);\012        if (b == 0) { return -1; }\012        path[i] = (char)b;\012    }\012    path[plen] = 0;\012    return plen;\012}\012static ALIR_UNUSED int64_t alir_write_chunk(int fd, unsigned char *buf, int64_t chunk) {\012    int64_t off = 0;\012    while (off < chunk) {\012        ssize_t w;\012        do { w = write(fd, buf + off, (size_t)(chunk - off)); } while (w < 0 && errno == EINTR);\012        if (w <= 0) { return -1; }\012        off = off + (int64_t)w;\012    }\012    return 0;\012}\012static ALIR_UNUSED int64_t alir_bi_tulis_file_val(int64_t ph, int64_t *p, int64_t count, int64_t start, int64_t len, int64_t l, int64_t c) {\012    char path[8193];\012    unsigned char buf[4096];\012    int64_t i = 0;\012    int64_t j;\012    int64_t chunk;\012    int64_t v;\012    int fd;\012    (void)l; (void)c;\012    if (count < 0 || start < 0 || len < 0 || start > count || len > count - start) { return -1; }\012", 3464, 7505, 18);
+    r[58] = alir_tokstr(62751, (const unsigned char *)"static ALIR_UNUSED int64_t alir_stdin_fill(int64_t cap, unsigned char **out, int64_t l, int64_t c) {\012int64_t readcap = cap;\012unsigned char *buf = NULL;\012int64_t total = 0;\012ssize_t n = 0;\012int eof = 0;\012unsigned char probe = 0;\012(void)l; (void)c;\012if (readcap > 8388608) { readcap = 8388608; }\012if (readcap > 0) {\012buf = (unsigned char *)malloc((size_t)readcap);\012if (buf == NULL) { return -1; }\012}\012while (total < readcap) {\012n = read(0, buf + total, (size_t)(readcap - total));\012if (n < 0) {\012if (errno == EINTR) { continue; }\012free(buf);\012return -1;\012}\012if (n == 0) { eof = 1; break; }\012total = total + (int64_t)n;\012}\012if (!eof) {\012do { n = read(0, &probe, 1u); } while (n < 0 && errno == EINTR);\012if (n < 0) { free(buf); return -1; }\012if (n > 0) { free(buf); return -1; }\012}\012*out = buf;\012return total;\012}\012static ALIR_UNUSED int64_t alir_bi_baca_stdin_val(int64_t *p, int64_t count, int64_t cap, int64_t l, int64_t c) {\012int64_t n;\012int64_t i;\012unsigned char *buf = NULL;\012if (count < 0 || cap < 0 || cap > count) { return -1; }\012n = alir_stdin_fill(cap, &buf, l, c);\012if (n < 0) { return -1; }\012for (i = 0; i < n; i++) { p[i] = (int64_t)buf[i]; }\012free(buf);\012return n;\012}\012static ALIR_UNUSED int64_t alir_bi_baca_stdin_slice(AlirSlice s, int64_t cap, int64_t l, int64_t c) {\012int64_t count = alir_slice_len(s);\012int64_t n;\012int64_t i;\012unsigned char *buf = NULL;\012if (cap < 0 || cap > count) { return -1; }\012n = alir_stdin_fill(cap, &buf, l, c);\012if (n < 0) { return -1; }\012for (i = 0; i < n; i++) {\012if (s.handle == 0) { s.ptr[i] = (int64_t)buf[i]; }\012else { alir_idx_set(s.handle, i, (int64_t)buf[i], 0, l, c); }\012}\012free(buf);\012return n;\012}\012static ALIR_UNUSED int64_t alir_bi_baca_stdin(int64_t arrh, int64_t cap, int64_t l, int64_t c) {\012int64_t astart;\012int64_t acount;\012int64_t n;\012int64_t i;\012unsigned char *buf = NULL;\012if (arrh <= 0) { return -1; }\012astart = alir_obj_start(arrh);\012acount = alir_obj_count(arrh);\012if (cap < 0 || cap > acount) { return -1; }\012n = alir_stdin_fill(cap, &buf, l, c);\012if (n < 0) { return -1; }\012for (i = 0; i < n; i++) { alir_cells[astart + i] = (int64_t)buf[i]; }\012free(buf);\012return n;\012}\012static ALIR_UNUSED int64_t alir_write_path(int64_t ph, char *path) {\012int64_t plen = alir_slen(ph);\012int64_t i;\012if (plen > 8192) { return -1; }\012for (i = 0; i < plen; i++) {\012int64_t b = alir_sbyte(ph, i);\012if (b == 0) { return -1; }\012path[i] = (char)b;\012}\012path[plen] = 0;\012return plen;\012}\012static ALIR_UNUSED int64_t alir_write_chunk(int fd, unsigned char *buf, int64_t chunk) {\012int64_t off = 0;\012while (off < chunk) {\012ssize_t w;\012do { w = write(fd, buf + off, (size_t)(chunk - off)); } while (w < 0 && errno == EINTR);\012if (w <= 0) { return -1; }\012off = off + (int64_t)w;\012}\012return 0;\012}\012static ALIR_UNUSED int64_t alir_bi_tulis_file_val(int64_t ph, int64_t *p, int64_t count, int64_t start, int64_t len, int64_t l, int64_t c) {\012char path[8193];\012unsigned char buf[4096];\012int64_t i = 0;\012int64_t j;\012int64_t chunk;\012int64_t v;\012int fd;\012(void)l; (void)c;\012if (count < 0 || start < 0 || len < 0 || start > count || len > count - start) { return -1; }\012", 2996, 7505, 18);
     r[59] = alir_f291(r[0], r[1], r[58]);
     r[60] = r[0];
-    r[61] = alir_tokstr(62760, (const unsigned char *)"    if (alir_write_path(ph, path) < 0) { return -1; }\012    do { fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666); } while (fd < 0 && errno == EINTR);\012    if (fd < 0) { return -1; }\012    while (i < len) {\012        chunk = len - i;\012        if (chunk > 4096) { chunk = 4096; }\012        for (j = 0; j < chunk; j++) {\012            v = p[start + i + j] % 256;\012            if (v < 0) { v = v + 256; }\012            buf[j] = (unsigned char)v;\012        }\012        if (alir_write_chunk(fd, buf, chunk) != 0) { (void)close(fd); return -1; }\012        i = i + chunk;\012    }\012    if (close(fd) != 0) { return -1; }\012    return len;\012}\012static ALIR_UNUSED int64_t alir_bi_tulis_file_slice(int64_t ph, AlirSlice s, int64_t start, int64_t len, int64_t l, int64_t c) {\012    char path[8193];\012    unsigned char buf[4096];\012    int64_t i = 0;\012    int64_t j;\012    int64_t chunk;\012    int64_t count = alir_slice_len(s);\012    int64_t v;\012    int fd;\012    if (start < 0 || len < 0 || start > count || len > count - start) { return -1; }\012    if (alir_write_path(ph, path) < 0) { return -1; }\012    do { fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666); } while (fd < 0 && errno == EINTR);\012    if (fd < 0) { return -1; }\012    while (i < len) {\012        chunk = len - i;\012        if (chunk > 4096) { chunk = 4096; }\012        for (j = 0; j < chunk; j++) {\012            v = (s.handle == 0) \? s.ptr[start + i + j] : alir_slice_get_i64(s, start + i + j, l, c);\012            v = v % 256;\012            if (v < 0) { v = v + 256; }\012            buf[j] = (unsigned char)v;\012        }\012        if (alir_write_chunk(fd, buf, chunk) != 0) { (void)close(fd); return -1; }\012        i = i + chunk;\012    }\012    if (close(fd) != 0) { return -1; }\012    return len;\012}\012static ALIR_UNUSED int64_t alir_bi_tulis_file(int64_t ph, int64_t arrh, int64_t start, int64_t len, int64_t l, int64_t c) {\012    char path[8193];\012    unsigned char buf[4096];\012    int64_t astart;\012    int64_t acount;\012    int64_t i = 0;\012    int64_t j;\012    int64_t chunk;\012    int64_t v;\012    int fd;\012    (void)l; (void)c;\012    if (arrh <= 0) { return -1; }\012    astart = alir_obj_start(arrh);\012    acount = alir_obj_count(arrh);\012    if (start < 0 || len < 0 || start > acount || len > acount - start) { return -1; }\012    if (alir_write_path(ph, path) < 0) { return -1; }\012    do { fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666); } while (fd < 0 && errno == EINTR);\012    if (fd < 0) { return -1; }\012    while (i < len) {\012        chunk = len - i;\012        if (chunk > 4096) { chunk = 4096; }\012        for (j = 0; j < chunk; j++) {\012            v = alir_cells[astart + start + i + j] % 256;\012            if (v < 0) { v = v + 256; }\012            buf[j] = (unsigned char)v;\012        }\012        if (alir_write_chunk(fd, buf, chunk) != 0) { (void)close(fd); return -1; }\012        i = i + chunk;\012    }\012    if (close(fd) != 0) { return -1; }\012    return len;\012}\012static ALIR_UNUSED int64_t alir_bi_ext_alok(int64_t n, int64_t l, int64_t c) {\012    void *p;\012    if (n < 0) { alir_panic(8, l, c); }\012    p = calloc(1u, n == 0 \? 1u : (size_t)n);\012    if (p == NULL) { alir_oom(l, c); }\012    return (int64_t)(intptr_t)p;\012}\012static ALIR_UNUSED int64_t alir_bi_ext_bebas(int64_t p, int64_t l, int64_t c) {\012    (void)l; (void)c;\012    if (p != 0) { free((void *)(intptr_t)p); }\012    return 0;\012}\012static ALIR_UNUSED int64_t alir_bi_ext_ptr_set(int64_t p, int64_t off, int64_t val, int64_t l, int64_t c) {\012    if (p == 0 || off < 0) { alir_panic(8, l, c); }\012    ((unsigned char *)(intptr_t)p)[off] = (unsigned char)(val & 255);\012    return val;\012}\012", 3488, 7506, 18);
+    r[61] = alir_tokstr(62760, (const unsigned char *)"    if (alir_write_path(ph, path) < 0) { return -1; }\012do { fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666); } while (fd < 0 && errno == EINTR);\012if (fd < 0) { return -1; }\012while (i < len) {\012chunk = len - i;\012if (chunk > 4096) { chunk = 4096; }\012for (j = 0; j < chunk; j++) {\012v = p[start + i + j] % 256;\012if (v < 0) { v = v + 256; }\012buf[j] = (unsigned char)v;\012}\012if (alir_write_chunk(fd, buf, chunk) != 0) { (void)close(fd); return -1; }\012i = i + chunk;\012}\012if (close(fd) != 0) { return -1; }\012return len;\012}\012static ALIR_UNUSED int64_t alir_bi_tulis_file_slice(int64_t ph, AlirSlice s, int64_t start, int64_t len, int64_t l, int64_t c) {\012char path[8193];\012unsigned char buf[4096];\012int64_t i = 0;\012int64_t j;\012int64_t chunk;\012int64_t count = alir_slice_len(s);\012int64_t v;\012int fd;\012if (start < 0 || len < 0 || start > count || len > count - start) { return -1; }\012if (alir_write_path(ph, path) < 0) { return -1; }\012do { fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666); } while (fd < 0 && errno == EINTR);\012if (fd < 0) { return -1; }\012while (i < len) {\012chunk = len - i;\012if (chunk > 4096) { chunk = 4096; }\012for (j = 0; j < chunk; j++) {\012v = (s.handle == 0) \? s.ptr[start + i + j] : alir_slice_get_i64(s, start + i + j, l, c);\012v = v % 256;\012if (v < 0) { v = v + 256; }\012buf[j] = (unsigned char)v;\012}\012if (alir_write_chunk(fd, buf, chunk) != 0) { (void)close(fd); return -1; }\012i = i + chunk;\012}\012if (close(fd) != 0) { return -1; }\012return len;\012}\012static ALIR_UNUSED int64_t alir_bi_tulis_file(int64_t ph, int64_t arrh, int64_t start, int64_t len, int64_t l, int64_t c) {\012char path[8193];\012unsigned char buf[4096];\012int64_t astart;\012int64_t acount;\012int64_t i = 0;\012int64_t j;\012int64_t chunk;\012int64_t v;\012int fd;\012(void)l; (void)c;\012if (arrh <= 0) { return -1; }\012astart = alir_obj_start(arrh);\012acount = alir_obj_count(arrh);\012if (start < 0 || len < 0 || start > acount || len > acount - start) { return -1; }\012if (alir_write_path(ph, path) < 0) { return -1; }\012do { fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666); } while (fd < 0 && errno == EINTR);\012if (fd < 0) { return -1; }\012while (i < len) {\012chunk = len - i;\012if (chunk > 4096) { chunk = 4096; }\012for (j = 0; j < chunk; j++) {\012v = alir_cells[astart + start + i + j] % 256;\012if (v < 0) { v = v + 256; }\012buf[j] = (unsigned char)v;\012}\012if (alir_write_chunk(fd, buf, chunk) != 0) { (void)close(fd); return -1; }\012i = i + chunk;\012}\012if (close(fd) != 0) { return -1; }\012return len;\012}\012static ALIR_UNUSED int64_t alir_bi_ext_alok(int64_t n, int64_t l, int64_t c) {\012void *p;\012if (n < 0) { alir_panic(8, l, c); }\012p = calloc(1u, n == 0 \? 1u : (size_t)n);\012if (p == NULL) { alir_oom(l, c); }\012return (int64_t)(intptr_t)p;\012}\012static ALIR_UNUSED int64_t alir_bi_ext_bebas(int64_t p, int64_t l, int64_t c) {\012(void)l; (void)c;\012if (p != 0) { free((void *)(intptr_t)p); }\012return 0;\012}\012static ALIR_UNUSED int64_t alir_bi_ext_ptr_set(int64_t p, int64_t off, int64_t val, int64_t l, int64_t c) {\012if (p == 0 || off < 0) { alir_panic(8, l, c); }\012((unsigned char *)(intptr_t)p)[off] = (unsigned char)(val & 255);\012return val;\012}\012", 3008, 7506, 18);
     r[62] = alir_f291(r[0], r[1], r[61]);
     r[63] = r[0];
-    r[64] = alir_tokstr(62769, (const unsigned char *)"static ALIR_UNUSED int64_t alir_bi_ext_ptr_byte(int64_t p, int64_t off, int64_t l, int64_t c) {\012    if (p == 0 || off < 0) { alir_panic(8, l, c); }\012    return (int64_t)((unsigned char *)(intptr_t)p)[off];\012}\012static ALIR_UNUSED int64_t alir_bi_ext_errno(void) { return (int64_t)(intptr_t)&errno; }\012static ALIR_UNUSED int64_t alir_bi_ext_read(int64_t fd, int64_t buf, int64_t n, int64_t l, int64_t c) {\012    ssize_t r;\012    (void)l; (void)c;\012    do { r = read((int)fd, (void *)(intptr_t)buf, (size_t)n); } while (r < 0 && errno == EINTR);\012    return (int64_t)r;\012}\012static ALIR_UNUSED int64_t alir_bi_ext_open(int64_t path, int64_t flags, int64_t mode, int64_t l, int64_t c) {\012    int fd;\012    (void)l; (void)c;\012    do { fd = open((const char *)(intptr_t)path, (int)flags, (mode_t)mode); } while (fd < 0 && errno == EINTR);\012    return (int64_t)fd;\012}\012static ALIR_UNUSED int64_t alir_bi_ext_pwrite(int64_t fd, int64_t buf, int64_t n, int64_t off, int64_t l, int64_t c) {\012    ssize_t r;\012    (void)l; (void)c;\012    do { r = pwrite((int)fd, (const void *)(intptr_t)buf, (size_t)n, (off_t)off); } while (r < 0 && errno == EINTR);\012    return (int64_t)r;\012}\012static ALIR_UNUSED int64_t alir_bi_ext_close(int64_t fd, int64_t l, int64_t c) {\012    (void)l; (void)c;\012    return (int64_t)close((int)fd);\012}\012", 1281, 7507, 18);
+    r[64] = alir_tokstr(62769, (const unsigned char *)"static ALIR_UNUSED int64_t alir_bi_ext_ptr_byte(int64_t p, int64_t off, int64_t l, int64_t c) {\012if (p == 0 || off < 0) { alir_panic(8, l, c); }\012return (int64_t)((unsigned char *)(intptr_t)p)[off];\012}\012static ALIR_UNUSED int64_t alir_bi_ext_errno(void) { return (int64_t)(intptr_t)&errno; }\012static ALIR_UNUSED int64_t alir_bi_ext_read(int64_t fd, int64_t buf, int64_t n, int64_t l, int64_t c) {\012ssize_t r;\012(void)l; (void)c;\012do { r = read((int)fd, (void *)(intptr_t)buf, (size_t)n); } while (r < 0 && errno == EINTR);\012return (int64_t)r;\012}\012static ALIR_UNUSED int64_t alir_bi_ext_open(int64_t path, int64_t flags, int64_t mode, int64_t l, int64_t c) {\012int fd;\012(void)l; (void)c;\012do { fd = open((const char *)(intptr_t)path, (int)flags, (mode_t)mode); } while (fd < 0 && errno == EINTR);\012return (int64_t)fd;\012}\012static ALIR_UNUSED int64_t alir_bi_ext_pwrite(int64_t fd, int64_t buf, int64_t n, int64_t off, int64_t l, int64_t c) {\012ssize_t r;\012(void)l; (void)c;\012do { r = pwrite((int)fd, (const void *)(intptr_t)buf, (size_t)n, (off_t)off); } while (r < 0 && errno == EINTR);\012return (int64_t)r;\012}\012static ALIR_UNUSED int64_t alir_bi_ext_close(int64_t fd, int64_t l, int64_t c) {\012(void)l; (void)c;\012return (int64_t)close((int)fd);\012}\012", 1217, 7507, 18);
     r[65] = alir_f291(r[0], r[1], r[64]);
     r[66] = r[0];
-    r[67] = alir_tokstr(62778, (const unsigned char *)"static ALIR_UNUSED int64_t alir_snew(const unsigned char *bytes, int64_t len, int64_t l, int64_t c) {\012    int64_t start;\012    int64_t row;\012    int64_t i;\012    if (len < 0) { alir_oom(l, c); }\012    if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }\012    start = alir_nsbyte;\012    alir_need_u8(&alir_sbytes, &alir_csbyte, start + len, l, c);\012    for (i = 0; i < len; i++) { alir_sbytes[start + i] = bytes[i]; }\012    alir_nsbyte = start + len;\012    alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012    row = alir_nsinfo / 2;\012    alir_sinfo[alir_nsinfo] = start;\012    alir_sinfo[alir_nsinfo + 1] = len;\012    alir_nsinfo = alir_nsinfo + 2;\012    return row;\012}\012\012static ALIR_UNUSED int64_t alir_arena_ret_teks(AlirMark m, int64_t h, int64_t l, int64_t c) {\012    int64_t n;\012    int64_t i;\012    unsigned char *tmp = NULL;\012    if (h > 0 && h * 2 + 1 >= m.nsinfo) {\012        n = alir_slen(h);\012        if (n > 0) {\012            tmp = (unsigned char *)malloc((size_t)n);\012            if (tmp == NULL) { alir_oom(l, c); }\012            for (i = 0; i < n; i++) { tmp[i] = alir_sbytes[alir_sinfo[h * 2] + i]; }\012        }\012        alir_arena_rewind(m);\012        h = alir_snew(tmp, n, l, c);\012        free(tmp);\012        return h;\012    }\012    alir_arena_rewind(m);\012    return h;\012}\012\012static ALIR_UNUSED int64_t alir_str_eq(int64_t h1, int64_t h2) {\012    int64_t l1 = alir_slen(h1);\012    int64_t l2 = alir_slen(h2);\012    int64_t i;\012    if (h1 == h2) { return 1; }\012    if (l1 != l2) { return 0; }\012    for (i = 0; i < l1; i++) {\012", 1499, 7508, 18);
+    r[67] = alir_tokstr(62778, (const unsigned char *)"static ALIR_UNUSED int64_t alir_snew(const unsigned char *bytes, int64_t len, int64_t l, int64_t c) {\012int64_t start;\012int64_t row;\012int64_t i;\012if (len < 0) { alir_oom(l, c); }\012if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }\012start = alir_nsbyte;\012alir_need_u8(&alir_sbytes, &alir_csbyte, start + len, l, c);\012for (i = 0; i < len; i++) { alir_sbytes[start + i] = bytes[i]; }\012alir_nsbyte = start + len;\012alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012row = alir_nsinfo / 2;\012alir_sinfo[alir_nsinfo] = start;\012alir_sinfo[alir_nsinfo + 1] = len;\012alir_nsinfo = alir_nsinfo + 2;\012return row;\012}\012\012static ALIR_UNUSED int64_t alir_arena_ret_teks(AlirMark m, int64_t h, int64_t l, int64_t c) {\012int64_t n;\012int64_t i;\012unsigned char *tmp = NULL;\012if (h > 0 && h * 2 + 1 >= m.nsinfo) {\012n = alir_slen(h);\012if (n > 0) {\012tmp = (unsigned char *)malloc((size_t)n);\012if (tmp == NULL) { alir_oom(l, c); }\012for (i = 0; i < n; i++) { tmp[i] = alir_sbytes[alir_sinfo[h * 2] + i]; }\012}\012alir_arena_rewind(m);\012h = alir_snew(tmp, n, l, c);\012free(tmp);\012return h;\012}\012alir_arena_rewind(m);\012return h;\012}\012\012static ALIR_UNUSED int64_t alir_str_eq(int64_t h1, int64_t h2) {\012int64_t l1 = alir_slen(h1);\012int64_t l2 = alir_slen(h2);\012int64_t i;\012if (h1 == h2) { return 1; }\012if (l1 != l2) { return 0; }\012for (i = 0; i < l1; i++) {\012", 1295, 7508, 18);
     r[68] = alir_f291(r[0], r[1], r[67]);
     r[69] = r[0];
-    r[70] = alir_tokstr(62787, (const unsigned char *)"        if (alir_sbyte(h1, i) != alir_sbyte(h2, i)) { return 0; }\012    }\012    return 1;\012}\012\012static ALIR_UNUSED int64_t alir_tokstr(int64_t tok, const unsigned char *bytes, int64_t len, int64_t l, int64_t c) {\012    if (tok < 0 || tok >= ALIR_NTOK) { return 0; }\012    if (alir_tokset[tok]) { return alir_tokcache[tok]; }\012    alir_tokcache[tok] = alir_snew(bytes, len, l, c);\012    alir_tokset[tok] = 1;\012    return alir_tokcache[tok];\012}\012static ALIR_UNUSED int64_t alir_tokget(int64_t tok) {\012    if (tok < 0 || tok >= ALIR_NTOK) { return 0; }\012    if (!alir_tokset[tok]) { alir_handle_panic(); }\012    return alir_tokcache[tok];\012}\012\012static ALIR_UNUSED int64_t alir_add_ovf(int64_t a, int64_t b) {\012    if (b > 0) { return a > INT64_MAX - b; }\012    if (b < 0) { return a < INT64_MIN - b; }\012    return 0;\012}\012static ALIR_UNUSED int64_t alir_sub_ovf(int64_t a, int64_t b) {\012    if (b > 0) { return a < INT64_MIN + b; }\012    if (b < 0) { return a > INT64_MAX + b; }\012    return 0;\012}\012static ALIR_UNUSED int64_t alir_mul_ovf(int64_t a, int64_t b) {\012    if (a == 0 || b == 0) { return 0; }\012    if (a == -1 && b == INT64_MIN) { return 1; }\012", 1111, 7509, 18);
+    r[70] = alir_tokstr(62787, (const unsigned char *)"        if (alir_sbyte(h1, i) != alir_sbyte(h2, i)) { return 0; }\012}\012return 1;\012}\012\012static ALIR_UNUSED int64_t alir_tokstr(int64_t tok, const unsigned char *bytes, int64_t len, int64_t l, int64_t c) {\012if (tok < 0 || tok >= ALIR_NTOK) { return 0; }\012if (alir_tokset[tok]) { return alir_tokcache[tok]; }\012alir_tokcache[tok] = alir_snew(bytes, len, l, c);\012alir_tokset[tok] = 1;\012return alir_tokcache[tok];\012}\012static ALIR_UNUSED int64_t alir_tokget(int64_t tok) {\012if (tok < 0 || tok >= ALIR_NTOK) { return 0; }\012if (!alir_tokset[tok]) { alir_handle_panic(); }\012return alir_tokcache[tok];\012}\012\012static ALIR_UNUSED int64_t alir_add_ovf(int64_t a, int64_t b) {\012if (b > 0) { return a > INT64_MAX - b; }\012if (b < 0) { return a < INT64_MIN - b; }\012return 0;\012}\012static ALIR_UNUSED int64_t alir_sub_ovf(int64_t a, int64_t b) {\012if (b > 0) { return a < INT64_MIN + b; }\012if (b < 0) { return a > INT64_MAX + b; }\012return 0;\012}\012static ALIR_UNUSED int64_t alir_mul_ovf(int64_t a, int64_t b) {\012if (a == 0 || b == 0) { return 0; }\012if (a == -1 && b == INT64_MIN) { return 1; }\012", 1039, 7509, 18);
     r[71] = alir_f291(r[0], r[1], r[70]);
     r[72] = r[0];
-    r[73] = alir_tokstr(62796, (const unsigned char *)"    if (a == INT64_MIN && b == -1) { return 1; }\012    if (a > 0) {\012        if (b > 0) { return a > INT64_MAX / b; }\012        return b < INT64_MIN / a;\012    }\012    if (b > 0) { return a < INT64_MIN / b; }\012    return a < INT64_MAX / b;\012}\012static ALIR_UNUSED int64_t alir_u2i(uint64_t u) {\012    if (u <= (uint64_t)INT64_MAX) { return (int64_t)u; }\012    return (int64_t)(u - ((uint64_t)INT64_MAX + UINT64_C(1))) + INT64_MIN;\012}\012static ALIR_UNUSED int64_t alir_wadd(int64_t a, int64_t b) { return alir_u2i((uint64_t)a + (uint64_t)b); }\012static ALIR_UNUSED int64_t alir_wsub(int64_t a, int64_t b) { return alir_u2i((uint64_t)a - (uint64_t)b); }\012static ALIR_UNUSED int64_t alir_wneg(int64_t a) { return alir_u2i(UINT64_C(0) - (uint64_t)a); }\012static ALIR_UNUSED int64_t alir_wmul(int64_t a, int64_t b) { return alir_u2i((uint64_t)a * (uint64_t)b); }\012static ALIR_UNUSED int64_t alir_band(int64_t a, int64_t b) { return (int64_t)((uint64_t)a & (uint64_t)b); }\012static ALIR_UNUSED int64_t alir_bor(int64_t a, int64_t b) { return (int64_t)((uint64_t)a | (uint64_t)b); }\012static ALIR_UNUSED int64_t alir_bxor(int64_t a, int64_t b) { return (int64_t)((uint64_t)a ^ (uint64_t)b); }\012static ALIR_UNUSED int64_t alir_bnot(int64_t a) { return (int64_t)(~(uint64_t)a); }\012static ALIR_UNUSED int64_t alir_shl(int64_t a, int64_t n) { return (int64_t)((uint64_t)a << ((uint64_t)n & 63u)); }\012static ALIR_UNUSED int64_t alir_ushr(int64_t a, int64_t n) { return (int64_t)((uint64_t)a >> ((uint64_t)n & 63u)); }\012static ALIR_UNUSED int64_t alir_shr(int64_t a, int64_t n) {\012    uint64_t sh = (uint64_t)n & 63u;\012    uint64_t ux = (uint64_t)a;\012    if (a >= 0) { return (int64_t)(ux >> sh); }\012    return (int64_t)(~((~ux) >> sh));\012}\012static ALIR_UNUSED int64_t alir_chk_shift(int64_t n, int64_t l, int64_t c) {\012    if (n < 0 || n > 63) { alir_panic(5, l, c); }\012    return n;\012}\012\012static ALIR_UNUSED int64_t alir_add_chk(int64_t a, int64_t b, int64_t l, int64_t c) {\012", 1919, 7510, 18);
+    r[73] = alir_tokstr(62796, (const unsigned char *)"    if (a == INT64_MIN && b == -1) { return 1; }\012if (a > 0) {\012if (b > 0) { return a > INT64_MAX / b; }\012return b < INT64_MIN / a;\012}\012if (b > 0) { return a < INT64_MIN / b; }\012return a < INT64_MAX / b;\012}\012static ALIR_UNUSED int64_t alir_u2i(uint64_t u) {\012if (u <= (uint64_t)INT64_MAX) { return (int64_t)u; }\012return (int64_t)(u - ((uint64_t)INT64_MAX + UINT64_C(1))) + INT64_MIN;\012}\012static ALIR_UNUSED int64_t alir_wadd(int64_t a, int64_t b) { return alir_u2i((uint64_t)a + (uint64_t)b); }\012static ALIR_UNUSED int64_t alir_wsub(int64_t a, int64_t b) { return alir_u2i((uint64_t)a - (uint64_t)b); }\012static ALIR_UNUSED int64_t alir_wneg(int64_t a) { return alir_u2i(UINT64_C(0) - (uint64_t)a); }\012static ALIR_UNUSED int64_t alir_wmul(int64_t a, int64_t b) { return alir_u2i((uint64_t)a * (uint64_t)b); }\012static ALIR_UNUSED int64_t alir_band(int64_t a, int64_t b) { return (int64_t)((uint64_t)a & (uint64_t)b); }\012static ALIR_UNUSED int64_t alir_bor(int64_t a, int64_t b) { return (int64_t)((uint64_t)a | (uint64_t)b); }\012static ALIR_UNUSED int64_t alir_bxor(int64_t a, int64_t b) { return (int64_t)((uint64_t)a ^ (uint64_t)b); }\012static ALIR_UNUSED int64_t alir_bnot(int64_t a) { return (int64_t)(~(uint64_t)a); }\012static ALIR_UNUSED int64_t alir_shl(int64_t a, int64_t n) { return (int64_t)((uint64_t)a << ((uint64_t)n & 63u)); }\012static ALIR_UNUSED int64_t alir_ushr(int64_t a, int64_t n) { return (int64_t)((uint64_t)a >> ((uint64_t)n & 63u)); }\012static ALIR_UNUSED int64_t alir_shr(int64_t a, int64_t n) {\012uint64_t sh = (uint64_t)n & 63u;\012uint64_t ux = (uint64_t)a;\012if (a >= 0) { return (int64_t)(ux >> sh); }\012return (int64_t)(~((~ux) >> sh));\012}\012static ALIR_UNUSED int64_t alir_chk_shift(int64_t n, int64_t l, int64_t c) {\012if (n < 0 || n > 63) { alir_panic(5, l, c); }\012return n;\012}\012\012static ALIR_UNUSED int64_t alir_add_chk(int64_t a, int64_t b, int64_t l, int64_t c) {\012", 1855, 7510, 18);
     r[74] = alir_f291(r[0], r[1], r[73]);
     r[75] = r[0];
-    r[76] = alir_tokstr(62805, (const unsigned char *)"    int64_t z;\012    if (__builtin_add_overflow(a, b, &z)) { alir_panic(1, l, c); }\012    return z;\012}\012static ALIR_UNUSED int64_t alir_sub_chk(int64_t a, int64_t b, int64_t l, int64_t c) {\012    int64_t z;\012    if (__builtin_sub_overflow(a, b, &z)) { alir_panic(1, l, c); }\012    return z;\012}\012static ALIR_UNUSED int64_t alir_mul_chk(int64_t a, int64_t b, int64_t l, int64_t c) {\012    int64_t z;\012    if (__builtin_mul_overflow(a, b, &z)) { alir_panic(1, l, c); }\012    return z;\012}\012static ALIR_UNUSED int64_t alir_neg_chk(int64_t a, int64_t l, int64_t c) {\012    if (a == INT64_MIN) { alir_panic(1, l, c); }\012    return -a;\012}\012static ALIR_UNUSED int64_t alir_div_chk(int64_t a, int64_t b, int64_t is_mod, int64_t l, int64_t c) {\012    int64_t res;\012    if (b == 0) { alir_panic(is_mod \? 3 : 2, l, c); }\012    if (a == INT64_MIN && b == -1) { alir_panic(1, l, c); }\012    if (is_mod) { res = a % b; } else { res = a / b; }\012    return res;\012}\012static ALIR_UNUSED int64_t alir_div_raw(int64_t a, int64_t b, int64_t is_mod) {\012    if (is_mod) { return a % b; }\012", 1027, 7511, 18);
+    r[76] = alir_tokstr(62805, (const unsigned char *)"    int64_t z;\012if (__builtin_add_overflow(a, b, &z)) { alir_panic(1, l, c); }\012return z;\012}\012static ALIR_UNUSED int64_t alir_sub_chk(int64_t a, int64_t b, int64_t l, int64_t c) {\012int64_t z;\012if (__builtin_sub_overflow(a, b, &z)) { alir_panic(1, l, c); }\012return z;\012}\012static ALIR_UNUSED int64_t alir_mul_chk(int64_t a, int64_t b, int64_t l, int64_t c) {\012int64_t z;\012if (__builtin_mul_overflow(a, b, &z)) { alir_panic(1, l, c); }\012return z;\012}\012static ALIR_UNUSED int64_t alir_neg_chk(int64_t a, int64_t l, int64_t c) {\012if (a == INT64_MIN) { alir_panic(1, l, c); }\012return -a;\012}\012static ALIR_UNUSED int64_t alir_div_chk(int64_t a, int64_t b, int64_t is_mod, int64_t l, int64_t c) {\012int64_t res;\012if (b == 0) { alir_panic(is_mod \? 3 : 2, l, c); }\012if (a == INT64_MIN && b == -1) { alir_panic(1, l, c); }\012if (is_mod) { res = a % b; } else { res = a / b; }\012return res;\012}\012static ALIR_UNUSED int64_t alir_div_raw(int64_t a, int64_t b, int64_t is_mod) {\012if (is_mod) { return a % b; }\012", 963, 7511, 18);
     r[77] = alir_f291(r[0], r[1], r[76]);
     r[78] = r[0];
-    r[79] = alir_tokstr(62814, (const unsigned char *)"    return a / b;\012}\012\012static ALIR_UNUSED void alir_bi_cetak(int64_t v) {\012    printf(\"%\" PRId64 \"\\n\", v);\012}\012static ALIR_UNUSED void alir_bi_cetak_teks(int64_t h) {\012    int64_t n = alir_slen(h);\012    if (n > 0) { (void)fwrite(alir_sbytes + alir_sinfo[h * 2], 1u, (size_t)n, stdout); }\012    (void)fputc('\\n', stdout);\012}\012static ALIR_UNUSED void alir_bi_tulis_teks(int64_t h) {\012    int64_t n = alir_slen(h);\012    if (n > 0) { (void)fwrite(alir_sbytes + alir_sinfo[h * 2], 1u, (size_t)n, stdout); }\012}\012static ALIR_UNUSED void alir_bi_tulis_galat(int64_t h) {\012    int64_t n = alir_slen(h);\012    if (n > 0) { (void)fwrite(alir_sbytes + alir_sinfo[h * 2], 1u, (size_t)n, stderr); }\012}\012static ALIR_UNUSED void alir_bi_tulis_galat_int(int64_t v) {\012    fprintf(stderr, \"%\" PRId64, v);\012}\012static ALIR_UNUSED void alir_bi_tulis_byte(int64_t v, int64_t l, int64_t c) {\012    if (v < 0 || v > 255) { alir_panic(5, l, c); }\012    (void)fputc((int)v, stdout);\012}\012", 932, 7512, 18);
+    r[79] = alir_tokstr(62814, (const unsigned char *)"    return a / b;\012}\012\012static ALIR_UNUSED void alir_bi_cetak(int64_t v) {\012printf(\"%\" PRId64 \"\\n\", v);\012}\012static ALIR_UNUSED void alir_bi_cetak_teks(int64_t h) {\012int64_t n = alir_slen(h);\012if (n > 0) { (void)fwrite(alir_sbytes + alir_sinfo[h * 2], 1u, (size_t)n, stdout); }\012(void)fputc('\\n', stdout);\012}\012static ALIR_UNUSED void alir_bi_tulis_teks(int64_t h) {\012int64_t n = alir_slen(h);\012if (n > 0) { (void)fwrite(alir_sbytes + alir_sinfo[h * 2], 1u, (size_t)n, stdout); }\012}\012static ALIR_UNUSED void alir_bi_tulis_galat(int64_t h) {\012int64_t n = alir_slen(h);\012if (n > 0) { (void)fwrite(alir_sbytes + alir_sinfo[h * 2], 1u, (size_t)n, stderr); }\012}\012static ALIR_UNUSED void alir_bi_tulis_galat_int(int64_t v) {\012fprintf(stderr, \"%\" PRId64, v);\012}\012static ALIR_UNUSED void alir_bi_tulis_byte(int64_t v, int64_t l, int64_t c) {\012if (v < 0 || v > 255) { alir_panic(5, l, c); }\012(void)fputc((int)v, stdout);\012}\012", 888, 7512, 18);
     r[80] = alir_f291(r[0], r[1], r[79]);
     r[81] = r[0];
-    r[82] = alir_tokstr(62823, (const unsigned char *)"static ALIR_UNUSED void alir_bi_tulis_arr(int64_t h, int64_t start, int64_t len, int64_t l, int64_t c) {\012    int64_t st;\012    int64_t cnt;\012    int64_t i;\012    if (h <= 0) { alir_panic(4, l, c); }\012    st = alir_obj_start(h);\012    cnt = alir_obj_count(h);\012    if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }\012    for (i = 0; i < len; i++) {\012        int64_t b = alir_cells[st + start + i] % 256;\012        if (b < 0) { b = b + 256; }\012        (void)fputc((int)b, stdout);\012    }\012}\012static ALIR_UNUSED int64_t alir_bi_panjang(int64_t v, int64_t is_teks) {\012    if (is_teks) { return alir_slen(v); }\012    return alir_obj_count(v);\012}\012static ALIR_UNUSED int64_t alir_bi_byte_teks(int64_t h, int64_t idx, int64_t l, int64_t c) {\012    int64_t n = alir_slen(h);\012    if (idx < 0 || idx >= n) { alir_panic(4, l, c); }\012    return alir_sbyte(h, idx);\012}\012", 866, 7513, 18);
+    r[82] = alir_tokstr(62823, (const unsigned char *)"static ALIR_UNUSED void alir_bi_tulis_arr(int64_t h, int64_t start, int64_t len, int64_t l, int64_t c) {\012int64_t st;\012int64_t cnt;\012int64_t i;\012if (h <= 0) { alir_panic(4, l, c); }\012st = alir_obj_start(h);\012cnt = alir_obj_count(h);\012if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }\012for (i = 0; i < len; i++) {\012int64_t b = alir_cells[st + start + i] % 256;\012if (b < 0) { b = b + 256; }\012(void)fputc((int)b, stdout);\012}\012}\012static ALIR_UNUSED int64_t alir_bi_panjang(int64_t v, int64_t is_teks) {\012if (is_teks) { return alir_slen(v); }\012return alir_obj_count(v);\012}\012static ALIR_UNUSED int64_t alir_bi_byte_teks(int64_t h, int64_t idx, int64_t l, int64_t c) {\012int64_t n = alir_slen(h);\012if (idx < 0 || idx >= n) { alir_panic(4, l, c); }\012return alir_sbyte(h, idx);\012}\012", 786, 7513, 18);
     r[83] = alir_f291(r[0], r[1], r[82]);
     r[84] = r[0];
-    r[85] = alir_tokstr(62832, (const unsigned char *)"static ALIR_UNUSED int64_t alir_bi_baca_file(int64_t ph, int64_t arrh, int64_t cap, int64_t l, int64_t c) {\012    int64_t astart;\012    int64_t acount;\012    int64_t plen;\012    int64_t readcap;\012    int64_t total;\012    int64_t i;\012    char path[8193];\012    FILE *f;\012    unsigned char *buf = NULL;\012    unsigned char chunk[4096];\012    size_t got;\012    (void)l; (void)c;\012    if (arrh <= 0) { return -1; }\012    astart = alir_obj_start(arrh);\012    acount = alir_obj_count(arrh);\012    if (cap < 0 || cap > acount) { return -1; }\012    plen = alir_slen(ph);\012    if (plen > 8192) { return -1; }\012    for (i = 0; i < plen; i++) {\012        int64_t b = alir_sbyte(ph, i);\012        if (b == 0) { return -1; }\012        path[i] = (char)b;\012    }\012    path[plen] = '\\0';\012    readcap = cap;\012    if (readcap > 8388608) { readcap = 8388608; }\012    f = fopen(path, \"rb\");\012    if (f == NULL) { return -1; }\012    if (readcap > 0) {\012", 885, 7514, 18);
+    r[85] = alir_tokstr(62832, (const unsigned char *)"static ALIR_UNUSED int64_t alir_bi_baca_file(int64_t ph, int64_t arrh, int64_t cap, int64_t l, int64_t c) {\012int64_t astart;\012int64_t acount;\012int64_t plen;\012int64_t readcap;\012int64_t total;\012int64_t i;\012char path[8193];\012FILE *f;\012unsigned char *buf = NULL;\012unsigned char chunk[4096];\012size_t got;\012(void)l; (void)c;\012if (arrh <= 0) { return -1; }\012astart = alir_obj_start(arrh);\012acount = alir_obj_count(arrh);\012if (cap < 0 || cap > acount) { return -1; }\012plen = alir_slen(ph);\012if (plen > 8192) { return -1; }\012for (i = 0; i < plen; i++) {\012int64_t b = alir_sbyte(ph, i);\012if (b == 0) { return -1; }\012path[i] = (char)b;\012}\012path[plen] = '\\0';\012readcap = cap;\012if (readcap > 8388608) { readcap = 8388608; }\012f = fopen(path, \"rb\");\012if (f == NULL) { return -1; }\012if (readcap > 0) {\012", 757, 7514, 18);
     r[86] = alir_f291(r[0], r[1], r[85]);
     r[87] = r[0];
-    r[88] = alir_tokstr(62841, (const unsigned char *)"        buf = (unsigned char *)malloc((size_t)readcap);\012        if (buf == NULL) { fclose(f); return -1; }\012    }\012    total = 0;\012    while ((got = fread(chunk, 1u, sizeof(chunk), f)) > 0) {\012        if ((int64_t)got > readcap - total) {\012            free(buf);\012            fclose(f);\012            return -1;\012        }\012        memcpy(buf + total, chunk, got);\012        total = total + (int64_t)got;\012    }\012    if (ferror(f)) {\012        free(buf);\012        fclose(f);\012        return -1;\012    }\012    fclose(f);\012    for (i = 0; i < total; i++) { alir_cells[astart + i] = (int64_t)buf[i]; }\012    free(buf);\012    return total;\012}\012static ALIR_UNUSED int64_t alir_bi_arg(int64_t idx, int64_t l, int64_t c) {\012    if (idx < 0 || idx >= alir_argc_v) { alir_panic(6, l, c); }\012    return alir_argv_h[idx];\012}\012static ALIR_UNUSED void alir_bi_keluar(int64_t code, int64_t l, int64_t c) {\012    if (code < 0 || code > 255) { alir_panic(5, l, c); }\012", 916, 7515, 18);
+    r[88] = alir_tokstr(62841, (const unsigned char *)"        buf = (unsigned char *)malloc((size_t)readcap);\012if (buf == NULL) { fclose(f); return -1; }\012}\012total = 0;\012while ((got = fread(chunk, 1u, sizeof(chunk), f)) > 0) {\012if ((int64_t)got > readcap - total) {\012free(buf);\012fclose(f);\012return -1;\012}\012memcpy(buf + total, chunk, got);\012total = total + (int64_t)got;\012}\012if (ferror(f)) {\012free(buf);\012fclose(f);\012return -1;\012}\012fclose(f);\012for (i = 0; i < total; i++) { alir_cells[astart + i] = (int64_t)buf[i]; }\012free(buf);\012return total;\012}\012static ALIR_UNUSED int64_t alir_bi_arg(int64_t idx, int64_t l, int64_t c) {\012if (idx < 0 || idx >= alir_argc_v) { alir_panic(6, l, c); }\012return alir_argv_h[idx];\012}\012static ALIR_UNUSED void alir_bi_keluar(int64_t code, int64_t l, int64_t c) {\012if (code < 0 || code > 255) { alir_panic(5, l, c); }\012", 764, 7515, 18);
     r[89] = alir_f291(r[0], r[1], r[88]);
     r[90] = r[0];
-    r[91] = alir_tokstr(62850, (const unsigned char *)"    fflush(NULL);\012    exit((int)code);\012    (void)l; (void)c;\012}\012static ALIR_UNUSED int64_t alir_bi_alokasi_teks(int64_t n, int64_t compat, int64_t l, int64_t c) {\012    int64_t start;\012    int64_t row;\012    if (n < 0) { alir_panic(7, l, c); }\012    if (compat != 0) { n = 0; }\012    if ((uint64_t)n > (uint64_t)SIZE_MAX - 1u || alir_nsbyte > INT64_MAX - n) { alir_oom(l, c); }\012    start = alir_nsbyte;\012    alir_need_u8(&alir_sbytes, &alir_csbyte, start + n, l, c);\012    if (n > 0) { memset(alir_sbytes + start, 0, (size_t)n); }\012    alir_nsbyte = start + n;\012    alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012    row = alir_nsinfo / 2;\012    alir_sinfo[alir_nsinfo] = start;\012    alir_sinfo[alir_nsinfo + 1] = n;\012    alir_nsinfo = alir_nsinfo + 2;\012    return row;\012}\012static ALIR_UNUSED int64_t alir_str_concat(int64_t h1, int64_t h2, int64_t l, int64_t c) {\012    int64_t l1 = alir_slen(h1);\012", 893, 7516, 18);
+    r[91] = alir_tokstr(62850, (const unsigned char *)"    fflush(NULL);\012exit((int)code);\012(void)l; (void)c;\012}\012static ALIR_UNUSED int64_t alir_bi_alokasi_teks(int64_t n, int64_t compat, int64_t l, int64_t c) {\012int64_t start;\012int64_t row;\012if (n < 0) { alir_panic(7, l, c); }\012if (compat != 0) { n = 0; }\012if ((uint64_t)n > (uint64_t)SIZE_MAX - 1u || alir_nsbyte > INT64_MAX - n) { alir_oom(l, c); }\012start = alir_nsbyte;\012alir_need_u8(&alir_sbytes, &alir_csbyte, start + n, l, c);\012if (n > 0) { memset(alir_sbytes + start, 0, (size_t)n); }\012alir_nsbyte = start + n;\012alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012row = alir_nsinfo / 2;\012alir_sinfo[alir_nsinfo] = start;\012alir_sinfo[alir_nsinfo + 1] = n;\012alir_nsinfo = alir_nsinfo + 2;\012return row;\012}\012static ALIR_UNUSED int64_t alir_str_concat(int64_t h1, int64_t h2, int64_t l, int64_t c) {\012int64_t l1 = alir_slen(h1);\012", 821, 7516, 18);
     r[92] = alir_f291(r[0], r[1], r[91]);
     r[93] = r[0];
-    r[94] = alir_tokstr(62859, (const unsigned char *)"    int64_t l2 = alir_slen(h2);\012    int64_t n;\012    int64_t start;\012    int64_t row;\012    int64_t i;\012    int64_t start_b;\012    int64_t start2;\012    int64_t append;\012    if (l2 > INT64_MAX - l1) { alir_oom(l, c); }\012    n = l1 + l2;\012    if (h1 > 0 && h2 > 0 && h1 * 2 + 1 < alir_nsinfo && h2 * 2 + 1 < alir_nsinfo) {\012        start = alir_sinfo[h1 * 2];\012        start2 = alir_sinfo[h2 * 2];\012        if (start + l1 == start2) {\012            alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012            row = alir_nsinfo / 2;\012            alir_sinfo[alir_nsinfo] = start;\012            alir_sinfo[alir_nsinfo + 1] = n;\012            alir_nsinfo = alir_nsinfo + 2;\012            return row;\012        }\012    }\012    append = 0;\012    if (h1 > 0 && h1 * 2 + 1 < alir_nsinfo &&\012        alir_sinfo[h1 * 2] + l1 == alir_nsbyte) {\012        append = 1;\012        start = alir_sinfo[h1 * 2];\012    }\012    if (append) {\012        start_b = 0;\012        if (h2 > 0 && h2 * 2 + 1 < alir_nsinfo) { start_b = alir_sinfo[h2 * 2]; }\012        if (alir_nsbyte > INT64_MAX - l2) { alir_oom(l, c); }\012        alir_need_u8(&alir_sbytes, &alir_csbyte, alir_nsbyte + l2, l, c);\012        for (i = 0; i < l2; i++) { alir_sbytes[alir_nsbyte + i] = alir_sbytes[start_b + i]; }\012        alir_nsbyte = alir_nsbyte + l2;\012        alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012        row = alir_nsinfo / 2;\012        alir_sinfo[alir_nsinfo] = start;\012        alir_sinfo[alir_nsinfo + 1] = n;\012        alir_nsinfo = alir_nsinfo + 2;\012        return row;\012    }\012    if (alir_nsbyte > INT64_MAX - n) { alir_oom(l, c); }\012    start = alir_nsbyte;\012    alir_need_u8(&alir_sbytes, &alir_csbyte, start + n, l, c);\012    for (i = 0; i < l1; i++) { alir_sbytes[start + i] = alir_sbytes[alir_sinfo[h1 * 2] + i]; }\012    for (i = 0; i < l2; i++) { alir_sbytes[start + l1 + i] = alir_sbytes[alir_sinfo[h2 * 2] + i]; }\012    alir_nsbyte = start + n;\012    alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012    row = alir_nsinfo / 2;\012    alir_sinfo[alir_nsinfo] = start;\012    alir_sinfo[alir_nsinfo + 1] = n;\012    alir_nsinfo = alir_nsinfo + 2;\012    return row;\012}\012static ALIR_UNUSED int64_t alir_bi_teks_salin(int64_t h, int64_t l, int64_t c) {\012    return alir_str_concat(h, 0, l, c);\012}\012", 2234, 7517, 18);
+    r[94] = alir_tokstr(62859, (const unsigned char *)"    int64_t l2 = alir_slen(h2);\012int64_t n;\012int64_t start;\012int64_t row;\012int64_t i;\012int64_t start_b;\012int64_t start2;\012int64_t append;\012if (l2 > INT64_MAX - l1) { alir_oom(l, c); }\012n = l1 + l2;\012if (h1 > 0 && h2 > 0 && h1 * 2 + 1 < alir_nsinfo && h2 * 2 + 1 < alir_nsinfo) {\012start = alir_sinfo[h1 * 2];\012start2 = alir_sinfo[h2 * 2];\012if (start + l1 == start2) {\012alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012row = alir_nsinfo / 2;\012alir_sinfo[alir_nsinfo] = start;\012alir_sinfo[alir_nsinfo + 1] = n;\012alir_nsinfo = alir_nsinfo + 2;\012return row;\012}\012}\012append = 0;\012if (h1 > 0 && h1 * 2 + 1 < alir_nsinfo &&\012alir_sinfo[h1 * 2] + l1 == alir_nsbyte) {\012append = 1;\012start = alir_sinfo[h1 * 2];\012}\012if (append) {\012start_b = 0;\012if (h2 > 0 && h2 * 2 + 1 < alir_nsinfo) { start_b = alir_sinfo[h2 * 2]; }\012if (alir_nsbyte > INT64_MAX - l2) { alir_oom(l, c); }\012alir_need_u8(&alir_sbytes, &alir_csbyte, alir_nsbyte + l2, l, c);\012for (i = 0; i < l2; i++) { alir_sbytes[alir_nsbyte + i] = alir_sbytes[start_b + i]; }\012alir_nsbyte = alir_nsbyte + l2;\012alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012row = alir_nsinfo / 2;\012alir_sinfo[alir_nsinfo] = start;\012alir_sinfo[alir_nsinfo + 1] = n;\012alir_nsinfo = alir_nsinfo + 2;\012return row;\012}\012if (alir_nsbyte > INT64_MAX - n) { alir_oom(l, c); }\012start = alir_nsbyte;\012alir_need_u8(&alir_sbytes, &alir_csbyte, start + n, l, c);\012for (i = 0; i < l1; i++) { alir_sbytes[start + i] = alir_sbytes[alir_sinfo[h1 * 2] + i]; }\012for (i = 0; i < l2; i++) { alir_sbytes[start + l1 + i] = alir_sbytes[alir_sinfo[h2 * 2] + i]; }\012alir_nsbyte = start + n;\012alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012row = alir_nsinfo / 2;\012alir_sinfo[alir_nsinfo] = start;\012alir_sinfo[alir_nsinfo + 1] = n;\012alir_nsinfo = alir_nsinfo + 2;\012return row;\012}\012static ALIR_UNUSED int64_t alir_bi_teks_salin(int64_t h, int64_t l, int64_t c) {\012return alir_str_concat(h, 0, l, c);\012}\012", 1894, 7517, 18);
     r[95] = alir_f291(r[0], r[1], r[94]);
     r[96] = r[0];
-    r[97] = alir_tokstr(62868, (const unsigned char *)"static ALIR_UNUSED int64_t alir_bi_teks_gabung(int64_t h1, int64_t h2, int64_t l, int64_t c) {\012    return alir_str_concat(h1, h2, l, c);\012}\012static ALIR_UNUSED int64_t alir_bi_teks_dari_arr(int64_t h, int64_t start, int64_t len, int64_t l, int64_t c) {\012    int64_t st;\012    int64_t cnt;\012    int64_t i;\012    int64_t ns;\012    int64_t row;\012    if (h <= 0) { alir_panic(4, l, c); }\012    st = alir_obj_start(h);\012    cnt = alir_obj_count(h);\012    if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }\012    for (i = 0; i < len; i++) {\012        int64_t v = alir_cells[st + start + i];\012        if (v < 0 || v > 255) { alir_panic(5, l, c); }\012    }\012    if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }\012    ns = alir_nsbyte;\012    alir_need_u8(&alir_sbytes, &alir_csbyte, ns + len, l, c);\012    for (i = 0; i < len; i++) { alir_sbytes[ns + i] = (unsigned char)alir_cells[st + start + i]; }\012", 904, 7518, 18);
+    r[97] = alir_tokstr(62868, (const unsigned char *)"static ALIR_UNUSED int64_t alir_bi_teks_gabung(int64_t h1, int64_t h2, int64_t l, int64_t c) {\012return alir_str_concat(h1, h2, l, c);\012}\012static ALIR_UNUSED int64_t alir_bi_teks_dari_arr(int64_t h, int64_t start, int64_t len, int64_t l, int64_t c) {\012int64_t st;\012int64_t cnt;\012int64_t i;\012int64_t ns;\012int64_t row;\012if (h <= 0) { alir_panic(4, l, c); }\012st = alir_obj_start(h);\012cnt = alir_obj_count(h);\012if (start < 0 || len < 0 || start > cnt || len > cnt - start) { alir_panic(4, l, c); }\012for (i = 0; i < len; i++) {\012int64_t v = alir_cells[st + start + i];\012if (v < 0 || v > 255) { alir_panic(5, l, c); }\012}\012if (alir_nsbyte > INT64_MAX - len) { alir_oom(l, c); }\012ns = alir_nsbyte;\012alir_need_u8(&alir_sbytes, &alir_csbyte, ns + len, l, c);\012for (i = 0; i < len; i++) { alir_sbytes[ns + i] = (unsigned char)alir_cells[st + start + i]; }\012", 824, 7518, 18);
     r[98] = alir_f291(r[0], r[1], r[97]);
     r[99] = r[0];
-    r[100] = alir_tokstr(62877, (const unsigned char *)"    alir_nsbyte = ns + len;\012    alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012    row = alir_nsinfo / 2;\012    alir_sinfo[alir_nsinfo] = ns;\012    alir_sinfo[alir_nsinfo + 1] = len;\012    alir_nsinfo = alir_nsinfo + 2;\012    return row;\012}\012\012typedef struct { int64_t *data; int64_t len; int64_t cap; } AlirDaftar;\012static ALIR_UNUSED AlirDaftar *alir_daftars;\012static ALIR_UNUSED int64_t alir_ndaftar;\012static ALIR_UNUSED int64_t alir_cdaftar;\012\012static ALIR_UNUSED void alir_daftar_fail(const char *msg) {\012    fprintf(stderr, \"alir: %s\\n\", msg);\012    fflush(NULL);\012    exit(1);\012}\012static ALIR_UNUSED AlirDaftar *alir_daftar_get(int64_t h) {\012    if (h <= 0 || h > alir_ndaftar) { alir_daftar_fail(\"daftar tidak dikenal\"); }\012    return &alir_daftars[h - 1];\012}\012static ALIR_UNUSED int64_t alir_daftar_baru(int64_t l, int64_t c) {\012    int64_t row = alir_ndaftar;\012    AlirDaftar *np;\012    if (row >= alir_cdaftar) {\012        int64_t nc = alir_cdaftar \? alir_cdaftar : 16;\012        while (nc <= row) {\012            if (nc > INT64_MAX / 2) { alir_oom(l, c); }\012            nc = nc * 2;\012        }\012        if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(AlirDaftar)) { alir_oom(l, c); }\012        np = (AlirDaftar *)realloc(alir_daftars, (size_t)nc * sizeof(AlirDaftar));\012        if (np == NULL) { alir_oom(l, c); }\012        alir_daftars = np;\012        alir_cdaftar = nc;\012    }\012    alir_daftars[row].data = NULL;\012    alir_daftars[row].len = 0;\012    alir_daftars[row].cap = 0;\012    alir_ndaftar = row + 1;\012    return row + 1;\012}\012static ALIR_UNUSED void alir_daftar_grow(AlirDaftar *d, int64_t need, int64_t l, int64_t c) {\012    int64_t nc = d->cap \? d->cap : 4;\012    int64_t *nd;\012    if (need < 0) { alir_oom(l, c); }\012    while (nc < need) {\012        if (nc > INT64_MAX / 2) { alir_oom(l, c); }\012        nc = nc * 2;\012    }\012    if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(int64_t)) { alir_oom(l, c); }\012    nd = (int64_t *)realloc(d->data, (size_t)nc * sizeof(int64_t));\012    if (nd == NULL) { alir_oom(l, c); }\012    d->data = nd;\012    d->cap = nc;\012}\012static ALIR_UNUSED int64_t alir_bi_daftar_panjang(int64_t h, int64_t l, int64_t c) {\012    (void)l; (void)c;\012    return alir_daftar_get(h)->len;\012}\012static ALIR_UNUSED int64_t alir_bi_daftar_dorong(int64_t h, int64_t v, int64_t l, int64_t c) {\012    AlirDaftar *d = alir_daftar_get(h);\012    if (d->len == d->cap) { alir_daftar_grow(d, d->len + 1, l, c); }\012    d->data[d->len++] = v;\012    return v;\012}\012static ALIR_UNUSED int64_t alir_bi_daftar_ambil(int64_t h, int64_t i, int64_t l, int64_t c) {\012    AlirDaftar *d = alir_daftar_get(h);\012    (void)l; (void)c;\012    if (i < 0 || i >= d->len) { alir_daftar_fail(\"indeks daftar di luar batas\"); }\012    return d->data[i];\012}\012static ALIR_UNUSED int64_t alir_bi_daftar_ubah(int64_t h, int64_t i, int64_t v, int64_t l, int64_t c) {\012    AlirDaftar *d = alir_daftar_get(h);\012    (void)l; (void)c;\012    if (i < 0 || i >= d->len) { alir_daftar_fail(\"indeks daftar di luar batas\"); }\012    d->data[i] = v;\012    return v;\012}\012static ALIR_UNUSED int64_t alir_bi_daftar_bebas(int64_t h, int64_t l, int64_t c) {\012    (void)h; (void)l; (void)c;\012    return 0;\012}\012\012static ALIR_UNUSED void alir_rt_init(void) {\012    alir_mem_init();\012    alir_need_i64(&alir_sinfo, &alir_csinfo, 2, 1, 1);\012    alir_sinfo[0] = 0;\012    alir_sinfo[1] = 0;\012    alir_nsinfo = 2;\012}\012", 3286, 7519, 18);
+    r[100] = alir_tokstr(62877, (const unsigned char *)"    alir_nsbyte = ns + len;\012alir_need_i64(&alir_sinfo, &alir_csinfo, alir_nsinfo + 2, l, c);\012row = alir_nsinfo / 2;\012alir_sinfo[alir_nsinfo] = ns;\012alir_sinfo[alir_nsinfo + 1] = len;\012alir_nsinfo = alir_nsinfo + 2;\012return row;\012}\012\012typedef struct { int64_t *data; int64_t len; int64_t cap; } AlirDaftar;\012static ALIR_UNUSED AlirDaftar *alir_daftars;\012static ALIR_UNUSED int64_t alir_ndaftar;\012static ALIR_UNUSED int64_t alir_cdaftar;\012\012static ALIR_UNUSED void alir_daftar_fail(const char *msg) {\012fprintf(stderr, \"alir: %s\\n\", msg);\012fflush(NULL);\012exit(1);\012}\012static ALIR_UNUSED AlirDaftar *alir_daftar_get(int64_t h) {\012if (h <= 0 || h > alir_ndaftar) { alir_daftar_fail(\"daftar tidak dikenal\"); }\012return &alir_daftars[h - 1];\012}\012static ALIR_UNUSED int64_t alir_daftar_baru(int64_t l, int64_t c) {\012int64_t row = alir_ndaftar;\012AlirDaftar *np;\012if (row >= alir_cdaftar) {\012int64_t nc = alir_cdaftar \? alir_cdaftar : 16;\012while (nc <= row) {\012if (nc > INT64_MAX / 2) { alir_oom(l, c); }\012nc = nc * 2;\012}\012if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(AlirDaftar)) { alir_oom(l, c); }\012np = (AlirDaftar *)realloc(alir_daftars, (size_t)nc * sizeof(AlirDaftar));\012if (np == NULL) { alir_oom(l, c); }\012alir_daftars = np;\012alir_cdaftar = nc;\012}\012alir_daftars[row].data = NULL;\012alir_daftars[row].len = 0;\012alir_daftars[row].cap = 0;\012alir_ndaftar = row + 1;\012return row + 1;\012}\012static ALIR_UNUSED void alir_daftar_grow(AlirDaftar *d, int64_t need, int64_t l, int64_t c) {\012int64_t nc = d->cap \? d->cap : 4;\012int64_t *nd;\012if (need < 0) { alir_oom(l, c); }\012while (nc < need) {\012if (nc > INT64_MAX / 2) { alir_oom(l, c); }\012nc = nc * 2;\012}\012if ((uint64_t)nc > (uint64_t)SIZE_MAX / sizeof(int64_t)) { alir_oom(l, c); }\012nd = (int64_t *)realloc(d->data, (size_t)nc * sizeof(int64_t));\012if (nd == NULL) { alir_oom(l, c); }\012d->data = nd;\012d->cap = nc;\012}\012static ALIR_UNUSED int64_t alir_bi_daftar_panjang(int64_t h, int64_t l, int64_t c) {\012(void)l; (void)c;\012return alir_daftar_get(h)->len;\012}\012static ALIR_UNUSED int64_t alir_bi_daftar_dorong(int64_t h, int64_t v, int64_t l, int64_t c) {\012AlirDaftar *d = alir_daftar_get(h);\012if (d->len == d->cap) { alir_daftar_grow(d, d->len + 1, l, c); }\012d->data[d->len++] = v;\012return v;\012}\012static ALIR_UNUSED int64_t alir_bi_daftar_ambil(int64_t h, int64_t i, int64_t l, int64_t c) {\012AlirDaftar *d = alir_daftar_get(h);\012(void)l; (void)c;\012if (i < 0 || i >= d->len) { alir_daftar_fail(\"indeks daftar di luar batas\"); }\012return d->data[i];\012}\012static ALIR_UNUSED int64_t alir_bi_daftar_ubah(int64_t h, int64_t i, int64_t v, int64_t l, int64_t c) {\012AlirDaftar *d = alir_daftar_get(h);\012(void)l; (void)c;\012if (i < 0 || i >= d->len) { alir_daftar_fail(\"indeks daftar di luar batas\"); }\012d->data[i] = v;\012return v;\012}\012static ALIR_UNUSED int64_t alir_bi_daftar_bebas(int64_t h, int64_t l, int64_t c) {\012(void)h; (void)l; (void)c;\012return 0;\012}\012\012static ALIR_UNUSED void alir_rt_init(void) {\012alir_mem_init();\012alir_need_i64(&alir_sinfo, &alir_csinfo, 2, 1, 1);\012alir_sinfo[0] = 0;\012alir_sinfo[1] = 0;\012alir_nsinfo = 2;\012}\012", 2974, 7519, 18);
     r[101] = alir_f291(r[0], r[1], r[100]);
     r[102] = r[0];
-    r[103] = alir_tokstr(62886, (const unsigned char *)"static ALIR_UNUSED int64_t alir_bi_write(int64_t fd, int64_t h, int64_t n, int64_t l, int64_t c) {\012    int64_t i;\012    FILE *f;\012    (void)l; (void)c;\012    if (n < 0 || n > alir_slen(h)) { return -1; }\012    if (fd == 1) { f = stdout; } else if (fd == 2) { f = stderr; } else { return -1; }\012    for (i = 0; i < n; i++) { (void)fputc((int)alir_sbyte(h, i), f); }\012    return n;\012}\012\012", 374, 7520, 18);
+    r[103] = alir_tokstr(62886, (const unsigned char *)"static ALIR_UNUSED int64_t alir_bi_write(int64_t fd, int64_t h, int64_t n, int64_t l, int64_t c) {\012int64_t i;\012FILE *f;\012(void)l; (void)c;\012if (n < 0 || n > alir_slen(h)) { return -1; }\012if (fd == 1) { f = stdout; } else if (fd == 2) { f = stderr; } else { return -1; }\012for (i = 0; i < n; i++) { (void)fputc((int)alir_sbyte(h, i), f); }\012return n;\012}\012\012", 346, 7520, 18);
     r[104] = alir_f291(r[0], r[1], r[103]);
     r[105] = 0LL;
     return r[105];

@@ -1,6 +1,6 @@
 # ADR 0011 — Builtin I/O mentah: `baca_stdin` dan `tulis_file`
 
-- Status: **diusulkan** (rencana implementasi v3.5.0)
+- Status: **diterima** (2026-12-24; diimplementasikan di v3.5.0)
 - Tanggal: 2026-12-24
 - Terkait: ADR 0005 (nilai C), ADR 0007 (dogfooding), ADR 0008 (frame
   watermark), ADR 0010 (operator bit)
@@ -91,7 +91,7 @@ baris baru. Fitur baru wajib memiliki kedua varian nilai dan slice.
 | direktori tak bisa ditulis | — | `-1` |
 | jalur >8192 atau NUL | — | `-1` tanpa efek |
 | irisan di luar rentang | — | `-1` tanpa memotong |
-| fd 0 tertutup (`<&-`) | `-1` | — |
+| fd 0 tertutup (`<&-`) | `-1` bila OS mempertahankan fd tertutup; `0` bila lingkungan menggantinya dengan `/dev/null` (mis. Termux) | — |
 | pipa vs berkas | biner, dikonsumsi | — |
 
 ## Alternatif yang ditolak

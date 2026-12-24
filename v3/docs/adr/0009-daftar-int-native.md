@@ -149,3 +149,11 @@ diterima dan diimplementasikan.
   `cg_fdanger`, analyzer frame, dan differential/poison test.
 - Port `parser.flow`, `ctx.flow`, `sema_tables.flow` dimulai setelah ADR ini
   diterima; `smap_*` di `v3/src/galat.flow` dapat diport bersama ctx.
+
+## Status pada v3.5.0
+
+Fase 4 (opsional) tidak dikerjakan pada v3.5.0; ADR ini tetap
+**diusulkan** untuk rilis berikutnya. `examples/alir-token` memakai array
+tetap dan tidak bergantung pada `daftar_int` native. `alir-token` juga
+menunjukkan bahwa array tetap cukup untuk korpus uji dan benchmark 1 MB/10 MB
+dengan batas yang didokumentasikan.

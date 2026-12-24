@@ -1,6 +1,6 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v3.4.0** (optimizer, lexer/akses data, output C ringkas; lihat `CHANGELOG.md`).
+Status saat ini: rilis **v3.5.0** (operator bit, I/O mentah, `alir-token`; lihat `CHANGELOG.md`).
 Ringkasan migrasi v0.2.9 tetap ada di `MIGRATION.md`; garis v0.2 terakhir
 bertag **v0.2.9**. Compiler v0.2 tetap self-hosting dan mandiri
 (tidak butuh `stage0.c` atau JavaScript).
@@ -118,13 +118,29 @@ bertag **v0.2.9**. Compiler v0.2 tetap self-hosting dan mandiri
 - Fase 5: ADR 0009 (usulan `daftar_int` native), port native `galat_byte`,
   data pengukuran native vs `--kompat-v02`.
 
+## Selesai di v3.5.0
+
+- Fase 0: ADR 0010/0011 (diterima), spec dirapikan (EBNF §13, runtime §14,
+  modul §15, memori §16).
+- Fase 1: operator bit `& | ^ ~ << >> >>>`, aturan kurung wajib, `chk_shift`,
+  interval optimizer, UBSan/grid/fuzz.
+- Fase 2: `baca_stdin`/`tulis_file` untuk array/slice/tabel, validasi sebelum
+  membuka berkas, harness `v3/tests/io/`.
+- Fase 3: `examples/alir-token/` (BPE byte-level) identik dengan fixture
+  `minbpe.BasicTokenizer`, interpreter == C, benchmark 1 MB/10 MB.
+- Fase 4 (opsional) tidak dikerjakan: ADR 0009 tetap diusulkan.
+- Fase 5: rilis 3.5.0, docs/spec/migration, `RESULTS-v3.5.0.md`.
+
 ## Berikutnya
 
-- v3.5.0: terima ADR 0009 dan implementasikan `daftar_int` native (generation
-  counter, growth di `alir_cells`, panic indeks 70, kompatibilitas ADR 0008);
-  mulai dari `daftar_int` saja, bukan generics.
+- v3.6.0: terima ADR 0009 dan implementasikan `daftar_int` native (handle
+  (indeks, generasi) + pensiun slot saat luapan, growth di luar arena,
+  aturan escape §16, panic handle basi, kompatibilitas ADR 0008); mulai dari
+  `daftar_int` saja, bukan generics.
 - Dogfooding lanjutan sesuai ADR 0007: `parser.flow`, `ctx.flow`,
   `sema_tables.flow`, ...; target `test-parser-native`.
+- Setelah `daftar_int`: pembacaan banyak berkas/chunk, `--sandbox-dir`,
+  penulisan atomik, `ralat_terakhir()`, model n-gram/pencarian teks.
 - Reklamasi per-iterasi untuk loop top-level (kandidat ADR 0010).
 - Oracle independen pengganti `stage0` (sekarang tinggal `make rust-oracle` dan
   `.expected`): mis. interpreter referensi untuk differential test.

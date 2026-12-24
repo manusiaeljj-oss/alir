@@ -1,6 +1,6 @@
 # ADR 0010 — Operator bit
 
-- Status: **diusulkan** (rencana implementasi v3.5.0)
+- Status: **diterima** (2026-12-24; diimplementasikan di v3.5.0)
 - Tanggal: 2026-12-24
 - Terkait: ADR 0003 (IR/verifier/optimizer), ADR 0005 (nilai C), ADR 0008
   (frame watermark)

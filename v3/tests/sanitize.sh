@@ -13,7 +13,7 @@ fi
 tmp="$(mktemp -d "$base/alir-san.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 
-san="-fsanitize=address,undefined -fno-omit-frame-pointer -g -O1"
+san="-fsanitize=address,undefined,shift -fno-omit-frame-pointer -g -O1"
 export ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}"
 export UBSAN_OPTIONS="${UBSAN_OPTIONS:-print_stacktrace=1:halt_on_error=1}"
 
@@ -31,7 +31,7 @@ done
 
 # Program hasil generate di bawah ASan/UBSan harus cocok dengan expected.
 for name in arith arith_literals struct_values shortcircuit zero_values strings builtins \
-            gabung_alias gabung_nul gabung_kosong gabung_loop; do
+            gabung_alias gabung_nul gabung_kosong gabung_loop bitops; do
     src="$v3/tests/programs/$name.alir"
     "$tmp/alir-san" --emit-c "$src" > "$tmp/prog.c"
     "$cc" -std=c11 $san -Wall -Wextra -Werror "$tmp/prog.c" -o "$tmp/prog"

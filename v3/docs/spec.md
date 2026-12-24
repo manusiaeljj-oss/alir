@@ -1,11 +1,12 @@
-# Spesifikasi Bahasa Alir v3.4
+# Spesifikasi Bahasa Alir v3.5
 
-Status: **v3.4.0 (2026-12-23)**. v3.4 menambahkan pengukuran/profil
-(`--opt-stats`, `make profile`), optimasi optimizer/lexer/akses data, output
-C literal ringkas (octal/escape, tetap semantik byte sama), runtime yang lebih
-hemat, indeks hash sema, dan port native `galat_byte` (ADR 0009 masih
-usulan). Semantik bahasa inti tidak berubah; ADR 0005/0006/0008 merinci
-representasi nilai C, modul, dan frame watermark.
+Status: **v3.5.0 (2026-12-24)**. v3.5 menambahkan operator bit
+(`& | ^ ~ << >> >>>`, dengan aturan kurung wajib dan `chk_shift`), builtin I/O
+mentah `baca_stdin`/`tulis_file`, dan uji penerimaan `examples/alir-token`
+(BPE byte-level). Semantik bahasa inti v3.4 tidak berubah; ADR 0005/0006/0008
+merinci representasi nilai C, modul, dan frame watermark, sedangkan ADR 0010
+dan 0011 merinci fitur baru. ADR 0009 (`daftar_int` native) masih usulan dan
+tidak diimplementasikan di v3.5.0.
 Dokumen ini adalah sumber kebenaran untuk implementasi compiler `v3/`.
 
 Keputusan arsitektur ada di `adr/`:
@@ -50,8 +51,11 @@ Dibahas lagi setelah v3.0 stabil.
 - Literal teks: `"..."`; escape `\n \r \t \\ \" \0 \xHH`. NUL dan byte biner
   diperbolehkan karena panjang disimpan eksplisit.
 - Operator dan tanda baca:
-  `+ - * / % +% -% *% == != < <= > >= && || ! = += -= *= /= %=`
-  `( ) { } [ ] , ; : -> .`
+  `+ - * / % +% -% *% == != < <= > >= && || ! & | ^ ~ << >> >>>`
+  `= += -= *= /= %= ( ) { } [ ] , ; : -> .`
+  Aturan token terpanjang: `&&`/`&`, `||`/`|`, `>>`/`>>>`/`>`; `<<` dan `>>>`
+  adalah satu token. Mode `--kompat-v02` tidak berubah untuk program v0.2
+  yang valid.
 - Setiap token membawa lokasi `berkas:baris:kolom`.
 
 ## 3. Tipe
@@ -88,8 +92,26 @@ Aturan:
 ## 4. Ekspresi
 
 Prioritas dari longgar ke ketat: `||`, `&&`, `== !=`, `< <= > >=`,
-`+ - +% -%`, `* / % *%`, unary `- ! -%`, lalu postfix (panggilan, indeks,
-field).
+`|`, `^`, `&`, `<< >> >>>`, `+ - +% -%`, `* / % *%`, unary `- ! -% ~`, lalu
+postfix (panggilan, indeks, field).
+
+- Operator bit hanya untuk `int` dan menghasilkan `int`: `a & b`, `a | b`,
+  `a ^ b`, `~a` (komplemen dua komplemen; bukan `-a-1` di C), dan geser
+  `a << n`, `a >> n` (aritmetik, membulat ke -∞), `a >>> n` (logis).
+- Cacah geser wajib `0..63`; di luar itu panic `rentang` (kode keluar 70).
+  Tidak ada penyamaran cacah diam-diam di luar `unchecked`. Didalam
+  `unchecked`, pemeriksaan cacah dimatikan dan hasil memakai `n & 63`,
+  sehingga C yang dihasilkan tetap bebas UB. `<<` yang kehilangan bit atau
+  membalik tanda **tidak panic**; geser adalah operasi bit, bukan perkalian
+  terperiksa (gunakan `*` untuk perkalian terperiksa).
+- `& | ^` lebih ketat dari `== !=` dan relasional, sehingga `a & b == c`
+  dibaca `(a & b) == c`. Mencampur operator `&`, `|`, `^` yang berbeda tanpa
+  kurung, atau merantai operator geser (`1 << 2 << 3`), adalah galat
+  kompilasi (`E2012`/`E2013`). Kurung memulihkan pengelompokan.
+- Emisi C dan interpreter memakai `uint64_t` untuk operasi bit. Konversi
+  `uint64_t` ke `int64_t` di luar rentang ditentukan implementasi menurut
+  C11, tetapi dua komplemen di GCC dan Clang; grid uji v3.5 memverifikasi
+  nilai dan keputusan panic interpreter sama dengan C di bawah UBSan.
 
 - Aritmetika terperiksa: `a + b`, `a - b`, `a * b` panic `overflow` bila
   hasil tidak muat di `int`; `a / b` dan `a % b` panic `bagi-nol`/`modulo-nol`
@@ -161,6 +183,8 @@ memanggil.
 | `byte_teks(s, i)` | `(teks, int) -> int` | byte ke-`i`, terperiksa |
 | `teks_eq(a, b)` | `(teks, teks) -> bool` | kesamaan isi (kompatibilitas v0.2) |
 | `baca_file(path, a, kapasitas)` | `(teks, int[], int) -> int` | baca ke `a`; jumlah byte atau -1 |
+| `baca_stdin(a, kapasitas)` | `(int[], int) -> int` | baca byte fd 0 ke `a[0..]`; jumlah byte atau -1 |
+| `tulis_file(path, a, mulai, panjang)` | `(teks, int[], int, int) -> int` | tulis byte irisan ke berkas; jumlah byte atau -1 |
 | `argc()` | `() -> int` | jumlah argumen proses |
 | `arg(i)` | `int -> teks` | argumen ke-`i`; di luar batas panic `argumen` |
 | `keluar(kode)` | `int -> kosong` | keluar proses |
@@ -169,6 +193,28 @@ Pustaka standar port v3 tersedia di `v3/stdlib/teks.alir` dan
 `v3/stdlib/json.alir` (API sama dengan `stdlib/` v0.2 tanpa `bebas_teks`;
 dialokasikan di arena). `tulis_galat` menulis seluruh byte `teks`, termasuk
 byte NUL, ke stderr.
+
+`baca_file`, `baca_stdin`, dan `tulis_file` menerima array `int` maupun slice
+`int[]`; backend C menyediakan varian nilai (`_val`) dan slice (`_slice`),
+serta varian tabel untuk mode tabel. `baca_stdin` membaca biner dari fd 0
+sampai EOF atau kapasitas (kapasitas dibatasi 8 MiB): stdin kosong
+mengembalikan `0`, masukan lebih besar dari kapasitas mengembalikan `-1`,
+bacaan pendek diulang, `EINTR` diulang, dan fd 0 yang sudah EOF pada
+panggilan berikutnya mengembalikan `0`. Tidak ada pemeriksaan `isatty` atau
+penerjemahan baris baru. `tulis_file` membuat atau memotong berkas, menulis
+`a[mulai..mulai+panjang)` dengan nilai elemen dinormalkan `v % 256` ke 0..255,
+mengulang tulis pendek, dan mengembalikan `panjang` atau `-1`. Jalur >8192
+byte, jalur berisi NUL, jalur yang gagal dibuka, atau irisan tak sah
+dinyatakan `-1` **sebelum** berkas dibuka/dipotong sehingga permintaan tak
+sah tidak punya efek samping; `tulis_arr` tetap panic `indeks` untuk irisan
+tak sah karena tidak menyentuh berkas. Kegagalan tulis di tengah dapat
+meninggalkan berkas parsial; tidak ada jaminan atomik atau sandbox direktori.
+
+Keamanan I/O dibelah jujur: batas memori terbukti (kapasitas array/slice
+diperiksa sebelum menulis, jalur ≤8192 byte, baca ≤8 MiB); kegagalan I/O
+(berkas tidak ada, direktori, izin, pipa putus/`EBADF`) dikembalikan sebagai
+`-1` tanpa merusak memori; determinisme bersyarat pada byte masukan/keluaran
+yang identik karena stdin dan berkas adalah dunia luar.
 
 Teks dinamis (dialokasikan di arena runtime, tanpa free manual):
 
@@ -190,7 +236,9 @@ di keluaran `--explain-checks` beserta lokasi dan jumlah cek yang dilepas.
 Blok ini satu-satunya tempat program dapat memicu UB; optimizer tidak memberi
 jaminan keamanan di dalamnya dan tidak mengubah cek di dalamnya. Pada v3.1,
 indeks `unchecked` ke array nilai C menjadi akses pointer langsung; indeks di
-luar batas dapat merusak stack C (bukan hanya tabel objek).
+luar batas dapat merusak stack C (bukan hanya tabel objek). Khusus geser bit,
+`unchecked` mematikan cek cacah dan memakai `n & 63` sehingga pergeseran
+tetap terdefinisi dan bebas UB di C (berbeda dari akses indeks `unchecked`).
 
 ## 8. Panic runtime
 
@@ -199,15 +247,21 @@ alir panic [<kode>]: <pesan> (baris <N>, kolom <M>)
 ```
 
 Kode: `overflow`, `bagi-nol`, `modulo-nol`, `indeks`, `rentang`, `argumen`,
-`alokasi`, `panic`. Kode keluar proses: **70**. Tidak ada unwinding.
+`alokasi`, `panic`. Kode keluar proses: **70**. Tidak ada unwinding. Cacah
+geser di luar `0..63` memakai `rentang`.
 
 ## 9. Optimizer dan justifikasi
 
-Lihat ADR 0003. Ringkas: lowering selalu menghasilkan `chk_*`; verifier
-memeriksa IR dan setiap `eliminated` wajib punya bukti interval; optimizer
-melipat konstanta yang aman, copy propagation, analisis interval per-blok,
-dan elisi cek berbukti; `--explain-checks` mencetak keputusan + bukti + blok
-`unchecked`; `--no-opt` mempertahankan semua cek.
+Lihat ADR 0003 dan ADR 0010. Ringkas: lowering selalu menghasilkan `chk_*`
+(termasuk `chk_shift`); verifier memeriksa IR dan setiap `eliminated` wajib
+punya bukti interval; optimizer melipat konstanta yang aman, copy propagation,
+analisis interval per-blok, dan elisi cek berbukti; `--explain-checks`
+mencetak keputusan + bukti + blok `unchecked`; `--no-opt` mempertahankan
+semua cek. Aturan interval bit: `x & m` dengan operand non-negatif memberi
+`[0, m]`/`[0, hi]` (mis. `x & 255` → `[0,255]`), `x >>> k` (`k >= 1`)
+non-negatif, `x >> k` menyusutkan rentang, `~x` memetakan `[lo,hi]` ke
+`[-hi-1,-lo-1]` dua komplemen, dan `x << k` hanya menyempit bila
+tanpa-bungkus terbukti. `chk_shift` dielisi hanya dengan bukti `0..63`.
 
 ## 10. Implementasi, bootstrap, dan kompatibilitas
 
@@ -297,6 +351,10 @@ stmt      := state_decl | "kembali" expr? ";" | "jika" ...
 block     := "{" stmt* "}"
 ```
 
+Ekspresi mengikuti prioritas §4 (`||` terlonggar sampai unary `~` dan
+postfix terketat); `& | ^` tidak boleh dicampur tanpa kurung dan operator
+geser tidak boleh dirantai tanpa kurung.
+
 ## 14. Representasi runtime dan flag v3.1
 
 - Backend native memakai nilai C datar (`AlirVec<slot>`) untuk array/struktur
@@ -313,6 +371,13 @@ block     := "{" stmt* "}"
   `--limit arena-bytes` milik sesi kompilasi.
 - `alir-v3 berkas.alir` tanpa `--emit-c` tetap menjalankan interpreter
   referensi (lambat/boros memori); gunakan `alir run` untuk jalur C.
+- Helper runtime bit (`alir_band/bor/bxor/bnot/shl/shr/ushr/chk_shift`) dan
+  I/O (`alir_bi_baca_stdin*`, `alir_bi_tulis_file*`) ada di prelude C hasil
+  generate. `baca_stdin`/`tulis_file` memakai POSIX `read`/`open`/`write`/
+  `close`; prelude menyertakan `<unistd.h>`, `<fcntl.h>`, `<errno.h>`.
+  `tulis_file` menormalkan elemen `int` dengan `v % 256` seperti `tulis_arr`.
+  Varian `--no-unboxed`/`--kompat-v02` memakai helper tabel; mode default
+  memilih `_val` untuk array nilai dan `_slice` untuk parameter slice.
 
 ## 15. Modul native (v3.2)
 
@@ -371,3 +436,6 @@ tidak di-rewind (mis. `s = f(i)` di loop top-level) tetap menumpuk. Pola
 server 24/7 yang dianjurkan adalah loop top-level hanya memanggil handler
 yang mengembalikan skalar; seluruh teks sementara hidup di dalam handler.
 Interpreter referensi tidak diubah dan menjadi pembanding differential.
+Builtin I/O `baca_stdin`/`tulis_file` menulis ke array/slice yang sudah ada
+atau berkas OS dan tidak mengalokasikan objek arena baru, sehingga tidak
+mengubah aturan frame-aman.

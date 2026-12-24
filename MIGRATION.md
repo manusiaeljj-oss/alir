@@ -4,6 +4,43 @@ Dokumen ini merangkum **semua yang diterapkan/diubah** pada rilis v3.0.0 dan
 **apa yang wajib diganti** saat naik dari garis v0.2.9. Compiler v0.2 tetap
 tersedia sebagai seed beku dan suite regresi; produksi baru memakai `v3/`.
 
+## v3.4.0 → v3.5.0
+
+Rilis v3.5.0 menambah operator bit, I/O mentah, dan uji penerimaan
+`alir-token`; semantik inti v3.4 tetap dan interpreter referensi tidak
+berubah. Yang perlu diketahui:
+
+1. Token/operator baru `& | ^ ~ << >> >>>`. Program lama yang valid tidak
+   berubah; karakter tersebut sebelumnya ditolak sebagai karakter tak dikenal
+   (kecuali `&&`/`||` yang tetap token logika). `& | ^` lebih ketat dari
+   `== !=`/relasional; mencampur `& | ^` berbeda atau merantai geser tanpa
+   kurung kini galat kompilasi (`E2012`/`E2013`) — tambahkan kurung.
+2. Geser `<< >> >>>` hanya untuk `int`, cacah wajib `0..63` (panic `rentang`
+   di luar itu). Di `unchecked`, cacah dimatikan dan hasil memakai `n & 63`;
+   `<<` tidak panic saat kehilangan bit/membalik tanda. Jangan pakai `<<`
+   sebagai pengganti perkalian terperiksa.
+3. Builtin baru `baca_stdin(a, kapasitas)` dan
+   `tulis_file(path, a, mulai, panjang)`, tersedia untuk array `int[N]` dan
+   slice `int[]` (backend C varian `_val`/`_slice`/tabel). `tulis_file`
+   memvalidasi jalur (≤8192, tanpa NUL) dan irisan sebelum membuka/memotong
+   berkas dan mengembalikan `-1` untuk permintaan tidak sah — berbeda dari
+   `tulis_arr` yang panic `indeks`. Kegagalan tulis di tengah dapat
+   meninggalkan berkas parsial; tidak ada jaminan atomik/`--sandbox-dir`.
+   `baca_stdin` mengonsumsi stdin, biner, tanpa `isatty`; `/dev/stdin` tidak
+   dipakai karena dapat mereset offset berkas reguler.
+4. C hasil generate kini menyertakan `<unistd.h>`, `<fcntl.h>`, `<errno.h>`
+   dan memakai I/O POSIX untuk dua builtin baru; target tetap C11 + libc
+   POSIX (Linux/Android). `--explain-checks` mengenali `chk_shift`; golden
+   teks C berubah lagi karena helper runtime baru dan pemadatan indentasi
+   prelude C.
+5. `examples/alir-token/` adalah contoh/uji penerimaan baru; `alir-token`
+   memakai array tetap, bukan `daftar_int` native. ADR 0009 tetap
+   **diusulkan**; tidak ada perubahan pada `daftar_int` native di rilis ini.
+6. Nama FFI internal `alok`, `bebas`, `ptr_set`, `ptr_byte`, `read`, `open`,
+   `pwrite`, `close` dikenali hanya di `--kompat-v02` untuk bootstrap/
+   interpreter compiler; ini bukan bagian bahasa aman v3 dan jangan dipakai
+   program pengguna baru.
+
 ## v3.3.0 → v3.4.0
 
 Rilis ini berfokus pada performa compiler dan persiapan dogfooding; sintaks

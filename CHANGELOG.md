@@ -3,6 +3,104 @@
 Format mengikuti urutan terbaru di atas. Perubahan setelah rilis terbaru
 dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
+## v3.5.0 - 2026-12-24
+
+Rilis bahasa dan alat offline: operator bit, I/O mentah, dan uji penerimaan
+tokenizer BPE. Tidak ada perubahan perilaku pada program v3.4.0 yang valid;
+interpreter referensi tetap. Fase 4 (`daftar_int` native, ADR 0009) opsional
+dan **tidak dikerjakan**; ADR 0009 tetap berstatus diusulkan untuk rilis
+berikutnya.
+
+### Fase 0 — ADR dan perapian spec
+- ADR 0010 (operator bit) dan ADR 0011 (builtin I/O) ditulis dengan keputusan,
+  alternatif yang ditolak, tabel semantik tepi, dan rencana tes; keduanya
+  diimplementasikan dan berstatus diterima di rilis ini. Tanda sumber
+  **[S]**, **[I]**, **[S+I]** dipakai.
+- `spec.md` tidak lagi memiliki dua bagian `## 13`: EBNF §13, representasi
+  runtime §14, modul native §15, memori frame-aman §16.
+
+### Fase 1 — Operator bit (ADR 0010)
+- Token/operator baru: `& | ^ ~ << >> >>>` dengan aturan token terpanjang.
+  Hanya `int` → `int`, tanpa konversi implisit. Presedensi:
+  `||`, `&&`, `== !=`, `< <= > >=`, `|`, `^`, `&`, geser, `+ - +% -%`,
+  `* / % *%`, unary `- ! -% ~`, postfix. `& | ^` lebih ketat dari
+  perbandingan; mencampur operator bit berbeda atau merantai geser tanpa
+  kurung adalah galat kompilasi (`E2012`/`E2013`).
+- Cacah geser `0..63`; di luar itu panic `rentang`. Di dalam `unchecked`,
+  cek dimatikan dan hasil memakai `n & 63` sehingga C tetap bebas UB. `~a`
+  memakai komplemen `uint64_t`, bukan `-a-1`; `>>` memakai rumus aritmetik
+  tanpa UB; `>>>` logis.
+- IR baru `O_BAND/BOR/BXOR/BNOT/SHL/SHR/USHR` dan `O_CHK_SHIFT`; verifier
+  memeriksa tipe dan bukti elisi (pk=9); `--explain-checks` mengenali
+  `chk_shift`; interpreter memakai helper bit identik.
+- Optimizer: folding bit/geser/`~`, interval `x & m`/`x & 255` → `[0,m]`,
+  `x >>> k` non-negatif untuk `k >= 1`, `x >> k` menyusutkan rentang,
+  `~x` memetakan `[-hi-1,-lo-1]` dua komplemen, `x << k` hanya menyempit
+  bila tanpa-bungkus terbukti; `chk_shift` dielisi dengan bukti `0..63`.
+- Tes: `tests/programs/bitops.alir`, `tests/bitops.sh` (grid nilai tepi ×
+  cacah valid/tidak, interpreter vs C opt/no-opt, panic, UBSan
+  `-fsanitize=undefined,shift`, presedensi, `alir fmt`, bukti
+  `buf[i & 255]` menghapus `chk_bounds`); `fuzz_diff.py` diperluas dengan
+  operator bit. `native/lexer.alir` ikut mengenali token baru.
+
+### Fase 2 — Builtin I/O (ADR 0011)
+- `baca_stdin(a, kapasitas) -> int`: baca biner fd 0 sampai EOF/kapasitas,
+  bacaan pendek dan `EINTR` diulang, stdin kosong = 0, masukan > kapasitas
+  = -1, kapasitas > panjang array/slice = -1, fd 0 dikonsumsi; tanpa
+  `isatty`/terjemahan baris baru; batas 8 MiB.
+- `tulis_file(path, a, mulai, panjang) -> int`: create-or-truncate, ulang
+  tulis pendek, byte elemen dinormalkan `v % 256`, kembalikan `panjang` atau
+  -1. Validasi jalur (≤8192, tanpa NUL) dan irisan **sebelum** membuka/
+  memotong berkas; `panjang=0` membuat/mengosongkan berkas; kegagalan tulis
+  di tengah dapat meninggalkan berkas parsial (tanpa atomik/`--sandbox-dir`).
+- Runtime C menyediakan varian `_val`, `_slice`, dan tabel untuk kedua
+  builtin; prelude menyertakan `<unistd.h>/<fcntl.h>/<errno.h>` dan memakai
+  `read`/`open`/`write`/`close` POSIX. Interpreter referensi memakai FFI
+  internal yang sama (deklarasi `ekstern` dibuang di `--kompat-v02`; helper
+  runtime kompat memetakan `alok/bebas/ptr_*/read/open/pwrite/close`).
+- Harness `v3/tests/io/` + `tests/io.sh`: stdin kosong/tepat/kapasitas+1,
+  kapasitas > array, pipa vs berkas vs `<&-`, jalur tidak ada/direktori/
+  direktori tak bisa ditulis, jalur >8192/NUL, `panjang=0`, irisan di luar
+  rentang, perlindungan berkas fixture, byte keluaran; interpreter vs C
+  (val/slice/tabel `--no-unboxed`). Spec menyatakan klaim keselamatan I/O
+  secara jujur (batas memori terbukti, kegagalan = -1, determinisme
+  bersyarat input identik).
+
+### Fase 3 — Uji penerimaan `alir-token` (BPE byte-level)
+- `examples/alir-token/main.alir`: pelatih/encoder/decoder mengikuti
+  `minbpe.BasicTokenizer` (byte 0..255, merge 256+i, tie-break kemunculan
+  pertama, encode merge berindeks terendah, decode pohon merge). Memakai
+  array tetap + operator bit + `baca_file`/`tulis_file`; tanpa `daftar_int`
+  native. Pasangan disimpan di array rapat `kiri * vocab + kanan`.
+- Fixture `corpus.txt`, `holdout.txt`, `corpus.model`, `corpus.ids`,
+  `holdout.ids` dihasilkan `reference/gen_reference.py` memakai minbpe asli
+  (MIT; fallback setara disertakan). Model, id encode korpus/holdout, dan
+  decode round-trip byte-identik; interpreter == C; `alir run` dan
+  `--interp` lulus (`examples/alir-token/test.sh`).
+- Benchmark (vocab 384 = 128 merge): 1 MB via `main.alir` **3.129,8 ms**
+  (median 3), `cell=2547456` (≈19,4 MiB); 10 MB via `bench10.alir`
+  (`train2`, dua berkas 5 MB) **31.152,5 ms** (1 run), `cell=15155648`
+  (≈115,6 MiB). Batas array dan analisis kompleksitas `O(T×M)` dicatat di
+  `v3/bench/RESULTS-v3.5.0.md`.
+
+### Fase 4 — `daftar_int` native (opsional, tidak dikerjakan)
+- ADR 0009 tetap **diusulkan**; tidak ada perubahan `daftar_int` native di
+  v3.5.0. `alir-token` memakai array tetap. `smap_*` tetap menunggu ADR 0009.
+
+### Fase 5 — Rilis dan verifikasi
+- `spec.md` memperbarui operator bit, presedensi/kurung, `baca_stdin`/
+  `tulis_file`, `unchecked`, `chk_shift`, EBNF, dan runtime; `MIGRATION.md`,
+  `README.md`, `ROADMAP.md`, `v3/README.md` diperbarui.
+- Gate: `make -C v3 all check test test-sanitize test-fuzz` hijau; harness
+  **202 lulus**; lexer-native 113 berkas identik; `make -C v3 test-fuzz-long`
+  dan `make release-check` hijau; C kanonik dikompilasi dengan `-Werror` oleh
+  GCC/Clang (di perangkat ini `cc`/clang).
+- Metrics final: LOC efektif **12.324** (≤13.000), `v3/compiler.c`
+  **1.470.467 B** (≤3 MiB; string runtime C dipadatkan agar stage-1 muat),
+  stage-1 stripped **654.608 B** (batas keras ≤640 KiB), bootstrap seed
+  ~165 ms, self-host ~488 ms.
+- Paket `dist/alir-3.5.0.tar.gz`.
+
 ## v3.4.0 - 2026-12-23
 
 Rilis performa compiler dan persiapan dogfooding: optimizer lebih cepat,
