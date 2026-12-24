@@ -95,6 +95,8 @@ Manifest `alir.toml`: `nama = "..."`, `utama = "src/main.alir"`,
 - `v3/docs/adr/0007-rencana-dogfooding.md` — celah dan urutan port native
 - `v3/docs/adr/0008-frame-watermark-arena.md` — frame watermark arena dan aturan frame-aman
 - `v3/docs/adr/0009-daftar-int-native.md` — usulan `daftar_int` native (generation, growth, ADR 0008)
+- `v3/docs/adr/0010-operator-bit.md` — usulan operator bit (`& | ^ ~ << >> >>>`, chk_shift)
+- `v3/docs/adr/0011-builtin-io.md` — usulan builtin `baca_stdin` dan `tulis_file`
 
 ## Metrics (diukur oleh `make -C v3 metrics`)
 

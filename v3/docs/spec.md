@@ -297,7 +297,7 @@ stmt      := state_decl | "kembali" expr? ";" | "jika" ...
 block     := "{" stmt* "}"
 ```
 
-## 13. Representasi runtime dan flag v3.1
+## 14. Representasi runtime dan flag v3.1
 
 - Backend native memakai nilai C datar (`AlirVec<slot>`) untuk array/struktur
   yang memenuhi ambang ADR 0005; agregat besar, `--no-unboxed`, dan
@@ -314,7 +314,7 @@ block     := "{" stmt* "}"
 - `alir-v3 berkas.alir` tanpa `--emit-c` tetap menjalankan interpreter
   referensi (lambat/boros memori); gunakan `alir run` untuk jalur C.
 
-## 14. Modul native (v3.2)
+## 15. Modul native (v3.2)
 
 - Setiap berkas adalah modul ber-namespace; deklarasi modul impor di-mangle.
   Root tidak di-mangle agar program satu-berkas stabil.
@@ -330,7 +330,7 @@ block     := "{" stmt* "}"
 - `--kompat-modul` dihapus di v3.3 (opsi tidak dikenal, keluar 2);
   `--kompat-v02` = perilaku v0.2 tidak berubah.
 
-## 15. Memori frame-aman (frame watermark arena, v3.3)
+## 16. Memori frame-aman (frame watermark arena, v3.3)
 
 Arena runtime bersifat append-only dan tanpa free manual. Sejak v3.3.0,
 fungsi yang lolos analisis **frame-aman** memasang watermark `AlirMark {

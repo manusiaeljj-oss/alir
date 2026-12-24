@@ -12,7 +12,7 @@ panggilan `f(i) -> teks` yang mengembalikan hasil gabungan memberi
 `sbyte=600020 sinfo=200010`; dengan `ALIR_MEM_LIMIT_BYTES=1048576` program panic
 `alokasi`. Proses yang berjalan lama (server) pasti menabrak batas.
 
-Spec §13: batas runtime dihitung dari **kapasitas** tabel, bukan pemakaian,
+Spec §14: batas runtime dihitung dari **kapasitas** tabel, bukan pemakaian,
 sehingga growth 2x menurunkan batas efektif.
 
 ### Temuan representasi internal (dibaca dari `v3/src/ir.flow`, `v3/src/cgen.flow`, `v3/src/rt_text.flow`)
