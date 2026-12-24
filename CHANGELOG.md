@@ -3,6 +3,15 @@
 Format mengikuti urutan terbaru di atas. Perubahan setelah rilis terbaru
 dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
+## Belum dirilis
+
+### Diperbaiki
+- C hasil generate (dan `compiler.c` kanonik) tidak lagi gagal dikompilasi dengan
+  `-std=c11 -Werror` pada glibc: `cg_head` kini memuat
+  `#define _POSIX_C_SOURCE 200809L` sebelum `#include` pertama, sehingga
+  `pwrite` (helper `tulis_file`) terdeklarasi. Sebelumnya hanya lolos pada libc
+  yang selalu mengekspos `pwrite` (mis. bionic/musl). `compiler.c` +67 B.
+
 ## v3.5.0 - 2026-12-24
 
 Rilis bahasa dan alat offline: operator bit, I/O mentah, dan uji penerimaan
