@@ -1,0 +1,5 @@
+state buf: int[16];
+state n: int = baca_stdin(buf, 16);
+cetak(n);
+state i: int = 0;
+selama (i < n) { cetak(buf[i]); i = i + 1; }

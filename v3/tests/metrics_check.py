@@ -28,7 +28,7 @@ for line in r.stdout.splitlines():
         m[k] = v
 
 # Batas keras ADR 0004 revisi v3.2.
-LIM_STAGE1 = 640 * 1024
+LIM_STAGE1 = 1024 * 1024
 LIM_SEED_MS = 500.0
 LIM_SELFHOST_MS = 2000.0
 

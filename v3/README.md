@@ -100,6 +100,7 @@ Manifest `alir.toml`: `nama = "..."`, `utama = "src/main.alir"`,
 - `v3/docs/adr/0012-float.md` — tipe `float` IEEE-754 binary64
 - `v3/docs/adr/0013-matematika-format-bit.md` — matematika, cetak/parse float, konversi bit
 - `v3/docs/adr/0014-kompatibilitas-versi.md` — kebijakan kompatibilitas dan penguncian versi
+- `v3/docs/adr/0015-budget-v3.6.md` — revisi budget compiler v3.6.0 (`float`)
 
 ## Metrics (diukur oleh `make -C v3 metrics`)
 

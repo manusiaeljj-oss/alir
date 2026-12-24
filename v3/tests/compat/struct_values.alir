@@ -1,0 +1,47 @@
+# Semantik nilai struktur/array, agregat sebagai argumen, slice read-only.
+struktur Titik { x: int; y: int; }
+struktur Wahana { pos: Titik; data: int[3]; nama: teks; }
+
+fungsi ubah(p: Titik) -> int {
+    p.x = 99;
+    kembali p.x;
+}
+fungsi lihat(p: Titik) -> int {
+    kembali p.x;
+}
+fungsi geser(w: Wahana) -> int {
+    w.pos.x = w.pos.x + 1;
+    w.data[1] = 7;
+    kembali w.pos.x;
+}
+fungsi total(xs: int[]) -> int {
+    state i: int = 0;
+    state t: int = 0;
+    selama (i < panjang(xs)) {
+        t = t + xs[i];
+        i = i + 1;
+    }
+    kembali t;
+}
+fungsi utama() {
+    state a: Titik = {1, 2};
+    state b: Titik = a;
+    b.x = 5;
+    cetak(lihat(a));
+    cetak(lihat(b));
+    cetak(ubah(a));
+    cetak(a.x);
+    state arr: int[4] = {10, 20, 30, 40};
+    cetak(total(arr));
+    state w: Wahana = {{3, 4}, {1, 2, 3}, "hi"};
+    state v: Wahana = w;
+    v.data[0] = 8;
+    v.nama = "bye";
+    cetak(geser(w));
+    cetak(w.pos.x);
+    cetak(w.data[1]);
+    jika (w.nama == "hi") { cetak(1); }
+    cetak(v.data[0]);
+    jika (v.nama == "bye") { cetak(1); }
+}
+utama();

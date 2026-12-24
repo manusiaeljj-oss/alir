@@ -1,0 +1,24 @@
+# Literal teks, escape, byte NUL, operasi teks, dan teks_dari_arr.
+state s: teks = "a\x00b\n\t\"\\";
+cetak(panjang(s));
+cetak(byte_teks(s, 0));
+cetak(byte_teks(s, 1));
+cetak(byte_teks(s, 2));
+cetak(byte_teks(s, 3));
+cetak(byte_teks(s, 4));
+cetak(byte_teks(s, 5));
+cetak(byte_teks(s, 6));
+jika (s == "a\x00b\n\t\"\\") { cetak(1); }
+jika (teks_eq(s, teks_salin(s))) { cetak(1); }
+state hampa: teks = "";
+cetak(panjang(hampa));
+cetak(panjang(teks_gabung(hampa, s)));
+cetak(panjang(alokasi_teks(5)));
+cetak(byte_teks(alokasi_teks(5), 4));
+state arr: int[4] = {0, 65, 0, 66};
+state t: teks = teks_dari_arr(arr, 0, 4);
+cetak(panjang(t));
+cetak(byte_teks(t, 0));
+cetak(byte_teks(t, 1));
+cetak(byte_teks(t, 2));
+cetak(byte_teks(t, 3));

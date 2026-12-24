@@ -884,6 +884,20 @@ EOF
         cat "$tmp/fm.out" "$tmp/fm.err" >&2
     fi
 
+    # Fase 3 v3.6: kompatibilitas, penguncian versi, korpus emas.
+    if "$here/compat/run.sh" "$alir" > "$tmp/compat.out" 2>"$tmp/compat.err"; then
+        ok
+    else
+        bad "compat/run.sh gagal"
+        cat "$tmp/compat.out" "$tmp/compat.err" >&2
+    fi
+    if "$here/version.sh" "$alir" > "$tmp/ver.out" 2>"$tmp/ver.err"; then
+        ok
+    else
+        bad "version.sh gagal"
+        cat "$tmp/ver.out" "$tmp/ver.err" >&2
+    fi
+
     # Fase 3 v3.5: alir-token (BPE byte-level) vs fixture minbpe, interp vs C.
     if "$root/examples/alir-token/test.sh" "$alir" > "$tmp/tok.out" 2>"$tmp/tok.err"; then
         ok

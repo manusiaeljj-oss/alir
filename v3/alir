@@ -19,6 +19,7 @@ pemakaian: alir <perintah> [opsi] [arg...]
   alir build [opsi] [direktori|berkas.alir]
   alir test  [direktori]
   alir fmt   berkas.alir...
+  alir --versi
   alir <opsi> berkas.alir [-- argumen...]   (penerusan langsung ke compiler)
 manifest alir.toml: nama = "...", utama = "...", uji = "..." (opsional)
 EOF
@@ -60,6 +61,47 @@ ensure_bin() {
             exit 2
         fi
     fi
+}
+
+alir_version() {
+    local vf="$root/../VERSION" v=""
+    if [ -f "$vf" ]; then v="$(tr -d '[:space:]' < "$vf" || true)"; fi
+    if [ -z "$v" ]; then v="3.6.0"; fi
+    printf '%s\n' "$v"
+}
+
+ver_cmp() {
+    local IFS=. i x y
+    local -a a b
+    read -r -a a <<< "$1"
+    read -r -a b <<< "$2"
+    for i in 0 1 2; do
+        x=$((10#${a[i]:-0})); y=$((10#${b[i]:-0}))
+        if [ "$x" -lt "$y" ]; then printf '%s\n' -1; return 0; fi
+        if [ "$x" -gt "$y" ]; then printf '%s\n' 1; return 0; fi
+    done
+    printf '%s\n' 0
+}
+
+check_pin() {
+    local d="$1" f="$1/ALIR_VERSION" pin="" cur c
+    [ -f "$f" ] || return 0
+    IFS= read -r pin < "$f" || true
+    pin="${pin//[[:space:]]/}"
+    if ! [[ "$pin" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo "alir: ALIR_VERSION tidak valid: $pin" >&2
+        exit 2
+    fi
+    cur="$(alir_version)"
+    c="$(ver_cmp "$pin" "$cur")"
+    if [ "$c" = "1" ]; then
+        echo "alir: ALIR_VERSION meminta $pin, compiler $cur lebih lama" >&2
+        exit 2
+    fi
+    if [ "$c" = "-1" ]; then
+        echo "alir: peringatan: proyek menargetkan Alir $pin, compiler $cur" >&2
+    fi
+    return 0
 }
 
 manifest_get() {
@@ -143,6 +185,7 @@ cmd_build() {
     local dir_abs entry_abs cfile out
     dir_abs="$(cd "$dir" && pwd)"
     entry_abs="$(cd "$(dirname "$entry")" && pwd)/$(basename "$entry")"
+    check_pin "$dir_abs"
     mkdir -p "$dir_abs/build"
     cfile="$dir_abs/build/$name.c"
     out="$dir_abs/build/$name"
@@ -155,7 +198,7 @@ cmd_run() {
     ensure_bin
     local args=("$@")
     local flags=() pargs=()
-    local path="" force_interp=0
+    local path="" force_interp=0 pin_dir="."
     local i=0 n=${#args[@]}
     while [ $i -lt $n ]; do
         local a="${args[$i]}"
@@ -176,6 +219,7 @@ cmd_run() {
         if [[ "$a" == -* ]]; then flags+=("$a"); i=$((i + 1)); continue; fi
         if [ -z "$path" ]; then
             path="$a"
+            if [ -f "$a" ]; then pin_dir="$(dirname "$a")"; else pin_dir="$a"; fi
         else
             echo "alir: argumen tak terduga: $a (gunakan '--' untuk argumen program)" >&2
             exit 2
@@ -188,6 +232,7 @@ cmd_run() {
         utama="$(printf '%s\n' "$info" | sed -n '1p')"
         path="$utama"
     fi
+    check_pin "$pin_dir"
     if [ "$force_interp" -eq 1 ]; then
         if [ ${#pargs[@]} -gt 0 ]; then
             exec "$bin" ${flags[@]+"${flags[@]}"} "$path" -- "${pargs[@]}"
@@ -256,7 +301,9 @@ run_uji_file() {
 
 cmd_test() {
     ensure_bin
-    local dir="${1:-.}" uji
+    local dir="${1:-.}" uji root_pin
+    root_pin="$dir"
+    check_pin "$root_pin"
     uji="$(manifest_get "$dir" uji || true)"
     if [ -n "$uji" ]; then
         if [ -x "$dir/$uji" ] && [ ! -d "$dir/$uji" ]; then
@@ -351,6 +398,7 @@ case "${1:-}" in
     test) shift; cmd_test "$@" ;;
     fmt) shift; cmd_fmt "$@" ;;
     -h|--help) usage; exit 0 ;;
+    --versi|--version) printf 'alir %s\n' "$(alir_version)"; exit 0 ;;
     "") usage; exit 2 ;;
     *) ensure_bin; exec "$bin" "$@" ;;
 esac

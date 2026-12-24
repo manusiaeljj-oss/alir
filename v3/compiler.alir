@@ -22,6 +22,7 @@ state cli_text: teks = "";
 state cli_c: Ctx;
 state cli_io: int = 0;
 state cli_mode: int = 5;
+state ALIR_VERSION_STR: teks = "3.6.0";
 state cli_compat: int = 0;
 state cli_noopt: int = 0;
 state cli_explain: int = 0;
@@ -1591,7 +1592,7 @@ fungsi cli_mod_expand(path: teks) -> teks {
 fungsi cli_usage() -> int {
     tulis_galat("pemakaian: alir-v3 [run] [opsi] berkas.alir [-- argumen-program...]\n");
     tulis_galat("  mode: --tokens | --parse | --typecheck | --emit-c | --dump-ir | --run\n");
-    tulis_galat("  opsi: --kompat-v02 | --no-opt | --explain-checks | --explain-memory | --mem-stats | --no-unboxed | --no-frame-rewind | --poison-rewind | --opt-stats | --limit nama=nilai\n");
+    tulis_galat("  opsi: --kompat-v02 | --no-opt | --explain-checks | --explain-memory | --mem-stats | --no-unboxed | --no-frame-rewind | --poison-rewind | --opt-stats | --versi | --limit nama=nilai\n");
     kembali 0;
 }
 
@@ -1705,6 +1706,11 @@ selama (cli_i < cli_narg) {
             tulis_galat("\n");
             keluar(2);
         }
+    } selain jika (teks_eq(cli_a, "--versi") || teks_eq(cli_a, "--version")) {
+        tulis_teks("alir ");
+        tulis_teks(ALIR_VERSION_STR);
+        tulis_teks("\n");
+        keluar(0);
     } selain jika (teks_eq(cli_a, "--help") || teks_eq(cli_a, "-h")) {
         cli_usage();
         keluar(0);

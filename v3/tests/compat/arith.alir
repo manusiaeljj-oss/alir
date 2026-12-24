@@ -1,0 +1,15 @@
+# Aritmetika checked (tanpa overflow), wrapping, bagi/modulo.
+state M: int = 9223372036854775807;
+state m: int = 0 - M - 1;
+cetak(M +% 1);
+cetak(m -% 1);
+cetak(M *% 2);
+cetak(0 -% M);
+cetak(0 -% m);
+cetak(10 / 3);
+cetak(0 - 10 / 3);
+cetak(10 % 3);
+cetak(0 - 10 % 3);
+cetak(10 % -3);
+cetak(-10 / 3);
+cetak(-10 % 3);
