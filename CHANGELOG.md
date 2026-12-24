@@ -3,6 +3,15 @@
 Format mengikuti urutan terbaru di atas. Perubahan setelah rilis terbaru
 dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
+## Belum dirilis
+
+### Diperbaiki
+- Build stage-1 dari seed gagal link di GCC (`-O1`/`-O2`) dengan
+  `undefined reference to ffi_fparse/ffi_fcall/ffi_ffmt`: helper
+  `static ALIR_UNUSED` di `v3/src/alir_float_rt.h` hanya dipakai lewat label
+  asm sehingga dibuang GCC. Ketiganya kini `__attribute__((used)) static`.
+  Clang dan GCC `-O0` sebelumnya lolos; `compiler.c` kanonik tidak berubah.
+
 ## v3.6.0 - 2026-12-24
 
 Rilis bahasa dan alat offline: tipe `float` IEEE-754 binary64, matematika
