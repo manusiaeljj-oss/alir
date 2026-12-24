@@ -1,0 +1,17 @@
+state a: int[4] = {1, 2, 3, 4};
+cetak(tulis_file("bad_start", a, -1, 1));
+cetak(tulis_file("bad_len", a, 0, 5));
+cetak(tulis_file("adir", a, 0, 4));
+cetak(tulis_file("missing/x", a, 0, 4));
+cetak(tulis_file("", a, 0, 4));
+state p: teks = "bad\0x";
+cetak(tulis_file(p, a, 0, 4));
+state longp: teks = "";
+state i: int = 0;
+selama (i < 8193) {
+    longp = teks_gabung(longp, "a");
+    i = i + 1;
+}
+cetak(tulis_file(longp, a, 0, 1));
+cetak(tulis_file("protect", a, -1, 1));
+cetak(baca_file("bad_start", a, 4));

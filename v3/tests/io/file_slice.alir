@@ -1,0 +1,5 @@
+fungsi simpan(p: teks, r: int[], s: int, n: int) -> int {
+    kembali tulis_file(p, r, s, n);
+}
+state a: int[4] = {1, 2, 3, 4};
+cetak(simpan("slice.bin", a, 1, 2));

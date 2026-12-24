@@ -1,0 +1,4 @@
+state a: int[5] = {65, 0, 322, -1, 511};
+cetak(tulis_file("out.bin", a, 0, 5));
+cetak(tulis_file("part.bin", a, 1, 3));
+cetak(tulis_file("zero.bin", a, 0, 0));

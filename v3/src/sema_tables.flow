@@ -236,6 +236,8 @@ fungsi builtin_id(c: Ctx, tok: int) -> int {
     jika (slice_is(c, off, len, "byte_teks")) { kembali B_BYTE_TEKS; }
     jika (slice_is(c, off, len, "teks_eq")) { kembali B_TEKS_EQ; }
     jika (slice_is(c, off, len, "baca_file")) { kembali B_BACA_FILE; }
+    jika (slice_is(c, off, len, "baca_stdin")) { kembali B_BACA_STDIN; }
+    jika (slice_is(c, off, len, "tulis_file")) { kembali B_TULIS_FILE; }
     jika (slice_is(c, off, len, "argc")) { kembali B_ARGC; }
     jika (slice_is(c, off, len, "arg")) { kembali B_ARG; }
     jika (slice_is(c, off, len, "keluar")) { kembali B_KELUAR; }
@@ -251,6 +253,15 @@ fungsi builtin_id(c: Ctx, tok: int) -> int {
     jika (slice_is(c, off, len, "daftar_ubah")) { kembali B_DAFTAR_UBAH; }
     jika (slice_is(c, off, len, "daftar_bebas")) { kembali B_DAFTAR_BEBAS; }
     jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "write")) { kembali B_EXT_WRITE; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "alok")) { kembali B_EXT_ALOK; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "bebas")) { kembali B_EXT_BEBAS; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "ptr_set")) { kembali B_EXT_PTR_SET; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "ptr_byte")) { kembali B_EXT_PTR_BYTE; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "read")) { kembali B_EXT_READ; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "open")) { kembali B_EXT_OPEN; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "pwrite")) { kembali B_EXT_PWRITE; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "close")) { kembali B_EXT_CLOSE; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "__errno_location")) { kembali B_EXT_ERRNO; }
     kembali 0;
 }
 
@@ -321,6 +332,7 @@ fungsi sema_ann(c: Ctx, ann: int, allow_slice: int, cur_struct: int) -> int {
         jika (tok_is(c, dtok, "bool")) { kembali T_BOOL; }
         jika (tok_is(c, dtok, "teks")) { kembali T_TEKS; }
         jika (tok_is(c, dtok, "kosong")) { kembali T_UNIT; }
+        jika (rget(c, R_COMPAT) == 1 && tok_is(c, dtok, "ptr")) { kembali T_INT; }
         jika (tok_is(c, dtok, "daftar_int")) {
             jika (rget(c, R_COMPAT) != 1) {
                 diag_tok(c, dtok, "E3003", "daftar_int bukan bagian bahasa Alir v3 aman",

@@ -2,6 +2,48 @@
 # Seluruh state runtime hidup di daftar_int dalam Ctx (tidak ada state global
 # mutable). Memakai semantik nilai agregat, arena string, dan panic terstruktur.
 
+# FFI internal mode kompat untuk builtin I/O (preseden galat.flow).
+# Deklarasi ini diabaikan compiler v3 lewat --kompat-v02; seed memakainya.
+sertakan "unistd.h";
+sertakan "fcntl.h";
+sertakan "errno.h";
+ekstern fungsi read(fd: int, buf: ptr, n: int) -> int;
+ekstern fungsi open(path: ptr, flags: int, mode: int) -> int;
+ekstern fungsi pwrite(fd: int, buf: ptr, n: int, off: int) -> int;
+ekstern fungsi close(fd: int) -> int;
+fungsi os_read(fd: int, buf: ptr, n: int) -> int {
+    state r: int = 0;
+    state tries: int = 0;
+    selama (tries < 64) {
+        r = read(fd, buf, n);
+        jika (r >= 0) { kembali r; }
+        tries = tries + 1;
+    }
+    kembali r;
+}
+
+fungsi os_open(p: ptr, flags: int, mode: int) -> int {
+    state r: int = 0;
+    state tries: int = 0;
+    selama (tries < 64) {
+        r = open(p, flags, mode);
+        jika (r >= 0) { kembali r; }
+        tries = tries + 1;
+    }
+    kembali r;
+}
+
+fungsi os_pwrite(fd: int, buf: ptr, n: int, off: int) -> int {
+    state r: int = 0;
+    state tries: int = 0;
+    selama (tries < 64) {
+        r = pwrite(fd, buf, n, off);
+        jika (r >= 0) { kembali r; }
+        tries = tries + 1;
+    }
+    kembali r;
+}
+
 state I_ROW: int = 0;
 state I_IP: int = 1;
 state I_FB: int = 2;
@@ -396,6 +438,121 @@ fungsi ip_read_file_builtin(c: Ctx, ph: int, arrh: int, cap: int) -> int {
 }
 
 
+fungsi ip_read_stdin_builtin(c: Ctx, arrh: int, cap: int) -> int {
+    state astart: int = 0;
+    state acount: int = 0;
+    state readcap: int = 0;
+    state total: int = 0;
+    state scratch: ptr;
+    state got: int = 0;
+    state want: int = 0;
+    state i: int = 0;
+    state b: int = 0;
+    state eof: bool = salah;
+    jika (arrh <= 0) { kembali -1; }
+    astart = ip_obj_start(c, arrh);
+    acount = ip_obj_count(c, arrh);
+    jika (cap < 0 || cap > acount) { kembali -1; }
+    readcap = cap;
+    jika (readcap > IO_MAX) { readcap = IO_MAX; }
+    scratch = alok(4096);
+    selama (total < readcap && !eof) {
+        want = readcap - total;
+        jika (want > 4096) { want = 4096; }
+        got = os_read(0, scratch, want);
+        jika (got < 0) {
+            bebas(scratch);
+            kembali -1;
+        }
+        jika (got == 0) {
+            eof = benar;
+        } selain {
+            i = 0;
+            selama (i < got) {
+                b = ptr_byte(scratch, i);
+                daftar_ubah(c.ip_cells, astart + total + i, b);
+                i = i + 1;
+            }
+            total = total + got;
+        }
+    }
+    jika (!eof) {
+        got = os_read(0, scratch, 1);
+        jika (got < 0) { bebas(scratch); kembali -1; }
+        jika (got > 0) { bebas(scratch); kembali -1; }
+    }
+    bebas(scratch);
+    kembali total;
+}
+
+fungsi ip_write_file_builtin(c: Ctx, ph: int, arrh: int, startv: int, lenv: int) -> int {
+    state astart: int = 0;
+    state acount: int = 0;
+    state plen: int = 0;
+    state i: int = 0;
+    state j: int = 0;
+    state cnt: int = 0;
+    state pos: int = 0;
+    state w: int = 0;
+    state fd: int = 0;
+    state cr: int = 0;
+    state b: int = 0;
+    state ok: bool = benar;
+    state pathp: ptr;
+    state scratch: ptr;
+    jika (arrh <= 0) { kembali -1; }
+    astart = ip_obj_start(c, arrh);
+    acount = ip_obj_count(c, arrh);
+    jika (startv < 0 || lenv < 0 || startv > acount || lenv > acount - startv) { kembali -1; }
+    plen = ip_slen(c, ph);
+    jika (plen > 8192) { kembali -1; }
+    pathp = alok(8193);
+    i = 0;
+    selama (i < plen) {
+        b = ip_sbyte(c, ph, i);
+        jika (b == 0) {
+            bebas(pathp);
+            kembali -1;
+        }
+        ptr_set(pathp, i, b);
+        i = i + 1;
+    }
+    ptr_set(pathp, plen, 0);
+    scratch = alok(4096);
+    fd = os_open(pathp, 577, 438);
+    jika (fd < 0) {
+        bebas(pathp);
+        bebas(scratch);
+        kembali -1;
+    }
+    pos = 0;
+    selama (pos < lenv) {
+        cnt = lenv - pos;
+        jika (cnt > 4096) { cnt = 4096; }
+        j = 0;
+        selama (j < cnt) {
+            b = daftar_ambil(c.ip_cells, astart + startv + pos + j);
+            b = b % 256;
+            jika (b < 0) { b = b + 256; }
+            ptr_set(scratch, j, b);
+            j = j + 1;
+        }
+        w = os_pwrite(fd, scratch, cnt, pos);
+        jika (w <= 0) {
+            ok = salah;
+            pos = lenv;
+        } selain {
+            pos = pos + w;
+        }
+    }
+    cr = close(fd);
+    jika (cr != 0) { ok = salah; }
+    bebas(pathp);
+    bebas(scratch);
+    jika (!ok) { kembali -1; }
+    kembali lenv;
+}
+
 # ---------------------------------------------------------------------------
 # Daftar int (mode kompat v0.2): baris ip_objs ber-ty negatif = -2 - kapasitas.
 # ---------------------------------------------------------------------------
@@ -566,6 +723,22 @@ fungsi ip_builtin(c: Ctx, bid: int, start: int, argc: int, dest: int,
         rr = ip_argreg(c, start, 2);
         v2 = daftar_ambil(c.ip_regs, rr);
         res = ip_read_file_builtin(c, h, v1, v2);
+    } selain jika (bid == B_BACA_STDIN) {
+        rr = ip_argreg(c, start, 0);
+        h = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 1);
+        v1 = daftar_ambil(c.ip_regs, rr);
+        res = ip_read_stdin_builtin(c, h, v1);
+    } selain jika (bid == B_TULIS_FILE) {
+        rr = ip_argreg(c, start, 0);
+        h = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 1);
+        h2 = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 2);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 3);
+        v1 = daftar_ambil(c.ip_regs, rr);
+        res = ip_write_file_builtin(c, h, h2, v0, v1);
     } selain jika (bid == B_ARGC) {
         res = daftar_panjang(c.ip_argv);
     } selain jika (bid == B_ARG) {

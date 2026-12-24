@@ -860,6 +860,14 @@ EOF
         cat "$tmp/bitops.out" "$tmp/bitops.err" >&2
     fi
 
+    # Fase 2 v3.5: baca_stdin / tulis_file (val, slice, tabel, gagal, fd0).
+    if "$here/io.sh" "$alir" > "$tmp/io.out" 2>"$tmp/io.err"; then
+        ok
+    else
+        bad "io.sh gagal"
+        cat "$tmp/io.out" "$tmp/io.err" >&2
+    fi
+
     # Definisi seed v3: compiler.c kanonik = hasil v3 compile compiler.alir.
     # CI membangun stage-1 dari seed v0.2, membandingkan keluarannya dengan
     # v3/compiler.c, lalu membuktikan fixpoint dari compiler.c tersebut.

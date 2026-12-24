@@ -1,0 +1,2 @@
+state a: int[4];
+cetak(baca_stdin(a, 5));

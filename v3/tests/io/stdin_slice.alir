@@ -1,0 +1,12 @@
+fungsi isi(s: int[], k: int) -> int {
+    kembali baca_stdin(s, k);
+}
+state a: int[6];
+state n1: int = isi(a, 3);
+cetak(n1);
+state i: int = 0;
+selama (i < 3) {
+    cetak(a[i]);
+    i = i + 1;
+}
+cetak(baca_stdin(a, 3));

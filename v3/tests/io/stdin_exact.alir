@@ -1,0 +1,9 @@
+state a: int[8];
+state n: int = baca_stdin(a, 8);
+cetak(n);
+state i: int = 0;
+selama (i < n) {
+    cetak(a[i]);
+    i = i + 1;
+}
+cetak(baca_stdin(a, 8));

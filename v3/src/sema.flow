@@ -294,9 +294,11 @@ fungsi sema_builtin(c: Ctx, node: int, bid: int) -> int {
     state a1: int = nd_a(c, node);
     state a2: int = -1;
     state a3: int = -1;
+    state a4: int = -1;
     state ret: int = T_ERR;
     jika (a1 >= 0 && argc >= 2) { a2 = nd_next(c, a1); }
     jika (a2 >= 0 && argc >= 3) { a3 = nd_next(c, a2); }
+    jika (a3 >= 0 && argc >= 4) { a4 = nd_next(c, a3); }
 
     jika (bid == B_CETAK) {
         need_n(c, tok, argc, 1);
@@ -348,6 +350,46 @@ fungsi sema_builtin(c: Ctx, node: int, bid: int) -> int {
         chk_exact(c, a1, T_TEKS);
         chk_intarr(c, a2);
         chk_exact(c, a3, T_INT);
+        ret = T_INT;
+    } selain jika (bid == B_BACA_STDIN) {
+        need_n(c, tok, argc, 2);
+        chk_intarr(c, a1);
+        chk_exact(c, a2, T_INT);
+        ret = T_INT;
+    } selain jika (bid == B_TULIS_FILE) {
+        need_n(c, tok, argc, 4);
+        chk_exact(c, a1, T_TEKS);
+        chk_intarr(c, a2);
+        chk_exact(c, a3, T_INT);
+        chk_exact(c, a4, T_INT);
+        ret = T_INT;
+    } selain jika (bid == B_EXT_ALOK || bid == B_EXT_BEBAS || bid == B_EXT_CLOSE || bid == B_EXT_ERRNO) {
+        jika (bid == B_EXT_ERRNO) { need_n(c, tok, argc, 0); }
+        selain { need_n(c, tok, argc, 1); chk_exact(c, a1, T_INT); }
+        ret = T_INT;
+    } selain jika (bid == B_EXT_PTR_BYTE) {
+        need_n(c, tok, argc, 2);
+        chk_exact(c, a1, T_INT);
+        chk_exact(c, a2, T_INT);
+        ret = T_INT;
+    } selain jika (bid == B_EXT_READ || bid == B_EXT_OPEN) {
+        need_n(c, tok, argc, 3);
+        chk_exact(c, a1, T_INT);
+        chk_exact(c, a2, T_INT);
+        chk_exact(c, a3, T_INT);
+        ret = T_INT;
+    } selain jika (bid == B_EXT_PTR_SET) {
+        need_n(c, tok, argc, 3);
+        chk_exact(c, a1, T_INT);
+        chk_exact(c, a2, T_INT);
+        chk_exact(c, a3, T_INT);
+        ret = T_INT;
+    } selain jika (bid == B_EXT_PWRITE) {
+        need_n(c, tok, argc, 4);
+        chk_exact(c, a1, T_INT);
+        chk_exact(c, a2, T_INT);
+        chk_exact(c, a3, T_INT);
+        chk_exact(c, a4, T_INT);
         ret = T_INT;
     } selain jika (bid == B_ARGC) {
         need_n(c, tok, argc, 0);

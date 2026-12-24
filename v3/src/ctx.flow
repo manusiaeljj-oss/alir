@@ -159,6 +159,17 @@ state B_DAFTAR_AMBIL: int = 24;
 state B_DAFTAR_UBAH: int = 25;
 state B_DAFTAR_BEBAS: int = 26;
 state B_EXT_WRITE: int = 27;
+state B_BACA_STDIN: int = 28;
+state B_TULIS_FILE: int = 29;
+state B_EXT_ALOK: int = 30;
+state B_EXT_BEBAS: int = 31;
+state B_EXT_PTR_SET: int = 32;
+state B_EXT_PTR_BYTE: int = 33;
+state B_EXT_READ: int = 34;
+state B_EXT_OPEN: int = 35;
+state B_EXT_PWRITE: int = 36;
+state B_EXT_CLOSE: int = 37;
+state B_EXT_ERRNO: int = 38;
 
 # ---------------------------------------------------------------------------
 # Register sesi (c.r)

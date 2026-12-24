@@ -1,0 +1,2 @@
+state a: int[1] = {65};
+cetak(tulis_file("rodir/x", a, 0, 1));

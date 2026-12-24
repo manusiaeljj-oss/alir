@@ -239,14 +239,17 @@ fungsi vbuiltin(c: Ctx, def: daftar_int, base: int, n: int, ins: int,
     state r0: int = -1;
     state r1: int = -1;
     state r2: int = -1;
+    state r3: int = -1;
     state t0: int = T_ERR;
     state t1: int = T_ERR;
     state t2: int = T_ERR;
+    state t3: int = T_ERR;
     state want_ret: int = T_UNIT;
     state want_argc: int = 0;
     state a0t: int = T_ERR;
     state a1t: int = T_ERR;
     state a2t: int = T_ERR;
+    state a3t: int = T_ERR;
 
     jika (bid == B_CETAK) {
         want_argc = 1; want_ret = T_UNIT; a0t = T_INT;
@@ -270,6 +273,20 @@ fungsi vbuiltin(c: Ctx, def: daftar_int, base: int, n: int, ins: int,
         want_argc = 2; want_ret = T_BOOL; a0t = T_TEKS; a1t = T_TEKS;
     } selain jika (bid == B_BACA_FILE) {
         want_argc = 3; want_ret = T_INT; a0t = T_TEKS; a1t = -2; a2t = T_INT;
+    } selain jika (bid == B_BACA_STDIN) {
+        want_argc = 2; want_ret = T_INT; a0t = -2; a1t = T_INT;
+    } selain jika (bid == B_TULIS_FILE) {
+        want_argc = 4; want_ret = T_INT; a0t = T_TEKS; a1t = -2; a2t = T_INT; a3t = T_INT;
+    } selain jika (bid == B_EXT_ALOK || bid == B_EXT_BEBAS || bid == B_EXT_CLOSE) {
+        want_argc = 1; want_ret = T_INT; a0t = T_INT;
+    } selain jika (bid == B_EXT_ERRNO) {
+        want_argc = 0; want_ret = T_INT;
+    } selain jika (bid == B_EXT_PTR_BYTE) {
+        want_argc = 2; want_ret = T_INT; a0t = T_INT; a1t = T_INT;
+    } selain jika (bid == B_EXT_PTR_SET || bid == B_EXT_READ || bid == B_EXT_OPEN) {
+        want_argc = 3; want_ret = T_INT; a0t = T_INT; a1t = T_INT; a2t = T_INT;
+    } selain jika (bid == B_EXT_PWRITE) {
+        want_argc = 4; want_ret = T_INT; a0t = T_INT; a1t = T_INT; a2t = T_INT; a3t = T_INT;
     } selain jika (bid == B_ARGC) {
         want_argc = 0; want_ret = T_INT;
     } selain jika (bid == B_TEKS_GABUNG) {
@@ -335,6 +352,11 @@ fungsi vbuiltin(c: Ctx, def: daftar_int, base: int, n: int, ins: int,
         r2 = varg(c, def, base, n, ins, start, want_argc, 2);
         t2 = reg_ty(c, r2);
         v_need_type(c, t2, a2t, ins, "tipe argumen ketiga builtin salah");
+    }
+    jika (want_argc >= 4) {
+        r3 = varg(c, def, base, n, ins, start, want_argc, 3);
+        t3 = reg_ty(c, r3);
+        v_need_type(c, t3, a3t, ins, "tipe argumen keempat builtin salah");
     }
     kembali 0;
 }

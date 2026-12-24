@@ -1,0 +1,3 @@
+state a: int[8];
+cetak(baca_stdin(a, 8));
+cetak(baca_stdin(a, 8));
