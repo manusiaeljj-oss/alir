@@ -303,7 +303,7 @@ static ALIR_UNUSED int alir_f_parse(const unsigned char *s, int64_t n, int64_t *
     return ALIR_F_OK;
 }
 
-static ALIR_UNUSED int64_t ffi_fparse(const void *s, int64_t n, void *out) {
+__attribute__((used)) static int64_t ffi_fparse(const void *s, int64_t n, void *out) {
     int64_t bits = 0;
     int st = alir_f_parse((const unsigned char *)s, n, &bits);
     if (out != NULL) { memcpy(out, &bits, sizeof(bits)); }
@@ -682,7 +682,7 @@ static ALIR_UNUSED int alir_f_fmt_fixed(int64_t a, int64_t digit, char *buf, int
     if (n < 0 || (int64_t)n >= cap) { return -1; }
     return n;
 }
-static ALIR_UNUSED int64_t ffi_ffmt(int64_t a, int64_t digit, int64_t fixed, void *buf, int64_t cap) {
+__attribute__((used)) static int64_t ffi_ffmt(int64_t a, int64_t digit, int64_t fixed, void *buf, int64_t cap) {
     int n;
     if (fixed != 0) { n = alir_f_fmt_fixed(a, digit, (char *)buf, cap); }
     else { n = alir_f_fmt_short(a, (char *)buf, cap); }
@@ -690,7 +690,7 @@ static ALIR_UNUSED int64_t ffi_ffmt(int64_t a, int64_t digit, int64_t fixed, voi
 }
 
 
-static ALIR_UNUSED int64_t ffi_fcall(int64_t op, int64_t a, int64_t b, void *out) {
+__attribute__((used)) static int64_t ffi_fcall(int64_t op, int64_t a, int64_t b, void *out) {
     int st = ALIR_F_OK;
     int64_t r = 0;
     switch ((int)op) {
