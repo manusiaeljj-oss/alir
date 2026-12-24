@@ -2,6 +2,7 @@
 sertakan "src/alir_float_rt.h";
 ekstern fungsi ffi_fcall(op: int, a: int, b: int, out: ptr) -> int;
 ekstern fungsi ffi_fparse(p: ptr, n: int, out: ptr) -> int;
+ekstern fungsi ffi_ffmt(bits: int, digit: int, fixed: int, buf: ptr, cap: int) -> int;
 # Ditulis dalam Alir v0.2 (seed selfhost/compiler.c). Tidak ada state global
 # mutable antar-sesi: seluruh data sesi hidup di struktur Ctx yang dioper
 # sebagai nilai; handle daftar_int di dalamnya menunjuk tabel milik sesi.
@@ -306,6 +307,10 @@ struktur Ctx {
     ip_ctl: daftar_int;
     ip_argv: daftar_int;
 }
+
+state Q154: teks = "batas arena terlampaui pada sesi kompilasi"; state Q155: teks = "naikkan --limit arena-bytes atau perkecil sumber";
+
+state Q156: teks = "9223372036854775808"; state Q157: teks = "akhir berkas"; state Q158: teks = "literal integer"; state Q159: teks = "literal teks"; state Q160: teks = "literal float";
 
 fungsi ctx_baru(src0: teks, path0: teks) -> Ctx {
     state c: Ctx;
@@ -700,7 +705,7 @@ fungsi out_int(x: int) -> int {
     jika (v < 0) {
         tulis_byte(45);
         jika (v == 0 - 9223372036854775807 - 1) {
-            tulis_teks("9223372036854775808");
+            tulis_teks(Q156);
             kembali 0;
         }
         v = 0 - v;
@@ -726,11 +731,11 @@ fungsi out_int(x: int) -> int {
 # Nama token untuk diagnosa (dipakai parser: diharapkan ...)
 # ---------------------------------------------------------------------------
 fungsi tok_desc(kind: int) -> teks {
-    jika (kind == K_EOF) { kembali "akhir berkas"; }
+    jika (kind == K_EOF) { kembali Q157; }
     jika (kind == K_IDENT) { kembali "identifier"; }
-    jika (kind == K_INT) { kembali "literal integer"; }
-    jika (kind == K_TEKS) { kembali "literal teks"; }
-    jika (kind == K_FLOAT) { kembali "literal float"; }
+    jika (kind == K_INT) { kembali Q158; }
+    jika (kind == K_TEKS) { kembali Q159; }
+    jika (kind == K_FLOAT) { kembali Q160; }
     jika (kind == K_STATE) { kembali "'state'"; }
     jika (kind == K_FUNGSI) { kembali "'fungsi'"; }
     jika (kind == K_KEMBALI) { kembali "'kembali'"; }
@@ -1260,8 +1265,8 @@ fungsi ctx_arena_bytes(c: Ctx) -> int {
 
 fungsi ctx_arena_check(c: Ctx) -> int {
     jika (ctx_arena_bytes(c) > rget(c, R_LIMIT_ARENA)) {
-        diag_loc(c, 1, 1, "E3031", "batas arena terlampaui pada sesi kompilasi",
-                 "naikkan --limit arena-bytes atau perkecil sumber");
+        diag_loc(c, 1, 1, "E3031", Q154,
+                 Q155);
     }
     kembali 0;
 }

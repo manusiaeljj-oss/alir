@@ -23,6 +23,10 @@ state h_en_nx: daftar_int;
 state h_sy: daftar_int;
 state h_sy_nx: daftar_int;
 
+state Q351: teks = "nama bertabrakan dengan kata kunci tipe"; state Q352: teks = "pilih nama lain, mis. nilai atau data"; state Q353: teks = "jumlah simbol dalam satu scope melebihi batas"; state Q354: teks = "naikkan --limit jumlah-simbol-scope atau pecah scope"; state Q355: teks = "nama sudah dideklarasikan di scope ini"; state Q356: teks = "gunakan nama lain atau hapus deklarasi ganda"; state Q357: teks = "daftar_int bukan bagian bahasa Alir v3 aman"; state Q358: teks = "gunakan array tetap atau kompilasi dengan --kompat-v02"; state Q359: teks = "struktur belum dideklarasikan atau rekursif"; state Q360: teks = "deklarasikan struktur lebih dulu; struktur tidak boleh merujuk dirinya sendiri"; state Q361: teks = "tipe struktur belum dideklarasikan"; state Q362: teks = "pindahkan deklarasi struktur ke atas penggunaan ini"; state Q363: teks = "tipe enum belum dideklarasikan"; state Q364: teks = "pindahkan deklarasi enum ke atas penggunaan ini"; state Q365: teks = "gunakan int, bool, teks, float, kosong, atau nama struktur/enum yang sudah dideklarasikan"; state Q366: teks = "ukuran array melebihi batas 1<<30"; state Q367: teks = "elemen array tidak boleh kosong atau slice"; state Q368: teks = "gunakan elemen skalar/struktur/array tetap"; state Q369: teks = "slice hanya boleh menjadi tipe parameter fungsi"; state Q370: teks = "gunakan array tetap T[N] atau simpan di struktur"; state Q371: teks = "elemen slice tidak boleh kosong atau slice"; state Q372: teks = "gunakan T[] dengan elemen non-slice"; state Q373: teks = "nama fungsi bentrok dengan builtin"; state Q374: teks = "pilih nama lain; builtin tidak dapat didefinisikan ulang"; state Q375: teks = "naikkan --limit jumlah-fungsi atau pecah program"; state Q376: teks = "jumlah variabel global melebihi batas"; state Q377: teks = "naikkan --limit jumlah-global atau kurangi state global"; state Q378: teks = "nama field sudah dipakai di struktur ini"; state Q379: teks = "enum harus memiliki minimal satu varian"; state Q380: teks = "tambahkan minimal satu nama varian di dalam enum"; state Q381: teks = "parameter tidak boleh bertipe kosong"; state Q382: teks = "gunakan tipe nilai seperti int atau teks"; state Q383: teks = "nama parameter sudah dipakai fungsi ini"; state Q384: teks = "gunakan nama parameter yang unik"; state Q385: teks = "variabel tidak boleh bertipe kosong"; state Q386: teks = "tipe kosong hanya untuk nilai balik fungsi";
+
+state Q387: teks = "tulis_galat_int"; state Q388: teks = "float_dari_bit"; state Q389: teks = "f32_dari_bit"; state Q390: teks = "float_cetak_tetap"; state Q391: teks = "float_dari_teks"; state Q392: teks = "alokasi_teks"; state Q393: teks = "teks_dari_arr"; state Q394: teks = "daftar_dorong"; state Q395: teks = "daftar_panjang"; state Q396: teks = "daftar_ambil"; state Q397: teks = "daftar_bebas"; state Q398: teks = "__errno_location"; state Q399: teks = "<tidak valid>"; state Q400: teks = "tipe tidak dikenal"; state Q401: teks = "perkecil ukuran array"; state Q402: teks = "anotasi tipe tidak valid"; state Q403: teks = "periksa penulisan tipe"; state Q404: teks = "jumlah fungsi melebihi batas"; state Q405: teks = "gunakan nama field yang unik";
+
 fungsi sem_hash_init() -> int {
     state i: int = 0;
     h_fn = daftar_baru(); h_fn_nx = daftar_baru();
@@ -88,8 +92,8 @@ fungsi is_prim_name(c: Ctx, tok: int) -> bool {
 
 fungsi sem_check_decl_name(c: Ctx, tok: int) -> int {
     jika (tok_is(c, tok, "int") || tok_is(c, tok, "bool") || tok_is(c, tok, "teks") || tok_is(c, tok, "float")) {
-        diag_tok(c, tok, "E3002", "nama bertabrakan dengan kata kunci tipe",
-                 "pilih nama lain, mis. nilai atau data");
+        diag_tok(c, tok, "E3002", Q351,
+                 Q352);
     }
     kembali 0;
 }
@@ -135,12 +139,12 @@ fungsi sem_bind(c: Ctx, scope: int, tok: int, ty: int, kind: int, slot: int, ext
         cnt = cnt + 1; s = vg(c.syms, s, 5, 8);
     }
     jika (cnt >= rget(c, R_LIMIT_SYM)) {
-        diag_tok(c, tok, "E3021", "jumlah simbol dalam satu scope melebihi batas",
-                 "naikkan --limit jumlah-simbol-scope atau pecah scope");
+        diag_tok(c, tok, "E3021", Q353,
+                 Q354);
     }
     jika (dup >= 0) {
-        diag_tok(c, tok, "E3001", "nama sudah dideklarasikan di scope ini",
-                 "gunakan nama lain atau hapus deklarasi ganda");
+        diag_tok(c, tok, "E3001", Q355,
+                 Q356);
     }
     state idx: int = vnew(c.syms, 8);
     vs(c.syms, idx, 0, 8, off);
@@ -230,7 +234,7 @@ fungsi builtin_id(c: Ctx, tok: int) -> int {
     jika (slice_is(c, off, len, "cetak_teks")) { kembali B_CETAK_TEKS; }
     jika (slice_is(c, off, len, "tulis_teks")) { kembali B_TULIS_TEKS; }
     jika (slice_is(c, off, len, "tulis_galat")) { kembali B_TULIS_GALAT; }
-    jika (slice_is(c, off, len, "tulis_galat_int")) { kembali B_TULIS_GALAT_INT; }
+    jika (slice_is(c, off, len, Q387)) { kembali B_TULIS_GALAT_INT; }
     jika (slice_is(c, off, len, "tulis_byte")) { kembali B_TULIS_BYTE; }
     jika (slice_is(c, off, len, "tulis_arr")) { kembali B_TULIS_ARR; }
     jika (slice_is(c, off, len, "panjang")) { kembali B_PANJANG; }
@@ -242,9 +246,9 @@ fungsi builtin_id(c: Ctx, tok: int) -> int {
     jika (slice_is(c, off, len, "ke_float")) { kembali B_KE_FLOAT; }
     jika (slice_is(c, off, len, "ke_int")) { kembali B_KE_INT; }
     jika (slice_is(c, off, len, "float_bit")) { kembali B_FLOAT_BIT; }
-    jika (slice_is(c, off, len, "float_dari_bit")) { kembali B_FLOAT_DARI_BIT; }
+    jika (slice_is(c, off, len, Q388)) { kembali B_FLOAT_DARI_BIT; }
     jika (slice_is(c, off, len, "f32_bit")) { kembali B_F32_BIT; }
-    jika (slice_is(c, off, len, "f32_dari_bit")) { kembali B_F32_DARI_BIT; }
+    jika (slice_is(c, off, len, Q389)) { kembali B_F32_DARI_BIT; }
     jika (slice_is(c, off, len, "akar")) { kembali B_AKAR; }
     jika (slice_is(c, off, len, "mutlak")) { kembali B_MUTLAK; }
     jika (slice_is(c, off, len, "lantai")) { kembali B_LANTAI; }
@@ -260,23 +264,23 @@ fungsi builtin_id(c: Ctx, tok: int) -> int {
     jika (slice_is(c, off, len, "log")) { kembali B_LOG; }
     jika (slice_is(c, off, len, "pangkat")) { kembali B_PANGKAT; }
     jika (slice_is(c, off, len, "float_cetak")) { kembali B_FLOAT_CETAK; }
-    jika (slice_is(c, off, len, "float_cetak_tetap")) { kembali B_FLOAT_CETAK_TETAP; }
+    jika (slice_is(c, off, len, Q390)) { kembali B_FLOAT_CETAK_TETAP; }
     jika (slice_is(c, off, len, "float_valid")) { kembali B_FLOAT_VALID; }
-    jika (slice_is(c, off, len, "float_dari_teks")) { kembali B_FLOAT_DARI_TEKS; }
+    jika (slice_is(c, off, len, Q391)) { kembali B_FLOAT_DARI_TEKS; }
     jika (slice_is(c, off, len, "argc")) { kembali B_ARGC; }
     jika (slice_is(c, off, len, "arg")) { kembali B_ARG; }
     jika (slice_is(c, off, len, "keluar")) { kembali B_KELUAR; }
-    jika (slice_is(c, off, len, "alokasi_teks")) { kembali B_ALOKASI_TEKS; }
+    jika (slice_is(c, off, len, Q392)) { kembali B_ALOKASI_TEKS; }
     jika (slice_is(c, off, len, "teks_salin")) { kembali B_TEKS_SALIN; }
     jika (slice_is(c, off, len, "teks_gabung")) { kembali B_TEKS_GABUNG; }
-    jika (slice_is(c, off, len, "teks_dari_arr")) { kembali B_TEKS_DARI_ARR; }
+    jika (slice_is(c, off, len, Q393)) { kembali B_TEKS_DARI_ARR; }
     jika (slice_is(c, off, len, "bebas_teks")) { kembali B_BEBAS_TEKS; }
     jika (slice_is(c, off, len, "daftar_baru")) { kembali B_DAFTAR_BARU; }
-    jika (slice_is(c, off, len, "daftar_dorong")) { kembali B_DAFTAR_DORONG; }
-    jika (slice_is(c, off, len, "daftar_panjang")) { kembali B_DAFTAR_PANJANG; }
-    jika (slice_is(c, off, len, "daftar_ambil")) { kembali B_DAFTAR_AMBIL; }
+    jika (slice_is(c, off, len, Q394)) { kembali B_DAFTAR_DORONG; }
+    jika (slice_is(c, off, len, Q395)) { kembali B_DAFTAR_PANJANG; }
+    jika (slice_is(c, off, len, Q396)) { kembali B_DAFTAR_AMBIL; }
     jika (slice_is(c, off, len, "daftar_ubah")) { kembali B_DAFTAR_UBAH; }
-    jika (slice_is(c, off, len, "daftar_bebas")) { kembali B_DAFTAR_BEBAS; }
+    jika (slice_is(c, off, len, Q397)) { kembali B_DAFTAR_BEBAS; }
     jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "write")) { kembali B_EXT_WRITE; }
     jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "alok")) { kembali B_EXT_ALOK; }
     jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "bebas")) { kembali B_EXT_BEBAS; }
@@ -286,7 +290,7 @@ fungsi builtin_id(c: Ctx, tok: int) -> int {
     jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "open")) { kembali B_EXT_OPEN; }
     jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "pwrite")) { kembali B_EXT_PWRITE; }
     jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "close")) { kembali B_EXT_CLOSE; }
-    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "__errno_location")) { kembali B_EXT_ERRNO; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, Q398)) { kembali B_EXT_ERRNO; }
     jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "ffi_fcall")) { kembali B_EXT_FCALL; }
     jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "ffi_fparse")) { kembali B_EXT_FPARSE; }
     jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "ffi_ffmt")) { kembali B_EXT_FFMT; }
@@ -332,7 +336,7 @@ fungsi ty_label(c: Ctx, t: int) -> teks {
     jika (k == TYK_STRUCT) { kembali "struktur"; }
     jika (k == TYK_ENUM) { kembali "enum"; }
     jika (k == TYK_DAFTAR) { kembali "daftar_int"; }
-    kembali "<tidak valid>";
+    kembali Q399;
 }
 
 # Token lokasi paling dalam untuk anotasi (base token).
@@ -365,8 +369,8 @@ fungsi sema_ann(c: Ctx, ann: int, allow_slice: int, cur_struct: int) -> int {
         jika (rget(c, R_COMPAT) == 1 && tok_is(c, dtok, "ptr")) { kembali T_INT; }
         jika (tok_is(c, dtok, "daftar_int")) {
             jika (rget(c, R_COMPAT) != 1) {
-                diag_tok(c, dtok, "E3003", "daftar_int bukan bagian bahasa Alir v3 aman",
-                         "gunakan array tetap atau kompilasi dengan --kompat-v02");
+                diag_tok(c, dtok, "E3003", Q357,
+                         Q358);
             }
             kembali daftar_ty(c);
         }
@@ -374,12 +378,12 @@ fungsi sema_ann(c: Ctx, ann: int, allow_slice: int, cur_struct: int) -> int {
         jika (sidx >= 0) {
             stok = vg(c.structs, sidx, 0, 5);
             jika (cur_struct >= 0 && sidx >= cur_struct) {
-                diag_tok(c, dtok, "E3004", "struktur belum dideklarasikan atau rekursif",
-                         "deklarasikan struktur lebih dulu; struktur tidak boleh merujuk dirinya sendiri");
+                diag_tok(c, dtok, "E3004", Q359,
+                         Q360);
             }
             jika (stok > dtok) {
-                diag_tok(c, dtok, "E3004", "tipe struktur belum dideklarasikan",
-                         "pindahkan deklarasi struktur ke atas penggunaan ini");
+                diag_tok(c, dtok, "E3004", Q361,
+                         Q362);
             }
             kembali vg(c.structs, sidx, 3, 5);
         }
@@ -387,44 +391,44 @@ fungsi sema_ann(c: Ctx, ann: int, allow_slice: int, cur_struct: int) -> int {
         jika (eidx >= 0) {
             stok = vg(c.enums, eidx, 0, 5);
             jika (stok > dtok) {
-                diag_tok(c, dtok, "E3004", "tipe enum belum dideklarasikan",
-                         "pindahkan deklarasi enum ke atas penggunaan ini");
+                diag_tok(c, dtok, "E3004", Q363,
+                         Q364);
             }
             kembali vg(c.enums, eidx, 3, 5);
         }
-        diag_tok(c, dtok, "E3003", "tipe tidak dikenal",
-                 "gunakan int, bool, teks, float, kosong, atau nama struktur/enum yang sudah dideklarasikan");
+        diag_tok(c, dtok, "E3003", Q400,
+                 Q365);
         kembali T_ERR;
     }
 
     jika (k == AN_ARRAY) {
         elem = sema_ann(c, an_elem(c, ann), 0, cur_struct); nlen = an_len(c, ann);
         jika (nlen > 1073741824) {
-            diag_tok(c, dtok, "E3005", "ukuran array melebihi batas 1<<30",
-                     "perkecil ukuran array");
+            diag_tok(c, dtok, "E3005", Q366,
+                     Q401);
         }
         kk = ty_kind(c, elem);
         jika (elem == T_UNIT || kk == TYK_SLICE) {
-            diag_tok(c, dtok, "E3005", "elemen array tidak boleh kosong atau slice",
-                     "gunakan elemen skalar/struktur/array tetap");
+            diag_tok(c, dtok, "E3005", Q367,
+                     Q368);
         }
         kembali ty_new(c, TYK_ARRAY, elem, nlen);
     }
 
     jika (k == AN_SLICE) {
         jika (allow_slice != 1) {
-            diag_tok(c, dtok, "E3005", "slice hanya boleh menjadi tipe parameter fungsi",
-                     "gunakan array tetap T[N] atau simpan di struktur");
+            diag_tok(c, dtok, "E3005", Q369,
+                     Q370);
         }
         elem = sema_ann(c, an_elem(c, ann), 0, cur_struct); kk = ty_kind(c, elem);
         jika (elem == T_UNIT || kk == TYK_SLICE) {
-            diag_tok(c, dtok, "E3005", "elemen slice tidak boleh kosong atau slice",
-                     "gunakan T[] dengan elemen non-slice");
+            diag_tok(c, dtok, "E3005", Q371,
+                     Q372);
         }
         kembali ty_new(c, TYK_SLICE, elem, 0);
     }
 
-    diag_tok(c, dtok, "E3003", "anotasi tipe tidak valid", "periksa penulisan tipe");
+    diag_tok(c, dtok, "E3003", Q402, Q403);
     kembali T_ERR;
 }
 
@@ -512,12 +516,12 @@ fungsi sema_collect(c: Ctx) -> Ctx {
             sem_check_decl_name(c, tok);
             b = builtin_id(c, tok);
             jika (b > 0) {
-                diag_tok(c, tok, "E3002", "nama fungsi bentrok dengan builtin",
-                         "pilih nama lain; builtin tidak dapat didefinisikan ulang");
+                diag_tok(c, tok, "E3002", Q373,
+                         Q374);
             }
             jika (vrows(c.fns, 8) >= rget(c, R_LIMIT_FN)) {
-                diag_tok(c, tok, "E3021", "jumlah fungsi melebihi batas",
-                         "naikkan --limit jumlah-fungsi atau pecah program");
+                diag_tok(c, tok, "E3021", Q404,
+                         Q375);
             }
             fidx = vnew(c.fns, 8); sym = sem_bind(c, gs, tok, T_ERR, S_FN, fidx, fidx);
             vs(c.fns, fidx, 0, 8, tok);
@@ -535,8 +539,8 @@ fungsi sema_collect(c: Ctx) -> Ctx {
             sem_check_decl_name(c, tok);
             ng = ng + 1;
             jika (ng > rget(c, R_LIMIT_GLOB)) {
-                diag_tok(c, tok, "E3021", "jumlah variabel global melebihi batas",
-                         "naikkan --limit jumlah-global atau kurangi state global");
+                diag_tok(c, tok, "E3021", Q376,
+                         Q377);
             }
             sym = sem_bind(c, gs, tok, T_ERR, S_GLOBAL, 0, 0);
             nd_set(c, node, 7, sym);
@@ -580,8 +584,8 @@ fungsi sema_resolve(c: Ctx) -> Ctx {
                 selama (j < i) {
                     jika (tok_name_eq(c, vg(c.sfields, start + j, 0, 3), vg(c.sfields, row, 0, 3))) {
                         diag_tok(c, vg(c.sfields, row, 0, 3), "E3001",
-                                 "nama field sudah dipakai di struktur ini",
-                                 "gunakan nama field yang unik");
+                                 Q378,
+                                 Q405);
                     }
                     j = j + 1;
                 }
@@ -591,8 +595,8 @@ fungsi sema_resolve(c: Ctx) -> Ctx {
             eidx = nd_sym(c, node);
             jika (vg(c.enums, eidx, 2, 5) < 1) {
                 diag_tok(c, vg(c.enums, eidx, 0, 5), "E3001",
-                         "enum harus memiliki minimal satu varian",
-                         "tambahkan minimal satu nama varian di dalam enum");
+                         Q379,
+                         Q380);
             }
         } selain jika (kind == N_FUNGSI) {
             fidx = nd_sym(c, node);
@@ -609,8 +613,8 @@ fungsi sema_resolve(c: Ctx) -> Ctx {
                 sem_check_decl_name(c, nd_tok(c, pnode));
                 pty = sema_ann(c, nd_a(c, pnode), 1, -1);
                 jika (pty == T_UNIT) {
-                    diag_tok(c, nd_tok(c, pnode), "E3006", "parameter tidak boleh bertipe kosong",
-                             "gunakan tipe nilai seperti int atau teks");
+                    diag_tok(c, nd_tok(c, pnode), "E3006", Q381,
+                             Q382);
                 }
                 row = vnew(c.fnpt, 3);
                 vs(c.fnpt, row, 0, 3, nd_tok(c, pnode));
@@ -621,8 +625,8 @@ fungsi sema_resolve(c: Ctx) -> Ctx {
                 selama (j < row) {
                     jika (tok_name_eq(c, vg(c.fnpt, j, 0, 3), nd_tok(c, pnode))) {
                         diag_tok(c, nd_tok(c, pnode), "E3001",
-                                 "nama parameter sudah dipakai fungsi ini",
-                                 "gunakan nama parameter yang unik");
+                                 Q383,
+                                 Q384);
                     }
                     j = j + 1;
                 }
@@ -632,8 +636,8 @@ fungsi sema_resolve(c: Ctx) -> Ctx {
         } selain jika (kind == N_DECL) {
             sym = nd_sym(c, node); ty = sema_ann(c, nd_a(c, node), 0, -1);
             jika (ty == T_UNIT) {
-                diag_tok(c, nd_tok(c, node), "E3006", "variabel tidak boleh bertipe kosong",
-                         "tipe kosong hanya untuk nilai balik fungsi");
+                diag_tok(c, nd_tok(c, node), "E3006", Q385,
+                         Q386);
             }
             vs(c.syms, sym, 2, 8, ty);
             nd_set(c, node, 6, ty);

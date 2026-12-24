@@ -310,6 +310,386 @@ static ALIR_UNUSED int64_t ffi_fparse(const void *s, int64_t n, void *out) {
     return (int64_t)st;
 }
 
+
+/* --- Matematika deterministik tanpa libm (ADR 0013) --- */
+static ALIR_UNUSED double alir_f_sqrt_d(double x) {
+#if defined(__aarch64__)
+    double r;
+    __asm__("fsqrt %d0, %d1" : "=w"(r) : "w"(x));
+    return r;
+#elif defined(__x86_64__)
+    double r;
+    __asm__("sqrtsd %1, %0" : "=x"(r) : "x"(x));
+    return r;
+#else
+    double r;
+    if (x == 0.0) { return x; }
+    r = x > 1.0 ? x * 0.5 : (x + 1.0) * 0.5;
+    for (int i = 0; i < 60; i++) { r = 0.5 * (r + x / r); }
+    return r;
+#endif
+}
+static ALIR_UNUSED double alir_f_abs_d(double x) {
+    return alir_f_b2d(alir_f_d2b(x) & UINT64_C(0x7fffffffffffffff));
+}
+static ALIR_UNUSED double alir_f_trunc_d(double x) {
+    uint64_t u = alir_f_d2b(x);
+    int e = (int)((u >> 52) & UINT64_C(0x7ff)) - 1023;
+    int64_t q;
+    if (!alir_f_bits_finite(u) || e >= 52) { return x; }
+    if (e < 0) {
+        return alir_f_b2d(u & UINT64_C(0x8000000000000000));
+    }
+    q = (int64_t)x;
+    if (q == 0) { return alir_f_b2d(u & UINT64_C(0x8000000000000000)); }
+    return (double)q;
+}
+static ALIR_UNUSED double alir_f_floor_d(double x) {
+    double t = alir_f_trunc_d(x);
+    if (!alir_f_bits_finite(alir_f_d2b(x))) { return x; }
+    if (t == x) { return x; }
+    return x < t ? t - 1.0 : t;
+}
+static ALIR_UNUSED double alir_f_ceil_d(double x) {
+    double t = alir_f_trunc_d(x);
+    if (!alir_f_bits_finite(alir_f_d2b(x))) { return x; }
+    if (t == x) { return x; }
+    return x > t ? t + 1.0 : t;
+}
+static ALIR_UNUSED double alir_f_fmod_d(double x, double y) {
+    double ax, ay, t;
+    if (y == 0.0 || alir_f_bits_nan(alir_f_d2b(x)) || alir_f_bits_nan(alir_f_d2b(y))) {
+        return alir_f_b2d(alir_f_nan_bits(0));
+    }
+    ax = alir_f_abs_d(x);
+    ay = alir_f_abs_d(y);
+    if (alir_f_bits_inf(alir_f_d2b(ax))) { return alir_f_b2d(alir_f_nan_bits(0)); }
+    if (ax == 0.0 || alir_f_bits_inf(alir_f_d2b(ay))) { return x; }
+    if (ax < ay) { return x; }
+    while (ax >= ay) {
+        double half = ax * 0.5;
+        double lim = alir_f_b2d(UINT64_C(0x7fdfffffffffffff));
+        t = ay;
+        while (t <= half && t <= lim) { t = t * 2.0; }
+        if (t > ax) { break; }
+        ax = ax - t;
+    }
+    if (ax == 0.0) { return alir_f_b2d(alir_f_bits_sign(alir_f_d2b(x)) ? UINT64_C(0x8000000000000000) : UINT64_C(0)); }
+    return alir_f_bits_sign(alir_f_d2b(x)) ? -ax : ax;
+}
+static ALIR_UNUSED double alir_f_scalbn_d(double x, int n) {
+    if (x == 0.0 || !alir_f_bits_finite(alir_f_d2b(x))) { return x; }
+    if (n > 1024) { return (x < 0.0) ? -1.0 / 0.0 : 1.0 / 0.0; }
+    while (n > 0) { x = x * 2.0; n = n - 1; }
+    while (n < 0) { x = x * 0.5; n = n + 1; }
+    return x;
+}
+#define ALIR_F_PI 3.14159265358979323846
+#define ALIR_F_PI_LO 1.22464679914735317717e-16
+#define ALIR_F_PI2_HI 1.57079632679489655800
+#define ALIR_F_PI2_MID 6.12323399573676603587e-17
+#define ALIR_F_PI2_LO (-1.4973849048591698e-33)
+#define ALIR_F_LN2_HI 0.69314718055994530942
+#define ALIR_F_LN2_LO 2.3190468138462996e-17
+#define ALIR_F_INV_PI2 0.63661977236758134308
+
+static ALIR_UNUSED double alir_f_sin_poly(double r) {
+    volatile double r2 = r * r;
+    double term = r;
+    double sum = r;
+    int k;
+    for (k = 1; k <= 9; k++) {
+        term = -term * r2 / (double)((2 * k) * (2 * k + 1));
+        sum = sum + term;
+    }
+    return sum;
+}
+static ALIR_UNUSED double alir_f_cos_poly(double r) {
+    volatile double r2 = r * r;
+    double term = 1.0;
+    double sum = 1.0;
+    int k;
+    for (k = 1; k <= 10; k++) {
+        term = -term * r2 / (double)((2 * k - 1) * (2 * k));
+        sum = sum + term;
+    }
+    return sum;
+}
+static ALIR_UNUSED void alir_f_sincos_d(double x, double *sp, double *cp) {
+    double s = 0.0, c = 1.0;
+    double r, q;
+    int64_t k;
+    int quad;
+    if (!alir_f_bits_finite(alir_f_d2b(x))) {
+        *sp = alir_f_b2d(alir_f_nan_bits(0));
+        *cp = alir_f_b2d(alir_f_nan_bits(0));
+        return;
+    }
+    if (x > 1.0e15 || x < -1.0e15) {
+        x = alir_f_fmod_d(x, 6.28318530717958647693);
+    }
+    q = x * ALIR_F_INV_PI2;
+    if (q >= 0.0) { k = (int64_t)(q + 0.5); }
+    else { k = (int64_t)(q - 0.5); }
+    r = ((x - (double)k * ALIR_F_PI2_HI) - (double)k * ALIR_F_PI2_MID) -
+        (double)k * ALIR_F_PI2_LO;
+    quad = (int)(k % 4);
+    if (quad < 0) { quad = quad + 4; }
+    if (quad == 0) { s = alir_f_sin_poly(r); c = alir_f_cos_poly(r); }
+    else if (quad == 1) { s = alir_f_cos_poly(r); c = -alir_f_sin_poly(r); }
+    else if (quad == 2) { s = -alir_f_sin_poly(r); c = -alir_f_cos_poly(r); }
+    else { s = -alir_f_cos_poly(r); c = alir_f_sin_poly(r); }
+    *sp = s; *cp = c;
+}
+static ALIR_UNUSED double alir_f_sin_d(double x) {
+    double s, c; alir_f_sincos_d(x, &s, &c); return s;
+}
+static ALIR_UNUSED double alir_f_cos_d(double x) {
+    double s, c; alir_f_sincos_d(x, &s, &c); return c;
+}
+static ALIR_UNUSED double alir_f_exp_d(double x) {
+    double kd, r, term, sum;
+    int64_t k;
+    if (alir_f_bits_nan(alir_f_d2b(x))) { return x; }
+    if (alir_f_bits_inf(alir_f_d2b(x))) { return x > 0.0 ? x : 0.0; }
+    if (x > 709.782712893384) { return alir_f_b2d(alir_f_inf_bits(0)); }
+    if (x < -745.1332191019412) { return 0.0; }
+    if (x > 0.0) { k = (int64_t)(x / ALIR_F_LN2_HI + 0.5); }
+    else { k = (int64_t)(x / ALIR_F_LN2_HI - 0.5); }
+    kd = (double)k;
+    r = (x - kd * ALIR_F_LN2_HI) - kd * ALIR_F_LN2_LO;
+    term = 1.0; sum = 1.0;
+    for (int i = 1; i <= 18; i++) {
+        term = term * r / (double)i;
+        sum = sum + term;
+    }
+    return alir_f_scalbn_d(sum, (int)k);
+}
+static ALIR_UNUSED double alir_f_log_d(double x) {
+    uint64_t u;
+    int e;
+    double m, z, z2, term, sum;
+    if (alir_f_bits_nan(alir_f_d2b(x))) { return x; }
+    if (x == 0.0) { return alir_f_b2d(alir_f_inf_bits(1)); }
+    if (x < 0.0) { return alir_f_b2d(alir_f_nan_bits(0)); }
+    if (alir_f_bits_inf(alir_f_d2b(x))) { return x; }
+    u = alir_f_d2b(x);
+    e = (int)((u >> 52) & UINT64_C(0x7ff));
+    if (e == 0) {
+        x = x * 4503599627370496.0;
+        u = alir_f_d2b(x);
+        e = (int)((u >> 52) & UINT64_C(0x7ff));
+        e = e - 52;
+    }
+    e = e - 1023;
+    m = alir_f_b2d((u & UINT64_C(0xfffffffffffff)) | UINT64_C(0x3ff0000000000000));
+    if (m > 1.4142135623730951) { m = m * 0.5; e = e + 1; }
+    z = (m - 1.0) / (m + 1.0);
+    z2 = z * z;
+    term = z; sum = z;
+    for (int i = 1; i <= 15; i++) {
+        term = term * z2;
+        sum = sum + term / (double)(2 * i + 1);
+    }
+    return ((double)e * ALIR_F_LN2_HI + 2.0 * sum) + (double)e * ALIR_F_LN2_LO;
+}
+static ALIR_UNUSED double alir_f_atan_d(double x) {
+    double ax = alir_f_abs_d(x);
+    double y, z, term, sum;
+    int neg = x < 0.0;
+    if (alir_f_bits_nan(alir_f_d2b(x))) { return x; }
+    if (ax > 1.0) {
+        double r = ALIR_F_PI2_HI - alir_f_atan_d(1.0 / ax) -
+                   (ax > 1.0e300 ? 0.0 : 0.0);
+        return neg ? -r : r;
+    }
+    if (ax > 0.41421356237309503) {
+        y = (ax - 1.0) / (ax + 1.0);
+        z = y * y;
+        term = y; sum = y;
+        for (int i = 1; i <= 18; i++) { term = -term * z; sum = sum + term / (double)(2 * i + 1); }
+        {
+            double r = 0.7853981633974483 + sum;
+            return neg ? -r : r;
+        }
+    }
+    z = ax * ax;
+    term = ax; sum = ax;
+    for (int i = 1; i <= 18; i++) { term = -term * z; sum = sum + term / (double)(2 * i + 1); }
+    return neg ? -sum : sum;
+}
+static ALIR_UNUSED double alir_f_atan2_d(double y, double x) {
+    if (alir_f_bits_nan(alir_f_d2b(y)) || alir_f_bits_nan(alir_f_d2b(x))) {
+        return alir_f_b2d(alir_f_nan_bits(0));
+    }
+    if (x == 0.0) {
+        if (y > 0.0) { return ALIR_F_PI2_HI; }
+        if (y < 0.0) { return -ALIR_F_PI2_HI; }
+        if (alir_f_bits_sign(alir_f_d2b(x))) {
+            return alir_f_bits_sign(alir_f_d2b(y)) ? -ALIR_F_PI : ALIR_F_PI;
+        }
+        return alir_f_bits_sign(alir_f_d2b(y)) ? -0.0 : 0.0;
+    }
+    if (x > 0.0) { return alir_f_atan_d(y / x); }
+    if (y >= 0.0) { return ALIR_F_PI - alir_f_atan_d(-y / x); }
+    return -ALIR_F_PI - alir_f_atan_d(-y / x);
+}
+static ALIR_UNUSED double alir_f_pow_d(double a, double b, int *st) {
+    int neg = 0, isint = 0, odd = 0, bneg = 0;
+    int64_t ib = 0;
+    double ab = alir_f_abs_d(b);
+    double r;
+    if (b == 0.0) { return 1.0; }
+    if (a == 1.0) { return 1.0; }
+    if (a == 0.0) {
+        if (b > 0.0) { return 0.0; }
+        *st = ALIR_F_OVERFLOW;
+        return alir_f_b2d(alir_f_inf_bits(alir_f_bits_sign(alir_f_d2b(a)) && 0));
+    }
+    if (ab < 9007199254740992.0 && alir_f_trunc_d(b) == b) {
+        isint = 1;
+        ib = (int64_t)b;
+    }
+    if (a < 0.0) {
+        if (!isint) {
+            *st = ALIR_F_DOMAIN;
+            return alir_f_b2d(alir_f_nan_bits(0));
+        }
+        neg = 1;
+        odd = (ib % 2) != 0;
+        a = -a;
+    }
+    if (isint && ib <= 64 && ib >= -64) {
+        int64_t n = ib < 0 ? -ib : ib;
+        double base = a, acc = 1.0;
+        bneg = ib < 0;
+        while (n > 0) {
+            if (n & 1) { acc = acc * base; }
+            n = n >> 1;
+            if (n > 0) { base = base * base; }
+        }
+        if (!alir_f_bits_finite(alir_f_d2b(acc))) {
+            *st = ALIR_F_OVERFLOW;
+        }
+        if (bneg) {
+            if (acc == 0.0) { *st = ALIR_F_OVERFLOW; return alir_f_b2d(alir_f_inf_bits(0)); }
+            acc = 1.0 / acc;
+            if (!alir_f_bits_finite(alir_f_d2b(acc))) { *st = ALIR_F_OVERFLOW; }
+        }
+        if (neg && odd) { acc = -acc; }
+        return acc;
+    }
+    r = b * alir_f_log_d(a);
+    if (alir_f_bits_nan(alir_f_d2b(r))) {
+        *st = ALIR_F_DOMAIN;
+        return r;
+    }
+    if (r > 709.782712893384) {
+        *st = ALIR_F_OVERFLOW;
+        return alir_f_b2d(alir_f_inf_bits(0));
+    }
+    if (r < -745.1332191019412) { return 0.0; }
+    r = alir_f_exp_d(r);
+    if (!alir_f_bits_finite(alir_f_d2b(r))) { *st = ALIR_F_OVERFLOW; }
+    if (neg && odd) { r = -r; }
+    return r;
+}
+static ALIR_UNUSED int64_t alir_f_sqrt_c(int64_t a, int *st, int raw) {
+    uint64_t u = (uint64_t)a;
+    double x = alir_f_b2d(u);
+    if (alir_f_bits_nan(u)) { if (!raw) { *st = ALIR_F_DOMAIN; } return (int64_t)alir_f_nan_bits(0); }
+    if (x < 0.0) {
+        if (!raw) { *st = ALIR_F_DOMAIN; }
+        return (int64_t)alir_f_nan_bits(0);
+    }
+    return (int64_t)alir_f_d2b(alir_f_sqrt_d(x));
+}
+static ALIR_UNUSED int64_t alir_f_exp_c(int64_t a, int *st, int raw) {
+    double r = alir_f_exp_d(alir_f_b2d((uint64_t)a));
+    if (!raw && !alir_f_bits_finite(alir_f_d2b(r))) { *st = ALIR_F_OVERFLOW; }
+    return (int64_t)alir_f_d2b(r);
+}
+static ALIR_UNUSED int64_t alir_f_log_c(int64_t a, int *st, int raw) {
+    double x = alir_f_b2d((uint64_t)a);
+    double r;
+    if (x <= 0.0 && !raw) { *st = ALIR_F_DOMAIN; return 0; }
+    r = alir_f_log_d(x);
+    if (!raw && !alir_f_bits_finite(alir_f_d2b(r))) { *st = ALIR_F_OVERFLOW; }
+    return (int64_t)alir_f_d2b(r);
+}
+static ALIR_UNUSED int64_t alir_f_pow_c(int64_t a, int64_t b, int *st, int raw) {
+    int lst = 0;
+    double r = alir_f_pow_d(alir_f_b2d((uint64_t)a), alir_f_b2d((uint64_t)b), &lst);
+    if (!raw && lst != 0) { *st = lst; }
+    return (int64_t)alir_f_d2b(r);
+}
+static ALIR_UNUSED int64_t alir_f_fmod_c(int64_t a, int64_t b, int *st, int raw) {
+    double x = alir_f_b2d((uint64_t)a), y = alir_f_b2d((uint64_t)b);
+    if (y == 0.0 && !raw) { *st = ALIR_F_DIV0; return 0; }
+    return (int64_t)alir_f_d2b(alir_f_fmod_d(x, y));
+}
+
+/* --- format dan parse (ADR 0013) --- */
+static ALIR_UNUSED int alir_f_fmt_short(int64_t a, char *buf, int64_t cap) {
+    uint64_t u = (uint64_t)a;
+    double orig = alir_f_b2d(u);
+    double r = 0.0;
+    const char *fixed = NULL;
+    int n = 0, p;
+    char *end = NULL;
+    if (cap < 8) { return -1; }
+    if (alir_f_bits_nan(u)) { fixed = "NaN"; }
+    else if (alir_f_bits_inf(u)) { fixed = alir_f_bits_sign(u) ? "-Inf" : "Inf"; }
+    else if (u == 0) { fixed = "0.0"; }
+    else if (u == UINT64_C(0x8000000000000000)) { fixed = "-0.0"; }
+    if (fixed != NULL) {
+        n = (int)strlen(fixed);
+        if (n + 1 > cap) { return -1; }
+        memcpy(buf, fixed, (size_t)n + 1);
+        return n;
+    }
+    orig = alir_f_b2d(u);
+    for (p = 1; p <= 17; p++) {
+        n = snprintf(buf, (size_t)cap, "%.*g", p, orig);
+        if (n <= 0 || n + 3 >= cap) { return -1; }
+        errno = 0;
+        r = strtod(buf, &end);
+        if (end != NULL && *end == '\0' && (uint64_t)alir_f_d2b(r) == u) { break; }
+    }
+    if (p > 17) { return -1; }
+    if (strchr(buf, '.') == NULL && strchr(buf, 'e') == NULL && strchr(buf, 'E') == NULL) {
+        buf[n] = '.'; buf[n + 1] = '0'; buf[n + 2] = '\0'; n += 2;
+    }
+    return n;
+}
+static ALIR_UNUSED int alir_f_fmt_fixed(int64_t a, int64_t digit, char *buf, int64_t cap) {
+    uint64_t u = (uint64_t)a;
+    double v = alir_f_b2d(u);
+    const char *fixed = NULL;
+    int n;
+    if (digit < 0 || digit > 17) { return -1; }
+    if (cap < 8) { return -1; }
+    if (alir_f_bits_nan(u)) { fixed = "NaN"; }
+    else if (alir_f_bits_inf(u)) { fixed = alir_f_bits_sign(u) ? "-Inf" : "Inf"; }
+    if (fixed != NULL) {
+        n = (int)strlen(fixed);
+        if (n + 1 > cap) { return -1; }
+        memcpy(buf, fixed, (size_t)n + 1);
+        return n;
+    }
+    if (cap > 600) { cap = 600; }
+    n = snprintf(buf, (size_t)cap, "%.*f", (int)digit, v);
+    if (n < 0 || (int64_t)n >= cap) { return -1; }
+    return n;
+}
+static ALIR_UNUSED int64_t ffi_ffmt(int64_t a, int64_t digit, int64_t fixed, void *buf, int64_t cap) {
+    int n;
+    if (fixed != 0) { n = alir_f_fmt_fixed(a, digit, (char *)buf, cap); }
+    else { n = alir_f_fmt_short(a, (char *)buf, cap); }
+    return (int64_t)n;
+}
+
+
 static ALIR_UNUSED int64_t ffi_fcall(int64_t op, int64_t a, int64_t b, void *out) {
     int st = ALIR_F_OK;
     int64_t r = 0;
@@ -339,9 +719,29 @@ static ALIR_UNUSED int64_t ffi_fcall(int64_t op, int64_t a, int64_t b, void *out
         case ALIR_F_OP_LE: r = alir_f_le_c(a, b); break;
         case ALIR_F_OP_GT: r = alir_f_gt_c(a, b); break;
         case ALIR_F_OP_GE: r = alir_f_ge_c(a, b); break;
+        case ALIR_F_OP_SQRT: r = alir_f_sqrt_c(a, &st, 0); break;
+        case ALIR_F_OP_SQRT_RAW: r = alir_f_sqrt_c(a, &st, 1); break;
+        case ALIR_F_OP_ABS: r = (int64_t)alir_f_d2b(alir_f_abs_d(alir_f_b2d((uint64_t)a))); break;
+        case ALIR_F_OP_FLOOR: r = (int64_t)alir_f_d2b(alir_f_floor_d(alir_f_b2d((uint64_t)a))); break;
+        case ALIR_F_OP_CEIL: r = (int64_t)alir_f_d2b(alir_f_ceil_d(alir_f_b2d((uint64_t)a))); break;
+        case ALIR_F_OP_TRUNC: r = (int64_t)alir_f_d2b(alir_f_trunc_d(alir_f_b2d((uint64_t)a))); break;
+        case ALIR_F_OP_FMIN: r = alir_f_lt_c(a, b) ? a : b; break;
+        case ALIR_F_OP_FMAX: r = alir_f_gt_c(a, b) ? a : b; break;
+        case ALIR_F_OP_FMOD: r = alir_f_fmod_c(a, b, &st, 0); break;
+        case ALIR_F_OP_FMOD_RAW: r = alir_f_fmod_c(a, b, &st, 1); break;
+        case ALIR_F_OP_SIN: r = (int64_t)alir_f_d2b(alir_f_sin_d(alir_f_b2d((uint64_t)a))); break;
+        case ALIR_F_OP_COS: r = (int64_t)alir_f_d2b(alir_f_cos_d(alir_f_b2d((uint64_t)a))); break;
+        case ALIR_F_OP_ATAN2: r = (int64_t)alir_f_d2b(alir_f_atan2_d(alir_f_b2d((uint64_t)a), alir_f_b2d((uint64_t)b))); break;
+        case ALIR_F_OP_EXP: r = alir_f_exp_c(a, &st, 0); break;
+        case ALIR_F_OP_EXP_RAW: r = alir_f_exp_c(a, &st, 1); break;
+        case ALIR_F_OP_LOG: r = alir_f_log_c(a, &st, 0); break;
+        case ALIR_F_OP_LOG_RAW: r = alir_f_log_c(a, &st, 1); break;
+        case ALIR_F_OP_POW: r = alir_f_pow_c(a, b, &st, 0); break;
+        case ALIR_F_OP_POW_RAW: r = alir_f_pow_c(a, b, &st, 1); break;
         default: st = ALIR_F_INVALID; break;
     }
     if (out != NULL) { memcpy(out, &r, sizeof(r)); }
     return (int64_t)st;
 }
+
 #endif

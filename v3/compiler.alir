@@ -83,6 +83,8 @@ state cli_rw_end: int = 0;
 # ---------------------------------------------------------------------------
 # Helper CLI (harus didefinisikan sebelum dipakai; seed tidak membuat prototipe)
 # ---------------------------------------------------------------------------
+state Q616: teks = "total-sumber-bytes"; state Q617: teks = "kedalaman-ast"; state Q618: teks = "jumlah-fungsi"; state Q619: teks = "jumlah-global"; state Q620: teks = "jumlah-simbol-scope"; state Q621: teks = "instruksi-ir"; state Q622: teks = "output-bytes"; state Q623: teks = "ALIR_LIMIT_INPUT_BYTES"; state Q624: teks = "ALIR_LIMIT_TOTAL_SUMBER_BYTES"; state Q625: teks = "ALIR_LIMIT_TOKEN"; state Q626: teks = "ALIR_LIMIT_KEDALAMAN_AST"; state Q627: teks = "ALIR_LIMIT_JUMLAH_FUNGSI"; state Q628: teks = "ALIR_LIMIT_JUMLAH_GLOBAL"; state Q629: teks = "ALIR_LIMIT_JUMLAH_SIMBOL_SCOPE"; state Q630: teks = "ALIR_LIMIT_INSTRUKSI_IR"; state Q631: teks = "ALIR_LIMIT_OUTPUT_BYTES"; state Q632: teks = "ALIR_LIMIT_MODUL"; state Q633: teks = "ALIR_LIMIT_ARENA_BYTES"; state Q634: teks = "path atau potongan sumber terlalu panjang"; state Q635: teks = "alir: tidak dapat membaca berkas (hilang atau melebihi batas input-bytes): "; state Q636: teks = "alir: tidak dapat membaca modul impor (hilang atau melebihi input-bytes): "; state Q637: teks = "modul melebihi batas input-bytes"; state Q638: teks = "total sumber melebihi batas total-sumber-bytes"; state Q639: teks = "alir-v3: siklus impor terdeteksi: "; state Q640: teks = "jumlah modul melebihi batas modul"; state Q641: teks = "-9223372036854775808"; state Q642: teks = "alir: tidak dapat membaca modul impor (hilang atau melebihi batas input-bytes): "; state Q643: teks = "path impor terlalu panjang"; state Q644: teks = "nama publik '"; state Q645: teks = " bertabrakan dengan deklarasi lokal di "; state Q646: teks = "ubah salah satu nama atau gunakan impor 'sebagai alias'"; state Q647: teks = "' juga berasal dari "; state Q648: teks = "gunakan impor 'sebagai alias' untuk membedakan kedua modul"; state Q649: teks = " tidak publik"; state Q650: teks = "tambahkan publik di "; state Q651: teks = "' tidak ditemukan di modul "; state Q652: teks = "periksa ejaan atau deklarasi di modul tersebut"; state Q653: teks = "--kompat-v02"; state Q654: teks = "--explain-checks"; state Q655: teks = "--no-unboxed"; state Q656: teks = "--explain-memory"; state Q657: teks = "--no-frame-rewind"; state Q658: teks = "--poison-rewind"; state Q659: teks = "alir-v3: batas tidak valid: "; state Q660: teks = "alir-v3: opsi tidak dikenal: "; state Q661: teks = "alir-v3: argumen tak terduga: ";
+
 fungsi cli_pref(s: teks, p: teks) -> bool {
     state i: int = 0;
     state n: int = panjang(p);
@@ -136,14 +138,14 @@ fungsi cli_parse_dec_buf(off: int, end: int) -> int {
 
 fungsi cli_set_limit(name: teks, val: int) -> int {
     jika (teks_eq(name, "input-bytes")) { cli_lim_in = val; kembali 0; }
-    jika (teks_eq(name, "total-sumber-bytes")) { cli_lim_tot = val; kembali 0; }
+    jika (teks_eq(name, Q616)) { cli_lim_tot = val; kembali 0; }
     jika (teks_eq(name, "token")) { cli_lim_tok = val; kembali 0; }
-    jika (teks_eq(name, "kedalaman-ast")) { cli_lim_depth = val; kembali 0; }
-    jika (teks_eq(name, "jumlah-fungsi")) { cli_lim_fn = val; kembali 0; }
-    jika (teks_eq(name, "jumlah-global")) { cli_lim_glob = val; kembali 0; }
-    jika (teks_eq(name, "jumlah-simbol-scope")) { cli_lim_sym = val; kembali 0; }
-    jika (teks_eq(name, "instruksi-ir")) { cli_lim_ir = val; kembali 0; }
-    jika (teks_eq(name, "output-bytes")) { cli_lim_out = val; kembali 0; }
+    jika (teks_eq(name, Q617)) { cli_lim_depth = val; kembali 0; }
+    jika (teks_eq(name, Q618)) { cli_lim_fn = val; kembali 0; }
+    jika (teks_eq(name, Q619)) { cli_lim_glob = val; kembali 0; }
+    jika (teks_eq(name, Q620)) { cli_lim_sym = val; kembali 0; }
+    jika (teks_eq(name, Q621)) { cli_lim_ir = val; kembali 0; }
+    jika (teks_eq(name, Q622)) { cli_lim_out = val; kembali 0; }
     jika (teks_eq(name, "modul")) { cli_lim_mod = val; kembali 0; }
     jika (teks_eq(name, "arena-bytes")) { cli_lim_arena = val; kembali 0; }
     kembali 1;
@@ -151,17 +153,17 @@ fungsi cli_set_limit(name: teks, val: int) -> int {
 
 # Nama lingkungan memakai huruf besar dan '_' sebagai pengganti '-'.
 fungsi cli_set_env(name: teks, val: int) -> int {
-    jika (teks_eq(name, "ALIR_LIMIT_INPUT_BYTES")) { cli_lim_in = val; kembali 0; }
-    jika (teks_eq(name, "ALIR_LIMIT_TOTAL_SUMBER_BYTES")) { cli_lim_tot = val; kembali 0; }
-    jika (teks_eq(name, "ALIR_LIMIT_TOKEN")) { cli_lim_tok = val; kembali 0; }
-    jika (teks_eq(name, "ALIR_LIMIT_KEDALAMAN_AST")) { cli_lim_depth = val; kembali 0; }
-    jika (teks_eq(name, "ALIR_LIMIT_JUMLAH_FUNGSI")) { cli_lim_fn = val; kembali 0; }
-    jika (teks_eq(name, "ALIR_LIMIT_JUMLAH_GLOBAL")) { cli_lim_glob = val; kembali 0; }
-    jika (teks_eq(name, "ALIR_LIMIT_JUMLAH_SIMBOL_SCOPE")) { cli_lim_sym = val; kembali 0; }
-    jika (teks_eq(name, "ALIR_LIMIT_INSTRUKSI_IR")) { cli_lim_ir = val; kembali 0; }
-    jika (teks_eq(name, "ALIR_LIMIT_OUTPUT_BYTES")) { cli_lim_out = val; kembali 0; }
-    jika (teks_eq(name, "ALIR_LIMIT_MODUL")) { cli_lim_mod = val; kembali 0; }
-    jika (teks_eq(name, "ALIR_LIMIT_ARENA_BYTES")) { cli_lim_arena = val; kembali 0; }
+    jika (teks_eq(name, Q623)) { cli_lim_in = val; kembali 0; }
+    jika (teks_eq(name, Q624)) { cli_lim_tot = val; kembali 0; }
+    jika (teks_eq(name, Q625)) { cli_lim_tok = val; kembali 0; }
+    jika (teks_eq(name, Q626)) { cli_lim_depth = val; kembali 0; }
+    jika (teks_eq(name, Q627)) { cli_lim_fn = val; kembali 0; }
+    jika (teks_eq(name, Q628)) { cli_lim_glob = val; kembali 0; }
+    jika (teks_eq(name, Q629)) { cli_lim_sym = val; kembali 0; }
+    jika (teks_eq(name, Q630)) { cli_lim_ir = val; kembali 0; }
+    jika (teks_eq(name, Q631)) { cli_lim_out = val; kembali 0; }
+    jika (teks_eq(name, Q632)) { cli_lim_mod = val; kembali 0; }
+    jika (teks_eq(name, Q633)) { cli_lim_arena = val; kembali 0; }
     kembali 1;
 }
 
@@ -228,7 +230,7 @@ fungsi cli_fail(msg: teks) -> int {
 
 fungsi cli_slice_big(s: teks, off: int, len: int) -> teks {
     state i: int = 0;
-    jika (len < 0 || len > 8192) { cli_fail("path atau potongan sumber terlalu panjang"); }
+    jika (len < 0 || len > 8192) { cli_fail(Q634); }
     selama (i < len) {
         cli_pbuf[i] = byte_teks(s, off + i);
         i = i + 1;
@@ -301,20 +303,20 @@ fungsi cli_read_mod(path: teks, first: int) -> teks {
     n = baca_file(path, rawsrc, IO_MAX);
     jika (n < 0) {
         jika (first == 1) {
-            tulis_galat("alir: tidak dapat membaca berkas (hilang atau melebihi batas input-bytes): ");
+            tulis_galat(Q635);
             tulis_galat(path);
             tulis_galat("\n");
             keluar(2);
         }
-        tulis_galat("alir: tidak dapat membaca modul impor (hilang atau melebihi input-bytes): ");
+        tulis_galat(Q636);
         tulis_galat(path);
         tulis_galat("\n");
         keluar(1);
     }
-    jika (n > cli_lim_in) { cli_fail("modul melebihi batas input-bytes"); }
+    jika (n > cli_lim_in) { cli_fail(Q637); }
     cli_exp_bytes = cli_exp_bytes + n;
     jika (cli_exp_bytes > cli_lim_tot) {
-        cli_fail("total sumber melebihi batas total-sumber-bytes");
+        cli_fail(Q638);
     }
     src = teks_dari_arr(rawsrc, 0, n);
     kembali src;
@@ -517,7 +519,7 @@ fungsi cli_expand(path: teks) -> teks {
     state prevc: int = 0;
 
     jika (cli_has_path(cli_exp_stack, path)) {
-        tulis_galat("alir-v3: siklus impor terdeteksi: ");
+        tulis_galat(Q639);
         tulis_galat(path);
         tulis_galat("\n");
         keluar(1);
@@ -525,7 +527,7 @@ fungsi cli_expand(path: teks) -> teks {
     jika (cli_has_path(cli_exp_seen, path)) { kembali ""; }
     jika (cli_exp_files == 0) { first = 1; }
     cli_exp_files = cli_exp_files + 1;
-    jika (cli_exp_files > cli_lim_mod) { cli_fail("jumlah modul melebihi batas modul"); }
+    jika (cli_exp_files > cli_lim_mod) { cli_fail(Q640); }
     cli_exp_seen = cli_add_path(cli_exp_seen, path);
     cli_exp_stack = cli_add_path(cli_exp_stack, path);
     src = cli_read_mod(path, first);
@@ -657,7 +659,7 @@ fungsi cli_num_txt(x: int) -> teks {
     state neg: int = 0;
     jika (v == 0) { kembali "0"; }
     jika (v == 0 - 9223372036854775807 - 1) {
-        kembali "-9223372036854775808";
+        kembali Q641;
     }
     jika (v < 0) { neg = 1; v = 0 - v; }
     selama (v > 0) {
@@ -821,20 +823,20 @@ fungsi cli_mod_read(path: teks, first: int) -> teks {
     n = baca_file(path, rawsrc, IO_MAX);
     jika (n < 0) {
         jika (first == 1) {
-            tulis_galat("alir: tidak dapat membaca berkas (hilang atau melebihi batas input-bytes): ");
+            tulis_galat(Q635);
             tulis_galat(path);
             tulis_galat("\n");
             keluar(2);
         }
-        tulis_galat("alir: tidak dapat membaca modul impor (hilang atau melebihi batas input-bytes): ");
+        tulis_galat(Q642);
         tulis_galat(path);
         tulis_galat("\n");
         keluar(1);
     }
-    jika (n > cli_lim_in) { cli_fail("modul melebihi batas input-bytes"); }
+    jika (n > cli_lim_in) { cli_fail(Q637); }
     cli_exp_bytes = cli_exp_bytes + n;
     jika (cli_exp_bytes > cli_lim_tot) {
-        cli_fail("total sumber melebihi batas total-sumber-bytes");
+        cli_fail(Q638);
     }
     kembali teks_dari_arr(rawsrc, 0, n);
 }
@@ -941,7 +943,7 @@ fungsi cli_parse_imp(src: teks, p: int, n: int) -> int {
         q = q + 1;
     }
     jika (q >= n || byte_teks(src, q) != 34) { kembali 0; }
-    jika (len > 8192) { cli_fail("path impor terlalu panjang"); }
+    jika (len > 8192) { cli_fail(Q643); }
     cli_pi_path = teks_dari_arr(cli_pbuf, 0, len);
     q = q + 1;
     q = cli_skip_ws(src, q, n);
@@ -1053,7 +1055,7 @@ fungsi cli_mod_collect(path: teks, first: int) -> int {
     state q: int = 0;
     state was_seen: int = 0;
     jika (cli_has_path(cli_mod_stack, path)) {
-        tulis_galat("alir-v3: siklus impor terdeteksi: ");
+        tulis_galat(Q639);
         tulis_galat(path);
         tulis_galat("\n");
         keluar(1);
@@ -1061,7 +1063,7 @@ fungsi cli_mod_collect(path: teks, first: int) -> int {
     jika (cli_has_path(cli_mod_seen, path)) {
         kembali cli_mod_path_idx(path);
     }
-    jika (cli_mod_path_count() >= cli_lim_mod) { cli_fail("jumlah modul melebihi batas modul"); }
+    jika (cli_mod_path_count() >= cli_lim_mod) { cli_fail(Q640); }
     idx = cli_mod_path_add(path);
     cli_mod_seen = cli_add_path(cli_mod_seen, path);
     cli_mod_stack = cli_add_path(cli_mod_stack, path);
@@ -1268,15 +1270,15 @@ fungsi cli_mod_check_collisions() -> int {
                     jika (teks_eq(cli_field(srec, 1), "1")) {
                         name = cli_field(srec, 2);
                         jika (cli_mod_find_sym(m, name) == 1) {
-                            msg = "nama publik '";
+                            msg = Q644;
                             msg = teks_gabung(msg, name);
                             msg = teks_gabung(msg, "' dari ");
                             msg = teks_gabung(msg, cli_field(rec, 2));
-                            msg = teks_gabung(msg, " bertabrakan dengan deklarasi lokal di ");
+                            msg = teks_gabung(msg, Q645);
                             msg = teks_gabung(msg, opath);
                             msg = teks_gabung(msg, ":");
                             msg = teks_gabung(msg, cli_num_txt(cli_fs_line));
-                            hint = "ubah salah satu nama atau gunakan impor 'sebagai alias'";
+                            hint = Q646;
                             cli_mod_diag(opath, ln, cl, "E4002", msg, hint);
                         }
                         j = 0;
@@ -1285,13 +1287,13 @@ fungsi cli_mod_check_collisions() -> int {
                             jika (teks_eq(cli_field(rec2, 0), cli_num_txt(m)) && teks_eq(cli_field(rec2, 1), "")) {
                                 target2 = cli_mod_path_idx(cli_field(rec2, 2));
                                 jika (target2 != target && cli_mod_find_sym(target2, name) == 1 && cli_fs_pub == 1) {
-                                    msg = "nama publik '";
+                                    msg = Q644;
                                     msg = teks_gabung(msg, name);
-                                    msg = teks_gabung(msg, "' juga berasal dari ");
+                                    msg = teks_gabung(msg, Q647);
                                     msg = teks_gabung(msg, cli_field(rec2, 2));
                                     msg = teks_gabung(msg, ":");
                                     msg = teks_gabung(msg, cli_num_txt(cli_fs_line));
-                                    hint = "gunakan impor 'sebagai alias' untuk membedakan kedua modul";
+                                    hint = Q648;
                                     cli_mod_diag(opath, ln, cl, "E4002", msg, hint);
                                 }
                             }
@@ -1415,8 +1417,8 @@ fungsi cli_mod_rewrite(midx: int, src: teks, p: int, j: int, n: int, path: teks)
                         msg = teks_gabung(msg, name);
                         msg = teks_gabung(msg, "' di modul ");
                         msg = teks_gabung(msg, tpath);
-                        msg = teks_gabung(msg, " tidak publik");
-                        hint = teks_gabung("tambahkan publik di ", teks_gabung(tpath, teks_gabung(":", cli_num_txt(tgt_ln))));
+                        msg = teks_gabung(msg, Q649);
+                        hint = teks_gabung(Q650, teks_gabung(tpath, teks_gabung(":", cli_num_txt(tgt_ln))));
                         cli_mod_diag(path, ln, cl, "E4001", msg, hint);
                     }
                 } selain {
@@ -1424,9 +1426,9 @@ fungsi cli_mod_rewrite(midx: int, src: teks, p: int, j: int, n: int, path: teks)
                     cl = cli_pos_col(src, p);
                     msg = "nama '";
                     msg = teks_gabung(msg, name);
-                    msg = teks_gabung(msg, "' tidak ditemukan di modul ");
+                    msg = teks_gabung(msg, Q651);
                     msg = teks_gabung(msg, tpath);
-                    cli_mod_diag(path, ln, cl, "E4003", msg, "periksa ejaan atau deklarasi di modul tersebut");
+                    cli_mod_diag(path, ln, cl, "E4003", msg, Q652);
                 }
             }
         }
@@ -1671,21 +1673,21 @@ selama (cli_i < cli_narg) {
         cli_mode = 4;
     } selain jika (teks_eq(cli_a, "--run")) {
         cli_mode = 5;
-    } selain jika (teks_eq(cli_a, "--kompat-v02")) {
+    } selain jika (teks_eq(cli_a, Q653)) {
         cli_compat = 1;
     } selain jika (teks_eq(cli_a, "--no-opt")) {
         cli_noopt = 1;
-    } selain jika (teks_eq(cli_a, "--explain-checks")) {
+    } selain jika (teks_eq(cli_a, Q654)) {
         cli_explain = 1;
     } selain jika (teks_eq(cli_a, "--mem-stats")) {
         cli_memstats = 1;
-    } selain jika (teks_eq(cli_a, "--no-unboxed")) {
+    } selain jika (teks_eq(cli_a, Q655)) {
         cli_nounbox = 1;
-    } selain jika (teks_eq(cli_a, "--explain-memory")) {
+    } selain jika (teks_eq(cli_a, Q656)) {
         cli_explain_mem = 1;
-    } selain jika (teks_eq(cli_a, "--no-frame-rewind")) {
+    } selain jika (teks_eq(cli_a, Q657)) {
         cli_norewind = 1;
-    } selain jika (teks_eq(cli_a, "--poison-rewind")) {
+    } selain jika (teks_eq(cli_a, Q658)) {
         cli_poison = 1;
     } selain jika (teks_eq(cli_a, "--opt-stats")) {
         cli_optstats = 1;
@@ -1698,7 +1700,7 @@ selama (cli_i < cli_narg) {
         cli_a = arg(cli_i);
         cli_bad = cli_apply_spec(cli_a);
         jika (cli_bad != 0) {
-            tulis_galat("alir-v3: batas tidak valid: ");
+            tulis_galat(Q659);
             tulis_galat(cli_a);
             tulis_galat("\n");
             keluar(2);
@@ -1707,13 +1709,13 @@ selama (cli_i < cli_narg) {
         cli_usage();
         keluar(0);
     } selain jika (cli_pref(cli_a, "-")) {
-        tulis_galat("alir-v3: opsi tidak dikenal: ");
+        tulis_galat(Q660);
         tulis_galat(cli_a);
         tulis_galat("\n");
         keluar(2);
     } selain {
         jika (cli_havepath == 1) {
-            tulis_galat("alir-v3: argumen tak terduga: ");
+            tulis_galat(Q661);
             tulis_galat(cli_a);
             tulis_galat(" (gunakan '--' untuk argumen program)\n");
             keluar(2);

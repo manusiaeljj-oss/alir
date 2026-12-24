@@ -11,6 +11,10 @@ ekstern fungsi read(fd: int, buf: ptr, n: int) -> int;
 ekstern fungsi open(path: ptr, flags: int, mode: int) -> int;
 ekstern fungsi pwrite(fd: int, buf: ptr, n: int, off: int) -> int;
 ekstern fungsi close(fd: int) -> int;
+state Q161: teks = "builtin tidak dikenal saat interpretasi"; state Q162: teks = "opcode IR tidak dikenal oleh interpreter";
+
+state Q163: teks = "overflow aritmetika int"; state Q164: teks = "pembagian dengan nol"; state Q165: teks = "modulo dengan nol"; state Q166: teks = "indeks di luar batas"; state Q167: teks = "nilai di luar rentang"; state Q168: teks = "argumen di luar batas"; state Q169: teks = "alokasi arena gagal"; state Q170: teks = "panic eksplisit"; state Q171: teks = "alir panic ["; state Q172: teks = "daftar tidak dikenal"; state Q173: teks = "daftar terlalu besar"; state Q174: teks = "indeks daftar di luar batas"; state Q175: teks = "IR tanpa fungsi init"; state Q176: teks = "target call tidak ditemukan";
+
 fungsi os_read(fd: int, buf: ptr, n: int) -> int {
     state r: int = 0;
     state tries: int = 0;
@@ -68,14 +72,14 @@ fungsi ip_kode_nama(code: int) -> teks {
 }
 
 fungsi ip_kode_pesan(code: int) -> teks {
-    jika (code == PK_OVERFLOW) { kembali "overflow aritmetika int"; }
-    jika (code == PK_BAGI_NOL) { kembali "pembagian dengan nol"; }
-    jika (code == PK_MOD_NOL) { kembali "modulo dengan nol"; }
-    jika (code == PK_INDEKS) { kembali "indeks di luar batas"; }
-    jika (code == PK_RENTANG) { kembali "nilai di luar rentang"; }
-    jika (code == PK_ARGUMEN) { kembali "argumen di luar batas"; }
-    jika (code == PK_ALOKASI) { kembali "alokasi arena gagal"; }
-    kembali "panic eksplisit";
+    jika (code == PK_OVERFLOW) { kembali Q163; }
+    jika (code == PK_BAGI_NOL) { kembali Q164; }
+    jika (code == PK_MOD_NOL) { kembali Q165; }
+    jika (code == PK_INDEKS) { kembali Q166; }
+    jika (code == PK_RENTANG) { kembali Q167; }
+    jika (code == PK_ARGUMEN) { kembali Q168; }
+    jika (code == PK_ALOKASI) { kembali Q169; }
+    kembali Q170;
 }
 
 fungsi ip_panic(c: Ctx, code: int, line: int, col: int) -> int {
@@ -83,7 +87,7 @@ fungsi ip_panic(c: Ctx, code: int, line: int, col: int) -> int {
     state fp: teks = "";
     jika (fi > 0) { fp = smap_path_get(fi); }
     line = smap_orig(line);
-    tulis_galat("alir panic [");
+    tulis_galat(Q171);
     tulis_galat(ip_kode_nama(code));
     tulis_galat("]: ");
     tulis_galat(ip_kode_pesan(code));
@@ -119,6 +123,43 @@ fungsi ip_fcall(c: Ctx, op: int, a: int, b: int, line: int, col: int) -> int {
     st = ffi_fcall(op, a, b, FBUF);
     ip_panic_st(c, st, line, col);
     kembali f_buf_get(FBUF);
+}
+
+fungsi ip_fmt_teks(c: Ctx, bits: int, digit: int, fixed: int, line: int, col: int) -> int {
+    state n: int = 0;
+    state i: int = 0;
+    state bytes: daftar_int = daftar_baru();
+    n = ffi_ffmt(bits, digit, fixed, PBUF, 4000);
+    jika (n < 0) { ip_panic(c, PK_ARGUMEN, line, col); }
+    selama (i < n) {
+        daftar_dorong(bytes, ptr_byte(PBUF, i));
+        i = i + 1;
+    }
+    kembali ip_str_new(c, bytes, line, col);
+}
+
+fungsi ip_parse_teks(c: Ctx, h: int, raw: int, line: int, col: int, valid_only: int) -> int {
+    state n: int = ip_slen(c, h);
+    state i: int = 0;
+    state st: int = 0;
+    state bits: int = 0;
+    jika (n <= 0 || n > 4096) {
+        jika (valid_only == 1) { kembali 0; }
+        ip_panic(c, PK_ARGUMEN, line, col);
+    }
+    selama (i < n) {
+        ptr_set(PBUF, i, ip_sbyte(c, h, i));
+        i = i + 1;
+    }
+    st = ffi_fparse(PBUF, n, FBUF);
+    jika (st == 0) {
+        jika (valid_only == 1) { kembali 1; }
+        kembali f_buf_get(FBUF);
+    }
+    jika (valid_only == 1) { kembali 0; }
+    jika (st == 1 && raw == 1) { kembali f_buf_get(FBUF); }
+    ip_panic(c, PK_ARGUMEN, line, col);
+    kembali 0;
 }
 
 # ---------------------------------------------------------------------------
@@ -582,10 +623,10 @@ fungsi ip_list_fail(msg: teks) -> int {
 fungsi ip_list_row(c: Ctx, h: int) -> int {
     state row: int = h - 1;
     jika (h <= 0 || h > vrows(c.ip_objs, 3)) {
-        ip_list_fail("daftar tidak dikenal");
+        ip_list_fail(Q172);
     }
     jika (vg(c.ip_objs, row, 0, 3) > -2) {
-        ip_list_fail("daftar tidak dikenal");
+        ip_list_fail(Q172);
     }
     kembali row;
 }
@@ -609,7 +650,7 @@ fungsi ip_list_ensure(c: Ctx, row: int, need: int) -> int {
     jika (need <= cap) { kembali 0; }
     jika (ncap < 4) { ncap = 4; }
     selama (ncap < need) {
-        jika (ncap > 1000000000) { ip_list_fail("daftar terlalu besar"); }
+        jika (ncap > 1000000000) { ip_list_fail(Q173); }
         ncap = ncap * 2;
     }
     newstart = daftar_panjang(c.ip_cells);
@@ -653,6 +694,10 @@ fungsi ip_builtin(c: Ctx, bid: int, start: int, argc: int, dest: int,
     state startv: int = 0;
     state lenv: int = 0;
     state av: int = 0;
+    state fop2: int = 0;
+    state arity: int = 0;
+    state fraw: int = 0;
+    state uraw: int = 0;
 
     jika (bid == B_CETAK) {
         rr = ip_argreg(c, start, 0);
@@ -881,6 +926,51 @@ fungsi ip_builtin(c: Ctx, bid: int, start: int, argc: int, dest: int,
         } selain {
             res = ip_fcall(c, FP_F32_FROM_BIT, v0, 0, line, col);
         }
+    } selain jika (bid >= B_AKAR && bid <= B_PANGKAT) {
+        fraw = 0; arity = 1;
+        jika (bid == B_AKAR) { fop2 = FP_SQRT; fraw = 1; }
+        selain jika (bid == B_MUTLAK) { fop2 = FP_ABS; }
+        selain jika (bid == B_LANTAI) { fop2 = FP_FLOOR; }
+        selain jika (bid == B_LANGIT) { fop2 = FP_CEIL; }
+        selain jika (bid == B_POTONG) { fop2 = FP_TRUNC; }
+        selain jika (bid == B_MIN_F) { fop2 = FP_FMIN; arity = 2; }
+        selain jika (bid == B_MAKS_F) { fop2 = FP_FMAX; arity = 2; }
+        selain jika (bid == B_SISA) { fop2 = FP_FMOD; arity = 2; fraw = 1; }
+        selain jika (bid == B_SIN) { fop2 = FP_SIN; }
+        selain jika (bid == B_COS) { fop2 = FP_COS; }
+        selain jika (bid == B_ATAN2) { fop2 = FP_ATAN2; arity = 2; }
+        selain jika (bid == B_EKSP) { fop2 = FP_EXP; fraw = 1; }
+        selain jika (bid == B_LOG) { fop2 = FP_LOG; fraw = 1; }
+        selain { fop2 = FP_POW; arity = 2; fraw = 1; }
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        v1 = 0;
+        jika (arity == 2) {
+            rr = ip_argreg(c, start, 1);
+            v1 = daftar_ambil(c.ip_regs, rr);
+        }
+        jika (fraw == 1 && (fl == F_UC || fl == F_UC + F_ELIM)) { fop2 = fop2 + 100; }
+        res = ip_fcall(c, fop2, v0, v1, line, col);
+    } selain jika (bid == B_FLOAT_CETAK) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        res = ip_fmt_teks(c, v0, 0, 0, line, col);
+    } selain jika (bid == B_FLOAT_CETAK_TETAP) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        rr = ip_argreg(c, start, 1);
+        v1 = daftar_ambil(c.ip_regs, rr);
+        res = ip_fmt_teks(c, v0, v1, 1, line, col);
+    } selain jika (bid == B_FLOAT_VALID) {
+        rr = ip_argreg(c, start, 0);
+        h = daftar_ambil(c.ip_regs, rr);
+        res = ip_parse_teks(c, h, 0, line, col, 1);
+    } selain jika (bid == B_FLOAT_DARI_TEKS) {
+        rr = ip_argreg(c, start, 0);
+        h = daftar_ambil(c.ip_regs, rr);
+        uraw = 0;
+        jika (fl == F_UC || fl == F_UC + F_ELIM) { uraw = 1; }
+        res = ip_parse_teks(c, h, uraw, line, col, 0);
     } selain jika (bid == B_EXT_WRITE) {
         rr = ip_argreg(c, start, 0);
         v0 = daftar_ambil(c.ip_regs, rr);
@@ -932,7 +1022,7 @@ fungsi ip_builtin(c: Ctx, bid: int, start: int, argc: int, dest: int,
         v1 = daftar_ambil(c.ip_regs, rr);
         st = ip_list_row(c, v0);
         cnt = vg(c.ip_objs, st, 2, 3);
-        jika (v1 < 0 || v1 >= cnt) { ip_list_fail("indeks daftar di luar batas"); }
+        jika (v1 < 0 || v1 >= cnt) { ip_list_fail(Q174); }
         startv = vg(c.ip_objs, st, 1, 3);
         res = daftar_ambil(c.ip_cells, startv + v1);
     } selain jika (bid == B_DAFTAR_UBAH) {
@@ -944,14 +1034,14 @@ fungsi ip_builtin(c: Ctx, bid: int, start: int, argc: int, dest: int,
         v2 = daftar_ambil(c.ip_regs, rr);
         st = ip_list_row(c, v0);
         cnt = vg(c.ip_objs, st, 2, 3);
-        jika (v1 < 0 || v1 >= cnt) { ip_list_fail("indeks daftar di luar batas"); }
+        jika (v1 < 0 || v1 >= cnt) { ip_list_fail(Q174); }
         startv = vg(c.ip_objs, st, 1, 3);
         daftar_ubah(c.ip_cells, startv + v1, v2);
         res = v2;
     } selain jika (bid == B_DAFTAR_BEBAS) {
         res = 0;
     } selain {
-        ir_bug("builtin tidak dikenal saat interpretasi");
+        ir_bug(Q161);
     }
     jika (dest >= 0) {
         daftar_ubah(c.ip_regs, dest, res);
@@ -1109,7 +1199,7 @@ fungsi interp_run(c: Ctx, argbase: int) -> Ctx {
     i = 0;
     selama (i < n) { daftar_dorong(c.ip_regs, 0); i = i + 1; }
     row = irfn_n(c) - 1;
-    jika (row < 0) { ir_bug("IR tanpa fungsi init"); }
+    jika (row < 0) { ir_bug(Q175); }
     ip = iff(c, row, 1);
     fb = -1;
     st = 0;
@@ -1328,7 +1418,7 @@ fungsi interp_run(c: Ctx, argbase: int) -> Ctx {
             jika (target < 0 || target >= irfn_n(c) || iff(c, target, 0) != aux) {
                 target = vfind_fnrow(c, aux);
             }
-            jika (target < 0) { ir_bug("target call tidak ditemukan"); }
+            jika (target < 0) { ir_bug(Q176); }
             base = iff(c, target, 4);
             nr = iff(c, target, 3);
             np = iff(c, target, 5);
@@ -1415,7 +1505,7 @@ fungsi interp_run(c: Ctx, argbase: int) -> Ctx {
             }
             ip = ip + 1;
         } selain {
-            ir_bug("opcode IR tidak dikenal oleh interpreter");
+            ir_bug(Q162);
         }
         ip_ctl_set(c, I_ROW, row);
         ip_ctl_set(c, I_IP, ip);

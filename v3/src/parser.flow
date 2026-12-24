@@ -19,6 +19,10 @@
 #   N_ENUM tok=nama, a=varian pertama, d=jumlah; N_VARIANT tok=nama
 #   N_IMPOR tok=string path, a=token alias (-1)
 
+state Q208: teks = "periksa ejaan atau tanda baca di sekitar sini"; state Q209: teks = "nama diawali huruf/garis bawah dan bukan kata kunci"; state Q210: teks = "sederhanakan ekspresi/blok atau naikkan --limit kedalaman-ast"; state Q211: teks = "literal integer tidak valid: pemisah '_' harus di antara digit"; state Q212: teks = "literal integer di luar rentang int64"; state Q213: teks = "rentang: -9223372036854775808..9223372036854775807"; state Q214: teks = "literal float di luar rentang terhingga"; state Q215: teks = "nilai absolut harus <= 1.7976931348623157e308"; state Q216: teks = "contoh: 1.5, 0.25, 2e-3; digit wajib di kedua sisi titik"; state Q217: teks = "ukuran array harus literal integer positif"; state Q218: teks = "ukuran array harus lebih besar dari nol"; state Q219: teks = "gunakan bilangan positif, mis. int[16]"; state Q220: teks = "campuran operator bit wajib memakai kurung"; state Q221: teks = "tulis (a & b) | c atau a & (b | c)"; state Q222: teks = "rantai operator geser wajib memakai kurung"; state Q223: teks = "tulis (a << b) << c atau a << (b << c)"; state Q224: teks = "hanya nama fungsi yang dapat dipanggil"; state Q225: teks = "panggil fungsi dengan nama langsung, mis. f(x)"; state Q226: teks = "diharapkan nama field setelah '.'"; state Q227: teks = "blok unchecked wajib punya alasan tertulis"; state Q228: teks = "tulis: unchecked \"alasan singkat\" { ... }"; state Q229: teks = "alasan blok unchecked tidak boleh kosong"; state Q230: teks = "tulis alasan singkat di antara tanda kutip"; state Q231: teks = "contoh: impor \"lib.alir\"; atau impor \"lib.alir\" sebagai lib;"; state Q232: teks = "'publik' hanya untuk deklarasi tingkat atas"; state Q233: teks = "pindahkan ke tingkat atas atau hapus 'publik'";
+
+state Q234: teks = ", ditemukan "; state Q235: teks = "diharapkan nama (identifier)"; state Q236: teks = "kedalaman AST melebihi batas"; state Q237: teks = "contoh: 1_000 atau 0xFF_FF"; state Q238: teks = "literal float terlalu panjang"; state Q239: teks = "maksimum 4096 byte"; state Q240: teks = "literal float tidak valid"; state Q241: teks = "contoh: int[16]; slice: int[]"; state Q242: teks = "contoh: titik.x"; state Q243: teks = "diharapkan ekspresi"; state Q244: teks = "periksa token di sekitar sini"; state Q245: teks = "impor butuh path string";
+
 fungsi pcur(c: Ctx) -> int {
     state p: int = rget(c, R_POS);
     state n: int = tk_n(c);
@@ -59,9 +63,9 @@ fungsi p_expect(c: Ctx, kind: int) -> int {
     state t: int = pcur(c);
     jika (ptk(c) != kind) {
         state msg: teks = teks_gabung("diharapkan ", tok_desc(kind));
-        msg = teks_gabung(msg, ", ditemukan ");
+        msg = teks_gabung(msg, Q234);
         msg = teks_gabung(msg, tok_desc(ptk(c)));
-        diag_tok(c, t, "E2002", msg, "periksa ejaan atau tanda baca di sekitar sini");
+        diag_tok(c, t, "E2002", msg, Q208);
     }
     padv(c);
     kembali t;
@@ -74,8 +78,8 @@ fungsi p_at_name(c: Ctx) -> bool {
 fungsi p_name(c: Ctx) -> int {
     state t: int = pcur(c);
     jika (!p_at_name(c)) {
-        diag_tok(c, t, "E2003", "diharapkan nama (identifier)",
-                 "nama diawali huruf/garis bawah dan bukan kata kunci");
+        diag_tok(c, t, "E2003", Q235,
+                 Q209);
     }
     padv(c);
     kembali t;
@@ -84,8 +88,8 @@ fungsi p_name(c: Ctx) -> int {
 fungsi p_enter(c: Ctx) -> int {
     state d: int = rget(c, R_EXPR_DEPTH) + 1;
     jika (d > rget(c, R_LIMIT_DEPTH)) {
-        diag_tok(c, pcur(c), "E2004", "kedalaman AST melebihi batas",
-                 "sederhanakan ekspresi/blok atau naikkan --limit kedalaman-ast");
+        diag_tok(c, pcur(c), "E2004", Q236,
+                 Q210);
     }
     kembali rset(c, R_EXPR_DEPTH, d);
 }
@@ -149,41 +153,41 @@ fungsi p_int_value(c: Ctx, tok: int, neg: bool) -> int {
         i = i + 1;
         jika (ch == 95) {
             jika (i - 2 < firsti || i >= len) {
-                diag_tok(c, tok, "E2001", "literal integer tidak valid: pemisah '_' harus di antara digit",
-                         "contoh: 1_000 atau 0xFF_FF");
+                diag_tok(c, tok, "E2001", Q211,
+                         Q237);
             }
             prev = byte_teks(c.src, off + i - 2);
             next = byte_teks(c.src, off + i);
             jika (base == 10) {
                 jika (!(prev >= 48 && prev <= 57) || !(next >= 48 && next <= 57)) {
-                    diag_tok(c, tok, "E2001", "literal integer tidak valid: pemisah '_' harus di antara digit",
-                             "contoh: 1_000 atau 0xFF_FF");
+                    diag_tok(c, tok, "E2001", Q211,
+                             Q237);
                 }
             } selain jika (base == 16) {
                 jika (!((prev >= 48 && prev <= 57) || (prev >= 65 && prev <= 70) || (prev >= 97 && prev <= 102)) ||
                     !((next >= 48 && next <= 57) || (next >= 65 && next <= 70) || (next >= 97 && next <= 102))) {
-                    diag_tok(c, tok, "E2001", "literal integer tidak valid: pemisah '_' harus di antara digit",
-                             "contoh: 1_000 atau 0xFF_FF");
+                    diag_tok(c, tok, "E2001", Q211,
+                             Q237);
                 }
             } selain {
                 jika (!(prev == 48 || prev == 49) || !(next == 48 || next == 49)) {
-                    diag_tok(c, tok, "E2001", "literal integer tidak valid: pemisah '_' harus di antara digit",
-                             "contoh: 1_000 atau 0xFF_FF");
+                    diag_tok(c, tok, "E2001", Q211,
+                             Q237);
                 }
             }
         } selain {
             d = lit_digit(ch);
             jika (special) {
-                diag_tok(c, tok, "E2001", "literal integer di luar rentang int64",
-                         "rentang: -9223372036854775808..9223372036854775807");
+                diag_tok(c, tok, "E2001", Q212,
+                         Q213);
             }
             jika (acc > (batas - d) / base) {
                 jika (neg && (base == 10 || base == 16 || base == 2) &&
                     acc == (batas - d) / base + 1 && (batas - d) % base == base - 1) {
                     special = benar;
                 } selain {
-                    diag_tok(c, tok, "E2001", "literal integer di luar rentang int64",
-                             "rentang: -9223372036854775808..9223372036854775807");
+                    diag_tok(c, tok, "E2001", Q212,
+                             Q213);
                 }
             } selain {
                 acc = acc * base + d;
@@ -207,7 +211,7 @@ fungsi p_float_bits(c: Ctx, tok: int) -> int {
     state len: int = tk_len(c, tok);
     state i: int = 0;
     jika (len > 4096) {
-        diag_tok(c, tok, "E2020", "literal float terlalu panjang", "maksimum 4096 byte");
+        diag_tok(c, tok, "E2020", Q238, Q239);
     }
     selama (i < len) {
         ptr_set(PBUF, i, byte_teks(c.src, off + i));
@@ -215,11 +219,11 @@ fungsi p_float_bits(c: Ctx, tok: int) -> int {
     }
     FSTAT = ffi_fparse(PBUF, len, FBUF);
     jika (FSTAT == 1) {
-        diag_tok(c, tok, "E2020", "literal float di luar rentang terhingga",
-                 "nilai absolut harus <= 1.7976931348623157e308");
+        diag_tok(c, tok, "E2020", Q214,
+                 Q215);
     } selain jika (FSTAT != 0) {
-        diag_tok(c, tok, "E2020", "literal float tidak valid",
-                 "contoh: 1.5, 0.25, 2e-3; digit wajib di kedua sisi titik");
+        diag_tok(c, tok, "E2020", Q240,
+                 Q216);
     }
     kembali f_buf_get(FBUF);
 }
@@ -243,14 +247,14 @@ fungsi p_ann(c: Ctx) -> int {
         } selain {
             ntok = pcur(c);
             jika (ptk(c) != K_INT) {
-                diag_tok(c, ntok, "E2005", "ukuran array harus literal integer positif",
-                         "contoh: int[16]; slice: int[]");
+                diag_tok(c, ntok, "E2005", Q217,
+                         Q241);
             }
             padv(c);
             sz = p_int_value(c, ntok, salah);
             jika (sz <= 0) {
-                diag_tok(c, ntok, "E2005", "ukuran array harus lebih besar dari nol",
-                         "gunakan bilangan positif, mis. int[16]");
+                diag_tok(c, ntok, "E2005", Q218,
+                         Q219);
             }
             p_expect(c, K_RBRACKET);
             ann = an_new(c, AN_ARRAY, 0, ann, sz);
@@ -281,8 +285,8 @@ fungsi p_mix_check(c: Ctx, tok: int, op: int, node: int) -> bool {
     jika (k != N_BINARY) { kembali salah; }
     lop = nd_a(c, node);
     jika (p_bitop(lop) && lop != op) {
-        diag_tok(c, tok, "E2012", "campuran operator bit wajib memakai kurung",
-                 "tulis (a & b) | c atau a & (b | c)");
+        diag_tok(c, tok, "E2012", Q220,
+                 Q221);
         kembali benar;
     }
     kembali salah;
@@ -407,8 +411,8 @@ fungsi p_shift(c: Ctx) -> int {
         op = ptk(c);
         tok = pcur(c);
         jika (nd_kind(c, left) == N_BINARY && p_shiftop(nd_a(c, left))) {
-            diag_tok(c, tok, "E2013", "rantai operator geser wajib memakai kurung",
-                     "tulis (a << b) << c atau a << (b << c)");
+            diag_tok(c, tok, "E2013", Q222,
+                     Q223);
             kembali left;
         }
         padv(c);
@@ -525,8 +529,8 @@ fungsi p_postfix(c: Ctx) -> int {
     selama (benar) {
         jika (p_at(c, K_LPAREN)) {
             jika (nd_kind(c, e) != N_IDENT) {
-                diag_tok(c, pcur(c), "E2006", "hanya nama fungsi yang dapat dipanggil",
-                         "panggil fungsi dengan nama langsung, mis. f(x)");
+                diag_tok(c, pcur(c), "E2006", Q224,
+                         Q225);
             }
             padv(c);
             args = p_call_args(c);
@@ -545,8 +549,8 @@ fungsi p_postfix(c: Ctx) -> int {
             padv(c);
             t = pcur(c);
             jika (ptk(c) != K_IDENT) {
-                diag_tok(c, t, "E2007", "diharapkan nama field setelah '.'",
-                         "contoh: titik.x");
+                diag_tok(c, t, "E2007", Q226,
+                         Q242);
             }
             padv(c);
             e = nd_make(c, N_FIELD, t, e, -1, -1, 0);
@@ -595,7 +599,7 @@ fungsi p_primary(c: Ctx) -> int {
         p_expect(c, K_RPAREN);
         kembali p_mark_paren(c, t, e);
     }
-    diag_tok(c, t, "E2008", "diharapkan ekspresi", "periksa token di sekitar sini");
+    diag_tok(c, t, "E2008", Q243, Q244);
     kembali -1;
 }
 
@@ -764,12 +768,12 @@ fungsi p_stmt_tail(c: Ctx) -> int {
         padv(c);
         t = pcur(c);
         jika (!p_at(c, K_TEKS)) {
-            diag_tok(c, t, "E2009", "blok unchecked wajib punya alasan tertulis",
-                     "tulis: unchecked \"alasan singkat\" { ... }");
+            diag_tok(c, t, "E2009", Q227,
+                     Q228);
         }
         jika (tk_len(c, t) <= 2) {
-            diag_tok(c, t, "E2009", "alasan blok unchecked tidak boleh kosong",
-                     "tulis alasan singkat di antara tanda kutip");
+            diag_tok(c, t, "E2009", Q229,
+                     Q230);
         }
         padv(c);
         body = p_block(c);
@@ -918,8 +922,8 @@ fungsi p_impor_decl(c: Ctx) -> int {
     p_expect(c, K_IMPOR);
     path = pcur(c);
     jika (!p_at(c, K_TEKS)) {
-        diag_tok(c, path, "E2010", "impor butuh path string",
-                 "contoh: impor \"lib.alir\"; atau impor \"lib.alir\" sebagai lib;");
+        diag_tok(c, path, "E2010", Q245,
+                 Q231);
     }
     padv(c);
     jika (p_at(c, K_SEBAGAI)) {
@@ -944,8 +948,8 @@ fungsi p_item(c: Ctx) -> int {
     jika (k == K_STATE) { kembali p_state_decl(c); }
     jika (k == K_IMPOR) { kembali p_impor_decl(c); }
     jika (pub == 1) {
-        diag_tok(c, pcur(c), "E2011", "'publik' hanya untuk deklarasi tingkat atas",
-                 "pindahkan ke tingkat atas atau hapus 'publik'");
+        diag_tok(c, pcur(c), "E2011", Q232,
+                 Q233);
     }
     kembali p_stmt(c);
 }

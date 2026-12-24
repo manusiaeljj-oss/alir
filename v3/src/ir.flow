@@ -2,6 +2,10 @@
 # Semua virtual register bersifat global-per-modul; tiap fungsi memiliki rentang
 # reg_base..reg_base+nregs dan rentang instruksi start..end di tabel ir_ins.
 
+state Q177: teks = "alir-v3: galat internal compiler: "; state Q178: teks = "jumlah instruksi IR per fungsi melebihi batas"; state Q179: teks = "naikkan --limit instruksi-ir atau kecilkan fungsi"; state Q180: teks = "bentuk lvalue agregat tidak dikenal"; state Q181: teks = "target assignment bukan lvalue"; state Q182: teks = "ekspresi tidak dikenal saat lowering"; state Q183: teks = "initializer agregat pada tipe non-agregat"; state Q184: teks = "pernyataan tidak dikenal saat lowering";
+
+state Q185: teks = "agg_ref tanpa simbol";
+
 fungsi ii(c: Ctx, i: int, f: int) -> int { kembali vg(c.ir_ins, i, f, 10); }
 fungsi ii_set(c: Ctx, i: int, f: int, x: int) -> int { kembali vs(c.ir_ins, i, f, 10, x); }
 fungsi iff(c: Ctx, i: int, f: int) -> int { kembali vg(c.ir_fns, i, f, 8); }
@@ -11,7 +15,7 @@ fungsi ins_n(c: Ctx) -> int { kembali vrows(c.ir_ins, 10); }
 fungsi irfn_n(c: Ctx) -> int { kembali vrows(c.ir_fns, 8); }
 
 fungsi ir_bug(msg: teks) -> int {
-    tulis_galat("alir-v3: galat internal compiler: ");
+    tulis_galat(Q177);
     tulis_galat(msg);
     tulis_galat("\n");
     keluar(3);
@@ -29,8 +33,8 @@ fungsi ir_emit(c: Ctx, op: int, dest: int, a: int, b: int, x: int, aux: int, tok
     state ln: int = 0;
     state cl: int = 0;
     jika (ins_n(c) - start >= rget(c, R_LIMIT_IR)) {
-        diag_tok(c, tok, "E3022", "jumlah instruksi IR per fungsi melebihi batas",
-                 "naikkan --limit instruksi-ir atau kecilkan fungsi");
+        diag_tok(c, tok, "E3022", Q178,
+                 Q179);
     }
     i = vnew(c.ir_ins, 10);
     ii_set(c, i, 0, op);
@@ -154,7 +158,7 @@ fungsi ir_agg_ref(c: Ctx, node: int) -> int {
 
     jika (k == N_IDENT) {
         sym = nd_sym(c, node);
-        jika (sym < 0) { kembali ir_bug("agg_ref tanpa simbol"); }
+        jika (sym < 0) { kembali ir_bug(Q185); }
         jika (vg(c.syms, sym, 3, 8) == S_GLOBAL) {
             d = ir_reg(c, ty);
             t_ignore(c, ir_emit(c, O_GLOAD, d, -1, -1, -1, vg(c.syms, sym, 6, 8), tok));
@@ -191,7 +195,7 @@ fungsi ir_agg_ref(c: Ctx, node: int) -> int {
         t_ignore(c, ir_emit(c, O_FLD_GET, d, base, -1, -1, nd_sym(c, node), tok));
         kembali d;
     }
-    kembali ir_bug("bentuk lvalue agregat tidak dikenal");
+    kembali ir_bug(Q180);
 }
 
 # Helper buang hasil tanpa efek (untuk menghindari variabel lokal tak terpakai).
@@ -255,7 +259,7 @@ fungsi ir_prep_lv(c: Ctx, node: int) -> int {
         rset(c, R_LVAUX, 0);
         kembali 0;
     }
-    kembali ir_bug("target assignment bukan lvalue");
+    kembali ir_bug(Q181);
 }
 
 fungsi ir_lv_load(c: Ctx, node: int) -> int {
@@ -686,7 +690,7 @@ fungsi ir_lower_expr(c: Ctx, node: int) -> int {
         t_ignore(c, ir_emit(c, O_CALL, d, start, nparams, -1, fidx, tok));
         kembali d;
     }
-    kembali ir_bug("ekspresi tidak dikenal saat lowering");
+    kembali ir_bug(Q182);
 }
 
 
@@ -786,7 +790,7 @@ fungsi ir_init_into(c: Ctx, node: int, ty: int, target: int) -> int {
         }
         kembali 0;
     }
-    kembali ir_bug("initializer agregat pada tipe non-agregat");
+    kembali ir_bug(Q183);
 }
 
 # ---------------------------------------------------------------------------
@@ -1001,7 +1005,7 @@ fungsi ir_lower_stmt(c: Ctx, node: int) -> int {
         rset(c, R_UC_CUR, olduc);
         kembali 0;
     }
-    kembali ir_bug("pernyataan tidak dikenal saat lowering");
+    kembali ir_bug(Q184);
 }
 
 # ---------------------------------------------------------------------------

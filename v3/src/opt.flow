@@ -14,6 +14,8 @@ state opt_cmp_epoch: int = 0;
 state opt_fold_epoch: int = 0;
 state opt_cp_epoch: int = 0;
 
+state Q202: teks = "opt-stats: fn="; state Q203: teks = " merge_changed="; state Q204: teks = " merge_same="; state Q205: teks = " dieliminasi"; state Q206: teks = " dipertahankan"; state Q207: teks = " cek-dilepas=";
+
 fungsi opt_const_ok(c: Ctx, r: int) -> bool {
     state t: int = reg_ty(c, r);
     jika (t == T_INT || t == T_BOOL) { kembali benar; }
@@ -1116,7 +1118,7 @@ fungsi opt_stats_name(c: Ctx, row: int) -> int {
 
 fungsi opt_stats_print(c: Ctx, row: int, nblocks: int, iter: int) -> int {
     jika (rget(c, R_OPT_STATS) != 1) { kembali 0; }
-    tulis_galat("opt-stats: fn=");
+    tulis_galat(Q202);
     tulis_galat_int(row);
     tulis_galat(" name=");
     opt_stats_name(c, row);
@@ -1126,9 +1128,9 @@ fungsi opt_stats_print(c: Ctx, row: int, nblocks: int, iter: int) -> int {
     tulis_galat_int(opt_stat_blocks);
     tulis_galat(" iter=");
     tulis_galat_int(iter);
-    tulis_galat(" merge_changed=");
+    tulis_galat(Q203);
     tulis_galat_int(opt_stat_merge_changed);
-    tulis_galat(" merge_same=");
+    tulis_galat(Q204);
     tulis_galat_int(opt_stat_merge_same);
     tulis_galat("\n");
     kembali 0;
@@ -1308,7 +1310,7 @@ fungsi opt_explain(c: Ctx) -> int {
                 tulis_teks(opt_op_name(op));
                 fl = ii(c, i, 8);
                 jika (fl == F_ELIM || fl == F_UC + F_ELIM) {
-                    tulis_teks(" dieliminasi");
+                    tulis_teks(Q205);
                     pr = opt_proof_find(c, i);
                     jika (pr >= 0) {
                         tulis_teks(" bukti=[");
@@ -1321,7 +1323,7 @@ fungsi opt_explain(c: Ctx) -> int {
                         out_int(vg(c.ir_proofs, pr, 6, 8));
                     }
                 } selain {
-                    tulis_teks(" dipertahankan");
+                    tulis_teks(Q206);
                 }
                 tulis_teks("\n");
             }
@@ -1342,7 +1344,7 @@ fungsi opt_explain(c: Ctx) -> int {
         out_int(smap_orig(tk_line(c, rt)));
         tulis_teks(":");
         out_int(tk_col(c, rt));
-        tulis_teks(" cek-dilepas=");
+        tulis_teks(Q207);
         out_int(vg(c.uc, k, 2, 4));
         tulis_teks("\n");
         k = k + 1;

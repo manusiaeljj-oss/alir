@@ -1,6 +1,10 @@
 # Lexer Alir v3 — menghasilkan tabel token di Ctx (toks, stride 5).
 # Semua lokasi sumber dicatat sebagai baris/kolom 1-based.
 
+state Q186: teks = "terlalu banyak token (batas token terlampaui)"; state Q187: teks = "naikkan batas lewat --limit token=N"; state Q188: teks = "literal integer tidak valid: butuh digit setelah 0x/0b"; state Q189: teks = "karakter tidak valid setelah literal angka"; state Q190: teks = "gunakan pemisah spasi atau operator"; state Q191: teks = "tambahkan tanda kutip penutup '\"'"; state Q192: teks = "escape \\x butuh dua digit heksadesimal"; state Q193: teks = "yang didukung: \\n \\r \\t \\\\ \\\" \\0 \\xHH"; state Q194: teks = "byte kontrol harus ditulis sebagai escape"; state Q195: teks = "periksa tanda baca/operator (lihat spesifikasi bagian 2)";
+
+state Q196: teks = "contoh: 0x1F atau 0b1010"; state Q197: teks = "literal teks tidak ditutup"; state Q198: teks = "contoh: \\x41"; state Q199: teks = "escape tidak dikenal"; state Q200: teks = "gunakan \\n \\t atau \\xHH"; state Q201: teks = "karakter tidak dikenal";
+
 fungsi is_alpha(ch: int) -> bool {
     kembali (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || ch == 95;
 }
@@ -40,8 +44,8 @@ fungsi kw_lookup(c: Ctx, off: int, len: int) -> int {
 
 fungsi ladd(c: Ctx, k: int, off: int, len: int, ln: int, cl: int) -> int {
     jika (tk_n(c) >= rget(c, R_LIMIT_TOK)) {
-        diag_loc(c, ln, cl, "E1006", "terlalu banyak token (batas token terlampaui)",
-                 "naikkan batas lewat --limit token=N");
+        diag_loc(c, ln, cl, "E1006", Q186,
+                 Q187);
     }
     kembali tk_new(c, k, off, len, ln, cl);
 }
@@ -215,8 +219,8 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                             }
                         }
                         jika (!ada) {
-                            diag_loc(c, sl, sc, "E1005", "literal integer tidak valid: butuh digit setelah 0x/0b",
-                                     "contoh: 0x1F atau 0b1010");
+                            diag_loc(c, sl, sc, "E1005", Q188,
+                                     Q196);
                         }
                     }
                 }
@@ -279,8 +283,8 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                 ch = 0;
                 jika (pos < n) { ch = byte_teks(src, pos); }
                 jika (pos < n && is_ident_cont(ch)) {
-                    diag_loc(c, sl, sc, "E1005", "karakter tidak valid setelah literal angka",
-                             "gunakan pemisah spasi atau operator");
+                    diag_loc(c, sl, sc, "E1005", Q189,
+                             Q190);
                 }
                 jika (flt) {
                     ladd(c, K_FLOAT, start, pos - start, sl, sc);
@@ -297,8 +301,8 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                         pos = pos + 1; col = col + 1;
                         tutup = benar;
                     } selain jika (ch == 10) {
-                        diag_loc(c, sl, sc, "E1002", "literal teks tidak ditutup",
-                                 "tambahkan tanda kutip penutup '\"'");
+                        diag_loc(c, sl, sc, "E1002", Q197,
+                                 Q191);
                     } selain jika (ch == 92) {
                         nx = -1;
                         jika (pos + 1 < n) { nx = byte_teks(src, pos + 1); }
@@ -308,23 +312,23 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                             jika (pos + 3 < n && is_hex(byte_teks(src, pos + 2)) && is_hex(byte_teks(src, pos + 3))) {
                                 pos = pos + 4; col = col + 4;
                             } selain {
-                                diag_loc(c, line, col, "E1003", "escape \\x butuh dua digit heksadesimal",
-                                         "contoh: \\x41");
+                                diag_loc(c, line, col, "E1003", Q192,
+                                         Q198);
                             }
                         } selain {
-                            diag_loc(c, line, col, "E1003", "escape tidak dikenal",
-                                     "yang didukung: \\n \\r \\t \\\\ \\\" \\0 \\xHH");
+                            diag_loc(c, line, col, "E1003", Q199,
+                                     Q193);
                         }
                     } selain jika (ch < 32) {
-                        diag_loc(c, line, col, "E1002", "byte kontrol harus ditulis sebagai escape",
-                                 "gunakan \\n \\t atau \\xHH");
+                        diag_loc(c, line, col, "E1002", Q194,
+                                 Q200);
                     } selain {
                         pos = pos + 1; col = col + 1;
                     }
                 }
                 jika (!tutup) {
-                    diag_loc(c, sl, sc, "E1002", "literal teks tidak ditutup",
-                             "tambahkan tanda kutip penutup '\"'");
+                    diag_loc(c, sl, sc, "E1002", Q197,
+                             Q191);
                 }
                 ladd(c, K_TEKS, start, pos - start, sl, sc);
 
@@ -358,8 +362,8 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                     kind = lex_op1(ch);
                 }
                 jika (kind < 0) {
-                    diag_loc(c, sl, sc, "E1001", "karakter tidak dikenal",
-                             "periksa tanda baca/operator (lihat spesifikasi bagian 2)");
+                    diag_loc(c, sl, sc, "E1001", Q201,
+                             Q195);
                 }
                 ladd(c, kind, start, len, sl, sc);
                 pos = pos + len; col = col + len;

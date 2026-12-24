@@ -1,0 +1,22 @@
+cetak_teks(float_cetak(0.1));
+tulis_teks("|");
+cetak_teks(float_cetak(-0.0));
+tulis_teks("|");
+cetak_teks(float_cetak_tetap(1.2345, 2));
+cetak_teks("");
+jika (float_valid("1.5") && !float_valid("1") && !float_valid("1e400")) { cetak(1); } selain { cetak(0); }
+cetak(float_bit(float_dari_teks("2.5")));
+cetak(f32_bit(1.5));
+cetak(float_bit(f32_dari_bit(0x3fc00000)));
+cetak(float_bit(akar(2.0)));
+cetak(float_bit(mutlak(-3.5)));
+cetak(float_bit(lantai(-1.5)));
+cetak(float_bit(langit(-1.5)));
+cetak(float_bit(potong(-1.9)));
+cetak(float_bit(sisa(7.5, 2.0)));
+cetak(float_bit(sin(1.0)));
+cetak(float_bit(cos(1.0)));
+cetak(float_bit(atan2(1.0, 1.0)));
+cetak(float_bit(eksp(1.0)));
+cetak(float_bit(log(2.0)));
+cetak(float_bit(pangkat(2.0, 10.0)));

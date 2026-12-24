@@ -4,12 +4,16 @@
 # ---------------------------------------------------------------------------
 # Diagnostik tipe
 # ---------------------------------------------------------------------------
+state Q246: teks = "periksa tipe ekspresi; tidak ada konversi implisit di Alir v3"; state Q247: teks = "builtin hanya dapat dipanggil sebagai fungsi"; state Q248: teks = "tambahkan tanda kurung dan argumen, mis. cetak(x)"; state Q249: teks = "deklarasikan variabel dengan 'state nama: tipe;' atau periksa ejaan"; state Q250: teks = "panggil fungsi dengan tanda kurung, mis. f(x)"; state Q251: teks = "nama tipe tidak dapat dipakai sebagai nilai"; state Q252: teks = "gunakan nama tipe hanya di anotasi tipe"; state Q253: teks = "operan aritmetika harus bertipe sama (int atau float)"; state Q254: teks = "operan kanan perbandingan kesamaan"; state Q255: teks = "kesamaan hanya untuk int, bool, teks, float, atau enum"; state Q256: teks = "bandingkan field secara terpisah untuk struktur/array"; state Q257: teks = "indeks literal di luar batas array"; state Q258: teks = "indeks harus 0..panjang-1; perbesar array atau perbaiki indeks"; state Q259: teks = "indeks literal di luar batas teks"; state Q260: teks = "hanya array, slice, atau teks yang dapat diindeks"; state Q261: teks = "akses field hanya untuk struktur"; state Q262: teks = "pastikan ekspresi kiri bertipe struktur"; state Q263: teks = "field tidak dikenal pada struktur ini"; state Q264: teks = "periksa nama field pada deklarasi struktur"; state Q265: teks = "jumlah argumen tidak cocok dengan tanda tangan builtin"; state Q266: teks = "periksa jumlah argumen builtin di spesifikasi bagian 6"; state Q267: teks = "argumen harus array atau slice int"; state Q268: teks = "gunakan int[N] atau parameter int[]"; state Q269: teks = "gunakan hasil daftar_baru() atau variabel bertipe daftar_int"; state Q270: teks = "panjang() hanya untuk teks, array, atau slice"; state Q271: teks = "bebas_teks bukan bagian bahasa Alir v3 aman"; state Q272: teks = "hapus pemanggilan (arena runtime mengelola memori) atau pakai --kompat-v02"; state Q273: teks = "daftar_int hanya tersedia dalam mode --kompat-v02"; state Q274: teks = "gunakan array tetap atau kompilasi dengan --kompat-v02"; state Q275: teks = "deklarasikan fungsi dengan 'fungsi' atau perbaiki nama pemanggilan"; state Q276: teks = "periksa ejaan nama fungsi; deklarasikan fungsi sebelum dipanggil"; state Q277: teks = "jumlah argumen tidak cocok dengan parameter fungsi"; state Q278: teks = "periksa definisi fungsi dan jumlah argumen pemanggilan"; state Q279: teks = "tipe argumen tidak cocok dengan parameter"; state Q280: teks = "initializer agregat hanya boleh pada deklarasi state"; state Q281: teks = "pindahkan '{...}' ke 'state nama: tipe = {...};'"; state Q282: teks = "gunakan perbandingan seperti x != 0; mode --kompat-v02 menerima int"; state Q283: teks = "nilai initializer tidak cocok dengan tipe variabel"; state Q284: teks = "terlalu banyak elemen initializer array"; state Q285: teks = "kurangi elemen atau perbesar ukuran array"; state Q286: teks = "terlalu banyak elemen initializer struktur"; state Q287: teks = "kurangi elemen; sisanya otomatis nol"; state Q288: teks = "initializer agregat hanya untuk array atau struktur"; state Q289: teks = "gunakan ekspresi biasa atau sesuaikan tipe variabel"; state Q290: teks = "slice tidak dapat diubah sebagai nilai utuh"; state Q291: teks = "slice hanya untuk dibaca/diindeks; salin elemennya bila perlu"; state Q292: teks = "variabel tidak boleh bertipe kosong"; state Q293: teks = "tipe kosong hanya untuk nilai balik fungsi"; state Q294: teks = "target assignment harus lvalue"; state Q295: teks = "gunakan variabel, indeks array/slice, atau field struktur yang dapat diubah"; state Q296: teks = "operator %= tidak berlaku untuk float"; state Q297: teks = "gunakan sisa(a, b) atau assignment biasa"; state Q298: teks = "nilai assignment gabungan float"; state Q299: teks = "pernyataan ekspresi hanya boleh berupa pemanggilan fungsi"; state Q300: teks = "gunakan variabel atau assignment; ekspresi murni harus berada di dalamnya"; state Q301: teks = "'kembali' hanya boleh di dalam fungsi"; state Q302: teks = "pindahkan kode ke dalam fungsi atau hapus 'kembali'"; state Q303: teks = "fungsi non-kosong harus mengembalikan nilai"; state Q304: teks = "tulis 'kembali ekspresi;' yang cocok dengan tipe balik fungsi"; state Q305: teks = "fungsi kosong tidak dapat mengembalikan nilai"; state Q306: teks = "gunakan 'kembali;' tanpa ekspresi"; state Q307: teks = "'henti' hanya boleh di dalam perulangan"; state Q308: teks = "'lanjut' hanya boleh di dalam perulangan"; state Q309: teks = "fungsi non-kosong harus mengembalikan nilai di semua jalur"; state Q310: teks = "tambahkan 'kembali ...;' di akhir fungsi dan setiap cabang jika/selain"; state Q311: teks = "impor belum didukung pada fase 1"; state Q312: teks = "gabungkan berkas atau tunggu fase 5 (modul)";
+
+state Q313: teks = ", ditemukan "; state Q314: teks = "variabel tidak dikenal"; state Q315: teks = "fungsi bukan nilai"; state Q316: teks = "operan operator unary '-'"; state Q317: teks = "operan operator '-%'"; state Q318: teks = "operator unary tidak dikenal"; state Q319: teks = "gunakan -, -%, atau !"; state Q320: teks = "operan kiri aritmetika"; state Q321: teks = "operan kanan aritmetika"; state Q322: teks = "operan kiri aritmetika int"; state Q323: teks = "operan kanan aritmetika int"; state Q324: teks = "operan kiri perbandingan"; state Q325: teks = "operan kanan perbandingan"; state Q326: teks = "operan kiri logika"; state Q327: teks = "operan kanan logika"; state Q328: teks = "operan kiri bit"; state Q329: teks = "operan kanan bit"; state Q330: teks = "operator biner tidak dikenal"; state Q331: teks = "periksa operator yang dipakai"; state Q332: teks = "indeks harus 0..panjang-1"; state Q333: teks = "nilai tidak dapat diindeks"; state Q334: teks = "tipe argumen tidak cocok"; state Q335: teks = "argumen harus daftar_int"; state Q336: teks = "gunakan teks atau array tetap"; state Q337: teks = "builtin tidak dikenal"; state Q338: teks = "periksa nama builtin"; state Q339: teks = "nama ini bukan fungsi"; state Q340: teks = "fungsi tidak dikenal"; state Q341: teks = "bukan ekspresi yang valid"; state Q342: teks = "periksa sintaks ekspresi"; state Q343: teks = "kondisi harus bertipe bool"; state Q344: teks = "tipe nilai assignment"; state Q345: teks = "target assignment gabungan"; state Q346: teks = "nilai assignment gabungan"; state Q347: teks = "tipe nilai kembali"; state Q348: teks = "gunakan di dalam blok selama"; state Q349: teks = "pernyataan tidak dikenal"; state Q350: teks = "periksa sintaks pernyataan";
+
 fungsi diag_mismatch(c: Ctx, tok: int, code: teks, what: teks, got: int, want: int) -> int {
     state msg: teks = teks_gabung(what, ": diharapkan ");
     msg = teks_gabung(msg, ty_label(c, want));
-    msg = teks_gabung(msg, ", ditemukan ");
+    msg = teks_gabung(msg, Q313);
     msg = teks_gabung(msg, ty_label(c, got));
-    diag_tok(c, tok, code, msg, "periksa tipe ekspresi; tidak ada konversi implisit di Alir v3");
+    diag_tok(c, tok, code, msg, Q246);
     kembali 0;
 }
 
@@ -44,20 +48,20 @@ fungsi sema_ident(c: Ctx, node: int) -> int {
     state ty: int = T_ERR;
     jika (sym < 0) {
         jika (builtin_id(c, tok) > 0) {
-            diag_tok(c, tok, "E3008", "builtin hanya dapat dipanggil sebagai fungsi",
-                     "tambahkan tanda kurung dan argumen, mis. cetak(x)");
+            diag_tok(c, tok, "E3008", Q247,
+                     Q248);
         }
-        diag_tok(c, tok, "E3007", "variabel tidak dikenal",
-                 "deklarasikan variabel dengan 'state nama: tipe;' atau periksa ejaan");
+        diag_tok(c, tok, "E3007", Q314,
+                 Q249);
     }
     sk = vg(c.syms, sym, 3, 8);
     jika (sk == S_FN) {
-        diag_tok(c, tok, "E3008", "fungsi bukan nilai",
-                 "panggil fungsi dengan tanda kurung, mis. f(x)");
+        diag_tok(c, tok, "E3008", Q315,
+                 Q250);
     }
     jika (sk == S_TYPE) {
-        diag_tok(c, tok, "E3008", "nama tipe tidak dapat dipakai sebagai nilai",
-                 "gunakan nama tipe hanya di anotasi tipe");
+        diag_tok(c, tok, "E3008", Q251,
+                 Q252);
     }
     ty = vg(c.syms, sym, 2, 8);
     nd_set(c, node, 6, ty);
@@ -73,11 +77,11 @@ fungsi sema_unary(c: Ctx, node: int) -> int {
         jika (t == T_FLOAT) { r = T_FLOAT; }
         selain jika (t == T_INT) { r = T_INT; }
         selain {
-            diag_mismatch(c, nd_tok(c, node), "E3011", "operan operator unary '-'", t, T_INT);
+            diag_mismatch(c, nd_tok(c, node), "E3011", Q316, t, T_INT);
         }
     } selain jika (op == K_MINUSP) {
         jika (t != T_INT) {
-            diag_mismatch(c, nd_tok(c, node), "E3011", "operan operator '-%'", t, T_INT);
+            diag_mismatch(c, nd_tok(c, node), "E3011", Q317, t, T_INT);
         }
         r = T_INT;
     } selain jika (op == K_BANG) {
@@ -91,8 +95,8 @@ fungsi sema_unary(c: Ctx, node: int) -> int {
         }
         r = T_INT;
     } selain {
-        diag_tok(c, nd_tok(c, node), "E3011", "operator unary tidak dikenal",
-                 "gunakan -, -%, atau !");
+        diag_tok(c, nd_tok(c, node), "E3011", Q318,
+                 Q319);
     }
     nd_set(c, node, 6, r);
     kembali r;
@@ -112,59 +116,59 @@ fungsi sema_binary(c: Ctx, node: int) -> int {
             r = T_FLOAT;
         } selain {
             jika (lt != T_INT && lt != T_FLOAT) {
-                diag_mismatch(c, tok, "E3011", "operan kiri aritmetika", lt, T_INT);
+                diag_mismatch(c, tok, "E3011", Q320, lt, T_INT);
             } selain jika (rt != T_INT && rt != T_FLOAT) {
-                diag_mismatch(c, tok, "E3011", "operan kanan aritmetika", rt, T_INT);
+                diag_mismatch(c, tok, "E3011", Q321, rt, T_INT);
             } selain {
-                diag_mismatch(c, tok, "E3011", "operan aritmetika harus bertipe sama (int atau float)", rt, lt);
+                diag_mismatch(c, tok, "E3011", Q253, rt, lt);
             }
             r = T_INT;
         }
     } selain jika (op == K_PERCENT || op == K_PLUSP || op == K_MINUSP || op == K_STARP) {
         jika (lt != T_INT) {
-            diag_mismatch(c, tok, "E3011", "operan kiri aritmetika int", lt, T_INT);
+            diag_mismatch(c, tok, "E3011", Q322, lt, T_INT);
         }
         jika (rt != T_INT) {
-            diag_mismatch(c, tok, "E3011", "operan kanan aritmetika int", rt, T_INT);
+            diag_mismatch(c, tok, "E3011", Q323, rt, T_INT);
         }
         r = T_INT;
     } selain jika (op == K_LT || op == K_LE || op == K_GT || op == K_GE) {
         jika (!(lt == T_INT || lt == T_FLOAT)) {
-            diag_mismatch(c, tok, "E3011", "operan kiri perbandingan", lt, T_INT);
+            diag_mismatch(c, tok, "E3011", Q324, lt, T_INT);
         }
         jika (rt != lt) {
-            diag_mismatch(c, tok, "E3011", "operan kanan perbandingan", rt, lt);
+            diag_mismatch(c, tok, "E3011", Q325, rt, lt);
         }
         r = T_BOOL;
     } selain jika (op == K_EQEQ || op == K_NEQ) {
         jika (!ty_eq(c, lt, rt)) {
-            diag_mismatch(c, tok, "E3011", "operan kanan perbandingan kesamaan", rt, lt);
+            diag_mismatch(c, tok, "E3011", Q254, rt, lt);
         }
         state klt: int = ty_kind(c, lt);
         jika (!(klt == T_INT || klt == T_BOOL || klt == T_TEKS || klt == T_FLOAT || klt == TYK_ENUM)) {
-            diag_tok(c, tok, "E3011", "kesamaan hanya untuk int, bool, teks, float, atau enum",
-                     "bandingkan field secara terpisah untuk struktur/array");
+            diag_tok(c, tok, "E3011", Q255,
+                     Q256);
         }
         r = T_BOOL;
     } selain jika (op == K_ANDAND || op == K_OROR) {
         jika (lt != T_BOOL) {
-            diag_mismatch(c, tok, "E3011", "operan kiri logika", lt, T_BOOL);
+            diag_mismatch(c, tok, "E3011", Q326, lt, T_BOOL);
         }
         jika (rt != T_BOOL) {
-            diag_mismatch(c, tok, "E3011", "operan kanan logika", rt, T_BOOL);
+            diag_mismatch(c, tok, "E3011", Q327, rt, T_BOOL);
         }
         r = T_BOOL;
     } selain jika (op == K_AMP || op == K_PIPE || op == K_CARET ||
                   op == K_SHL || op == K_SHR || op == K_USHR) {
         jika (lt != T_INT) {
-            diag_mismatch(c, tok, "E3011", "operan kiri bit", lt, T_INT);
+            diag_mismatch(c, tok, "E3011", Q328, lt, T_INT);
         }
         jika (rt != T_INT) {
-            diag_mismatch(c, tok, "E3011", "operan kanan bit", rt, T_INT);
+            diag_mismatch(c, tok, "E3011", Q329, rt, T_INT);
         }
         r = T_INT;
     } selain {
-        diag_tok(c, tok, "E3011", "operator biner tidak dikenal", "periksa operator yang dipakai");
+        diag_tok(c, tok, "E3011", Q330, Q331);
     }
     nd_set(c, node, 6, r);
     kembali r;
@@ -215,8 +219,8 @@ fungsi sema_index(c: Ctx, node: int) -> int {
         jika (nd_kind(c, inode) == N_INT) {
             idxv = nd_a(c, inode);
             jika (idxv < 0 || idxv >= nlim) {
-                diag_tok(c, nd_tok(c, inode), "E3019", "indeks literal di luar batas array",
-                         "indeks harus 0..panjang-1; perbesar array atau perbaiki indeks");
+                diag_tok(c, nd_tok(c, inode), "E3019", Q257,
+                         Q258);
             }
         }
     } selain jika (kb == TYK_SLICE) {
@@ -227,13 +231,13 @@ fungsi sema_index(c: Ctx, node: int) -> int {
             idxv = nd_a(c, inode);
             nlim = teks_tok_len(c, nd_tok(c, nd_a(c, node)));
             jika (idxv < 0 || idxv >= nlim) {
-                diag_tok(c, nd_tok(c, inode), "E3019", "indeks literal di luar batas teks",
-                         "indeks harus 0..panjang-1");
+                diag_tok(c, nd_tok(c, inode), "E3019", Q259,
+                         Q332);
             }
         }
     } selain {
-        diag_tok(c, nd_tok(c, node), "E3018", "nilai tidak dapat diindeks",
-                 "hanya array, slice, atau teks yang dapat diindeks");
+        diag_tok(c, nd_tok(c, node), "E3018", Q333,
+                 Q260);
     }
     nd_set(c, node, 6, r);
     kembali r;
@@ -246,14 +250,14 @@ fungsi sema_field(c: Ctx, node: int) -> int {
     state frow: int = -1;
     state fty: int = T_ERR;
     jika (ty_kind(c, bt) != TYK_STRUCT) {
-        diag_tok(c, tok, "E3010", "akses field hanya untuk struktur",
-                 "pastikan ekspresi kiri bertipe struktur");
+        diag_tok(c, tok, "E3010", Q261,
+                 Q262);
     }
     sidx = ty_a(c, bt);
     frow = find_field(c, sidx, tok);
     jika (frow < 0) {
-        diag_tok(c, tok, "E3010", "field tidak dikenal pada struktur ini",
-                 "periksa nama field pada deklarasi struktur");
+        diag_tok(c, tok, "E3010", Q263,
+                 Q264);
     }
     fty = vg(c.sfields, frow, 2, 3);
     nd_set(c, node, 6, fty);
@@ -266,8 +270,8 @@ fungsi sema_field(c: Ctx, node: int) -> int {
 # ---------------------------------------------------------------------------
 fungsi need_n(c: Ctx, tok: int, got: int, want: int) -> int {
     jika (got != want) {
-        diag_tok(c, tok, "E3009", "jumlah argumen tidak cocok dengan tanda tangan builtin",
-                 "periksa jumlah argumen builtin di spesifikasi bagian 6");
+        diag_tok(c, tok, "E3009", Q265,
+                 Q266);
     }
     kembali 0;
 }
@@ -275,7 +279,7 @@ fungsi need_n(c: Ctx, tok: int, got: int, want: int) -> int {
 fungsi chk_exact(c: Ctx, arg: int, want: int) -> int {
     state t: int = sema_expr(c, arg);
     jika (!ty_eq(c, want, t)) {
-        diag_mismatch(c, nd_tok(c, arg), "E3011", "tipe argumen tidak cocok", t, want);
+        diag_mismatch(c, nd_tok(c, arg), "E3011", Q334, t, want);
     }
     kembali t;
 }
@@ -283,8 +287,8 @@ fungsi chk_exact(c: Ctx, arg: int, want: int) -> int {
 fungsi chk_intarr(c: Ctx, arg: int) -> int {
     state t: int = sema_expr(c, arg);
     jika (!is_int_arr(c, t)) {
-        diag_tok(c, nd_tok(c, arg), "E3011", "argumen harus array atau slice int",
-                 "gunakan int[N] atau parameter int[]");
+        diag_tok(c, nd_tok(c, arg), "E3011", Q267,
+                 Q268);
     }
     kembali t;
 }
@@ -292,8 +296,8 @@ fungsi chk_intarr(c: Ctx, arg: int) -> int {
 fungsi chk_daftar(c: Ctx, arg: int) -> int {
     state t: int = sema_expr(c, arg);
     jika (!is_daftar(c, t)) {
-        diag_tok(c, nd_tok(c, arg), "E3011", "argumen harus daftar_int",
-                 "gunakan hasil daftar_baru() atau variabel bertipe daftar_int");
+        diag_tok(c, nd_tok(c, arg), "E3011", Q335,
+                 Q269);
     }
     kembali t;
 }
@@ -302,8 +306,8 @@ fungsi chk_panjang(c: Ctx, arg: int) -> int {
     state t: int = sema_expr(c, arg);
     state k: int = ty_kind(c, t);
     jika (!(k == T_TEKS || k == TYK_ARRAY || k == TYK_SLICE)) {
-        diag_tok(c, nd_tok(c, arg), "E3011", "panjang() hanya untuk teks, array, atau slice",
-                 "gunakan teks atau array tetap");
+        diag_tok(c, nd_tok(c, arg), "E3011", Q270,
+                 Q336);
     }
     kembali t;
 }
@@ -507,7 +511,7 @@ fungsi sema_builtin(c: Ctx, node: int, bid: int) -> int {
         chk_daftar(c, a1);
         ret = T_INT;
     } selain {
-        diag_tok(c, tok, "E3008", "builtin tidak dikenal", "periksa nama builtin");
+        diag_tok(c, tok, "E3008", Q337, Q338);
     }
     nd_set(c, node, 6, ret);
     nd_set(c, node, 7, 0 - bid);
@@ -530,12 +534,12 @@ fungsi sema_call(c: Ctx, node: int) -> int {
 
     jika (bid > 0) {
         jika (bid == B_BEBAS_TEKS && rget(c, R_COMPAT) != 1) {
-            diag_tok(c, tok, "E3008", "bebas_teks bukan bagian bahasa Alir v3 aman",
-                     "hapus pemanggilan (arena runtime mengelola memori) atau pakai --kompat-v02");
+            diag_tok(c, tok, "E3008", Q271,
+                     Q272);
         }
         jika (bid >= B_DAFTAR_BARU && bid <= B_DAFTAR_BEBAS && rget(c, R_COMPAT) != 1) {
-            diag_tok(c, tok, "E3008", "daftar_int hanya tersedia dalam mode --kompat-v02",
-                     "gunakan array tetap atau kompilasi dengan --kompat-v02");
+            diag_tok(c, tok, "E3008", Q273,
+                     Q274);
         }
         kembali sema_builtin(c, node, bid);
     }
@@ -543,16 +547,16 @@ fungsi sema_call(c: Ctx, node: int) -> int {
     jika (fidx < 0) {
         sym = sem_lookup(c, tok);
         jika (sym >= 0) {
-            diag_tok(c, tok, "E3008", "nama ini bukan fungsi",
-                     "deklarasikan fungsi dengan 'fungsi' atau perbaiki nama pemanggilan");
+            diag_tok(c, tok, "E3008", Q339,
+                     Q275);
         }
-        diag_tok(c, tok, "E3008", "fungsi tidak dikenal",
-                 "periksa ejaan nama fungsi; deklarasikan fungsi sebelum dipanggil");
+        diag_tok(c, tok, "E3008", Q340,
+                 Q276);
     }
     nparams = vg(c.fns, fidx, 3, 8);
     jika (argc != nparams) {
-        diag_tok(c, tok, "E3009", "jumlah argumen tidak cocok dengan parameter fungsi",
-                 "periksa definisi fungsi dan jumlah argumen pemanggilan");
+        diag_tok(c, tok, "E3009", Q277,
+                 Q278);
     }
     pstart = vg(c.fns, fidx, 4, 8);
     arg = nd_a(c, node);
@@ -561,7 +565,7 @@ fungsi sema_call(c: Ctx, node: int) -> int {
         at = sema_expr(c, arg);
         want = vg(c.fnpt, pstart + i, 1, 3);
         jika (!arg_compat(c, want, at)) {
-            diag_mismatch(c, nd_tok(c, arg), "E3011", "tipe argumen tidak cocok dengan parameter", at, want);
+            diag_mismatch(c, nd_tok(c, arg), "E3011", Q279, at, want);
         }
         arg = nd_next(c, arg);
         i = i + 1;
@@ -615,10 +619,10 @@ fungsi sema_expr(c: Ctx, node: int) -> int {
         kembali sema_index(c, node);
     }
     jika (k == N_INIT) {
-        diag_tok(c, nd_tok(c, node), "E3017", "initializer agregat hanya boleh pada deklarasi state",
-                 "pindahkan '{...}' ke 'state nama: tipe = {...};'");
+        diag_tok(c, nd_tok(c, node), "E3017", Q280,
+                 Q281);
     }
-    diag_tok(c, nd_tok(c, node), "E3011", "bukan ekspresi yang valid", "periksa sintaks ekspresi");
+    diag_tok(c, nd_tok(c, node), "E3011", Q341, Q342);
     kembali t;
 }
 
@@ -629,8 +633,8 @@ fungsi check_cond(c: Ctx, node: int) -> bool {
     state t: int = sema_expr(c, node);
     jika (t == T_BOOL) { kembali benar; }
     jika (rget(c, R_COMPAT) == 1 && t == T_INT) { kembali benar; }
-    diag_tok(c, nd_tok(c, node), "E3012", "kondisi harus bertipe bool",
-             "gunakan perbandingan seperti x != 0; mode --kompat-v02 menerima int");
+    diag_tok(c, nd_tok(c, node), "E3012", Q343,
+             Q282);
     kembali salah;
 }
 
@@ -650,7 +654,7 @@ fungsi check_init(c: Ctx, node: int, target_ty: int) -> int {
     jika (k != N_INIT) {
         got = sema_expr(c, node);
         jika (!ty_eq(c, target_ty, got)) {
-            diag_mismatch(c, nd_tok(c, node), "E3011", "nilai initializer tidak cocok dengan tipe variabel", got, target_ty);
+            diag_mismatch(c, nd_tok(c, node), "E3011", Q283, got, target_ty);
         }
         kembali 0;
     }
@@ -661,8 +665,8 @@ fungsi check_init(c: Ctx, node: int, target_ty: int) -> int {
         ety = ty_a(c, target_ty);
         cap = ty_len(c, target_ty);
         jika (cnt > cap) {
-            diag_tok(c, nd_tok(c, node), "E3017", "terlalu banyak elemen initializer array",
-                     "kurangi elemen atau perbesar ukuran array");
+            diag_tok(c, nd_tok(c, node), "E3017", Q284,
+                     Q285);
         }
         i = 0;
         e = head;
@@ -678,8 +682,8 @@ fungsi check_init(c: Ctx, node: int, target_ty: int) -> int {
         start = vg(c.structs, sidx, 1, 5);
         cap = vg(c.structs, sidx, 2, 5);
         jika (cnt > cap) {
-            diag_tok(c, nd_tok(c, node), "E3017", "terlalu banyak elemen initializer struktur",
-                     "kurangi elemen; sisanya otomatis nol");
+            diag_tok(c, nd_tok(c, node), "E3017", Q286,
+                     Q287);
         }
         i = 0;
         e = head;
@@ -690,8 +694,8 @@ fungsi check_init(c: Ctx, node: int, target_ty: int) -> int {
         }
         kembali 0;
     }
-    diag_tok(c, nd_tok(c, node), "E3017", "initializer agregat hanya untuk array atau struktur",
-             "gunakan ekspresi biasa atau sesuaikan tipe variabel");
+    diag_tok(c, nd_tok(c, node), "E3017", Q288,
+             Q289);
     kembali 0;
 }
 
@@ -713,8 +717,8 @@ fungsi is_lvalue(c: Ctx, node: int) -> bool {
         }
         bt = nd_ty(c, node);
         jika (ty_kind(c, bt) == TYK_SLICE) {
-            diag_tok(c, nd_tok(c, node), "E3013", "slice tidak dapat diubah sebagai nilai utuh",
-                     "slice hanya untuk dibaca/diindeks; salin elemennya bila perlu");
+            diag_tok(c, nd_tok(c, node), "E3013", Q290,
+                     Q291);
         }
         kembali benar;
     }
@@ -777,8 +781,8 @@ fungsi sema_stmt(c: Ctx, node: int) -> int {
         sem_check_decl_name(c, tok);
         ty = sema_ann(c, nd_a(c, node), 0, -1);
         jika (ty == T_UNIT) {
-            diag_tok(c, tok, "E3006", "variabel tidak boleh bertipe kosong",
-                     "tipe kosong hanya untuk nilai balik fungsi");
+            diag_tok(c, tok, "E3006", Q292,
+                     Q293);
         }
         init = nd_b(c, node);
         jika (init >= 0) {
@@ -795,36 +799,36 @@ fungsi sema_stmt(c: Ctx, node: int) -> int {
         op = nd_c(c, node);
         ty = sema_expr(c, target);
         jika (!is_lvalue(c, target)) {
-            diag_tok(c, tok, "E3013", "target assignment harus lvalue",
-                     "gunakan variabel, indeks array/slice, atau field struktur yang dapat diubah");
+            diag_tok(c, tok, "E3013", Q294,
+                     Q295);
         }
         t2 = sema_expr(c, val);
         jika (op == K_ASSIGN) {
             jika (!ty_eq(c, ty, t2)) {
-                diag_mismatch(c, tok, "E3014", "tipe nilai assignment", t2, ty);
+                diag_mismatch(c, tok, "E3014", Q344, t2, ty);
             }
         } selain jika (ty == T_FLOAT) {
             jika (op == K_PERCENTEQ) {
-                diag_tok(c, tok, "E3014", "operator %= tidak berlaku untuk float",
-                         "gunakan sisa(a, b) atau assignment biasa");
+                diag_tok(c, tok, "E3014", Q296,
+                         Q297);
             }
             jika (t2 != T_FLOAT) {
-                diag_mismatch(c, tok, "E3014", "nilai assignment gabungan float", t2, T_FLOAT);
+                diag_mismatch(c, tok, "E3014", Q298, t2, T_FLOAT);
             }
         } selain {
             jika (ty != T_INT) {
-                diag_mismatch(c, tok, "E3014", "target assignment gabungan", ty, T_INT);
+                diag_mismatch(c, tok, "E3014", Q345, ty, T_INT);
             }
             jika (t2 != T_INT) {
-                diag_mismatch(c, tok, "E3014", "nilai assignment gabungan", t2, T_INT);
+                diag_mismatch(c, tok, "E3014", Q346, t2, T_INT);
             }
         }
         kembali 0;
     }
     jika (k == N_EXPR) {
         jika (nd_kind(c, nd_a(c, node)) != N_CALL) {
-            diag_tok(c, tok, "E3020", "pernyataan ekspresi hanya boleh berupa pemanggilan fungsi",
-                     "gunakan variabel atau assignment; ekspresi murni harus berada di dalamnya");
+            diag_tok(c, tok, "E3020", Q299,
+                     Q300);
         }
         sema_expr(c, nd_a(c, node));
         kembali 0;
@@ -850,24 +854,24 @@ fungsi sema_stmt(c: Ctx, node: int) -> int {
     jika (k == N_RETURN) {
         fnidx = rget(c, R_CUR_FN);
         jika (fnidx < 0) {
-            diag_tok(c, tok, "E3015", "'kembali' hanya boleh di dalam fungsi",
-                     "pindahkan kode ke dalam fungsi atau hapus 'kembali'");
+            diag_tok(c, tok, "E3015", Q301,
+                     Q302);
         }
         retty = rget(c, R_CUR_RET);
         val = nd_a(c, node);
         jika (val < 0) {
             jika (retty != T_UNIT) {
-                diag_tok(c, tok, "E3015", "fungsi non-kosong harus mengembalikan nilai",
-                         "tulis 'kembali ekspresi;' yang cocok dengan tipe balik fungsi");
+                diag_tok(c, tok, "E3015", Q303,
+                         Q304);
             }
         } selain {
             jika (retty == T_UNIT) {
-                diag_tok(c, tok, "E3015", "fungsi kosong tidak dapat mengembalikan nilai",
-                         "gunakan 'kembali;' tanpa ekspresi");
+                diag_tok(c, tok, "E3015", Q305,
+                         Q306);
             }
             ty = sema_expr(c, val);
             jika (!ty_eq(c, retty, ty)) {
-                diag_mismatch(c, tok, "E3015", "tipe nilai kembali", ty, retty);
+                diag_mismatch(c, tok, "E3015", Q347, ty, retty);
             }
         }
         kembali 0;
@@ -875,9 +879,9 @@ fungsi sema_stmt(c: Ctx, node: int) -> int {
     jika (k == N_BREAK || k == N_CONTINUE) {
         jika (rget(c, R_LOOP_DEPTH) <= 0) {
             jika (k == N_BREAK) {
-                diag_tok(c, tok, "E3016", "'henti' hanya boleh di dalam perulangan", "gunakan di dalam blok selama");
+                diag_tok(c, tok, "E3016", Q307, Q348);
             } selain {
-                diag_tok(c, tok, "E3016", "'lanjut' hanya boleh di dalam perulangan", "gunakan di dalam blok selama");
+                diag_tok(c, tok, "E3016", Q308, Q348);
             }
         }
         kembali 0;
@@ -908,7 +912,7 @@ fungsi sema_stmt(c: Ctx, node: int) -> int {
     jika (k == N_EMPTY) {
         kembali 0;
     }
-    diag_tok(c, tok, "E3011", "pernyataan tidak dikenal", "periksa sintaks pernyataan");
+    diag_tok(c, tok, "E3011", Q349, Q350);
     kembali 0;
 }
 
@@ -947,8 +951,8 @@ fungsi sema_function(c: Ctx, node: int) -> int {
     }
     sema_stmt(c, body);
     jika (retty != T_UNIT && !stmt_returns(c, body)) {
-        diag_tok(c, nd_tok(c, node), "E3015", "fungsi non-kosong harus mengembalikan nilai di semua jalur",
-                 "tambahkan 'kembali ...;' di akhir fungsi dan setiap cabang jika/selain");
+        diag_tok(c, nd_tok(c, node), "E3015", Q309,
+                 Q310);
     }
     rset(c, R_CUR_SCOPE, oldsc);
     rset(c, R_CUR_FN, oldfn);
@@ -973,8 +977,8 @@ fungsi sema_check(c: Ctx) -> Ctx {
         } selain jika (k == N_STRUKTUR || k == N_ENUM) {
             # sudah diproses pada pass A/B
         } selain jika (k == N_IMPOR) {
-            diag_tok(c, nd_tok(c, node), "E3010", "impor belum didukung pada fase 1",
-                     "gabungkan berkas atau tunggu fase 5 (modul)");
+            diag_tok(c, nd_tok(c, node), "E3010", Q311,
+                     Q312);
         } selain jika (k == N_DECL) {
             init = nd_b(c, node);
             jika (init >= 0) {
