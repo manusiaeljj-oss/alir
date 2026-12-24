@@ -97,6 +97,9 @@ Manifest `alir.toml`: `nama = "..."`, `utama = "src/main.alir"`,
 - `v3/docs/adr/0009-daftar-int-native.md` — usulan `daftar_int` native (generation, growth, ADR 0008)
 - `v3/docs/adr/0010-operator-bit.md` — operator bit (`& | ^ ~ << >> >>>`, chk_shift)
 - `v3/docs/adr/0011-builtin-io.md` — builtin `baca_stdin` dan `tulis_file`
+- `v3/docs/adr/0012-float.md` — tipe `float` IEEE-754 binary64
+- `v3/docs/adr/0013-matematika-format-bit.md` — matematika, cetak/parse float, konversi bit
+- `v3/docs/adr/0014-kompatibilitas-versi.md` — kebijakan kompatibilitas dan penguncian versi
 
 ## Metrics (diukur oleh `make -C v3 metrics`)
 
