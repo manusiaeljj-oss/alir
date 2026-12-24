@@ -1,7 +1,7 @@
 # ADR 0015 — Revisi budget compiler untuk v3.6.0 (`float`)
 
-- Status: **diusulkan** (data v3.6.0; menggantikan angka keras ADR 0004
-  revisi v3.2.0 untuk rilis ini)
+- Status: **diterima** untuk v3.6.0 (2026-12-24; data final; menggantikan
+  angka keras ADR 0004 revisi v3.2.0 untuk rilis ini)
 - Tanggal: 2026-12-24
 - Terkait: ADR 0004 (budget), ADR 0012/0013 (`float`, matematika/format)
 
@@ -18,11 +18,11 @@ interpreter memakai helper yang sama. Angka terukur pada Termux aarch64
 
 | Metrik | Batas lama | v3.5.0 | v3.6.0 (setelah Fase 2 + `--versi`) |
 |---|---:|---:|---:|
-| LOC efektif compiler | ≤ 13.000 | 12.324 | **13.021** |
-| `v3/compiler.c` kanonik | ≤ 3 MiB | 1.470.467 B | **~1.690.000 B** |
-| Binary stage-1 `-O2` stripped | ≤ 640 KiB | 654.608 B | **815.480 B** |
-| Bootstrap seed → `compiler.alir` | ≤ 500 ms | ~180 ms | ~241 ms |
-| Self-host kanonik `--emit-c` | ≤ 2.000 ms | ~502 ms | ~612 ms |
+| LOC efektif compiler | ≤ 13.000 | 12.324 | **13.020** |
+| `v3/compiler.c` kanonik | ≤ 3 MiB | 1.470.467 B | **1.690.110 B** |
+| Binary stage-1 `-O2` stripped | ≤ 640 KiB | 654.608 B | **816.232 B** |
+| Bootstrap seed → `compiler.alir` | ≤ 500 ms | ~180 ms | ~270 ms |
+| Self-host kanonik `--emit-c` | ≤ 2.000 ms | ~502 ms | ~661 ms |
 
 Penyebab kenaikan:
 - Kode compiler untuk float/parse/format/bit + builtin menambah ~700 baris
@@ -43,10 +43,10 @@ Penyebab kenaikan:
 | Metrik | Batas keras baru | Target baru | Alasan |
 |---|---:|---:|---|
 | LOC efektif compiler | ≤ 15.000 | ≤ 14.000 | ruang untuk float + builtin + pengunci versi; masih kecil |
-| Binary stage-1 `-O2` stripped | ≤ 1 MiB (1.048.576 B) | ≤ 900 KiB | v3.6.0 terukur ~815 KiB; ~230 KiB ruang |
+| Binary stage-1 `-O2` stripped | ≤ 1 MiB (1.048.576 B) | ≤ 900 KiB | v3.6.0 terukur ~797 KiB (816.232 B); ~232 KiB ruang |
 | `v3/compiler.c` kanonik | ≤ 3 MiB (tetap) | ≤ 2 MiB | v3.6.0 ~1,69 MB, masih di bawah target |
-| Waktu bootstrap seed | ≤ 500 ms (tetap) | ≤ 300 ms | v3.6.0 ~241 ms |
-| Waktu self-host kanonik | ≤ 2.000 ms (tetap) | ≤ 1.000 ms | v3.6.0 ~612 ms |
+| Waktu bootstrap seed | ≤ 500 ms (tetap) | ≤ 300 ms | v3.6.0 ~270 ms |
+| Waktu self-host kanonik | ≤ 2.000 ms (tetap) | ≤ 1.000 ms | v3.6.0 ~661 ms |
 | Fixpoint CI total | ≤ 60 dtk (tetap) | ≤ 20 dtk | tidak berubah |
 
 Batas resource kompilasi (`--limit ...`) dan batas runtime tidak berubah.

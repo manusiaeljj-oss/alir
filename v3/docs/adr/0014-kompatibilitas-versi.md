@@ -1,6 +1,6 @@
 # ADR 0014 — Kebijakan kompatibilitas dan penguncian versi
 
-- Status: **diusulkan** (rencana implementasi v3.6.0)
+- Status: **diterima** (2026-12-24; diimplementasikan di v3.6.0)
 - Tanggal: 2026-12-24
 - Terkait: ADR 0002 (bootstrap), ADR 0004 (budget), `MIGRATION.md`
 
@@ -31,10 +31,13 @@ dokumen, bukan kompatibilitas program. **[S]**
 - Berisi satu baris `MAJOR.MINOR.PATCH` (spasi/newline di ujung
   diabaikan). Format lain = galat konfigurasi.
 - Lokasi proyek ditentukan tanpa pencarian induk tersembunyi:
-  - `alir build`/`alir run`/`alir test` pada direktori proyek: berkas
-    `ALIR_VERSION` di direktori proyek/manifest (`alir.toml`).
-  - Bila argumen adalah berkas `.alir` atau `alir-v3 berkas.alir`: berkas
-    `ALIR_VERSION` di direktori berkas tersebut.
+  - `alir build`/`alir test` pada direktori proyek: berkas `ALIR_VERSION`
+    di direktori proyek/manifest (`alir.toml`).
+  - `alir run berkas.alir` / `alir run` (entri default): berkas
+    `ALIR_VERSION` di direktori berkas entri (untuk entri default di
+    direktori proyek). Pemanggilan langsung `alir-v3 berkas.alir` tidak
+    memeriksa `ALIR_VERSION` (penguncian adalah fitur tooling `alir`);
+    `alir-v3 --versi` tetap tersedia.
 - Tidak ada `ALIR_VERSION` = tidak ada pemeriksaan (kompatibel mundur;
   program/test lama tetap jalan tanpa peringatan).
 - Perbandingan numerik per komponen (tanpa pre-release):
@@ -73,7 +76,7 @@ dokumen, bukan kompatibilitas program. **[S]**
 - Pemakaian:
   `scripts/naik-versi-check.sh [--lama <compiler>] [--baru <compiler>] <proyek>`
   (atau env `ALIR_LAMA`, `ALIR_BARU`; default baru = `v3/build/alir-v3`,
-  harus sudah dibangun).
+  harus sudah dibangun; `--lama` wajib).
 - Skrip menjalankan proyek dengan kedua compiler lewat pembungkus
   `v3/alir` (perintah `run` atau `test` sesuai manifest; build bila perlu),
   menangkap stdout/stderr/kode keluar, dan membandingkannya persis.

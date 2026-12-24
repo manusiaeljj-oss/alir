@@ -1,12 +1,13 @@
-# Spesifikasi Bahasa Alir v3.5
+# Spesifikasi Bahasa Alir v3.6
 
-Status: **v3.5.0 (2026-12-24)**. v3.5 menambahkan operator bit
-(`& | ^ ~ << >> >>>`, dengan aturan kurung wajib dan `chk_shift`), builtin I/O
-mentah `baca_stdin`/`tulis_file`, dan uji penerimaan `examples/alir-token`
-(BPE byte-level). Semantik bahasa inti v3.4 tidak berubah; ADR 0005/0006/0008
-merinci representasi nilai C, modul, dan frame watermark, sedangkan ADR 0010
-dan 0011 merinci fitur baru. ADR 0009 (`daftar_int` native) masih usulan dan
-tidak diimplementasikan di v3.5.0.
+Status: **v3.6.0 (2026-12-24)**. v3.6 menambahkan tipe `float` IEEE-754
+binary64 (tanpa konversi implisit, hasil terperiksa selalu terhingga),
+matematika deterministik tanpa `libm`, cetak/parse float, konversi bit
+binary32/binary64, serta kebijakan kompatibilitas/penguncian versi
+(`ALIR_VERSION`, `--versi`, korpus emas `v3/tests/compat/`). Semantik inti
+v3.5 tidak berubah; ADR 0012 (float), 0013 (matematika/format/bit), 0014
+(kompatibilitas), dan 0015 (budget) merinci fitur v3.6.0. ADR 0009
+(`daftar_int` native) tetap usulan dan tidak diimplementasikan di v3.6.0.
 Dokumen ini adalah sumber kebenaran untuk implementasi compiler `v3/`.
 
 Keputusan arsitektur ada di `adr/`:
@@ -48,6 +49,13 @@ Dibahas lagi setelah v3.0 stabil.
 - Literal integer: desimal, `0x` heksadesimal, `0b` biner; `_` sebagai
   pemisah. Rentang `-9223372036854775808..9223372036854775807`; literal di
   luar rentang ditolak saat kompilasi.
+- Literal float: desimal dengan digit di kedua sisi titik (`1.5`, `0.25`)
+  atau eksponen (`2e-3`, `1E+4`, `1.5e3`); pemisah `_` hanya di antara digit;
+  tidak ada hex/biner float; `1.` dan `.5` ditolak. Nilai diparse dengan
+  pembulatan benar (locale C) menjadi binary64; literal yang meluap menjadi
+  Inf ditolak saat kompilasi dengan `E2020` (kode keluar 1); underflow ke
+  nol/subnormal diterima. Token float (`K_FLOAT`) menyimpan teks sumber;
+  `alir fmt` tidak mengubah teks literal.
 - Literal teks: `"..."`; escape `\n \r \t \\ \" \0 \xHH`. NUL dan byte biner
   diperbolehkan karena panjang disimpan eksplisit.
 - Operator dan tanda baca:
@@ -63,6 +71,7 @@ Dibahas lagi setelah v3.0 stabil.
 | Tipe | Arti |
 |---|---|
 | `int` | integer 64-bit bertanda, dua komplemen. |
+| `float` | IEEE-754 binary64; nilai disimpan sebagai pola bit 64-bit. |
 | `bool` | `benar` / `salah`. |
 | `teks` | untai byte immutable dengan panjang eksplisit. |
 | `kosong` | tipe unit; hanya nilai balik fungsi. |
@@ -87,7 +96,14 @@ Aturan:
   0,1,2,...; minimal satu varian.
 - Tipe harus dideklarasikan sebelum dipakai, kecuali fungsi yang boleh saling
   memanggil dan `state` global yang boleh dirujuk dari fungsi.
-- Tidak ada konversi implisit antar tipe (termasuk `int` ↔ `bool`).
+- Tidak ada konversi implisit antar tipe (termasuk `int` ↔ `bool` dan
+  `int` ↔ `float`). Gunakan `ke_float(i)` dan `ke_int(f)`.
+- Semua nilai `float` yang dihasilkan kode terperiksa terhingga (tidak ada
+  NaN/Inf yang lolos); `-0.0` dipertahankan sebagai nilai berbeda bit tetapi
+  `-0.0 == 0.0` benar. Underflow ke subnormal diizinkan tanpa flush.
+- `float` adalah tipe nilai skalar 8 byte; boleh disimpan di `state`,
+  `struktur`, array tetap `float[N]`, slice `float[]`, dan ikut aturan nilai
+  C (`--no-unboxed`/tabel) serta frame watermark seperti `int`.
 
 ## 4. Ekspresi
 
@@ -113,15 +129,28 @@ postfix (panggilan, indeks, field).
   C11, tetapi dua komplemen di GCC dan Clang; grid uji v3.5 memverifikasi
   nilai dan keputusan panic interpreter sama dengan C di bawah UBSan.
 
+- Operator `float`: `+ - * /`, unary `-`, dan `== != < <= > >=` hanya untuk
+  dua operand `float` (tidak campur `int`); hasil aritmetika `float` dan
+  perbandingan `bool`. Tidak ada `%` untuk float (gunakan `sisa(a, b)`).
+  Pembagian dengan `0.0`/`-0.0` panic `bagi-nol`; hasil `+ - * /` yang
+  menjadi tak terhingga panic `overflow`; hasil operasi lain yang tak
+  terhingga mengikuti panic domain di §6. `ke_int` panic `rentang` di luar
+  `[-2^63, 2^63)`. Tidak ada kode panic baru.
+- `+% -% *%` dan operator bit hanya untuk `int`. Assignment gabungan
+  `+= -= *= /=` berlaku untuk `int` dan `float`; `%=` hanya `int`.
+- Semua operasi float memakai helper C inti yang sama di interpreter dan
+  backend C; setiap operasi adalah satu langkah IEEE binary64 terpisah (tanpa
+  kontraksi FMA). Target didukung: x86-64 SSE2 dan aarch64; `-ffast-math`
+  dan x87 tidak didukung. `float_bit` membandingkan pola bit secara eksak.
 - Aritmetika terperiksa: `a + b`, `a - b`, `a * b` panic `overflow` bila
   hasil tidak muat di `int`; `a / b` dan `a % b` panic `bagi-nol`/`modulo-nol`
   bila `b == 0`, dan `overflow` untuk `INT64_MIN / -1` serta `INT64_MIN % -1`.
   Pembagian memotong ke nol; tanda `%` mengikuti dividen (seperti C).
 - Wrapping (dua komplemen, selalu terdefinisi): `+%`, `-%`, `*%`, `-%x`.
   Contoh: `9223372036854775807 +% 1 == -9223372036854775808`.
-- `< <= > >=` hanya untuk `int`; hasil `bool`.
-- `== !=` untuk `int`, `bool`, `teks` (perbandingan isi), dan enum bertipe
-  sama.
+- `< <= > >=` untuk dua `int` atau dua `float` (tidak campur); hasil `bool`.
+- `== !=` untuk `int`, `bool`, `teks` (perbandingan isi), `float`, dan enum
+  bertipe sama; `-0.0 == 0.0` benar.
 - `&& || !` hanya untuk `bool`; `&&`/`||` short-circuit kiri-ke-kanan.
 - `a[i]`: `i: int`; untuk array, slice, dan teks (menghasilkan byte 0..255).
   Di luar `0..panjang-1` panic `indeks`; indeks literal konstan di luar batas
@@ -188,6 +217,26 @@ memanggil.
 | `argc()` | `() -> int` | jumlah argumen proses |
 | `arg(i)` | `int -> teks` | argumen ke-`i`; di luar batas panic `argumen` |
 | `keluar(kode)` | `int -> kosong` | keluar proses |
+| `ke_float(i)` | `int -> float` | konversi exact/round-to-nearest-even (C cast) |
+| `ke_int(f)` | `float -> int` | potong ke nol; di luar `[-2^63,2^63)` panic `rentang` |
+| `float_bit(f)` | `float -> int` | pola bit binary64 apa adanya |
+| `float_dari_bit(i)` | `int -> float` | pola bit; NaN/Inf panic `argumen` |
+| `f32_bit(f)` | `float -> int` | 32 bit rendah konversi binary32; di luar rentang hingga panic `overflow` |
+| `f32_dari_bit(i)` | `int -> float` | 32 bit rendah binary32; NaN/Inf panic `argumen` |
+| `akar(f)` | `float -> float` | sqrt terbulatkan benar; `f < 0` panic `argumen` |
+| `mutlak(f)` | `float -> float` | nilai mutlak (hapus bit tanda) |
+| `lantai(f)`, `langit(f)`, `potong(f)` | `float -> float` | floor, ceil, trunc |
+| `min_f(a,b)`, `maks_f(a,b)` | `(float,float) -> float` | minimum/maksimum sederhana |
+| `sisa(a,b)` | `(float,float) -> float` | fmod; `b == 0` panic `bagi-nol` |
+| `sin(f)`, `cos(f)` | `float -> float` | radian; aproksimasi deterministik |
+| `atan2(y,x)` | `(float,float) -> float` | atan2 kuadran IEC |
+| `eksp(f)` | `float -> float` | e^f; luapan panic `overflow` |
+| `log(f)` | `float -> float` | log natural; `f <= 0` panic `argumen` |
+| `pangkat(a,b)` | `(float,float) -> float` | a^b; domain panic `argumen`, luapan `overflow` |
+| `float_cetak(f)` | `float -> teks` | desimal terpendek yang round-trip |
+| `float_cetak_tetap(f,digit)` | `(float,int) -> teks` | `digit` 0..17 tanpa eksponen; di luar panic `argumen` |
+| `float_valid(s)` | `teks -> bool` | validasi grammar desimal (lihat bawah) |
+| `float_dari_teks(s)` | `teks -> float` | parse; tidak valid/Inf/luapan panic `argumen` |
 
 Pustaka standar port v3 tersedia di `v3/stdlib/teks.alir` dan
 `v3/stdlib/json.alir` (API sama dengan `stdlib/` v0.2 tanpa `bebas_teks`;
@@ -216,6 +265,43 @@ diperiksa sebelum menulis, jalur ≤8192 byte, baca ≤8 MiB); kegagalan I/O
 `-1` tanpa merusak memori; determinisme bersyarat pada byte masukan/keluaran
 yang identik karena stdin dan berkas adalah dunia luar.
 
+Builtin float (ADR 0012/0013):
+
+- Konversi: tidak ada konversi implisit; `ke_float` tidak panic untuk
+  `int` apa pun (pembulatan ke terdekat-even), `ke_int` memotong ke arah nol
+  dan memeriksa rentang sebelum cast C (menghindari UB), `-0.0` menjadi 0.
+- Matematika memakai implementasi deterministik sendiri di runtime (tanpa
+  `libm`/`-lm`): `akar` memakai instruksi hardware `fsqrt`/`sqrtsd`
+  (pembulatan benar; fallback Newton di target lain), `mutlak`/`lantai`/
+  `langit`/`potong`/`min_f`/`maks_f`/`sisa` eksak; `sin`/`cos`/`atan2`/
+  `eksp`/`log`/`pangkat` memakai reduksi argumen + polinomial (bukan
+  correctly-rounded; toleransi uji 1e-12 relatif/absolut, 1e-11 untuk
+  sin/cos |arg|<=1000). Tidak ada jaminan bit-identik dengan libm; hasil
+  bit-identik antar platform untuk target C11 binary64 yang didukung.
+- Cetak: `float_cetak` mencoba presisi `%g` 1..17 dan memilih pertama yang
+  bila diparse `strtod` mengembalikan pola bit sama; menghilangkan
+  `.`/`e` ditambah `.0`; `-0.0` dicetak `-0.0`; eksponen mengikuti `%g`
+  (`1e+21`, `5e-324`). `float_cetak_tetap` memakai `%.*f` digit 0..17
+  (`-0.0` mempertahankan tanda). Runtime tidak pernah memanggil
+  `setlocale`; hasil tidak bergantung pada `LC_ALL` dan koma desimal ditolak.
+- Parse: grammar `angka := [+-]? (digit+ ('.' digit+)? | '.' digit+) (('e'|'E') [+-]? digit+)?`
+  dengan syarat ada titik **atau** eksponen (integer polos seperti `"1"`
+  ditolak), digit `_` dibuang sebelum `strtod`, panjang ≤4096 byte, tanpa
+  spasi/NaN/Inf/hex. Underflow diterima; luapan → `float_dari_teks` panic
+  `argumen` (di `unchecked` menjadi ±Inf), `float_valid` salah.
+- Konversi bit: `float_dari_bit` menolak pola NaN/Inf (`argumen`);
+  `f32_bit` memeriksa `|f| <= FLT_MAX` sebelum cast ke binary32 (rounding
+  terdekat-even; subnormal diterima) dan panic `overflow` bila di luar;
+  `f32_dari_bit` memakai 32 bit rendah dan menolak NaN/Inf (`argumen`).
+- Di `unchecked`: pemeriksaan bagi-nol/luapan/domain/rentang dimatikan;
+  hasil boleh NaN/Inf; `ke_int` menjepit ke `INT64_MIN`/`INT64_MAX`;
+  `float_dari_bit`/`f32_dari_bit` menerima pola apa adanya; `float_dari_teks`
+  tetap panic `argumen` untuk teks tidak valid tetapi luapan menghasilkan
+  ±Inf; `float_cetak_tetap` tetap memeriksa `digit`. Pembagian nol dihitung
+  manual ke bit ±Inf/NaN agar C hasil generate tetap bebas UB.
+- Batasan: tidak ada string builder efisien di v3.6.0; merangkai JSON
+  memakai `teks_gabung` berbiaya O(n²); dijadwalkan v3.7 bersama `daftar_int`.
+
 Teks dinamis (dialokasikan di arena runtime, tanpa free manual):
 
 | Builtin | Tipe |
@@ -226,7 +312,9 @@ Teks dinamis (dialokasikan di arena runtime, tanpa free manual):
 | `teks_dari_arr(a, mulai, panjang)` | `(int[], int, int) -> teks` |
 
 `bebas_teks`, `alok`, `bebas`, `ptr_set`, `ptr_byte`, `daftar_*` (FFI/pointer
-mentah v0.2) bukan bagian dari bahasa aman v3.1.
+mentah v0.2) bukan bagian dari bahasa aman v3.1. Helper FFI internal compiler
+`ffi_fcall`, `ffi_fparse`, `ffi_ffmt` hanya ada di `--kompat-v02` untuk
+interpreter/compiler; bukan bahasa pengguna.
 
 ## 7. `unchecked`
 
@@ -239,6 +327,9 @@ indeks `unchecked` ke array nilai C menjadi akses pointer langsung; indeks di
 luar batas dapat merusak stack C (bukan hanya tabel objek). Khusus geser bit,
 `unchecked` mematikan cek cacah dan memakai `n & 63` sehingga pergeseran
 tetap terdefinisi dan bebas UB di C (berbeda dari akses indeks `unchecked`).
+Untuk `float`, `unchecked` mematikan cek `bagi-nol`/`overflow`/domain/rentang
+(menerapkan §6 di atas) dan tetap bebas UB di C (pembagian nol manual, cast
+`ke_int` menjepit).
 
 ## 8. Panic runtime
 
@@ -247,13 +338,19 @@ alir panic [<kode>]: <pesan> (baris <N>, kolom <M>)
 ```
 
 Kode: `overflow`, `bagi-nol`, `modulo-nol`, `indeks`, `rentang`, `argumen`,
-`alokasi`, `panic`. Kode keluar proses: **70**. Tidak ada unwinding. Cacah
-geser di luar `0..63` memakai `rentang`.
+`alokasi`, `panic` (runtime juga mengenal `handle-basi` kode 9 untuk ADR 0009).
+Kode keluar proses: **70**. Tidak ada unwinding. Cacah geser di luar
+`0..63` memakai `rentang`. Float memakai kode yang sama: bagi nol `bagi-nol`,
+luapan `overflow`, `ke_int`/digit `rentang` untuk `ke_int` dan `argumen`
+untuk domain/parse/konversi bit/format digit. Tidak ada kode panic float
+baru; pesan `overflow` runtime tetap memakai pesan lama (kontrak yang diuji
+adalah kode panic dan kode keluar).
 
 ## 9. Optimizer dan justifikasi
 
-Lihat ADR 0003 dan ADR 0010. Ringkas: lowering selalu menghasilkan `chk_*`
-(termasuk `chk_shift`); verifier memeriksa IR dan setiap `eliminated` wajib
+Lihat ADR 0003, ADR 0010, dan ADR 0012. Ringkas: lowering selalu menghasilkan `chk_*`
+(termasuk `chk_shift`; float memakai operasi helper terperiksa tanpa
+`chk_*`); verifier memeriksa IR dan setiap `eliminated` wajib
 punya bukti interval; optimizer melipat konstanta yang aman, copy propagation,
 analisis interval per-blok, dan elisi cek berbukti; `--explain-checks`
 mencetak keputusan + bukti + blok `unchecked`; `--no-opt` mempertahankan
@@ -261,7 +358,10 @@ semua cek. Aturan interval bit: `x & m` dengan operand non-negatif memberi
 `[0, m]`/`[0, hi]` (mis. `x & 255` → `[0,255]`), `x >>> k` (`k >= 1`)
 non-negatif, `x >> k` menyusutkan rentang, `~x` memetakan `[lo,hi]` ke
 `[-hi-1,-lo-1]` dua komplemen, dan `x << k` hanya menyempit bila
-tanpa-bungkus terbukti. `chk_shift` dielisi hanya dengan bukti `0..63`.
+tanpa-bungkus terbukti. `chk_shift` dielisi hanya dengan bukti `0..63`. Float tidak dilipat
+konstanta dan intervalnya dianggap tak diketahui; fakta perbandingan float
+tidak dipakai untuk elisi cek int; tidak ada penyederhanaan `x + 0.0` atau
+`x * 1.0` (ADR 0012).
 
 ## 10. Implementasi, bootstrap, dan kompatibilitas
 
@@ -329,6 +429,16 @@ Implementasi v3.0:
   `--kompat-modul` dihapus di v3.3 (ditolak sebagai opsi tidak dikenal);
   `--kompat-v02` tidak berubah.
 
+Versi dan kompatibilitas (ADR 0014): `alir --versi` / `alir-v3 --versi`
+mencetak `alir <MAJOR.MINOR.PATCH>`. Berkas `ALIR_VERSION` di direktori
+proyek (atau direktori berkas entri untuk `alir run`) berisi satu baris
+`x.y.z`: sama = tanpa pesan; lebih lama dari compiler = peringatan ke stderr
+lalu lanjut; lebih baru = galat kode keluar 2; format rusak = galat kode
+keluar 2. Tidak ada berkas = tidak ada pemeriksaan. Korpus emas
+`v3/tests/compat/` (program v3.5.0 + stdout/stderr/kode keluar) wajib
+identik di interpreter dan C; `scripts/naik-versi-check.sh --lama BIN
+--baru BIN proyek` membandingkan hasil build+tes proyek antar compiler.
+
 ## 13. Tata bahasa ringkas (EBNF)
 
 ```
@@ -340,7 +450,7 @@ fungsi    := "fungsi" IDENT "(" params? ")" ("->" type)? block
 params    := param ("," param)*
 param     := IDENT ":" type
 type      := base_type array_suffix?
-base_type := "int" | "bool" | "teks" | "kosong" | IDENT
+base_type := "int" | "bool" | "teks" | "float" | "kosong" | IDENT
 array_suffix := "[" INT? "]"
 state_decl:= "state" IDENT ":" type ("=" init)? ";"
 init      := expr | "{" (init ("," init)*)? ","? "}"
@@ -353,7 +463,10 @@ block     := "{" stmt* "}"
 
 Ekspresi mengikuti prioritas §4 (`||` terlonggar sampai unary `~` dan
 postfix terketat); `& | ^` tidak boleh dicampur tanpa kurung dan operator
-geser tidak boleh dirantai tanpa kurung.
+geser tidak boleh dirantai tanpa kurung. Literal float: `float := digit+
+digit* '.' digit+ eksponen? | digit+ eksponen` dengan `eksponen := ('e'|'E')
+('+'|'-')? digit+` dan pemisah `_` di antara digit; literal integer memakai
+`int` (desimal/0x/0b).
 
 ## 14. Representasi runtime dan flag v3.1
 
@@ -371,6 +484,12 @@ geser tidak boleh dirantai tanpa kurung.
   `--limit arena-bytes` milik sesi kompilasi.
 - `alir-v3 berkas.alir` tanpa `--emit-c` tetap menjalankan interpreter
   referensi (lambat/boros memori); gunakan `alir run` untuk jalur C.
+- Literal float diparse saat kompilasi oleh helper C `alir_f_parse`
+  (`strtod` locale C) lewat FFI internal; compiler sendiri tetap ditulis
+  tanpa float. Stage-1 dari seed menyertakan `src/alir_float_rt.h` dengan
+  `-I.`; `v3/compiler.c` kanonik dan program hasil generate menanam kode C
+  yang sama di prelude runtime (`rt_text.flow`). Nama helper internal:
+  `alir_f_*`, `ffi_fcall`, `ffi_fparse`, `ffi_ffmt`; tidak butuh `-lm`.
 - Helper runtime bit (`alir_band/bor/bxor/bnot/shl/shr/ushr/chk_shift`) dan
   I/O (`alir_bi_baca_stdin*`, `alir_bi_tulis_file*`) ada di prelude C hasil
   generate. `baca_stdin`/`tulis_file` memakai POSIX `read`/`open`/`write`/
@@ -378,6 +497,12 @@ geser tidak boleh dirantai tanpa kurung.
   `tulis_file` menormalkan elemen `int` dengan `v % 256` seperti `tulis_arr`.
   Varian `--no-unboxed`/`--kompat-v02` memakai helper tabel; mode default
   memilih `_val` untuk array nilai dan `_slice` untuk parameter slice.
+- Nilai `float` direpresentasikan sebagai `int64_t` pola bit binary64 di
+  register, array, struktur, dan sel tabel/nilai C; operasi memakai helper
+  `alir_f_*`/`alir_bi_float_op` dalam `alir_float_rt.h` (tanpa `libm`, tanpa
+  kontraksi FMA yang dapat diamati; target x86-64 SSE2/aarch64). Interpreter
+  memanggil inti C yang sama lewat `ffi_fcall`/`ffi_fparse`/`ffi_ffmt` yang
+  menulis hasil 64-bit melalui buffer `ptr`.
 
 ## 15. Modul native (v3.2)
 
@@ -438,4 +563,7 @@ yang mengembalikan skalar; seluruh teks sementara hidup di dalam handler.
 Interpreter referensi tidak diubah dan menjadi pembanding differential.
 Builtin I/O `baca_stdin`/`tulis_file` menulis ke array/slice yang sudah ada
 atau berkas OS dan tidak mengalokasikan objek arena baru, sehingga tidak
-mengubah aturan frame-aman.
+mengubah aturan frame-aman. `float` adalah skalar tanpa handle arena; tidak
+ada aturan frame baru. Builtin `float_cetak*` mengalokasikan `teks` arena
+seperti `teks_gabung`, sehingga mengikuti aturan salvage teks pada return
+frame-aman.

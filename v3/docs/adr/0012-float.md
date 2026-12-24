@@ -1,6 +1,6 @@
 # ADR 0012 — Tipe `float` (IEEE-754 binary64)
 
-- Status: **diusulkan** (rencana implementasi v3.6.0)
+- Status: **diterima** (2026-12-24; diimplementasikan di v3.6.0)
 - Tanggal: 2026-12-24
 - Terkait: ADR 0001 (memori/panic), ADR 0003 (IR/verifier/optimizer),
   ADR 0005 (nilai C), ADR 0008 (frame watermark), ADR 0010 (operator bit),
@@ -57,18 +57,21 @@
   semantik, satu kode inti C yang dipakai backend C hasil generate dan
   dipanggil interpreter lewat FFI. **[I]**
 - Compiler tidak memakai float di sumbernya: literal diparse saat kompilasi
-  dengan `sscanf("%lf", ...)` (libc, locale C karena `setlocale` tidak
-  pernah dipanggil) ke buffer 8 byte lalu diubah menjadi pola bit oleh kode
-  Alir; di runtime program, helper C yang sama memakai `strtod` dengan
-  validasi grammar. **[S+I]**
+  dengan helper C `alir_f_parse` (validasi grammar + `strtod`/locale C karena
+  `setlocale` tidak pernah dipanggil) yang menerima pointer+panjang dan
+  menulis pola bit lewat buffer `ptr`; kode Alir membaca 8 byte dengan
+  `ptr_byte` menjadi `int64`. Runtime program memakai helper yang sama.
+  **[S+I]**
 - Untuk stage-1 dari seed, definisi helper C disertakan lewat header
   `v3/src/alir_float_rt.h` dengan `sertakan "src/alir_float_rt.h"` dan
-  `-I.` saat mengompilasi `build/compiler.c`. Kode C yang sama ditanam di
-  prelude runtime (`rt_text.flow`) untuk `v3/compiler.c` kanonik dan program
-  hasil generate. Nama helper FFI dikenali sebagai builtin internal di
-  `--kompat-v02` agar compiler v3 dapat mengompilasi dirinya sendiri.
-  **[S+I]** Alternatif (menyalin penuh parser float ke Alir) ditolak karena
-  pembulatan benar `strtod` sulit dijamin dan menambah LOC besar.
+  `-I.` saat mengompilasi `build/compiler.c` (Makefile, `tests/run.sh`,
+  `tests/sanitize.sh`). Kode C yang sama ditanam di prelude runtime
+  (`rt_text.flow`) untuk `v3/compiler.c` kanonik dan program hasil generate;
+  `alir_float_rt.h` + `alir_float_wrap.c` adalah sumber tunggalnya. Nama
+  helper FFI (`ffi_fcall`, `ffi_fparse`, `ffi_ffmt`) dikenali sebagai builtin
+  internal di `--kompat-v02` agar compiler v3 dapat mengompilasi dirinya
+  sendiri. **[S+I]** Alternatif (menyalin penuh parser float ke Alir) ditolak
+  karena pembulatan benar `strtod` sulit dijamin dan menambah LOC besar.
 
 ### Nilai dan semantik
 - Tidak ada konversi implisit int↔float. `ke_float(i: int) -> float`
@@ -92,8 +95,8 @@
   antara digit seperti literal int. Hex/biner float tidak ada. Literal yang
   meluap menjadi Inf ditolak saat kompilasi dengan diagnostik baru `E2020`
   (kode keluar 1); underflow ke nol/subnormal diterima. Pola bit literal
-  disimpan di AST/IR dan cgen memancarkan `alir_f_bits(0x...ULL)` (atau
-  helper setara), bukan teks desimal. **[S+I]**
+  disimpan di AST/IR (`O_CONST` dengan register `T_FLOAT`) dan cgen
+  memancarkan konstanta `int64_t` pola bit, bukan teks desimal. **[S+I]**
 - `unchecked`: pemeriksaan `bagi-nol`/`overflow`/domain/rentang dimatikan.
   Hasil float boleh Inf/NaN; pembagian nol dihitung manual ke bit ±Inf/NaN
   agar tidak memicu UB/UBSan `float-divide-by-zero`; `ke_int` menjepit ke

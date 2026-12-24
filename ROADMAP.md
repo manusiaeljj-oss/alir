@@ -1,6 +1,6 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v3.5.0** (operator bit, I/O mentah, `alir-token`; lihat `CHANGELOG.md`).
+Status saat ini: rilis **v3.6.0** (`float`, matematika/format/bit, penguncian versi, `alir-desain`; lihat `CHANGELOG.md`).
 Ringkasan migrasi v0.2.9 tetap ada di `MIGRATION.md`; garis v0.2 terakhir
 bertag **v0.2.9**. Compiler v0.2 tetap self-hosting dan mandiri
 (tidak butuh `stage0.c` atau JavaScript).
@@ -131,24 +131,37 @@ bertag **v0.2.9**. Compiler v0.2 tetap self-hosting dan mandiri
 - Fase 4 (opsional) tidak dikerjakan: ADR 0009 tetap diusulkan.
 - Fase 5: rilis 3.5.0, docs/spec/migration, `RESULTS-v3.5.0.md`.
 
+## Selesai di v3.6.0
+
+- Fase 0: ADR 0012 (float), 0013 (matematika/format/bit), 0014
+  (kompatibilitas/versi), 0015 (revisi budget v3.6.0).
+- Fase 1: `float` binary64, literal + `E2020`, tanpa konversi implisit,
+  operasi terperiksa/`unchecked` bebas UB, `ke_float`/`ke_int`, konversi bit,
+  storage struct/array/slice/nilai C/frame, grid/UBSan/fuzz.
+- Fase 2: matematika deterministik tanpa `libm`, `float_cetak`/
+  `float_cetak_tetap`, `float_valid`/`float_dari_teks`, `f32_bit`/
+  `f32_dari_bit`, vektor emas + round-trip 10^5.
+- Fase 3: `--versi`, `ALIR_VERSION` (peringatan/galat), korpus emas
+  `v3/tests/compat/`, `scripts/naik-versi-check.sh`.
+- Fase 4: `examples/alir-desain/` (`ukur`, 10 fixture, acuan C,
+  `bench_grid.alir`), `skills/desain-3d/` + `skills/install.sh`; manual
+  `opencode v2.6.1` dipasang di `.opencode/skills/desain-3d`.
+- Fase 5: rilis 3.6.0, spec/MIGRATION/README/RESULTS-v3.6.0.md, tarball.
+- Fase 4 `daftar_int` native (ADR 0009) tidak dikerjakan; ADR tetap diusulkan.
+
 ## Berikutnya
 
-- v3.6.0: terima ADR 0009 dan implementasikan `daftar_int` native (handle
-  (indeks, generasi) + pensiun slot saat luapan, growth di luar arena,
-  aturan escape §16, panic handle basi, kompatibilitas ADR 0008); mulai dari
-  `daftar_int` saja, bukan generics.
+- v3.7: terima ADR 0009 dan implementasikan `daftar_int`/`daftar_float` native
+  (handle generasi, buffer di luar arena), string builder, `ambil_env` dan
+  menjalankan proses, pustaka JSON (emit+parse) di `lib/`.
 - Dogfooding lanjutan sesuai ADR 0007: `parser.flow`, `ctx.flow`,
   `sema_tables.flow`, ...; target `test-parser-native`.
-- Setelah `daftar_int`: pembacaan banyak berkas/chunk, `--sandbox-dir`,
-  penulisan atomik, `ralat_terakhir()`, model n-gram/pencarian teks.
-- Reklamasi per-iterasi untuk loop top-level (kandidat ADR 0010).
-- Oracle independen pengganti `stage0` (sekarang tinggal `make rust-oracle` dan
-  `.expected`): mis. interpreter referensi untuk differential test.
-- Error yang bisa dipulihkan (recoverable), bukan langsung `exit`.
-- Elisi indeks untuk stride konstan bukan satu (`i = i + 2`) dengan pelacakan
-  langkah.
-- Diagnostik compile lebih kaya: kolom dan potongan baris sumber.
-- Sanitizer dijalankan di seluruh suite (bukan subset).
+- v3.8: pustaka geometri (`vec3`, transformasi, SDF, marching cubes, penulis
+  STL biner float32) dan aplikasi desain v0.1 di repo terpisah.
+- v3.9: renderer perangkat lunak + PNG (CRC32), kelayakan cetak, protokol alat
+  agen (CLI JSON/MCP).
+- v4.0: simulasi massa/pusat gravitasi/statis; matematika bit-identik penuh
+  bila dibutuhkan.
 
 ## Nanti
 

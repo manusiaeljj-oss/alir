@@ -3,6 +3,119 @@
 Format mengikuti urutan terbaru di atas. Perubahan setelah rilis terbaru
 dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
+## v3.6.0 - 2026-12-24
+
+Rilis bahasa dan alat offline: tipe `float` IEEE-754 binary64, matematika
+deterministik tanpa `libm`, cetak/parse float, konversi bit f32/f64, kebijakan
+kompatibilitas/penguncian versi, dan contoh penerimaan `examples/alir-desain/`
+dengan skill desain 3D. Semantik program v3.5.0 yang valid tidak berubah;
+interpreter referensi tetap menjadi oracle. Fase 4 `daftar_int` native (ADR
+0009) tidak dikerjakan; ADR 0009 tetap diusulkan untuk v3.7.
+
+### Fase 0 — ADR dan penelusuran
+- ADR 0012 (float), 0013 (matematika/format/bit), 0014 (kompatibilitas/versi),
+  dan 0015 (revisi budget v3.6.0) ditulis dari kode: `interp.flow`/seed tidak
+  punya float, `ekstern` seed hanya int/ptr dan memaksa balikan int32, lexer
+  memakai `.` untuk field, nama builtin baru mengikuti §6, panic code dan
+  perilaku `unchecked` dicatat.
+- Keputusan utama float: representasi pola bit binary64 di register int64,
+  satu inti C untuk interpreter (FFI) dan backend C; literal diparse dengan
+  `strtod` locale C; tanpa pelipatan konstanta float; target x86-64 SSE2/
+  aarch64; tanpa `libm`/`-lm` (implementasi matematika sendiri) karena gate
+  tautan compiler tidak memakai `-lm`.
+
+### Fase 1 — Tipe `float` inti
+- Token `K_FLOAT`, node `N_FLOAT`, tipe `T_FLOAT`; literal wajib digit di
+  kedua sisi titik atau eksponen (`1.5`, `2e-3`, `0.25`; `1.`/`.5`/`1e`
+  ditolak), `_` di antara digit, overflow literal `E2020`; `-0.0`
+  dipertahankan, underflow subnormal diizinkan.
+- IR `O_FADD/FSUB/FMUL/FDIV/FNEG`, perbandingan float memakai opcode
+  perbandingan dengan operand `T_FLOAT`; verifier memeriksa tipe; optimizer
+  tidak melipat float dan menganggap interval float tak diketahui.
+- Runtime C `alir_float_rt.h` + `alir_float_wrap.c`: operasi terperiksa
+  (`bagi-nol` untuk `/0.0`, `overflow` untuk hasil non-hingga, `rentang` untuk
+  `ke_int` di luar `[-2^63,2^63)`), `unchecked` manual tanpa UB, helper FFI
+  `ffi_fcall/fparse/ffmt` untuk interpreter, header disertakan stage-1 dengan
+  `-I.` dan ditanam di prelude runtime kanonik.
+- `ke_float`, `ke_int`, `float_bit`, `float_dari_bit`, `f32_bit`,
+  `f32_dari_bit`; float di struct/array/slice/nilai C/tabel/frame watermark.
+- Tes `v3/tests/float_core.sh`: grid 12 nilai tepi × operator × optimizer
+  hidup/mati bit-demi-bit vs Python/acuan, panic, literal, unchecked UBSan,
+  storage/`--no-unboxed`/frame; `native/lexer.alir` ikut mengenali float;
+  fuzz differential diperluas dengan float; `tests/sanitize.sh` memakai
+  `float-divide-by-zero`/`float-cast-overflow` dan program `float_core`.
+
+### Fase 2 — Matematika, cetak/parse, konversi bit
+- Builtin `akar`, `mutlak`, `lantai`, `langit`, `potong`, `min_f`, `maks_f`,
+  `sisa`, `sin`, `cos`, `atan2`, `eksp`, `log`, `pangkat`, `float_cetak`,
+  `float_cetak_tetap`, `float_valid`, `float_dari_teks` (plus konversi bit
+  Fase 1). `akar` memakai `fsqrt`/`sqrtsd`; transendental memakai reduksi
+  argumen + polinomial deterministik; `float_cetak` memilih presisi `%g`
+  1..17 pertama yang round-trip; `float_cetak_tetap` digit 0..17; parse
+  menolak integer polos/NaN/Inf/hex dan menerima `_`; `-0.0` dicetak `-0.0`;
+  tanpa `setlocale`.
+- Runtime C generik `alir_bi_float_op`/`alir_bi_fmath`; interpreter memakai
+  `ffi_fcall`/`ffi_ffmt`/`ffi_fparse`; `unchecked` menghasilkan NaN/Inf bit
+  deterministik, `ke_int` menjepit, `float_dari_teks` invalid tetap panic.
+- Tes `v3/tests/float_math.sh`: vektor emas cetak/parse, round-trip 10^5
+  nilai acak bit-demi-bit (interpreter dan C), 100+ vektor matematika/f32 vs
+  Python, batas `FLT_MAX`/subnormal, `LC_ALL=de_DE.UTF-8`, panic domain/
+  format/parse/bit, unchecked UBSan; program `float_math` masuk daftar
+  harness/sanitizer.
+
+### Fase 3 — Kompatibilitas dan penguncian versi
+- `alir --versi`/`alir-v3 --versi` mencetak `alir 3.6.0`.
+- `ALIR_VERSION` di `v3/alir`: sama = sunyi; lebih lama = peringatan stderr
+  lalu lanjut; lebih baru/rusak = galat kode keluar 2; berlaku untuk
+  `build`/`run` (`--interp` juga)/`test`; tanpa berkas = tanpa pemeriksaan.
+- Korpus emas `v3/tests/compat/` (6 kasus v3.5.0: aritmetika, bitop,
+  struct/nilai, string, stdin, panic) + `run.sh`; wajib identik
+  stdout/stderr/kode keluar di interpreter dan C.
+- `scripts/naik-versi-check.sh [--lama BIN] [--baru BIN] proyek`: build +
+  run + test dengan dua compiler, bandingkan keluaran, keluar bukan nol bila
+  berbeda; `v3/tests/version.sh` menguji pin/versi/corpus/skrip.
+- ADR 0015 merevisi budget dengan data (LOC 13.020, stage-1 816.232 B):
+  batas keras LOC 15.000 (target 14.000), stage-1 1 MiB (target 900 KiB);
+  `metrics_check.py` memakai batas baru.
+
+### Fase 4 — Contoh penerimaan `alir-desain`
+- `examples/alir-desain/ukur.alir` + pembungkus `examples/alir-desain/ukur`:
+  masukan baris `kotak`, `bola`, `silinder`, `bahan` (kerapatan/nama;
+  default 1.0 g/cm³); keluaran JSON satu baris `ok:true` dengan `benda[]`
+  (`jenis`, `volume`, `massa_g`, `kotak_pembatas`) dan `total`, atau
+  `ok:false` dengan kode galat tetap (`masukan-terlalu-besar`, `tanpa-benda`,
+  `jenis-tidak-dikenal`, `argumen-jumlah`, `angka-tidak-valid`,
+  `nilai-tidak-valid`, `bahan-tidak-valid`), `baris`, dan `saran`; angka
+  dicetak 6 desimal via `float_cetak_tetap`.
+- Fixture `examples/alir-desain/fixtures/` (10 kasus) + `reference.c`
+  (acuan C) + `test.sh`: interpreter == C == acuan == fixture; pembungkus
+  CLI diuji.
+- Benchmark `bench_grid.alir` (grid 128³, jari-jari 1): median 73 ms
+  (73/73/74), volume `4.192871`, galat relatif `0,000974` (<1e-2),
+  `--mem-stats` `obj=0 cell=0 sbyte=87 sinfo=14 rewind=1
+  reclaimed_bytes=254`; rincian di `v3/bench/RESULTS-v3.6.0.md`.
+- `skills/desain-3d/` (`SKILL.md` + `references/` format, kode galat, contoh
+  benda) dan `skills/install.sh` (deteksi opencode/Claude Code,
+  `--proyek`/`--global`, `--dry-run`, `--hapus`, `--agen`, idempoten, menolak
+  menimpa direktori tanpa penanda); `skills/test-install.sh` lulus dengan
+  HOME sementara; verifikasi manual `opencode v2.6.1` dipasang di
+  `.opencode/skills/desain-3d` (sesi agen penuh tidak dijalankan; pengukuran
+  opsional 10 tugas tidak diklaim).
+
+### Fase 5 — Rilis dan verifikasi
+- `VERSION=3.6.0`; `CHANGELOG.md`, `MIGRATION.md`, `README.md`, `ROADMAP.md`,
+  `v3/README.md`, `v3/docs/spec.md` (float, literal, operator, builtin,
+  panic, optimizer, determinisme/`libm`, runtime, versi), dan
+  `v3/bench/RESULTS-v3.6.0.md`; ADR 0012/0013/0014/0015 berstatus diterima.
+- Gate: `make -C v3 all check test test-sanitize test-fuzz` hijau; harness
+  **212 lulus**; lexer-native **121 berkas identik**; `test-fuzz-long`,
+  `docs-check`, `release-check` hijau; C kanonik lolos
+  `-std=c11 -O2 -Wall -Wextra -Werror` GCC dan Clang.
+- Metrics final: LOC efektif **13.020** (≤15.000), `v3/compiler.c`
+  **1.690.110 B** (≤3 MiB), stage-1 stripped **816.232 B** (≤1 MiB),
+  bootstrap seed ~270 ms, self-host ~661 ms.
+- Paket `dist/alir-3.6.0.tar.gz`; tag `v3.6.0` + GitHub Release.
+
 ## v3.5.0 - 2026-12-24
 
 Rilis bahasa dan alat offline: operator bit, I/O mentah, dan uji penerimaan

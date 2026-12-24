@@ -4,6 +4,51 @@ Dokumen ini merangkum **semua yang diterapkan/diubah** pada rilis v3.0.0 dan
 **apa yang wajib diganti** saat naik dari garis v0.2.9. Compiler v0.2 tetap
 tersedia sebagai seed beku dan suite regresi; produksi baru memakai `v3/`.
 
+## v3.5.0 → v3.6.0
+
+Rilis v3.6.0 menambah `float` binary64, matematika/format/parse/konversi bit,
+dan penguncian versi; semantik inti v3.5 tetap dan program valid lama tetap
+berperilaku sama (dibuktikan korpus `v3/tests/compat/`). Yang perlu
+diketahui:
+
+1. Tipe baru `float` dan literal float (`1.5`, `2e-3`, `0.25`; digit wajib di
+   kedua sisi titik atau eksponen, `1.`/`.5` ditolak, `_` di antara digit
+   boleh). Tidak ada konversi implisit `int` ↔ `float`: gunakan `ke_float`
+   dan `ke_int`. Literal yang meluap ditolak saat kompilasi (`E2020`).
+2. Builtin baru: `ke_float`, `ke_int`, `float_bit`, `float_dari_bit`,
+   `f32_bit`, `f32_dari_bit`, `akar`, `mutlak`, `lantai`, `langit`, `potong`,
+   `min_f`, `maks_f`, `sisa`, `sin`, `cos`, `atan2`, `eksp`, `log`, `pangkat`,
+   `float_cetak`, `float_cetak_tetap`, `float_valid`, `float_dari_teks`.
+   Nama-nama ini kini dicadangkan untuk builtin; identifier pengguna yang
+   bentrok harus diganti. Tidak ada flag `--kompat-*` baru (perubahan aditif);
+   nama builtin baru adalah pengecualian yang dicatat di sini.
+3. Aritmetika float: `+ - * /`, unary `-`, perbandingan; tidak ada `%`
+   (gunakan `sisa`); `+= -= *= /=` berlaku untuk float, `%=` tidak.
+   `/ 0.0` panic `bagi-nol`, hasil non-hingga panic `overflow`, `ke_int` di
+   luar `[-2^63,2^63)` panic `rentang`, domain/format/parse/bit panic
+   `argumen`; tidak ada kode panic baru. `-0.0` dipertahankan dan `-0.0 ==
+   0.0` benar. `unchecked` mematikan cek float dengan hasil IEEE terdefinisi
+   dan C bebas UB (pembagian nol manual, `ke_int` menjepit).
+4. Matematika memakai implementasi sendiri di runtime (tanpa `libm`/`-lm`);
+   transendental tidak dijamin correctly-rounded atau bit-identik dengan libm
+   (toleransi 1e-12; `akar` hardware correctly-rounded di x86-64/aarch64).
+   Target: binary64 IEEE, `-ffast-math`/x87 tidak didukung. C hasil generate
+   berubah tekstual (prelude runtime float + helper, sebagian string runtime
+   dipindah ke global); golden teks C v3.5 tidak berlaku.
+5. Tooling: `alir --versi`/`alir-v3 --versi`; berkas `ALIR_VERSION` di akar
+   proyek (atau direktori entri `alir run`) diperiksa oleh `alir
+   build/run/test`: lebih lama → peringatan stderr, lebih baru/rusak → galat
+   kode keluar 2, tanpa berkas → tidak diperiksa. Pemanggilan langsung
+   `alir-v3 berkas.alir` tidak memeriksa `ALIR_VERSION`. Korpus emas
+   `v3/tests/compat/` dan `scripts/naik-versi-check.sh` tersedia untuk
+   mengunci perilaku antar rilis. Build stage-1 dari seed memakai `-I v3`
+   (`sertakan "src/alir_float_rt.h"`); kompilasi `v3/compiler.c` kanonik
+   tetap tanpa `-I`/`-lm`.
+6. `examples/alir-desain/` (`ukur`, fixture, `reference.c`, `bench_grid.alir`)
+   dan `skills/desain-3d/` + `skills/install.sh` adalah contoh/pemasang baru;
+   bukan bagian bahasa. `daftar_int` native (ADR 0009) tetap diusulkan dan
+   tidak diimplementasikan di v3.6.0; string builder ditunda ke v3.7.
+
 ## v3.4.0 → v3.5.0
 
 Rilis v3.5.0 menambah operator bit, I/O mentah, dan uji penerimaan

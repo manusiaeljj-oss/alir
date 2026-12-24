@@ -1,4 +1,4 @@
-# Alir v3.5.0
+# Alir v3.6.0
 
 Bahasa sistem kecil yang deterministik dan self-hosted. **Jaminan "aman
 secara konstruksi" berlaku untuk PROGRAM yang dikompilasi compiler v3 di luar
@@ -15,9 +15,9 @@ karena memakai `daftar_int`; rencana dogfooding menyusul pada ADR 0007.
 | `v3/compiler.c` | C11 kanonik = hasil v3 compile `compiler.alir` (stage-2) |
 | `v3/src/` | lexer, parser, sema, IR, verifier, optimizer, interpreter, codegen |
 | `v3/native/` | port native tahap pertama (`lexer.alir`) dan `galat.alir` |
-| `v3/docs/` | spesifikasi, ADR 0001–0011, review v3.1, kebijakan warning |
-| `v3/tests/` | harness 202 cek, fixture program/frame/diagnostik, `io/`, fuzz, metrics, profile |
-| `v3/bench/` | benchmark C/interpreter, `BASELINE-v3.0.1.md`, `RESULTS-v3.1.0.md`, `RESULTS-v3.3.0.md`, `RESULTS-v3.4.0.md`, `RESULTS-v3.5.0.md` |
+| `v3/docs/` | spesifikasi, ADR 0001–0015, review v3.1, kebijakan warning |
+| `v3/tests/` | harness 212 cek, fixture program/frame/diagnostik, `io/`, `compat/`, fuzz, metrics, profile |
+| `v3/bench/` | benchmark C/interpreter, `BASELINE-v3.0.1.md`, `RESULTS-v3.1.0.md`, `RESULTS-v3.3.0.md`, `RESULTS-v3.4.0.md`, `RESULTS-v3.5.0.md`, `RESULTS-v3.6.0.md` |
 | `v3/alir` | tooling `run`, `build`, `test`, `fmt` + manifest `alir.toml` |
 | `selfhost/compiler.c` | seed v0.2 beku untuk bootstrap dari sumber |
 
@@ -60,7 +60,7 @@ cc -std=c11 -O2 -Wall -Wextra -Werror program.c -o program
 Mode/opsi compiler: `--tokens`, `--parse`, `--typecheck`, `--dump-ir`,
 `--explain-checks`, `--explain-memory`, `--no-opt`, `--no-unboxed`,
 `--mem-stats`, `--no-frame-rewind`, `--poison-rewind`, `--opt-stats`,
-`--kompat-v02`, `--limit nama=nilai`. `--opt-stats` mencetak statistik
+`--kompat-v02`, `--versi`, `--limit nama=nilai`. `--opt-stats` mencetak statistik
 optimizer per fungsi ke stderr.
 Batas kompilasi diatur lewat `ALIR_LIMIT_<NAMA>`; batas memori runtime lewat
 `ALIR_MEM_LIMIT_BYTES`. Mode native v3.2 memakai sistem modul ber-namespace
@@ -76,10 +76,20 @@ alir build [direktori|berkas.alir]
 alir run [opsi] [berkas.alir] [-- arg...]
 alir test [direktori]
 alir fmt berkas.alir...
+alir --versi
 ```
 
 Manifest `alir.toml`: `nama = "..."`, `utama = "src/main.alir"`,
-`uji = "tests"`.
+`uji = "tests"`. Berkas `ALIR_VERSION` (`x.y.z`) di akar proyek/entri
+mengunci versi: lebih lama = peringatan lalu lanjut, lebih baru/rusak =
+galat kode 2; tanpa berkas = tanpa pemeriksaan (ADR 0014). Korpus emas
+kompatibilitas ada di `v3/tests/compat/`.
+
+Contoh penerimaan v3.6.0: `examples/alir-desain/ukur.alir` + pembungkus
+`examples/alir-desain/ukur` (input teks baris, output JSON satu baris; 10
+fixture dan acuan C di `examples/alir-desain/test.sh`), benchmark
+`examples/alir-desain/bench_grid.alir`, serta skill `skills/desain-3d/` dan
+pemasang `skills/install.sh`.
 
 ## Dokumen
 
@@ -106,21 +116,22 @@ Manifest `alir.toml`: `nama = "..."`, `utama = "src/main.alir"`,
 
 | Metrik | Hasil | Batas ADR 0004 (v3.2) |
 |---|---:|---:|
-| LOC efektif compiler | 12324 | ≤13000 keras / ≤12000 target |
-| `v3/compiler.c` kanonik | 1470467 B | ≤3 MiB keras / ≤2 MiB target |
-| Binary stage-1 `-O2` stripped | 654608 B | ≤640 KiB keras / ≤600 KiB target |
-| Bootstrap seed → `compiler.alir` (median) | 165 ms | ≤500 ms / ≤300 ms |
-| Self-host kanonik `--emit-c` (median) | 488 ms | ≤2000 ms / ≤1000 ms |
+| LOC efektif compiler | 13020 | ≤15000 keras / ≤14000 target (ADR 0015) |
+| `v3/compiler.c` kanonik | 1690110 B | ≤3 MiB keras / ≤2 MiB target |
+| Binary stage-1 `-O2` stripped | 816232 B | ≤1 MiB keras / ≤900 KiB target (ADR 0015) |
+| Bootstrap seed → `compiler.alir` (median) | 270 ms | ≤500 ms / ≤300 ms |
+| Self-host kanonik `--emit-c` (median) | 661 ms | ≤2000 ms / ≤1000 ms |
 
 Angka deterministik (LOC, ukuran `compiler.c`, jumlah cek harness) diperiksa
 persis oleh `make docs-check`; ukuran binary stage-1 dan waktu hanya
-diperiksa terhadap batas keras ADR 0004 karena bergantung platform/mesin.
+diperiksa terhadap batas keras ADR 0004/0015 karena bergantung platform/mesin.
 
 ## Benchmark memori
 
-Hasil lengkap dan perintah reproduksi: `v3/bench/RESULTS-v3.5.0.md`,
-`v3/bench/RESULTS-v3.4.0.md`, `v3/bench/RESULTS-v3.3.0.md`,
-`v3/bench/RESULTS-v3.1.0.md`; baseline: `v3/bench/BASELINE-v3.0.1.md`.
+Hasil lengkap dan perintah reproduksi: `v3/bench/RESULTS-v3.6.0.md`,
+`v3/bench/RESULTS-v3.5.0.md`, `v3/bench/RESULTS-v3.4.0.md`,
+`v3/bench/RESULTS-v3.3.0.md`, `v3/bench/RESULTS-v3.1.0.md`; baseline:
+`v3/bench/BASELINE-v3.0.1.md`.
 Jalankan `make -C v3 bench` (reproduksi angka maxrss + `--mem-stats` +
 `v3/bench/flat_check.py`). Ringkas pada perangkat referensi:
 
@@ -164,8 +175,15 @@ terhadap `baseline_kosong` pada mesin yang sama, bukan angka absolut.
   `examples/alir-token/` (BPE byte-level) yang identik dengan fixture
   `minbpe.BasicTokenizer`; Lihat `v3/bench/RESULTS-v3.5.0.md` untuk benchmark
   1 MB/10 MB.
-- `daftar_int` native masih usulan (ADR 0009) untuk rilis berikutnya; Fase 4
-  opsional v3.5.0 tidak dikerjakan; `smap_*` di `v3/src/galat.flow` menunggu
-  koleksi tersebut. `examples/alir-token` memakai array tetap.
-- Batas resource compiler mengikuti ADR 0004 revisi v3.2 yang disetujui
-  2026-12-22.
+- v3.6.0 menambahkan `float` binary64 (tanpa NaN/Inf di kode terperiksa,
+  `unchecked` bebas UB), matematika deterministik tanpa `libm`, cetak/parse
+  float, konversi bit f32/f64, `--versi`/`ALIR_VERSION`, korpus emas
+  `v3/tests/compat/`, contoh `examples/alir-desain/` (`ukur`) dan skill
+  `skills/desain-3d/`; benchmark grid 128³ dan rincian di
+  `v3/bench/RESULTS-v3.6.0.md`.
+- `daftar_int` native masih usulan (ADR 0009) untuk v3.7; Fase 4 opsional
+  v3.5.0/v3.6.0 tidak dikerjakan; `smap_*` di `v3/src/galat.flow` menunggu
+  koleksi tersebut. `examples/alir-token` dan `examples/alir-desain/ukur`
+  memakai array tetap.
+- Batas resource compiler mengikuti ADR 0015 (revisi budget v3.6.0);
+  batas resource kompilasi (`--limit`) mengikuti ADR 0004.

@@ -1,6 +1,6 @@
 # ADR 0013 — Matematika, cetak/parse float, dan konversi bit
 
-- Status: **diusulkan** (rencana implementasi v3.6.0)
+- Status: **diterima** (2026-12-24; diimplementasikan di v3.6.0)
 - Tanggal: 2026-12-24
 - Terkait: ADR 0012 (`float`), ADR 0010 (operator bit), ADR 0005 (nilai C)
 
@@ -42,7 +42,7 @@ memakai `alir run`/`alir build` tanpa `-lm`. **[S]**
 | `float_cetak(f)` | `float -> teks` | desimal terpendek yang round-trip | sama (input bisa NaN/Inf → `"NaN"`/`"Inf"`/`"-Inf"`) |
 | `float_cetak_tetap(f,digit)` | `(float,int)->teks` | `digit` 0..17, tanpa eksponen; di luar itu panic `argumen` | sama |
 | `float_valid(s)` | `teks -> bool` | grammar di bawah; tidak panic | sama |
-| `float_dari_teks(s)` | `teks -> float` | tidak valid/Inf/luapan panic `argumen` | tidak valid → NaN? **diputuskan tetap panic**; hanya luapan → ±Inf |
+| `float_dari_teks(s)` | `teks -> float` | tidak valid/Inf/luapan panic `argumen` | tidak valid tetap panic `argumen`; hanya luapan → ±Inf |
 
 Catatan: `float_dari_teks` tetap memvalidasi dan panic `argumen` bila teks
 tidak valid bahkan di `unchecked` (kontrak parse); di `unchecked` hasil
@@ -88,18 +88,21 @@ Algoritma (semua di `v3/src/alir_float_rt.h`, ditanam juga di prelude):
 - `atan2`: kasus sumbu/tanda nol, lalu `atan(|y/x|)` dengan polinomial
   minimax/Taylor derajat 21, kuadran dipulihkan; `pi` konstanta terbelah.
 
-Akurasi target: galat relatif ≤ 1e-12 untuk domain uji wajar (sin/cos
-|arg|<=1e4, exp |x|<=700, log x di [1e-8, 1e8]); tes memakai toleransi
-1e-12 relatif/absolut dan vektor emas untuk kasus tepat. Tidak ada klaim
+Akurasi terukur: galat relatif ≤ 1e-12 untuk domain uji wajar (sin/cos
+|arg|<=1000, exp |x|<=700, log x di [1e-8, 1e300], pow pecahan); tes memakai
+toleransi 1e-12 relatif/absolut (1e-11 untuk sin/cos |arg|=1000) dan vektor
+emas bit untuk kasus tepat (`akar`, `mutlak`, `lantai`, `langit`, `potong`,
+`sisa`, `min_f`, `maks_f`, `pangkat` bilangan bulat kecil). Tidak ada klaim
 correctly-rounded untuk fungsi transendental; `float_cetak` round-trip
 tetap dijamin karena memakai `strtod` libc, bukan aproksimasi.
 
 ### Format cetak
 - Buffer lokal 512 byte; nilai finite.
-- `float_cetak(f)`: untuk presisi `p = 1..17`, buat `snprintf("%.*g", p, v)`;
-  terima pertama yang bila diparse `strtod` menghasilkan bit yang sama
-  (termasuk tanda nol); jika hasil tidak memuat `.`/`e`/`E`, tambahkan
-  `.0`; `-0.0` khusus dicetak `-0.0`. Bentuk eksponen mengikuti `%g` C
+- `float_cetak(f)`: untuk presisi `p = 1..17`, buat `snprintf("%.*g", p, v)`
+  (nilai asli tidak diubah; hasil parse dibandingkan bitnya); terima pertama
+  yang bila diparse `strtod` menghasilkan bit yang sama (termasuk tanda nol);
+  jika hasil tidak memuat `.`/`e`/`E`, tambahkan `.0`; `-0.0` khusus dicetak
+  `-0.0`. Bentuk eksponen mengikuti `%g` C
   (`1e+21`, `5e-324`, `1.7976931348623157e+308`; exponent minimal dua
   digit). Tidak ada keluaran `-0` tanpa `.0`.
 - `float_cetak_tetap(f, digit)`: `snprintf("%.*f", digit, v)`, `digit`

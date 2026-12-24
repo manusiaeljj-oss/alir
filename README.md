@@ -10,13 +10,15 @@ dua jalur input:
 - **v0.2 native** — subset imperatif dengan `state`, array, fungsi, `jika`,
   `selama`, `struktur`, dan `enum`; tetap dipertahankan sebagai seed dan
   suite regresi.
-- **v3.5** — bahasa sistem kecil aman-by-construction di [`v3/`](v3/README.md):
-  `int` checked, `teks` byte-panjang, array/slice, `struktur`/`enum`, IR dengan
-  verifier + optimizer berbasis bukti, interpreter referensi, backend C11,
-  `unchecked` beralasan, tooling `run/build/test/fmt`, frame watermark arena
-  v3.3, optimasi v3.4, serta operator bit (`& | ^ ~ << >> >>>`), I/O mentah
-  `baca_stdin`/`tulis_file`, dan uji penerimaan `alir-token` BPE byte-level.
-  Rilis terbaru: **v3.5.0**.
+- **v3.6** — bahasa sistem kecil aman-by-construction di [`v3/`](v3/README.md):
+  `int` checked, `float` IEEE-754 binary64 (tanpa NaN/Inf di kode terperiksa),
+  `teks` byte-panjang, array/slice, `struktur`/`enum`, IR dengan verifier +
+  optimizer berbasis bukti, interpreter referensi, backend C11, `unchecked`
+  beralasan, tooling `run/build/test/fmt` (`--versi`, `ALIR_VERSION`), frame
+  watermark arena v3.3, optimasi v3.4, operator bit + I/O mentah v3.5,
+  matematika deterministik tanpa `libm` + cetak/parse float + konversi bit
+  f32/f64, serta contoh `examples/alir-desain/` (`ukur`) dan
+  `skills/desain-3d/`. Rilis terbaru: **v3.6.0**.
 
 Compiler v0.2 sudah **self-hosting**: `selfhost/compiler.alir` ditulis dalam
 Alir v0.2 dan `selfhost/compiler.c` adalah artefak C yang dihasilkan dirinya
