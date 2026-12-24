@@ -29,7 +29,7 @@ build/compiler.c: $(SEED) compiler.alir $(wildcard src/*.flow)
 	./build/seed --fast compiler.alir > build/compiler.c
 
 build/alir-v3: build/compiler.c
-	$(CC) $(SEED_OUT_CFLAGS) build/compiler.c -o build/alir-v3
+	$(CC) $(SEED_OUT_CFLAGS) -I. build/compiler.c -o build/alir-v3
 
 build/alir: alir
 	@mkdir -p build

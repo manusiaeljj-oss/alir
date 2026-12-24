@@ -136,6 +136,26 @@ def make_program():
               "cetak(panjang(gtF));"]
     if rng.random() < 0.6:
         lines.append("cetak(" + gen_int(2, ("a", "b", "c")) + ");")
+    fvals = ["0.0", "-0.0", "1.0", "-1.0", "0.5", "2.5", "0.1", "3.75", "1024.25", "-0.125"]
+    fv = [rng.choice(fvals) for _ in range(4)]
+    lines += [
+        "state fa: float = %s;" % fv[0],
+        "state fb: float = %s;" % fv[1],
+        "state fc: float = %s;" % fv[2],
+        "state fd: float = %s;" % fv[3],
+        "cetak(float_bit(fa + fb));",
+        "cetak(float_bit(fa - fc));",
+        "cetak(float_bit(fb * fd));",
+        "cetak(float_bit(fa / fb));",
+    ]
+    if rng.random() < 0.5:
+        lines.append("cetak(float_bit(ke_float(%s)));" % rng.choice(["0", "1", "-1", "42", "9007199254740993"]))
+        lines.append("cetak(ke_int(fc));")
+        lines.append("jika (fd < fc) { cetak(1); } selain { cetak(0); }")
+    if rng.random() < 0.5:
+        lines.append("state fneg: float = -fa;")
+        lines.append("cetak(float_bit(fneg));")
+        lines.append("cetak(ke_int(fneg));")
     return "\n".join(lines) + "\n"
 
 

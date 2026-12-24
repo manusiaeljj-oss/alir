@@ -93,6 +93,10 @@ fungsi lex_token(c: Ctx, n: int) -> int {
     state hexp: int;
     state ada: bool;
     state has: bool;
+    state flt: bool;
+    state isdec: bool;
+    state okexp: bool;
+    state exq: int;
 
     src = c.src; pos = 0;
     line = 1; col = 1;
@@ -186,10 +190,13 @@ fungsi lex_token(c: Ctx, n: int) -> int {
             } selain jika (is_digit(ch)) {
                 pos = pos + 1; col = col + 1;
                 ada = benar;
+                flt = salah;
+                isdec = benar;
                 jika (ch == 48) {
                     nx = -1;
                     jika (pos < n) { nx = byte_teks(src, pos); }
                     jika (nx == 120 || nx == 98) {
+                        isdec = salah;
                         hexp = nx; pos = pos + 1;
                         col = col + 1; ada = salah;
                         has = benar;
@@ -211,18 +218,9 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                             diag_loc(c, sl, sc, "E1005", "literal integer tidak valid: butuh digit setelah 0x/0b",
                                      "contoh: 0x1F atau 0b1010");
                         }
-                    } selain {
-                        has = benar;
-                        selama (has && pos < n) {
-                            ch = byte_teks(src, pos);
-                            jika (is_digit(ch) || ch == 95) {
-                                pos = pos + 1; col = col + 1;
-                            } selain {
-                                has = salah;
-                            }
-                        }
                     }
-                } selain {
+                }
+                jika (isdec) {
                     has = benar;
                     selama (has && pos < n) {
                         ch = byte_teks(src, pos);
@@ -232,12 +230,63 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                             has = salah;
                         }
                     }
+                    jika (pos < n && byte_teks(src, pos) == 46) {
+                        nx = -1;
+                        jika (pos + 1 < n) { nx = byte_teks(src, pos + 1); }
+                        jika (nx >= 48 && nx <= 57) {
+                            flt = benar;
+                            pos = pos + 1; col = col + 1;
+                            has = benar;
+                            selama (has && pos < n) {
+                                ch = byte_teks(src, pos);
+                                jika (is_digit(ch) || ch == 95) {
+                                    pos = pos + 1; col = col + 1;
+                                } selain {
+                                    has = salah;
+                                }
+                            }
+                        }
+                    }
+                    okexp = salah;
+                    jika (pos < n) {
+                        ch = byte_teks(src, pos);
+                        jika (ch == 101 || ch == 69) {
+                            exq = pos + 1;
+                            jika (exq < n) {
+                                nx = byte_teks(src, exq);
+                                jika (nx == 43 || nx == 45) { exq = exq + 1; }
+                            }
+                            jika (exq < n && is_digit(byte_teks(src, exq))) {
+                                okexp = benar;
+                            }
+                            jika (okexp) {
+                                flt = benar;
+                                pos = exq + 1;
+                                has = benar;
+                                selama (has && pos < n) {
+                                    ch = byte_teks(src, pos);
+                                    jika (is_digit(ch) || ch == 95) {
+                                        pos = pos + 1; col = col + 1;
+                                    } selain {
+                                        has = salah;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    col = sc + (pos - start);
                 }
+                ch = 0;
+                jika (pos < n) { ch = byte_teks(src, pos); }
                 jika (pos < n && is_ident_cont(ch)) {
-                    diag_loc(c, sl, sc, "E1005", "karakter tidak valid setelah literal integer",
+                    diag_loc(c, sl, sc, "E1005", "karakter tidak valid setelah literal angka",
                              "gunakan pemisah spasi atau operator");
                 }
-                ladd(c, K_INT, start, pos - start, sl, sc);
+                jika (flt) {
+                    ladd(c, K_FLOAT, start, pos - start, sl, sc);
+                } selain {
+                    ladd(c, K_INT, start, pos - start, sl, sc);
+                }
 
             } selain jika (ch == 34) {
                 pos = pos + 1; col = col + 1;

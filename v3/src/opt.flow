@@ -40,6 +40,7 @@ fungsi opt_writes_dest(op: int) -> bool {
         op == O_GT || op == O_GE || op == O_NOT || op == O_CHK_BOUNDS || op == O_CHK_RANGE ||
         op == O_CHK_SHIFT || op == O_BNOT || op == O_BAND || op == O_BOR || op == O_BXOR ||
         op == O_SHL || op == O_SHR || op == O_USHR ||
+        op == O_FADD || op == O_FSUB || op == O_FMUL || op == O_FDIV || op == O_FNEG ||
         op == O_IDX_GET || op == O_RAW_IDX_GET || op == O_FLD_GET || op == O_SLICE_MAKE ||
         op == O_CALL || op == O_BUILTIN || op == O_GLOAD) {
         kembali benar;
@@ -117,7 +118,11 @@ fungsi opt_fold_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int, cv:
         b = daftar_ambil(tbl, off + 3); aux = daftar_ambil(tbl, off + 5);
         fl = daftar_ambil(tbl, off + 8);
         jika (op == O_CONST) {
-            opt_cv_set(cv, base, nregs, d, aux);
+            jika (opt_const_ok(c, d)) {
+                opt_cv_set(cv, base, nregs, d, aux);
+            } selain {
+                opt_cv_clr(cv, base, nregs, d);
+            }
         } selain jika (op == O_CONST_TEKS) {
             opt_cv_clr(cv, base, nregs, d);
         } selain jika (op == O_MOV) {
@@ -330,6 +335,7 @@ fungsi opt_copyprop_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int,
         off = i * 10; op = daftar_ambil(tbl, off);
         d = daftar_ambil(tbl, off + 1);
         jika (op == O_MOV || op == O_CLONE || op == O_NEG || op == O_WNEG || op == O_RNEG ||
+            op == O_FNEG ||
             op == O_NOT || op == O_BNOT || op == O_CHK_RANGE || op == O_CHK_SHIFT ||
             op == O_FLD_GET || op == O_SLICE_MAKE || op == O_COPY_INTO) {
             opt_rw(tbl, off, 2, map, base, nregs);
@@ -339,6 +345,7 @@ fungsi opt_copyprop_block(c: Ctx, base: int, nregs: int, bstart: int, bend: int,
                       op == O_LT || op == O_LE || op == O_GT || op == O_GE || op == O_CHK_BOUNDS ||
                       op == O_BAND || op == O_BOR || op == O_BXOR || op == O_SHL ||
                       op == O_SHR || op == O_USHR ||
+                      op == O_FADD || op == O_FSUB || op == O_FMUL || op == O_FDIV ||
                       op == O_IDX_GET || op == O_RAW_IDX_GET || op == O_JZ || op == O_RET ||
                       op == O_GSTORE) {
             opt_rw(tbl, off, 2, map, base, nregs);
@@ -602,7 +609,11 @@ fungsi opt_step(c: Ctx, base: int, nregs: int, ins: int, st: daftar_int,
 
     jika (op == O_CONST) {
         opt_touch(cmp, base, nregs, d);
-        opt_iv_set(st, base, nregs, d, aux, aux);
+        jika (reg_ty(c, d) == T_FLOAT) {
+            opt_iv_set(st, base, nregs, d, M_INT_MIN, M_INT_MAX);
+        } selain {
+            opt_iv_set(st, base, nregs, d, aux, aux);
+        }
     } selain jika (op == O_CONST_TEKS) {
         opt_touch(cmp, base, nregs, d);
         opt_iv_set(st, base, nregs, d, M_INT_MIN, M_INT_MAX);
@@ -773,7 +784,7 @@ fungsi opt_step(c: Ctx, base: int, nregs: int, ins: int, st: daftar_int,
     } selain jika (op == O_LT || op == O_LE || op == O_GT || op == O_GE) {
         opt_touch(cmp, base, nregs, d);
         opt_iv_set(st, base, nregs, d, 0, 1);
-        jika (d != a && d != b && a != b) {
+        jika (d != a && d != b && a != b && reg_ty(c, a) == T_INT) {
             jika (op == O_LT) { kind = 1; }
             selain jika (op == O_LE) { kind = 2; }
             selain jika (op == O_GT) { kind = 3; }

@@ -69,9 +69,15 @@ fungsi sema_unary(c: Ctx, node: int) -> int {
     state op: int = nd_a(c, node);
     state t: int = sema_expr(c, nd_b(c, node));
     state r: int = T_ERR;
-    jika (op == K_MINUS || op == K_MINUSP) {
+    jika (op == K_MINUS) {
+        jika (t == T_FLOAT) { r = T_FLOAT; }
+        selain jika (t == T_INT) { r = T_INT; }
+        selain {
+            diag_mismatch(c, nd_tok(c, node), "E3011", "operan operator unary '-'", t, T_INT);
+        }
+    } selain jika (op == K_MINUSP) {
         jika (t != T_INT) {
-            diag_mismatch(c, nd_tok(c, node), "E3011", "operan operator unary aritmetika", t, T_INT);
+            diag_mismatch(c, nd_tok(c, node), "E3011", "operan operator '-%'", t, T_INT);
         }
         r = T_INT;
     } selain jika (op == K_BANG) {
@@ -99,21 +105,35 @@ fungsi sema_binary(c: Ctx, node: int) -> int {
     state r: int = T_ERR;
     state tok: int = nd_tok(c, node);
 
-    jika (op == K_PLUS || op == K_MINUS || op == K_STAR || op == K_SLASH ||
-         op == K_PERCENT || op == K_PLUSP || op == K_MINUSP || op == K_STARP) {
+    jika (op == K_PLUS || op == K_MINUS || op == K_STAR || op == K_SLASH) {
+        jika ((lt == T_INT && rt == T_INT)) {
+            r = T_INT;
+        } selain jika (lt == T_FLOAT && rt == T_FLOAT) {
+            r = T_FLOAT;
+        } selain {
+            jika (lt != T_INT && lt != T_FLOAT) {
+                diag_mismatch(c, tok, "E3011", "operan kiri aritmetika", lt, T_INT);
+            } selain jika (rt != T_INT && rt != T_FLOAT) {
+                diag_mismatch(c, tok, "E3011", "operan kanan aritmetika", rt, T_INT);
+            } selain {
+                diag_mismatch(c, tok, "E3011", "operan aritmetika harus bertipe sama (int atau float)", rt, lt);
+            }
+            r = T_INT;
+        }
+    } selain jika (op == K_PERCENT || op == K_PLUSP || op == K_MINUSP || op == K_STARP) {
         jika (lt != T_INT) {
-            diag_mismatch(c, tok, "E3011", "operan kiri aritmetika", lt, T_INT);
+            diag_mismatch(c, tok, "E3011", "operan kiri aritmetika int", lt, T_INT);
         }
         jika (rt != T_INT) {
-            diag_mismatch(c, tok, "E3011", "operan kanan aritmetika", rt, T_INT);
+            diag_mismatch(c, tok, "E3011", "operan kanan aritmetika int", rt, T_INT);
         }
         r = T_INT;
     } selain jika (op == K_LT || op == K_LE || op == K_GT || op == K_GE) {
-        jika (lt != T_INT) {
+        jika (!(lt == T_INT || lt == T_FLOAT)) {
             diag_mismatch(c, tok, "E3011", "operan kiri perbandingan", lt, T_INT);
         }
-        jika (rt != T_INT) {
-            diag_mismatch(c, tok, "E3011", "operan kanan perbandingan", rt, T_INT);
+        jika (rt != lt) {
+            diag_mismatch(c, tok, "E3011", "operan kanan perbandingan", rt, lt);
         }
         r = T_BOOL;
     } selain jika (op == K_EQEQ || op == K_NEQ) {
@@ -121,8 +141,8 @@ fungsi sema_binary(c: Ctx, node: int) -> int {
             diag_mismatch(c, tok, "E3011", "operan kanan perbandingan kesamaan", rt, lt);
         }
         state klt: int = ty_kind(c, lt);
-        jika (!(klt == T_INT || klt == T_BOOL || klt == T_TEKS || klt == TYK_ENUM)) {
-            diag_tok(c, tok, "E3011", "kesamaan hanya untuk int, bool, teks, atau enum",
+        jika (!(klt == T_INT || klt == T_BOOL || klt == T_TEKS || klt == T_FLOAT || klt == TYK_ENUM)) {
+            diag_tok(c, tok, "E3011", "kesamaan hanya untuk int, bool, teks, float, atau enum",
                      "bandingkan field secara terpisah untuk struktur/array");
         }
         r = T_BOOL;
@@ -295,10 +315,12 @@ fungsi sema_builtin(c: Ctx, node: int, bid: int) -> int {
     state a2: int = -1;
     state a3: int = -1;
     state a4: int = -1;
+    state a5: int = -1;
     state ret: int = T_ERR;
     jika (a1 >= 0 && argc >= 2) { a2 = nd_next(c, a1); }
     jika (a2 >= 0 && argc >= 3) { a3 = nd_next(c, a2); }
     jika (a3 >= 0 && argc >= 4) { a4 = nd_next(c, a3); }
+    jika (a4 >= 0 && argc >= 5) { a5 = nd_next(c, a4); }
 
     jika (bid == B_CETAK) {
         need_n(c, tok, argc, 1);
@@ -362,6 +384,52 @@ fungsi sema_builtin(c: Ctx, node: int, bid: int) -> int {
         chk_intarr(c, a2);
         chk_exact(c, a3, T_INT);
         chk_exact(c, a4, T_INT);
+        ret = T_INT;
+    } selain jika (bid == B_KE_FLOAT) {
+        need_n(c, tok, argc, 1);
+        chk_exact(c, a1, T_INT);
+        ret = T_FLOAT;
+    } selain jika (bid == B_KE_INT) {
+        need_n(c, tok, argc, 1);
+        chk_exact(c, a1, T_FLOAT);
+        ret = T_INT;
+    } selain jika (bid == B_FLOAT_BIT) {
+        need_n(c, tok, argc, 1); chk_exact(c, a1, T_FLOAT); ret = T_INT;
+    } selain jika (bid == B_FLOAT_DARI_BIT) {
+        need_n(c, tok, argc, 1); chk_exact(c, a1, T_INT); ret = T_FLOAT;
+    } selain jika (bid == B_F32_BIT) {
+        need_n(c, tok, argc, 1); chk_exact(c, a1, T_FLOAT); ret = T_INT;
+    } selain jika (bid == B_F32_DARI_BIT) {
+        need_n(c, tok, argc, 1); chk_exact(c, a1, T_INT); ret = T_FLOAT;
+    } selain jika (bid == B_AKAR || bid == B_MUTLAK || bid == B_LANTAI || bid == B_LANGIT ||
+                   bid == B_POTONG || bid == B_SIN || bid == B_COS || bid == B_EKSP || bid == B_LOG) {
+        need_n(c, tok, argc, 1); chk_exact(c, a1, T_FLOAT); ret = T_FLOAT;
+    } selain jika (bid == B_MIN_F || bid == B_MAKS_F || bid == B_SISA || bid == B_ATAN2 ||
+                   bid == B_PANGKAT) {
+        need_n(c, tok, argc, 2); chk_exact(c, a1, T_FLOAT); chk_exact(c, a2, T_FLOAT);
+        ret = T_FLOAT;
+    } selain jika (bid == B_FLOAT_CETAK) {
+        need_n(c, tok, argc, 1); chk_exact(c, a1, T_FLOAT); ret = T_TEKS;
+    } selain jika (bid == B_FLOAT_CETAK_TETAP) {
+        need_n(c, tok, argc, 2); chk_exact(c, a1, T_FLOAT); chk_exact(c, a2, T_INT);
+        ret = T_TEKS;
+    } selain jika (bid == B_FLOAT_VALID) {
+        need_n(c, tok, argc, 1); chk_exact(c, a1, T_TEKS); ret = T_BOOL;
+    } selain jika (bid == B_FLOAT_DARI_TEKS) {
+        need_n(c, tok, argc, 1); chk_exact(c, a1, T_TEKS); ret = T_FLOAT;
+    } selain jika (bid == B_EXT_FCALL) {
+        need_n(c, tok, argc, 4);
+        chk_exact(c, a1, T_INT); chk_exact(c, a2, T_INT);
+        chk_exact(c, a3, T_INT); chk_exact(c, a4, T_INT);
+        ret = T_INT;
+    } selain jika (bid == B_EXT_FPARSE) {
+        need_n(c, tok, argc, 3);
+        chk_exact(c, a1, T_INT); chk_exact(c, a2, T_INT); chk_exact(c, a3, T_INT);
+        ret = T_INT;
+    } selain jika (bid == B_EXT_FFMT) {
+        need_n(c, tok, argc, 5);
+        chk_exact(c, a1, T_INT); chk_exact(c, a2, T_INT); chk_exact(c, a3, T_INT);
+        chk_exact(c, a4, T_INT); chk_exact(c, a5, T_INT);
         ret = T_INT;
     } selain jika (bid == B_EXT_ALOK || bid == B_EXT_BEBAS || bid == B_EXT_CLOSE || bid == B_EXT_ERRNO) {
         jika (bid == B_EXT_ERRNO) { need_n(c, tok, argc, 0); }
@@ -510,6 +578,10 @@ fungsi sema_expr(c: Ctx, node: int) -> int {
     jika (k == N_INT) {
         nd_set(c, node, 6, T_INT);
         kembali T_INT;
+    }
+    jika (k == N_FLOAT) {
+        nd_set(c, node, 6, T_FLOAT);
+        kembali T_FLOAT;
     }
     jika (k == N_BOOL) {
         nd_set(c, node, 6, T_BOOL);
@@ -730,6 +802,14 @@ fungsi sema_stmt(c: Ctx, node: int) -> int {
         jika (op == K_ASSIGN) {
             jika (!ty_eq(c, ty, t2)) {
                 diag_mismatch(c, tok, "E3014", "tipe nilai assignment", t2, ty);
+            }
+        } selain jika (ty == T_FLOAT) {
+            jika (op == K_PERCENTEQ) {
+                diag_tok(c, tok, "E3014", "operator %= tidak berlaku untuk float",
+                         "gunakan sisa(a, b) atau assignment biasa");
+            }
+            jika (t2 != T_FLOAT) {
+                diag_mismatch(c, tok, "E3014", "nilai assignment gabungan float", t2, T_FLOAT);
             }
         } selain {
             jika (ty != T_INT) {

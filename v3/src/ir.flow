@@ -440,6 +440,11 @@ fungsi ir_lower_expr(c: Ctx, node: int) -> int {
         t_ignore(c, ir_emit(c, O_CONST, d, -1, -1, -1, nd_a(c, node), tok));
         kembali d;
     }
+    jika (k == N_FLOAT) {
+        d = ir_reg(c, T_FLOAT);
+        t_ignore(c, ir_emit(c, O_CONST, d, -1, -1, -1, nd_a(c, node), tok));
+        kembali d;
+    }
     jika (k == N_BOOL) {
         d = ir_reg(c, T_BOOL);
         t_ignore(c, ir_emit(c, O_CONST, d, -1, -1, -1, nd_a(c, node), tok));
@@ -470,13 +475,17 @@ fungsi ir_lower_expr(c: Ctx, node: int) -> int {
         a = ir_lower_expr(c, nd_b(c, node));
         d = ir_reg(c, ty);
         jika (op == K_MINUS) {
-            raw = rget(c, R_UC_CUR) >= 0;
-            jika (raw) {
-                ir_uc_count(c);
-                t_ignore(c, ir_emit(c, O_RNEG, d, a, -1, -1, 0, tok));
-                ir_set_flag(c, ins_n(c) - 1, F_UC);
+            jika (ty == T_FLOAT) {
+                t_ignore(c, ir_emit(c, O_FNEG, d, a, -1, -1, 0, tok));
             } selain {
-                t_ignore(c, ir_emit(c, O_NEG, d, a, -1, -1, 0, tok));
+                raw = rget(c, R_UC_CUR) >= 0;
+                jika (raw) {
+                    ir_uc_count(c);
+                    t_ignore(c, ir_emit(c, O_RNEG, d, a, -1, -1, 0, tok));
+                    ir_set_flag(c, ins_n(c) - 1, F_UC);
+                } selain {
+                    t_ignore(c, ir_emit(c, O_NEG, d, a, -1, -1, 0, tok));
+                }
             }
         } selain jika (op == K_MINUSP) {
             t_ignore(c, ir_emit(c, O_WNEG, d, a, -1, -1, 0, tok));
@@ -543,6 +552,18 @@ fungsi ir_lower_expr(c: Ctx, node: int) -> int {
                 selain jika (op == K_SHR) { t_ignore(c, ir_emit(c, O_SHR, d, lr, chk, -1, 0, tok)); }
                 selain { t_ignore(c, ir_emit(c, O_USHR, d, lr, chk, -1, 0, tok)); }
             }
+            kembali d;
+        }
+        jika (ty == T_FLOAT && (op == K_PLUS || op == K_MINUS || op == K_STAR || op == K_SLASH)) {
+            jika (op == K_PLUS) { ins = ir_emit(c, O_FADD, d, lr, rr, -1, 0, tok); }
+            selain jika (op == K_MINUS) { ins = ir_emit(c, O_FSUB, d, lr, rr, -1, 0, tok); }
+            selain jika (op == K_STAR) { ins = ir_emit(c, O_FMUL, d, lr, rr, -1, 0, tok); }
+            selain { ins = ir_emit(c, O_FDIV, d, lr, rr, -1, 0, tok); }
+            jika (raw) {
+                ir_uc_count(c);
+                ir_set_flag(c, ins, F_UC);
+            }
+            t_ignore(c, ins);
             kembali d;
         }
         jika (op == K_PLUS || op == K_MINUS || op == K_STAR || op == K_SLASH || op == K_PERCENT) {
@@ -627,7 +648,8 @@ fungsi ir_lower_expr(c: Ctx, node: int) -> int {
             }
             jika (ty == T_UNIT) { d = -1; } selain { d = ir_reg(c, ty); }
             ins = ir_emit(c, O_BUILTIN, d, start, argc, -1, bid, tok);
-            jika (bid == B_BYTE_TEKS && rget(c, R_UC_CUR) >= 0) {
+            jika ((bid == B_BYTE_TEKS || (bid >= B_KE_FLOAT && bid <= B_FLOAT_LAST)) &&
+                rget(c, R_UC_CUR) >= 0) {
                 ir_set_flag(c, ins, F_UC);
             }
             kembali d;
@@ -865,8 +887,21 @@ fungsi ir_lower_stmt(c: Ctx, node: int) -> int {
         }
         old = ir_lv_load(c, p);
         v = ir_lower_expr(c, val);
-        nreg = ir_reg(c, T_INT);
+        nreg = ir_reg(c, nd_ty(c, p));
         raw = rget(c, R_UC_CUR) >= 0;
+        jika (nd_ty(c, p) == T_FLOAT) {
+            jika (op == K_PLUSEQ) { ins = ir_emit(c, O_FADD, nreg, old, v, -1, 0, tok); }
+            selain jika (op == K_MINUSEQ) { ins = ir_emit(c, O_FSUB, nreg, old, v, -1, 0, tok); }
+            selain jika (op == K_STAREQ) { ins = ir_emit(c, O_FMUL, nreg, old, v, -1, 0, tok); }
+            selain { ins = ir_emit(c, O_FDIV, nreg, old, v, -1, 0, tok); }
+            jika (raw) {
+                ir_uc_count(c);
+                ir_set_flag(c, ins, F_UC);
+            }
+            t_ignore(c, ins);
+            ir_lv_store(c, p, nreg);
+            kembali 0;
+        }
         jika (raw) {
             ir_uc_count(c);
             jika (op == K_PLUSEQ) { t_ignore(c, ir_emit(c, O_RADD, nreg, old, v, -1, 0, tok)); }

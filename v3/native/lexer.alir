@@ -9,6 +9,7 @@ state K_EOF: int = 0;
 state K_IDENT: int = 1;
 state K_INT: int = 2;
 state K_TEKS: int = 3;
+state K_FLOAT: int = 4;
 state K_STATE: int = 10;
 state K_FUNGSI: int = 11;
 state K_KEMBALI: int = 12;
@@ -259,6 +260,10 @@ fungsi lex_pass(path: teks, src: teks, mode: int) -> int {
     state hexp: int = 0;
     state ada: bool = salah;
     state has: bool = salah;
+    state flt: bool = salah;
+    state isdec: bool = benar;
+    state okexp: bool = salah;
+    state exq: int = 0;
     selama (jalan) {
         ws = benar;
         selama (ws) {
@@ -306,7 +311,9 @@ fungsi lex_pass(path: teks, src: teks, mode: int) -> int {
                 emit_tok(mode, src, kind, start, pos - start, sl, sc);
             } selain jika (is_digit(ch)) {
                 pos = pos + 1; col = col + 1; ada = benar;
+                flt = salah; isdec = benar;
                 jika (ch == 48 && (nx == 120 || nx == 98)) {
+                    isdec = salah;
                     hexp = nx; pos = pos + 1; col = col + 1; ada = salah; has = benar;
                     selama (has && pos < n) {
                         nx = lp(src, n, pos);
@@ -325,16 +332,47 @@ fungsi lex_pass(path: teks, src: teks, mode: int) -> int {
                              "literal integer tidak valid: butuh digit setelah 0x/0b",
                              "contoh: 0x1F atau 0b1010");
                     }
-                } selain {
+                }
+                jika (isdec) {
                     selama (pos < n && (is_digit(lp(src, n, pos)) || lp(src, n, pos) == 95)) {
                         pos = pos + 1; col = col + 1;
                     }
+                    jika (pos < n && lp(src, n, pos) == 46) {
+                        nx = lp(src, n, pos + 1);
+                        jika (nx >= 48 && nx <= 57) {
+                            flt = benar;
+                            pos = pos + 1; col = col + 1;
+                            selama (pos < n && (is_digit(lp(src, n, pos)) || lp(src, n, pos) == 95)) {
+                                pos = pos + 1; col = col + 1;
+                            }
+                        }
+                    }
+                    okexp = salah;
+                    jika (pos < n && (lp(src, n, pos) == 101 || lp(src, n, pos) == 69)) {
+                        exq = pos + 1;
+                        nx = lp(src, n, exq);
+                        jika (nx == 43 || nx == 45) { exq = exq + 1; }
+                        nx = lp(src, n, exq);
+                        jika (nx >= 48 && nx <= 57) { okexp = benar; }
+                        jika (okexp) {
+                            flt = benar;
+                            pos = exq + 1;
+                            selama (pos < n && (is_digit(lp(src, n, pos)) || lp(src, n, pos) == 95)) {
+                                pos = pos + 1;
+                            }
+                        }
+                    }
+                    col = sc + (pos - start);
                 }
                 jika (pos < n && is_ident_cont(lp(src, n, pos))) {
-                    diag(path, src, sl, sc, "E1005", "karakter tidak valid setelah literal integer",
+                    diag(path, src, sl, sc, "E1005", "karakter tidak valid setelah literal angka",
                          "gunakan pemisah spasi atau operator");
                 }
-                emit_tok(mode, src, K_INT, start, pos - start, sl, sc);
+                jika (flt) {
+                    emit_tok(mode, src, K_FLOAT, start, pos - start, sl, sc);
+                } selain {
+                    emit_tok(mode, src, K_INT, start, pos - start, sl, sc);
+                }
             } selain jika (ch == 34) {
                 pos = pos + 1; col = col + 1; tutup = salah;
                 selama (pos < n && !tutup) {

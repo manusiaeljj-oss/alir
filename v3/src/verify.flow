@@ -22,7 +22,8 @@ fungsi vfail(c: Ctx, msg: teks, ins: int) -> int {
 fungsi vtype(c: Ctx, t: int, ins: int, msg: teks) -> int {
     state ok: bool = salah;
     jika (t >= 0 && t < 4) { ok = benar; }
-    jika (t >= 5 && t - 5 < vrows(c.types, 3)) { ok = benar; }
+    jika (t == T_FLOAT) { ok = benar; }
+    jika (t >= 6 && t - 6 < vrows(c.types, 3)) { ok = benar; }
     jika (!ok) { vfail(c, msg, ins); }
     kembali 0;
 }
@@ -240,16 +241,19 @@ fungsi vbuiltin(c: Ctx, def: daftar_int, base: int, n: int, ins: int,
     state r1: int = -1;
     state r2: int = -1;
     state r3: int = -1;
+    state r4: int = -1;
     state t0: int = T_ERR;
     state t1: int = T_ERR;
     state t2: int = T_ERR;
     state t3: int = T_ERR;
+    state t4: int = T_ERR;
     state want_ret: int = T_UNIT;
     state want_argc: int = 0;
     state a0t: int = T_ERR;
     state a1t: int = T_ERR;
     state a2t: int = T_ERR;
     state a3t: int = T_ERR;
+    state a4t: int = T_ERR;
 
     jika (bid == B_CETAK) {
         want_argc = 1; want_ret = T_UNIT; a0t = T_INT;
@@ -277,6 +281,38 @@ fungsi vbuiltin(c: Ctx, def: daftar_int, base: int, n: int, ins: int,
         want_argc = 2; want_ret = T_INT; a0t = -2; a1t = T_INT;
     } selain jika (bid == B_TULIS_FILE) {
         want_argc = 4; want_ret = T_INT; a0t = T_TEKS; a1t = -2; a2t = T_INT; a3t = T_INT;
+    } selain jika (bid == B_KE_FLOAT) {
+        want_argc = 1; want_ret = T_FLOAT; a0t = T_INT;
+    } selain jika (bid == B_KE_INT) {
+        want_argc = 1; want_ret = T_INT; a0t = T_FLOAT;
+    } selain jika (bid == B_FLOAT_BIT) {
+        want_argc = 1; want_ret = T_INT; a0t = T_FLOAT;
+    } selain jika (bid == B_FLOAT_DARI_BIT) {
+        want_argc = 1; want_ret = T_FLOAT; a0t = T_INT;
+    } selain jika (bid == B_F32_BIT) {
+        want_argc = 1; want_ret = T_INT; a0t = T_FLOAT;
+    } selain jika (bid == B_F32_DARI_BIT) {
+        want_argc = 1; want_ret = T_FLOAT; a0t = T_INT;
+    } selain jika (bid == B_AKAR || bid == B_MUTLAK || bid == B_LANTAI || bid == B_LANGIT ||
+                   bid == B_POTONG || bid == B_SIN || bid == B_COS || bid == B_EKSP || bid == B_LOG) {
+        want_argc = 1; want_ret = T_FLOAT; a0t = T_FLOAT;
+    } selain jika (bid == B_MIN_F || bid == B_MAKS_F || bid == B_SISA || bid == B_ATAN2 ||
+                   bid == B_PANGKAT) {
+        want_argc = 2; want_ret = T_FLOAT; a0t = T_FLOAT; a1t = T_FLOAT;
+    } selain jika (bid == B_FLOAT_CETAK) {
+        want_argc = 1; want_ret = T_TEKS; a0t = T_FLOAT;
+    } selain jika (bid == B_FLOAT_CETAK_TETAP) {
+        want_argc = 2; want_ret = T_TEKS; a0t = T_FLOAT; a1t = T_INT;
+    } selain jika (bid == B_FLOAT_VALID) {
+        want_argc = 1; want_ret = T_BOOL; a0t = T_TEKS;
+    } selain jika (bid == B_FLOAT_DARI_TEKS) {
+        want_argc = 1; want_ret = T_FLOAT; a0t = T_TEKS;
+    } selain jika (bid == B_EXT_FCALL) {
+        want_argc = 4; want_ret = T_INT; a0t = T_INT; a1t = T_INT; a2t = T_INT; a3t = T_INT;
+    } selain jika (bid == B_EXT_FPARSE) {
+        want_argc = 3; want_ret = T_INT; a0t = T_INT; a1t = T_INT; a2t = T_INT;
+    } selain jika (bid == B_EXT_FFMT) {
+        want_argc = 5; want_ret = T_INT; a0t = T_INT; a1t = T_INT; a2t = T_INT; a3t = T_INT; a4t = T_INT;
     } selain jika (bid == B_EXT_ALOK || bid == B_EXT_BEBAS || bid == B_EXT_CLOSE) {
         want_argc = 1; want_ret = T_INT; a0t = T_INT;
     } selain jika (bid == B_EXT_ERRNO) {
@@ -358,6 +394,11 @@ fungsi vbuiltin(c: Ctx, def: daftar_int, base: int, n: int, ins: int,
         t3 = reg_ty(c, r3);
         v_need_type(c, t3, a3t, ins, "tipe argumen keempat builtin salah");
     }
+    jika (want_argc >= 5) {
+        r4 = varg(c, def, base, n, ins, start, want_argc, 4);
+        t4 = reg_ty(c, r4);
+        v_need_type(c, t4, a4t, ins, "tipe argumen kelima builtin salah");
+    }
     kembali 0;
 }
 
@@ -401,8 +442,8 @@ fungsi verify_instruction(c: Ctx, def: daftar_int, ins: int, base: int, n: int,
     jika (op == O_CONST) {
         vdef(c, def, dest, base, n, ins, "dest O_CONST tidak valid");
         dt = reg_ty(c, dest);
-        jika (!(dt == T_INT || dt == T_BOOL || ty_kind(c, dt) == TYK_ENUM)) {
-            vfail(c, "O_CONST hanya untuk int/bool/enum", ins);
+        jika (!(dt == T_INT || dt == T_BOOL || dt == T_FLOAT || ty_kind(c, dt) == TYK_ENUM)) {
+            vfail(c, "O_CONST hanya untuk int/bool/float/enum", ins);
         }
         jika (dt == T_BOOL && !(aux == 0 || aux == 1)) {
             vfail(c, "konstanta bool harus 0/1", ins);
@@ -464,6 +505,22 @@ fungsi verify_instruction(c: Ctx, def: daftar_int, ins: int, base: int, n: int,
         v_need_type(c, reg_ty(c, a), T_INT, ins, "operan negasi/bit harus int");
         kembali 0;
     }
+    jika (op == O_FADD || op == O_FSUB || op == O_FMUL || op == O_FDIV) {
+        vuse(c, def, a, base, n, ins, "operan kiri float belum terdefinisi");
+        vuse(c, def, b, base, n, ins, "operan kanan float belum terdefinisi");
+        vdef(c, def, dest, base, n, ins, "dest float tidak valid");
+        v_need_type(c, reg_ty(c, dest), T_FLOAT, ins, "dest aritmetika float harus float");
+        v_need_type(c, reg_ty(c, a), T_FLOAT, ins, "operan kiri float harus float");
+        v_need_type(c, reg_ty(c, b), T_FLOAT, ins, "operan kanan float harus float");
+        kembali 0;
+    }
+    jika (op == O_FNEG) {
+        vuse(c, def, a, base, n, ins, "operan negasi float belum terdefinisi");
+        vdef(c, def, dest, base, n, ins, "dest negasi float tidak valid");
+        v_need_type(c, reg_ty(c, dest), T_FLOAT, ins, "dest negasi float harus float");
+        v_need_type(c, reg_ty(c, a), T_FLOAT, ins, "operan negasi float harus float");
+        kembali 0;
+    }
     jika (op == O_BAND || op == O_BOR || op == O_BXOR || op == O_SHL || op == O_SHR || op == O_USHR) {
         vbin_int(c, def, base, n, ins, dest);
         kembali 0;
@@ -480,8 +537,11 @@ fungsi verify_instruction(c: Ctx, def: daftar_int, ins: int, base: int, n: int,
         vuse(c, def, a, base, n, ins, "operan kiri pembanding belum terdefinisi");
         vuse(c, def, b, base, n, ins, "operan kanan pembanding belum terdefinisi");
         vdef(c, def, dest, base, n, ins, "dest pembanding tidak valid");
-        v_need_type(c, reg_ty(c, a), T_INT, ins, "operan pembanding harus int");
-        v_need_type(c, reg_ty(c, b), T_INT, ins, "operan pembanding harus int");
+        at = reg_ty(c, a); bt = reg_ty(c, b);
+        v_need_type(c, bt, at, ins, "operan pembanding harus bertipe sama");
+        jika (!(at == T_INT || at == T_FLOAT)) {
+            vfail(c, "operan pembanding harus int atau float", ins);
+        }
         v_need_type(c, reg_ty(c, dest), T_BOOL, ins, "dest pembanding harus bool");
         kembali 0;
     }
@@ -492,8 +552,8 @@ fungsi verify_instruction(c: Ctx, def: daftar_int, ins: int, base: int, n: int,
         at = reg_ty(c, a);
         bt = reg_ty(c, b);
         v_need_type(c, at, bt, ins, "operan kesamaan harus bertipe sama");
-        jika (!(at == T_INT || at == T_BOOL || at == T_TEKS || ty_kind(c, at) == TYK_ENUM)) {
-            vfail(c, "kesamaan hanya untuk int/bool/teks/enum", ins);
+        jika (!(at == T_INT || at == T_BOOL || at == T_TEKS || at == T_FLOAT || ty_kind(c, at) == TYK_ENUM)) {
+            vfail(c, "kesamaan hanya untuk int/bool/teks/float/enum", ins);
         }
         v_need_type(c, reg_ty(c, dest), T_BOOL, ins, "dest kesamaan harus bool");
         kembali 0;

@@ -1,0 +1,22 @@
+state a: float = 1.5;
+state b: float = 0.25;
+state neg: float = -0.0;
+state arr: float[3] = {a, b, a * b};
+cetak(float_bit(a + b));
+cetak(float_bit(a - b));
+cetak(float_bit(a * b));
+cetak(float_bit(a / b));
+cetak(float_bit(-a));
+cetak(float_bit(neg));
+jika (a < a + b) { cetak(1); } selain { cetak(0); }
+jika (neg == 0.0) { cetak(1); } selain { cetak(0); }
+cetak(ke_int(a / b));
+cetak(ke_int(-a / b));
+cetak(float_bit(ke_float(7)));
+cetak(float_bit(arr[2]));
+cetak(float_bit(float_dari_bit(float_bit(0.1))));
+state z: float = 0.0;
+unchecked "float raw" {
+    cetak(float_bit(1.0 / z));
+    cetak(ke_int(1e20));
+}

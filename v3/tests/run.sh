@@ -274,7 +274,7 @@ fi
 alir="$tmp/alir-v3"
 if [ -x "$seed" ]; then
     if (cd "$v3" && "$seed" --fast compiler.alir > "$tmp/alir-v3.c" 2>"$tmp/alir-v3.cerr") &&
-       "$cc" -std=c11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-parentheses-equality "$tmp/alir-v3.c" -o "$alir" 2>"$tmp/alir-v3.ccerr"; then
+       "$cc" -std=c11 -O2 -I"$v3" -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-parentheses-equality "$tmp/alir-v3.c" -o "$alir" 2>"$tmp/alir-v3.ccerr"; then
         ok
     else
         bad "compiler v3 gagal dibangun dari seed"
@@ -345,7 +345,7 @@ if [ -x "$alir" ]; then
     for name in arith arith_literals struct_values opt_branch loop_checks \
                 unchecked_checks builtins shortcircuit zero_values strings \
                 stdlib_teks stdlib_json nul_stderr byte_roundtrip \
-                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang bitops; do
+                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang bitops float_core; do
         check_valid "$v3/tests/programs/$name.alir"
     done
     check_c_only "$v3/tests/programs/gabung_loop.alir"
@@ -354,7 +354,7 @@ if [ -x "$alir" ]; then
     for name in arith arith_literals struct_values opt_branch loop_checks \
                 unchecked_checks builtins shortcircuit zero_values strings \
                 stdlib_teks stdlib_json nul_stderr byte_roundtrip \
-                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang bitops; do
+                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang bitops float_core; do
         check_valid "$v3/tests/programs/$name.alir" --no-unboxed
     done
     check_valid "$v3/tests/programs/argv.alir" -- satu dua
@@ -866,6 +866,14 @@ EOF
     else
         bad "io.sh gagal"
         cat "$tmp/io.out" "$tmp/io.err" >&2
+    fi
+
+    # Fase 1 v3.6: tipe float inti (grid bit, panic, literal, unchecked, storage).
+    if "$here/float_core.sh" "$alir" > "$tmp/flt.out" 2>"$tmp/flt.err"; then
+        ok
+    else
+        bad "float_core.sh gagal"
+        cat "$tmp/flt.out" "$tmp/flt.err" >&2
     fi
 
     # Fase 3 v3.5: alir-token (BPE byte-level) vs fixture minbpe, interp vs C.

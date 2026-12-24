@@ -1,4 +1,7 @@
 # Alir v3 frontend — konteks sesi, tabel dinamis (flat daftar_int), diagnostik.
+sertakan "src/alir_float_rt.h";
+ekstern fungsi ffi_fcall(op: int, a: int, b: int, out: ptr) -> int;
+ekstern fungsi ffi_fparse(p: ptr, n: int, out: ptr) -> int;
 # Ditulis dalam Alir v0.2 (seed selfhost/compiler.c). Tidak ada state global
 # mutable antar-sesi: seluruh data sesi hidup di struktur Ctx yang dioper
 # sebagai nilai; handle daftar_int di dalamnya menunjuk tabel milik sesi.
@@ -10,6 +13,7 @@ state K_EOF: int = 0;
 state K_IDENT: int = 1;
 state K_INT: int = 2;
 state K_TEKS: int = 3;
+state K_FLOAT: int = 4;
 state K_STATE: int = 10;
 state K_FUNGSI: int = 11;
 state K_KEMBALI: int = 12;
@@ -70,12 +74,13 @@ state K_SHR: int = 78;
 state K_USHR: int = 79;
 
 # ---------------------------------------------------------------------------
-# Tipe semantik: id < 5 adalah primitif; id >= 5 menunjuk baris tabel types.
+# Tipe semantik: id < 6 adalah primitif (0..3,5); T_ERR=4; id >= 6 menunjuk tabel types.
 # ---------------------------------------------------------------------------
 state T_INT: int = 0;
 state T_BOOL: int = 1;
 state T_TEKS: int = 2;
 state T_UNIT: int = 3;
+state T_FLOAT: int = 5;
 state T_ERR: int = 4;
 state TYK_ARRAY: int = 10;
 state TYK_SLICE: int = 11;
@@ -120,6 +125,7 @@ state N_VARIANT: int = 43;
 state N_FIELD_DECL: int = 44;
 state N_IMPOR: int = 45;
 state N_EMPTY: int = 46;
+state N_FLOAT: int = 47;
 
 # ---------------------------------------------------------------------------
 # Simbol (tabel syms, stride 8: off, len, ty, kind, scope, next, slot, extra)
@@ -170,6 +176,34 @@ state B_EXT_OPEN: int = 35;
 state B_EXT_PWRITE: int = 36;
 state B_EXT_CLOSE: int = 37;
 state B_EXT_ERRNO: int = 38;
+state B_KE_FLOAT: int = 39;
+state B_KE_INT: int = 40;
+state B_FLOAT_BIT: int = 41;
+state B_FLOAT_DARI_BIT: int = 42;
+state B_F32_BIT: int = 43;
+state B_F32_DARI_BIT: int = 44;
+state B_AKAR: int = 45;
+state B_MUTLAK: int = 46;
+state B_LANTAI: int = 47;
+state B_LANGIT: int = 48;
+state B_POTONG: int = 49;
+state B_MIN_F: int = 50;
+state B_MAKS_F: int = 51;
+state B_SISA: int = 52;
+state B_SIN: int = 53;
+state B_COS: int = 54;
+state B_ATAN2: int = 55;
+state B_EKSP: int = 56;
+state B_LOG: int = 57;
+state B_PANGKAT: int = 58;
+state B_FLOAT_CETAK: int = 59;
+state B_FLOAT_CETAK_TETAP: int = 60;
+state B_FLOAT_VALID: int = 61;
+state B_FLOAT_DARI_TEKS: int = 62;
+state B_FLOAT_LAST: int = 62;
+state B_EXT_FCALL: int = 63;
+state B_EXT_FPARSE: int = 64;
+state B_EXT_FFMT: int = 65;
 
 # ---------------------------------------------------------------------------
 # Register sesi (c.r)
@@ -225,6 +259,9 @@ state LIM_OUT_DEFAULT: int = 67108864;
 state LIM_MOD_DEFAULT: int = 256;
 state LIM_ARENA_DEFAULT: int = 536870912;
 state IO_MAX: int = 8388608;
+state FBUF: ptr = alok(64);
+state PBUF: ptr = alok(4102);
+state FSTAT: int = 0;
 
 # Buffer baca berkas mentah dan buffer environ (array besar; dipakai baca_file).
 # cli_ebuf dideklarasikan sebelum rawsrc agar alokasi global tidak memicu
@@ -433,18 +470,18 @@ fungsi nd_n(c: Ctx) -> int {
 # ---------------------------------------------------------------------------
 fungsi ty_kind(c: Ctx, t: int) -> int {
     jika (t < 0) { kembali T_ERR; }
-    jika (t < 5) { kembali t; }
-    kembali vg(c.types, t - 5, 0, 3);
+    jika (t < 6) { kembali t; }
+    kembali vg(c.types, t - 6, 0, 3);
 }
 
 fungsi ty_a(c: Ctx, t: int) -> int {
-    jika (t < 5) { kembali 0; }
-    kembali vg(c.types, t - 5, 1, 3);
+    jika (t < 6) { kembali 0; }
+    kembali vg(c.types, t - 6, 1, 3);
 }
 
 fungsi ty_len(c: Ctx, t: int) -> int {
-    jika (t < 5) { kembali 0; }
-    kembali vg(c.types, t - 5, 2, 3);
+    jika (t < 6) { kembali 0; }
+    kembali vg(c.types, t - 6, 2, 3);
 }
 
 fungsi ty_new(c: Ctx, k: int, a: int, len: int) -> int {
@@ -452,7 +489,7 @@ fungsi ty_new(c: Ctx, k: int, a: int, len: int) -> int {
     vs(c.types, r, 0, 3, k);
     vs(c.types, r, 1, 3, a);
     vs(c.types, r, 2, 3, len);
-    kembali r + 5;
+    kembali r + 6;
 }
 
 # ---------------------------------------------------------------------------
@@ -693,6 +730,7 @@ fungsi tok_desc(kind: int) -> teks {
     jika (kind == K_IDENT) { kembali "identifier"; }
     jika (kind == K_INT) { kembali "literal integer"; }
     jika (kind == K_TEKS) { kembali "literal teks"; }
+    jika (kind == K_FLOAT) { kembali "literal float"; }
     jika (kind == K_STATE) { kembali "'state'"; }
     jika (kind == K_FUNGSI) { kembali "'fungsi'"; }
     jika (kind == K_KEMBALI) { kembali "'kembali'"; }
@@ -815,6 +853,42 @@ state O_RET_VOID: int = 64;
 state O_PANIC: int = 65;
 state O_GLOAD: int = 70;
 state O_GSTORE: int = 71;
+state O_FADD: int = 90;
+state O_FSUB: int = 91;
+state O_FMUL: int = 92;
+state O_FDIV: int = 93;
+state O_FNEG: int = 94;
+state FP_ADD: int = 1;
+state FP_SUB: int = 2;
+state FP_MUL: int = 3;
+state FP_DIV: int = 4;
+state FP_NEG: int = 5;
+state FP_TO_I: int = 6;
+state FP_FROM_I: int = 7;
+state FP_BIT: int = 8;
+state FP_FROM_BIT: int = 9;
+state FP_F32_BIT: int = 10;
+state FP_F32_FROM_BIT: int = 11;
+state FP_SQRT: int = 12;
+state FP_ABS: int = 13;
+state FP_FLOOR: int = 14;
+state FP_CEIL: int = 15;
+state FP_TRUNC: int = 16;
+state FP_FMIN: int = 17;
+state FP_FMAX: int = 18;
+state FP_FMOD: int = 19;
+state FP_SIN: int = 20;
+state FP_COS: int = 21;
+state FP_ATAN2: int = 22;
+state FP_EXP: int = 23;
+state FP_LOG: int = 24;
+state FP_POW: int = 25;
+state FP_EQ: int = 30;
+state FP_NE: int = 31;
+state FP_LT: int = 32;
+state FP_LE: int = 33;
+state FP_GT: int = 34;
+state FP_GE: int = 35;
 
 state F_UC: int = 1;
 state F_ELIM: int = 2;
@@ -1067,6 +1141,36 @@ fungsi m_ushr(a: int, n: int) -> int {
         i = i + 1;
     }
     kembali m_wadd(place, q);
+}
+
+# Pola bit float binary64 (ADR 0012): buffer 8 byte -> int64 dua-komplemen.
+fungsi f_buf_get(p: ptr) -> int {
+    state b0: int = ptr_byte(p, 0);
+    state b1: int = ptr_byte(p, 1);
+    state b2: int = ptr_byte(p, 2);
+    state b3: int = ptr_byte(p, 3);
+    state b4: int = ptr_byte(p, 4);
+    state b5: int = ptr_byte(p, 5);
+    state b6: int = ptr_byte(p, 6);
+    state b7: int = ptr_byte(p, 7);
+    state bh: int = b7;
+    state lo: int = 0;
+    jika (bh >= 128) { bh = bh - 128; }
+    lo = b0 + b1 * 256 + b2 * 65536 + b3 * 16777216 +
+         b4 * 4294967296 + b5 * 1099511627776 +
+         b6 * 281474976710656 + bh * 72057594037927936;
+    jika (b7 >= 128) { kembali lo - 9223372036854775807 - 1; }
+    kembali lo;
+}
+
+fungsi f_parse_buf(p: ptr, n: int) -> int {
+    state bits: int = 0;
+    FSTAT = ffi_fparse(p, n, FBUF);
+    jika (FSTAT == 0) {
+        bits = f_buf_get(FBUF);
+        kembali bits;
+    }
+    kembali 0;
 }
 
 # ---------------------------------------------------------------------------

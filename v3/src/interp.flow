@@ -106,6 +106,21 @@ fungsi ip_panic(c: Ctx, code: int, line: int, col: int) -> int {
     kembali 0;
 }
 
+fungsi ip_panic_st(c: Ctx, st: int, line: int, col: int) -> int {
+    jika (st == 1) { ip_panic(c, PK_OVERFLOW, line, col); }
+    selain jika (st == 2) { ip_panic(c, PK_BAGI_NOL, line, col); }
+    selain jika (st == 4) { ip_panic(c, PK_RENTANG, line, col); }
+    selain jika (st != 0) { ip_panic(c, PK_ARGUMEN, line, col); }
+    kembali 0;
+}
+
+fungsi ip_fcall(c: Ctx, op: int, a: int, b: int, line: int, col: int) -> int {
+    state st: int = 0;
+    st = ffi_fcall(op, a, b, FBUF);
+    ip_panic_st(c, st, line, col);
+    kembali f_buf_get(FBUF);
+}
+
 # ---------------------------------------------------------------------------
 # Pool string: handle 0 = kosong; baris i punya offset & panjang di sbytes.
 # ---------------------------------------------------------------------------
@@ -620,7 +635,7 @@ fungsi ip_argreg(c: Ctx, start: int, i: int) -> int {
 }
 
 fungsi ip_builtin(c: Ctx, bid: int, start: int, argc: int, dest: int,
-                  line: int, col: int) -> int {
+                  line: int, col: int, fl: int) -> int {
     state rr: int = 0;
     state res: int = 0;
     state v0: int = 0;
@@ -827,6 +842,45 @@ fungsi ip_builtin(c: Ctx, bid: int, start: int, argc: int, dest: int,
         res = ip_str_new(c, bytes, line, col);
     } selain jika (bid == B_BEBAS_TEKS) {
         res = 0;
+    } selain jika (bid == B_KE_FLOAT) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        res = ip_fcall(c, FP_FROM_I, v0, 0, line, col);
+    } selain jika (bid == B_KE_INT) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        jika (fl == F_UC || fl == F_UC + F_ELIM) {
+            res = ip_fcall(c, FP_TO_I + 100, v0, 0, line, col);
+        } selain {
+            res = ip_fcall(c, FP_TO_I, v0, 0, line, col);
+        }
+    } selain jika (bid == B_FLOAT_BIT) {
+        rr = ip_argreg(c, start, 0);
+        res = daftar_ambil(c.ip_regs, rr);
+    } selain jika (bid == B_FLOAT_DARI_BIT) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        jika (fl == F_UC || fl == F_UC + F_ELIM) {
+            res = ip_fcall(c, FP_FROM_BIT + 100, v0, 0, line, col);
+        } selain {
+            res = ip_fcall(c, FP_FROM_BIT, v0, 0, line, col);
+        }
+    } selain jika (bid == B_F32_BIT) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        jika (fl == F_UC || fl == F_UC + F_ELIM) {
+            res = ip_fcall(c, FP_F32_BIT + 100, v0, 0, line, col);
+        } selain {
+            res = ip_fcall(c, FP_F32_BIT, v0, 0, line, col);
+        }
+    } selain jika (bid == B_F32_DARI_BIT) {
+        rr = ip_argreg(c, start, 0);
+        v0 = daftar_ambil(c.ip_regs, rr);
+        jika (fl == F_UC || fl == F_UC + F_ELIM) {
+            res = ip_fcall(c, FP_F32_FROM_BIT + 100, v0, 0, line, col);
+        } selain {
+            res = ip_fcall(c, FP_F32_FROM_BIT, v0, 0, line, col);
+        }
     } selain jika (bid == B_EXT_WRITE) {
         rr = ip_argreg(c, start, 0);
         v0 = daftar_ambil(c.ip_regs, rr);
@@ -1018,6 +1072,8 @@ fungsi interp_run(c: Ctx, argbase: int) -> Ctx {
     state srow: int = 0;
     state curh: int = 0;
     state gty: int = T_ERR;
+    state fl: int = 0;
+    state fop: int = 0;
 
     # Inisialisasi tabel runtime.
     i = 0;
@@ -1068,6 +1124,7 @@ fungsi interp_run(c: Ctx, argbase: int) -> Ctx {
         b = ii(c, ins, 3);
         x = ii(c, ins, 4);
         aux = ii(c, ins, 5);
+        fl = ii(c, ins, 8);
         jika (op == O_CONST) {
             daftar_ubah(c.ip_regs, d, aux);
             ip = ip + 1;
@@ -1128,6 +1185,20 @@ fungsi interp_run(c: Ctx, argbase: int) -> Ctx {
         } selain jika (op == O_USHR) {
             daftar_ubah(c.ip_regs, d, m_ushr(daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b)));
             ip = ip + 1;
+        } selain jika (op == O_FADD || op == O_FSUB || op == O_FMUL || op == O_FDIV) {
+            va = daftar_ambil(c.ip_regs, a);
+            vb = daftar_ambil(c.ip_regs, b);
+            jika (op == O_FADD) { fop = FP_ADD; }
+            selain jika (op == O_FSUB) { fop = FP_SUB; }
+            selain jika (op == O_FMUL) { fop = FP_MUL; }
+            selain { fop = FP_DIV; }
+            jika (fl == F_UC || fl == F_UC + F_ELIM) { fop = fop + 100; }
+            daftar_ubah(c.ip_regs, d, ip_fcall(c, fop, va, vb, line, col));
+            ip = ip + 1;
+        } selain jika (op == O_FNEG) {
+            va = daftar_ambil(c.ip_regs, a);
+            daftar_ubah(c.ip_regs, d, ip_fcall(c, FP_NEG, va, 0, line, col));
+            ip = ip + 1;
         } selain jika (op == O_WADD || op == O_RADD) {
             daftar_ubah(c.ip_regs, d, m_wadd(daftar_ambil(c.ip_regs, a), daftar_ambil(c.ip_regs, b)));
             ip = ip + 1;
@@ -1150,10 +1221,18 @@ fungsi interp_run(c: Ctx, argbase: int) -> Ctx {
             va = daftar_ambil(c.ip_regs, a);
             vb = daftar_ambil(c.ip_regs, b);
             got = 0;
-            jika (op == O_LT && va < vb) { got = 1; }
-            jika (op == O_LE && va <= vb) { got = 1; }
-            jika (op == O_GT && va > vb) { got = 1; }
-            jika (op == O_GE && va >= vb) { got = 1; }
+            jika (reg_ty(c, a) == T_FLOAT) {
+                jika (op == O_LT) { fop = FP_LT; }
+                selain jika (op == O_LE) { fop = FP_LE; }
+                selain jika (op == O_GT) { fop = FP_GT; }
+                selain { fop = FP_GE; }
+                got = ip_fcall(c, fop, va, vb, line, col);
+            } selain {
+                jika (op == O_LT && va < vb) { got = 1; }
+                jika (op == O_LE && va <= vb) { got = 1; }
+                jika (op == O_GT && va > vb) { got = 1; }
+                jika (op == O_GE && va >= vb) { got = 1; }
+            }
             daftar_ubah(c.ip_regs, d, got);
             ip = ip + 1;
         } selain jika (op == O_EQ || op == O_NE) {
@@ -1162,10 +1241,13 @@ fungsi interp_run(c: Ctx, argbase: int) -> Ctx {
             got = 0;
             jika (aux == T_TEKS) {
                 jika (ip_str_eq(c, va, vb)) { got = 1; }
+            } selain jika (aux == T_FLOAT) {
+                jika (op == O_EQ) { fop = FP_EQ; } selain { fop = FP_NE; }
+                got = ip_fcall(c, fop, va, vb, line, col);
             } selain {
                 jika (va == vb) { got = 1; }
             }
-            jika (op == O_NE) { got = 1 - got; }
+            jika (op == O_NE && aux != T_FLOAT) { got = 1 - got; }
             daftar_ubah(c.ip_regs, d, got);
             ip = ip + 1;
         } selain jika (op == O_NOT) {
@@ -1281,7 +1363,7 @@ fungsi interp_run(c: Ctx, argbase: int) -> Ctx {
             row = target;
             ip = iff(c, target, 1);
         } selain jika (op == O_BUILTIN) {
-            ip_builtin(c, aux, a, b, d, line, col);
+            ip_builtin(c, aux, a, b, d, line, col, fl);
             ip = ip + 1;
         } selain jika (op == O_JUMP) {
             ip = aux;
