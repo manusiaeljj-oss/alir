@@ -1,0 +1,61 @@
+# ADR 0016 — Anggaran compiler v3.7.0 (koleksi, perakit, JSON, lingkungan)
+
+- Status: **diusulkan** (data final diisi setelah implementasi Fase 1–4;
+  menunggu penerimaan reviewer)
+- Tanggal: 2026-12-24
+- Terkait: ADR 0004 (budget), ADR 0015 (budget v3.6.0), ADR 0009/0017/0018
+
+## Konteks
+
+Basis v3.6.0 + PR #16/#17 terukur (`make -C v3 metrics`):
+
+| Metrik | v3.6.0 | Batas keras ADR 0015 | Target ADR 0015 |
+|---|---:|---:|---:|
+| LOC efektif compiler | 13.020 | ≤15.000 | ≤14.000 |
+| `v3/compiler.c` kanonik | 1.690.177 B | ≤3 MiB | ≤2 MiB |
+| Binary stage-1 `-O2` stripped | 816.264 B | ≤1 MiB (1.048.576 B) | ≤900 KiB |
+| Bootstrap seed → `compiler.alir` | ~238 ms | ≤500 ms | ≤300 ms |
+| Self-host kanonik `--emit-c` | ~642 ms | ≤2.000 ms | ≤1.000 ms |
+
+v3.7.0 menambah: tipe/koleksi native `daftar_int`/`daftar_float`, perakit
+byte/teks (`perakit`), builtin lingkungan (`ambil_env`, `ada_file`), dukungan
+tipe di lexer/parser/sema/IR/verifier/optimizer/interpreter/codegen, runtime
+C koleksi/perakit (header bersama + wrapper), serta helper runtime lingkungan.
+Estimasi awal **[I, belum diukur]**: +600–1.200 LOC efektif compiler dan
++60–150 KiB binary stage-1 (sebagian besar runtime C koleksi yang ikut
+tertaut ke compiler karena interpreter memakai FFI yang sama).
+`lib/json/`, `examples/alir-desain/`, dan `skills/` tidak dihitung ke LOC
+compiler sesuai ADR 0004.
+
+## Keputusan (sementara sampai data final)
+
+- Ukur ulang `make -C v3 metrics` setelah setiap fase; jangan melonggarkan
+  batas diam-diam. Bila batas keras ADR 0015 dapat dipertahankan, tidak ada
+  perubahan angka keras.
+- Bila terukur melewati batas keras, usulkan batas baru **dengan data**
+  sebelum/di akhir rilis; ADR ini menjadi lampiran resmi laporan LOC, ukuran
+  `compiler.c`, dan stage-1 untuk v3.7.0.
+- `v3/tests/metrics_check.py` harus memakai angka keras yang disepakati dan
+  README v3.7.0 melaporkan angka aktual.
+
+## Data pengukuran (diisi pada Fase 1–6)
+
+| Tahap | LOC | `compiler.c` | Stage-1 | Bootstrap | Self-host |
+|---|---:|---:|---:|---:|---:|
+| v3.6.0 + PR #17 | 13.020 | 1.690.177 B | 816.264 B | ~238 ms | ~642 ms |
+| setelah Fase 1 | — | — | — | — | — |
+| setelah Fase 2 | — | — | — | — | — |
+| setelah Fase 3 | — | — | — | — | — |
+| v3.7.0 final | — | — | — | — | — |
+
+## Alternatif yang ditolak
+- Meminifikasi/menghapus komentar compiler untuk memenuhi angka: menurunkan
+  keterbacaan dan tidak menyelesaikan pertumbuhan binary. **[I]**
+- Menghilangkan dukungan koleksi di interpreter (hanya C): melanggar peran
+  interpreter sebagai oracle diferensial dan semantik satu-runtime. **[S+I]**
+- Mengandalkan `libm`/pustaka eksternal untuk perakit/JSON: menambah
+  ketergantungan tautan dan tidak perlu. **[I]**
+
+## Konsekuensi
+- Setiap fase melaporkan LOC/ukuran stage-1; `docs-check` memeriksa angka
+  deterministik (LOC, `compiler.c`, jumlah cek harness) setelah final.

@@ -64,22 +64,41 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Tarball dist-check
+      - name: Tarball dist-check (Ubuntu/glibc)
         run: make dist-check
+
+  dist-smoke-alpine:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tarball dist-check (Alpine/musl, peringatan)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src alpine:3.20 sh -c '
+            apk add --no-cache bash make gcc musl-dev python3 coreutils tar >/dev/null &&
+            ALIR_BENCH_TIMEOUT=2 ./v3/tests/dist-check.sh
+          '
 
   v3-compilers:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         cc: [gcc, clang]
+        opt: ["-O0", "-O2"]
     steps:
       - uses: actions/checkout@v4
-      - name: Build and test with ${{ matrix.cc }} -Werror
+      - name: Build stage-1 and canonical compiler.c with ${{ matrix.cc }} ${{ matrix.opt }} -Werror
         env:
           CC: ${{ matrix.cc }}
+          CFLAGS: -std=c11 ${{ matrix.opt }} -Wall -Wextra -Werror
         run: |
-          make -C v3 check test
-          make -C v3 test-sanitize
+          make -C v3 clean
+          make -C v3 all check test docs-check
+      - name: Sanitizers with ${{ matrix.cc }}
+        env:
+          CC: ${{ matrix.cc }}
+        run: make -C v3 test-sanitize
 
   v3-fuzz-nightly:
     if: github.event_name == 'schedule'

@@ -15,7 +15,7 @@ karena memakai `daftar_int`; rencana dogfooding menyusul pada ADR 0007.
 | `v3/compiler.c` | C11 kanonik = hasil v3 compile `compiler.alir` (stage-2) |
 | `v3/src/` | lexer, parser, sema, IR, verifier, optimizer, interpreter, codegen |
 | `v3/native/` | port native tahap pertama (`lexer.alir`) dan `galat.alir` |
-| `v3/docs/` | spesifikasi, ADR 0001–0015, review v3.1, kebijakan warning |
+| `v3/docs/` | spesifikasi, ADR 0001–0018, review v3.1, kebijakan warning |
 | `v3/tests/` | harness 212 cek, fixture program/frame/diagnostik, `io/`, `compat/`, fuzz, metrics, profile |
 | `v3/bench/` | benchmark C/interpreter, `BASELINE-v3.0.1.md`, `RESULTS-v3.1.0.md`, `RESULTS-v3.3.0.md`, `RESULTS-v3.4.0.md`, `RESULTS-v3.5.0.md`, `RESULTS-v3.6.0.md` |
 | `v3/alir` | tooling `run`, `build`, `test`, `fmt` + manifest `alir.toml` |
@@ -104,13 +104,16 @@ pemasang `skills/install.sh`.
 - `v3/docs/adr/0006-sistem-modul.md` — namespace, `publik`, alias, source map
 - `v3/docs/adr/0007-rencana-dogfooding.md` — celah dan urutan port native
 - `v3/docs/adr/0008-frame-watermark-arena.md` — frame watermark arena dan aturan frame-aman
-- `v3/docs/adr/0009-daftar-int-native.md` — usulan `daftar_int` native (generation, growth, ADR 0008)
+- `v3/docs/adr/0009-daftar-int-native.md` — final `daftar_int`/`daftar_float` native v3.7.0 (handle generasi, buffer luar arena, rewind)
 - `v3/docs/adr/0010-operator-bit.md` — operator bit (`& | ^ ~ << >> >>>`, chk_shift)
 - `v3/docs/adr/0011-builtin-io.md` — builtin `baca_stdin` dan `tulis_file`
 - `v3/docs/adr/0012-float.md` — tipe `float` IEEE-754 binary64
 - `v3/docs/adr/0013-matematika-format-bit.md` — matematika, cetak/parse float, konversi bit
 - `v3/docs/adr/0014-kompatibilitas-versi.md` — kebijakan kompatibilitas dan penguncian versi
 - `v3/docs/adr/0015-budget-v3.6.md` — revisi budget compiler v3.6.0 (`float`)
+- `v3/docs/adr/0016-budget-v3.7.md` — anggaran compiler v3.7.0 (usulan/data fase)
+- `v3/docs/adr/0017-perakit-teks-byte.md` — perakit byte/teks `perakit`
+- `v3/docs/adr/0018-lingkungan-dan-proses.md` — `ambil_env`, `ada_file`, keputusan `jalankan`
 
 ## Metrics (diukur oleh `make -C v3 metrics`)
 
