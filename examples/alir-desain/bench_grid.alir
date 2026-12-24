@@ -1,0 +1,53 @@
+# Benchmark pencuplikan volume bola pada grid 128^3 (jari-jari 1).
+fungsi mulai() -> int {
+    state N: int = 128;
+    state N3: int = N * N * N;
+    state i: int = 0;
+    state j: int = 0;
+    state k: int = 0;
+    state count: int = 0;
+    state inv: float = 1.0 / ke_float(N);
+    state x: float = 0.0;
+    state y: float = 0.0;
+    state z: float = 0.0;
+    state x2: float = 0.0;
+    state y2: float = 0.0;
+    state z2: float = 0.0;
+    state vol: float = 0.0;
+    state analitik: float = 0.0;
+    state galat: float = 0.0;
+    state pi: float = 3.14159265358979323846;
+    state out: teks = "";
+    selama (i < N) {
+        x = (ke_float(i) + 0.5) * 2.0 * inv - 1.0;
+        x2 = x * x;
+        j = 0;
+        selama (j < N) {
+            y = (ke_float(j) + 0.5) * 2.0 * inv - 1.0;
+            y2 = y * y;
+            k = 0;
+            selama (k < N) {
+                z = (ke_float(k) + 0.5) * 2.0 * inv - 1.0;
+                z2 = z * z;
+                jika (x2 + y2 + z2 <= 1.0) { count = count + 1; }
+                k = k + 1;
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    vol = ke_float(count) * 8.0 / ke_float(N3);
+    analitik = (4.0 / 3.0) * pi;
+    galat = mutlak(vol - analitik) / analitik;
+    out = "grid=128 titik=";
+    out = teks_gabung(out, float_cetak_tetap(ke_float(count), 0));
+    out = teks_gabung(out, " volume=");
+    out = teks_gabung(out, float_cetak_tetap(vol, 6));
+    out = teks_gabung(out, " analitik=");
+    out = teks_gabung(out, float_cetak_tetap(analitik, 6));
+    out = teks_gabung(out, " galat=");
+    out = teks_gabung(out, float_cetak_tetap(galat, 6));
+    cetak_teks(out);
+    kembali 0;
+}
+keluar(mulai());

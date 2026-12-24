@@ -1,0 +1,268 @@
+# Ukur — alat CLI pengukur benda (contoh penerimaan Alir v3.6).
+# Masukan baris teks; keluaran JSON satu baris (lihat skills/desain-3d).
+
+state P: int = 0;
+state TOKBUF: int[512];
+
+fungsi ambil(src: teks, end: int) -> teks {
+    state i: int = P;
+    state n: int = 0;
+    state c: int = 0;
+    selama (i < end && (byte_teks(src, i) == 32 || byte_teks(src, i) == 9 || byte_teks(src, i) == 13)) {
+        i = i + 1;
+    }
+    selama (i < end && byte_teks(src, i) != 32 && byte_teks(src, i) != 9 && byte_teks(src, i) != 13) {
+        c = byte_teks(src, i);
+        jika (n < 512) { TOKBUF[n] = c; }
+        n = n + 1;
+        i = i + 1;
+    }
+    P = i;
+    jika (n > 512) { n = 512; }
+    kembali teks_dari_arr(TOKBUF, 0, n);
+}
+
+fungsi galat_json(kode: teks, pesan: teks, baris: int, saran: teks) -> int {
+    state s: teks = "";
+    s = teks_gabung(s, "{\"ok\":false,\"galat\":{\"kode\":\"");
+    s = teks_gabung(s, kode);
+    s = teks_gabung(s, "\",\"pesan\":\"");
+    s = teks_gabung(s, pesan);
+    s = teks_gabung(s, "\",\"baris\":");
+    s = teks_gabung(s, int_teks(baris));
+    s = teks_gabung(s, ",\"saran\":\"");
+    s = teks_gabung(s, saran);
+    s = teks_gabung(s, "\"}}");
+    cetak_teks(s);
+    kembali 1;
+}
+
+fungsi int_teks(x: int) -> teks {
+    state b: int[24];
+    state o: int[24];
+    state v: int = x;
+    state i: int = 0;
+    state n: int = 0;
+    jika (v < 0) { v = 0; }
+    jika (v == 0) { kembali "0"; }
+    selama (v > 0 && i < 23) {
+        b[i] = 48 + (v % 10);
+        v = v / 10;
+        i = i + 1;
+    }
+    selama (i > 0) {
+        i = i - 1;
+        o[n] = b[i];
+        n = n + 1;
+    }
+    kembali teks_dari_arr(o, 0, n);
+}
+
+fungsi angka(t: teks) -> bool {
+    state i: int = 0;
+    state n: int = panjang(t);
+    state c: int = 0;
+    jika (float_valid(t)) { kembali benar; }
+    jika (n == 0) { kembali salah; }
+    jika (byte_teks(t, 0) == 43 || byte_teks(t, 0) == 45) { i = 1; }
+    jika (i >= n) { kembali salah; }
+    selama (i < n) {
+        c = byte_teks(t, i);
+        jika (c < 48 || c > 57) { kembali salah; }
+        i = i + 1;
+    }
+    kembali benar;
+}
+
+fungsi token_float(t: teks) -> float {
+    jika (float_valid(t)) { kembali float_dari_teks(t); }
+    kembali float_dari_teks(teks_gabung(t, ".0"));
+}
+
+fungsi nilai_ok(v: float) -> bool {
+    kembali v > 0.0 && v <= 1.0e50;
+}
+
+fungsi mulai() -> int {
+    state buf: int[65536];
+    state n: int = baca_stdin(buf, 65536);
+    state src: teks = "";
+    state srcn: int = 0;
+    state pos: int = 0;
+    state lend: int = 0;
+    state baris: int = 1;
+    state cmd: teks = "";
+    state t1: teks = "";
+    state t2: teks = "";
+    state t3: teks = "";
+    state t4: teks = "";
+    state a: float = 0.0;
+    state b: float = 0.0;
+    state c: float = 0.0;
+    state r: float = 0.0;
+    state t: float = 0.0;
+    state dens: float = 1.0;
+    state nama: teks = "";
+    state pi: float = 3.14159265358979323846;
+    state vol: float = 0.0;
+    state massa: float = 0.0;
+    state bx: float = 0.0;
+    state by: float = 0.0;
+    state bz: float = 0.0;
+    state jenis: teks = "";
+    state hasil: teks = "{\"ok\":true,\"benda\":[";
+    state total_v: float = 0.0;
+    state total_m: float = 0.0;
+    state nbenda: int = 0;
+    state gflag: int = 0;
+    state kode: teks = "";
+    state pesan: teks = "";
+    state saran: teks = "";
+    state v: float = 0.0;
+    state cek: bool = benar;
+
+    jika (n < 0) {
+        kembali galat_json("masukan-terlalu-besar", "masukan melebihi 65536 byte",
+                            0, "kirim masukan lebih pendek dari 65536 byte");
+    }
+    src = teks_dari_arr(buf, 0, n);
+    srcn = panjang(src);
+    selama (pos < srcn) {
+        jika (pos < srcn && byte_teks(src, pos) == 10) {
+            pos = pos + 1; baris = baris + 1;
+        } selain {
+            lend = pos;
+            selama (lend < srcn && byte_teks(src, lend) != 10) { lend = lend + 1; }
+            P = pos;
+            cmd = ambil(src, lend);
+            jika (panjang(cmd) > 0 && byte_teks(cmd, 0) != 35) {
+                jika (teks_eq(cmd, "kotak")) {
+                    t1 = ambil(src, lend); t2 = ambil(src, lend); t3 = ambil(src, lend); t4 = ambil(src, lend);
+                    jika (panjang(t1) == 0 || panjang(t2) == 0 || panjang(t3) == 0) {
+                        gflag = 1; kode = "argumen-jumlah"; pesan = "kotak butuh tiga dimensi";
+                        saran = "tulis: kotak <a> <b> <c> dalam cm";
+                    } selain jika (panjang(t4) > 0) {
+                        gflag = 1; kode = "argumen-jumlah"; pesan = "kotak kelebihan argumen";
+                        saran = "tulis: kotak <a> <b> <c> dalam cm";
+                    } selain jika (!angka(t1) || !angka(t2) || !angka(t3)) {
+                        gflag = 1; kode = "angka-tidak-valid"; pesan = "dimensi kotak bukan angka valid";
+                        saran = "gunakan angka desimal seperti 10 atau 2.5";
+                    } selain {
+                        a = token_float(t1); b = token_float(t2); c = token_float(t3);
+                        jika (!nilai_ok(a) || !nilai_ok(b) || !nilai_ok(c)) {
+                            gflag = 1; kode = "nilai-tidak-valid"; pesan = "dimensi harus > 0 dan <= 1e50";
+                            saran = "perbaiki dimensi kotak";
+                        } selain {
+                            jenis = "kotak"; vol = a * b * c; bx = a; by = b; bz = c;
+                        }
+                    }
+                } selain jika (teks_eq(cmd, "bola")) {
+                    t1 = ambil(src, lend); t2 = ambil(src, lend);
+                    jika (panjang(t1) == 0) {
+                        gflag = 1; kode = "argumen-jumlah"; pesan = "bola butuh jari-jari";
+                        saran = "tulis: bola <r> dalam cm";
+                    } selain jika (panjang(t2) > 0) {
+                        gflag = 1; kode = "argumen-jumlah"; pesan = "bola kelebihan argumen";
+                        saran = "tulis: bola <r> dalam cm";
+                    } selain jika (!angka(t1)) {
+                        gflag = 1; kode = "angka-tidak-valid"; pesan = "jari-jari bola bukan angka valid";
+                        saran = "gunakan angka desimal seperti 5 atau 2.5";
+                    } selain {
+                        r = token_float(t1);
+                        jika (!nilai_ok(r)) {
+                            gflag = 1; kode = "nilai-tidak-valid"; pesan = "jari-jari harus > 0 dan <= 1e50";
+                            saran = "perbaiki jari-jari bola";
+                        } selain {
+                            jenis = "bola";
+                            vol = (4.0 / 3.0) * pi * r * r * r;
+                            bx = 2.0 * r; by = 2.0 * r; bz = 2.0 * r;
+                        }
+                    }
+                } selain jika (teks_eq(cmd, "silinder")) {
+                    t1 = ambil(src, lend); t2 = ambil(src, lend); t3 = ambil(src, lend);
+                    jika (panjang(t1) == 0 || panjang(t2) == 0) {
+                        gflag = 1; kode = "argumen-jumlah"; pesan = "silinder butuh jari-jari dan tinggi";
+                        saran = "tulis: silinder <r> <t> dalam cm";
+                    } selain jika (panjang(t3) > 0) {
+                        gflag = 1; kode = "argumen-jumlah"; pesan = "silinder kelebihan argumen";
+                        saran = "tulis: silinder <r> <t> dalam cm";
+                    } selain jika (!angka(t1) || !angka(t2)) {
+                        gflag = 1; kode = "angka-tidak-valid"; pesan = "argumen silinder bukan angka valid";
+                        saran = "gunakan angka desimal seperti 4 atau 12.5";
+                    } selain {
+                        r = token_float(t1); t = token_float(t2);
+                        jika (!nilai_ok(r) || !nilai_ok(t)) {
+                            gflag = 1; kode = "nilai-tidak-valid"; pesan = "dimensi harus > 0 dan <= 1e50";
+                            saran = "perbaiki dimensi silinder";
+                        } selain {
+                            jenis = "silinder"; vol = pi * r * r * t;
+                            bx = 2.0 * r; by = 2.0 * r; bz = t;
+                        }
+                    }
+                } selain jika (teks_eq(cmd, "bahan")) {
+                    t1 = ambil(src, lend); t2 = ambil(src, lend); t3 = ambil(src, lend); t4 = ambil(src, lend);
+                    cek = salah;
+                    jika (teks_eq(t1, "kerapatan")) {
+                        jika (angka(t2)) {
+                            v = token_float(t2);
+                            jika (nilai_ok(v)) { dens = v; nama = t3; cek = benar; }
+                        }
+                    } selain jika (angka(t1)) {
+                        v = token_float(t1);
+                        jika (nilai_ok(v)) { dens = v; nama = t2; cek = benar; }
+                    } selain jika (panjang(t2) > 0 && angka(t2)) {
+                        v = token_float(t2);
+                        jika (nilai_ok(v)) { dens = v; nama = t1; cek = benar; }
+                    }
+                    jika (!cek) {
+                        gflag = 1; kode = "bahan-tidak-valid"; pesan = "kerapatan bahan tidak valid";
+                        saran = "tulis: bahan <kerapatan> [nama], mis. bahan 1.24 atau bahan kerapatan 1.24 plastik";
+                    } selain {
+                        gflag = 0;
+                    }
+                } selain {
+                    gflag = 1; kode = "jenis-tidak-dikenal"; pesan = "perintah tidak dikenal";
+                    saran = "gunakan kotak, bola, silinder, atau bahan";
+                }
+                jika (gflag == 1) {
+                    kembali galat_json(kode, pesan, baris, saran);
+                }
+                jika (!teks_eq(cmd, "bahan")) {
+                    massa = vol * dens;
+                    jika (nbenda > 0) { hasil = teks_gabung(hasil, ","); }
+                    hasil = teks_gabung(hasil, "{\"jenis\":\"");
+                    hasil = teks_gabung(hasil, jenis);
+                    hasil = teks_gabung(hasil, "\",\"volume\":");
+                    hasil = teks_gabung(hasil, float_cetak_tetap(vol, 6));
+                    hasil = teks_gabung(hasil, ",\"massa_g\":");
+                    hasil = teks_gabung(hasil, float_cetak_tetap(massa, 6));
+                    hasil = teks_gabung(hasil, ",\"kotak_pembatas\":{\"x\":");
+                    hasil = teks_gabung(hasil, float_cetak_tetap(bx, 6));
+                    hasil = teks_gabung(hasil, ",\"y\":");
+                    hasil = teks_gabung(hasil, float_cetak_tetap(by, 6));
+                    hasil = teks_gabung(hasil, ",\"z\":");
+                    hasil = teks_gabung(hasil, float_cetak_tetap(bz, 6));
+                    hasil = teks_gabung(hasil, "}}");
+                    total_v = total_v + vol;
+                    total_m = total_m + massa;
+                    nbenda = nbenda + 1;
+                }
+            }
+            pos = lend + 1;
+            baris = baris + 1;
+        }
+    }
+    jika (nbenda == 0) {
+        kembali galat_json("tanpa-benda", "tidak ada benda dalam masukan",
+                            0, "tambahkan baris kotak/bola/silinder");
+    }
+    hasil = teks_gabung(hasil, "],\"total\":{\"volume\":");
+    hasil = teks_gabung(hasil, float_cetak_tetap(total_v, 6));
+    hasil = teks_gabung(hasil, ",\"massa_g\":");
+    hasil = teks_gabung(hasil, float_cetak_tetap(total_m, 6));
+    hasil = teks_gabung(hasil, "}}");
+    cetak_teks(hasil);
+    kembali 0;
+}
+
+keluar(mulai());

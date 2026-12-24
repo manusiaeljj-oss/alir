@@ -898,6 +898,20 @@ EOF
         cat "$tmp/ver.out" "$tmp/ver.err" >&2
     fi
 
+    # Fase 4 v3.6: contoh penerimaan alir-desain (ukur) dan skill/pemasang.
+    if "$root/examples/alir-desain/test.sh" "$alir" > "$tmp/desain.out" 2>"$tmp/desain.err"; then
+        ok
+    else
+        bad "alir-desain test.sh gagal"
+        cat "$tmp/desain.out" "$tmp/desain.err" >&2
+    fi
+    if "$root/skills/test-install.sh" > "$tmp/skill.out" 2>"$tmp/skill.err"; then
+        ok
+    else
+        bad "skills/test-install.sh gagal"
+        cat "$tmp/skill.out" "$tmp/skill.err" >&2
+    fi
+
     # Fase 3 v3.5: alir-token (BPE byte-level) vs fixture minbpe, interp vs C.
     if "$root/examples/alir-token/test.sh" "$alir" > "$tmp/tok.out" 2>"$tmp/tok.err"; then
         ok
