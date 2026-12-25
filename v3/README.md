@@ -16,7 +16,7 @@ karena memakai `daftar_int`; rencana dogfooding menyusul pada ADR 0007.
 | `v3/src/` | lexer, parser, sema, IR, verifier, optimizer, interpreter, codegen |
 | `v3/native/` | port native tahap pertama (`lexer.alir`) dan `galat.alir` |
 | `v3/docs/` | spesifikasi, ADR 0001–0018, review v3.1, kebijakan warning |
-| `v3/tests/` | harness 218 cek, fixture program/frame/diagnostik, `io/`, `compat/`, koleksi/perakit, lingkungan, fuzz, metrics, profile |
+| `v3/tests/` | harness 220 cek, fixture program/frame/diagnostik, `io/`, `compat/`, koleksi/perakit, lingkungan, fuzz, metrics, profile |
 | `v3/bench/` | benchmark C/interpreter, `BASELINE-v3.0.1.md`, `RESULTS-v3.1.0.md`, `RESULTS-v3.3.0.md`, `RESULTS-v3.4.0.md`, `RESULTS-v3.5.0.md`, `RESULTS-v3.6.0.md`, `RESULTS-v3.7.0.md` |
 | `lib/json/` | pustaka JSON v3.7.0 (emit `perakit` + tokenizer datar/parse) dan uji selftest |
 | `v3/alir` | tooling `run`, `build`, `test`, `fmt` + manifest `alir.toml` |
@@ -117,6 +117,7 @@ skill `skills/desain-3d/` dan pemasang `skills/install.sh`.
 - `v3/docs/adr/0016-budget-v3.7.md` — anggaran compiler v3.7.0 (usulan/data fase)
 - `v3/docs/adr/0017-perakit-teks-byte.md` — perakit byte/teks `perakit`
 - `v3/docs/adr/0018-lingkungan-dan-proses.md` — `ambil_env`, `ada_file`, keputusan `jalankan`
+- `v3/docs/adr/0019-sinkron-teks-runtime.md` — penjaga sinkronisasi teks runtime C (opsi B; opsi A untuk v3.8)
 
 ## Metrics (diukur oleh `make -C v3 metrics`)
 
