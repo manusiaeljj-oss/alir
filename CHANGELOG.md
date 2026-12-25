@@ -5,6 +5,19 @@ dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
 ## Belum dirilis
 
+### v3.7.1 — Fase 0–1
+- Baseline v3.7.1 dicatat di `v3/bench/BASELINE-v3.7.1.md` (commit `20ad8b2`,
+  status job CI, akar masalah Alpine `cannot find -lubsan`, metrics 13238 LOC /
+  `compiler.c` 1765479 B / stage-1 844856 B; pesan panic overflow float sudah
+  `overflow aritmetika`).
+- Tes sanitizer sadar lingkungan lewat `v3/tests/lib/sanitizer.sh`: runtime
+  UBSan yang tidak tersedia (Alpine/musl) mencetak `SKIP (...)` dan dihitung
+  terpisah di ringkasan harness (`N lulus, M dilewati, 0 gagal`), sedangkan
+  `ALIR_REQUIRE_SANITIZERS=1` (job Ubuntu CI) mengubahnya menjadi gagal.
+  `bitops.sh`, `float_core.sh`, `float_math.sh`, dan `sanitize.sh` memakai
+  helper; `v3/tests/lib/test-sanitizer.sh` menguji cabang skip/wajib/tersedia;
+  `expected-count` 217, dokumen `v3/docs/harness.md` ditambahkan.
+
 ### Diperbaiki
 - Build GCC (`-Werror`) untuk v3.7.0: helper `ffi_coll*`, `ffi_coll_append/read/pb_write`,
   `env_read`, `envptr_null` kini `__attribute__((used)) static` (stage-1 gagal link);

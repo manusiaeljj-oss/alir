@@ -12,6 +12,8 @@ if [ -z "$base" ] || [ ! -d "$base" ]; then
 fi
 tmp="$(mktemp -d "$base/alir-flt.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT INT TERM
+. "$here/lib/sanitizer.sh"
+san_require_or_exit "$cc" "-fsanitize=undefined,float-divide-by-zero,float-cast-overflow" "float_core"
 
 # --- Grid nilai tepi x operator (pasangan aman, vektor acuan bit Python) ---
 python3 - "$tmp" <<'PY'

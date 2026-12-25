@@ -11,6 +11,8 @@ if [ -z "$base" ] || [ ! -d "$base" ]; then
 fi
 tmp="$(mktemp -d "$base/alir-fmath.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT INT TERM
+. "$here/lib/sanitizer.sh"
+san_require_or_exit "$cc" "-fsanitize=undefined,float-divide-by-zero,float-cast-overflow" "float_math"
 
 # --- vektor emas cetak/parse ---
 cat > "$tmp/fmt.alir" <<'ALIR'

@@ -12,10 +12,19 @@ if [ -z "$base" ] || [ ! -d "$base" ]; then
 fi
 tmp="$(mktemp -d "$base/alir-san.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
+. "$here/lib/sanitizer.sh"
 
 san="-fsanitize=address,undefined,shift,float-divide-by-zero,float-cast-overflow -fno-omit-frame-pointer -g -O1"
 export ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}"
 export UBSAN_OPTIONS="${UBSAN_OPTIONS:-print_stacktrace=1:halt_on_error=1}"
+rc=0
+san_require "$cc" "$san" "sanitize" || rc=$?
+if [ "$rc" -eq 77 ]; then
+    exit 0
+fi
+if [ "$rc" -ne 0 ]; then
+    exit "$rc"
+fi
 
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -Wno-unused-function "$root/selfhost/compiler.c" -o "$tmp/seed"
 (cd "$v3" && "$tmp/seed" --fast compiler.alir > "$tmp/v3.c")
