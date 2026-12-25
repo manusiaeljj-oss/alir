@@ -1,0 +1,26 @@
+# Korpus masukan buruk statis v3.7.1.
+# Kolom: berkas<TAB>kode keluar<TAB>substring stderr (atau -)<TAB>berkas stdout (atau -)<TAB>flag opsional
+# Berkas ini dijalankan pada mode --run, --emit-c, dan --typecheck (diagnostik
+# source map aktif di mode native). Root tidak terbaca >8 MiB memakai kode
+# keluar 2 sesuai ADR 0004 ("kecuali berkas root tidak terbaca = 2").
+line_300.in	1	error[E1003]	-
+line_4096.in	1	error[E1003]	-
+line_1m.in	1	error[E1003]	-
+ident_100k.in	1	error[E3007]	-
+string_1m.in	1	error[E1001]	-
+nested_paren_10k.in	1	error[E2004]	-
+nested_block_10k.in	1	error[E2004]	-
+empty.in	0	-	empty.out
+comment_only.in	0	-	empty.out
+crlf.in	0	-	crlf.out
+cr_only.in	0	-	cr_only.out
+nul_byte.in	1	error[E1001]	-
+utf8_invalid.in	1	error[E1001]	-
+utf8_bom.in	1	error[E1001]	-
+size_8m.in	1	error[E1001]	-
+size_8m_plus1.in	2	tidak dapat membaca berkas	-
+cycle_a.in	1	siklus impor terdeteksi	-
+long_import_path.in	1	path impor terlalu panjang	-
+long_import_path.in	1	path impor terlalu panjang	-	--kompat-v02
+module_diag_long.in	1	error[E4002]	-
+module_long_line.in	1	mod_long_line.in:1:421: error[E1003]	-

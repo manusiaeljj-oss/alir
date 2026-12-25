@@ -17,6 +17,20 @@ dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
   `bitops.sh`, `float_core.sh`, `float_math.sh`, dan `sanitize.sh` memakai
   helper; `v3/tests/lib/test-sanitizer.sh` menguji cabang skip/wajib/tersedia;
   `expected-count` 217, dokumen `v3/docs/harness.md` ditambahkan.
+- Fase 2: korpus masukan buruk statis `v3/tests/robust/` (20 kasus × 3 mode
+  `--run`/`--emit-c`/`--typecheck`) dan differential stage-1 vs kanonik
+  `v3/tests/diff_compiler.py` (114 kasus statis termasuk regresi kompat + mutasi multi-seed di
+  `make test-fuzz`; CI memakai `FUZZ_SEEDS="1 2 3 4 5"` dan 60 mutasi per
+  seed). Sanitizer kini juga membangun `v3/compiler.c` kanonik dan menjalankan
+  korpus robust stage-1 + kanonik di bawah ASan/UBSan.
+- Diperbaiki: `cli_mod_diag` menyalin snippet baris >256 byte ke `cli_tmp[256]`
+  (global-buffer-overflow ASan; panic `indeks`/`teks_dari_arr di luar batas`
+  pada kanonik/stage-1 saat diagnostik modul pada baris panjang) — kini
+  memotong langsung dari `rawsrc`. Diagnostik snippet mengganti byte NUL
+  dengan `?` agar output stage-1 (seed `fputs`) dan kanonik (panjang byte)
+  identik untuk masukan ber-NUL. Mode `--kompat-v02` menolak jalur impor
+  >8192 byte tanpa membaca `cli_pbuf` di luar batas. `compiler.c` diregenerasi
+  sampai fixpoint; LOC 13249, `compiler.c` 1766815 B; harness 218 cek.
 
 ### Diperbaiki
 - Build GCC (`-Werror`) untuk v3.7.0: helper `ffi_coll*`, `ffi_coll_append/read/pb_write`,

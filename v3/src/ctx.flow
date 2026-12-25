@@ -606,8 +606,11 @@ fungsi baris_sumber(c: Ctx, line: int) -> int {
             }
             state q: int = s;
             state w: int = 0;
+            state sb: int = 0;
             selama (q < e && w < IO_MAX) {
-                rawsrc[w] = aa_byte(c.src, q);
+                sb = aa_byte(c.src, q);
+                jika (sb == 0) { sb = 63; }
+                rawsrc[w] = sb;
                 w = w + 1;
                 q = q + 1;
             }
@@ -639,6 +642,10 @@ fungsi baris_sumber_file(path: teks, line: int) -> int {
     selama (i < n && rawsrc[i] != 10) { i = i + 1; }
     en = i;
     w = en - st;
+    selama (k < w) {
+        jika (rawsrc[st + k] == 0) { rawsrc[st + k] = 63; }
+        k = k + 1;
+    }
     aa_tg(teks_dari_arr(rawsrc, st, w));
     kembali 0;
 }

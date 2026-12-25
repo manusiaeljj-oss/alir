@@ -7,7 +7,7 @@ native (`v3/tests/lexer-native.sh`). Ringkasan akhir harness berbentuk:
 v3 harness: <N> lulus, <M> dilewati, 0 gagal
 ```
 
-`expected-count` mengunci jumlah cek `N + M` (sekarang 217). Cek yang
+`expected-count` mengunci jumlah cek `N + M` (sekarang 218; termasuk korpus robust). Cek yang
 dilewati tidak dihitung sebagai lulus: jumlahnya dilaporkan terpisah dan
 tidak boleh hilang diam-diam.
 
@@ -24,7 +24,7 @@ mengompilasi dan menautkan `int main(void){return 0;}` memakai flag
   `ALIR_REQUIRE_SANITIZERS` bukan `1`: tes mencetak
   `SKIP (runtime sanitizer tidak tersedia: ...)` lalu keluar 77; harness
   menambah penghitung `dilewati`. Pada Alpine ketiga tes itu dilewati dan
-  ringkasan menjadi `v3 harness: 214 lulus, 3 dilewati, 0 gagal` (total 217).
+  ringkasan menjadi `v3 harness: 215 lulus, 3 dilewati, 0 gagal` (total 218).
 - `ALIR_REQUIRE_SANITIZERS=1`: runtime yang tidak tersedia menjadi `FAIL`
   dan menghentikan tes; ini wajib dipakai job Ubuntu/CI.
 
@@ -34,3 +34,22 @@ dan keluar 0, kecuali `ALIR_REQUIRE_SANITIZERS=1` yang membuatnya gagal.
 
 `v3/tests/lib/test-sanitizer.sh` menguji ketiga cabang helper dengan compiler
 tiruan (tersedia, skip, wajib), sehingga perilaku skip sendiri selalu diuji.
+
+## Korpus masukan buruk dan differential compiler
+
+`v3/tests/robust/run.sh` menjalankan korpus statis `v3/tests/robust/cases.tsv`
+(20 kasus × 3 mode: `--run`, `--emit-c`, `--typecheck`, ditambah 1
+regresi `--kompat-v02`) dan mencetak `robust: 61 lulus, 0 gagal`; harness
+menghitungnya sebagai satu cek.
+Kasus mencakup baris 300/4096/1 MiB, identifier 100.000 byte, literal teks
+1 MiB, 10^4 kurung/blok bersarang, berkas kosong/komentar/CRLF/CR, byte NUL,
+UTF-8 invalid/BOM, berkas tepat 8 MiB dan 8 MiB+1, siklus impor, jalur impor
+>8192 byte, diagnostik modul pada baris >256 byte, dan source map pada baris
+panjang. Root >8 MiB memakai kode keluar 2 sesuai ADR 0004 (berkas root tidak
+terbaca); kasus lain keluar 1 dengan diagnostik.
+
+`v3/tests/diff_compiler.py <stage1> <kanonik>` membandingkan kode keluar,
+stdout, dan stderr (path dinormalisasi) pada `programs/*.alir`,
+`frontend/neg/*.alir`, korpus robust (tiga mode), dan opsional mutasi.
+`make -C v3 test-fuzz` menjalankan differential ini dan fuzz mutasi
+multi-seed (`FUZZ_SEEDS`, default `1 2 3 4 5`) untuk stage-1 vs kanonik.

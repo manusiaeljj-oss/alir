@@ -16,6 +16,7 @@ from pathlib import Path
 ALIR = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "build", "alir-v3")
 N = int(sys.argv[2]) if len(sys.argv) > 2 else 30
 SEED = int(sys.argv[3]) if len(sys.argv) > 3 else 1
+CANON = os.environ.get("ALIR_CANONICAL") or ""
 HERE = Path(__file__).resolve().parent
 V3 = HERE.parent
 
@@ -67,6 +68,30 @@ try:
                 open(os.path.join(art, "case_%d.alir" % k), "wb").write(data)
             fails += 1
             continue
+        if CANON:
+            try:
+                pc = subprocess.run([CANON] + cmd[1:], stdin=subprocess.DEVNULL,
+                                    capture_output=True, timeout=10,
+                                    env={**os.environ, "ALIR_LIMIT_KEDALAMAN_AST": "128"})
+            except subprocess.TimeoutExpired:
+                print("FUZZ COMPILER CANON TIMEOUT case", k, "from", sample, file=sys.stderr)
+                fails += 1
+                continue
+            n1 = p.stderr.replace(str(work).encode(), b"<WORK>")
+            n2 = pc.stderr.replace(str(work).encode(), b"<WORK>")
+            if p.returncode != pc.returncode or n1 != n2:
+                art = os.environ.get("ALIR_FUZZ_ARTIFACT_DIR")
+                if art:
+                    os.makedirs(art, exist_ok=True)
+                    open(os.path.join(art, "seed.txt"), "w").write("%d\n" % SEED)
+                    open(os.path.join(art, "case_%d.alir" % k), "wb").write(data)
+                print("FUZZ COMPILER DIFF case", k, "rc", p.returncode, pc.returncode,
+                      "from", sample, file=sys.stderr)
+                print(n1[:300], file=sys.stderr)
+                print(n2[:300], file=sys.stderr)
+                fails += 1
+                if fails >= 3:
+                    break
         if p.returncode not in valid_rc:
             art = os.environ.get("ALIR_FUZZ_ARTIFACT_DIR")
             if art:

@@ -36,11 +36,14 @@ build/alir: alir
 	cp alir build/alir
 	chmod +x build/alir
 
-check: seed compiler
+build/alir-canonical: compiler.c
+	@mkdir -p build
+	$(CC) $(CFLAGS) compiler.c -o build/alir-canonical
+
+check: seed compiler build/alir-canonical
 	@mkdir -p build
 	./build/alir-v3 --kompat-v02 --emit-c compiler.alir > build/canonical.c
 	cmp compiler.c build/canonical.c
-	$(CC) $(CFLAGS) compiler.c -o build/alir-canonical
 	(cd . && ./build/alir-canonical --kompat-v02 --emit-c compiler.alir > build/canonical2.c)
 	cmp compiler.c build/canonical2.c
 	@echo "canonical compiler.c fixpoint OK"
@@ -56,18 +59,25 @@ test-sanitize: $(SEED)
 	./tests/sanitize.sh
 
 FUZZ_SEED ?= 1
+FUZZ_SEEDS ?= 1 2 3 4 5
 FUZZ_DIFF_N ?= 10
 FUZZ_MUT_N ?= 20
 
-test-fuzz: compiler
-	@echo "fuzz seed=$(FUZZ_SEED) diff=$(FUZZ_DIFF_N) mut=$(FUZZ_MUT_N)"
+test-fuzz: compiler build/alir-canonical
+	@echo "fuzz seed=$(FUZZ_SEED) seeds=$(FUZZ_SEEDS) diff=$(FUZZ_DIFF_N) mut=$(FUZZ_MUT_N)"
 	./tests/fuzz_diff.py ./build/alir-v3 $(FUZZ_DIFF_N) $(FUZZ_SEED)
-	./tests/fuzz_compiler.py ./build/alir-v3 $(FUZZ_MUT_N) $(FUZZ_SEED)
+	for s in $(FUZZ_SEEDS); do \
+	    ALIR_CANONICAL=./build/alir-canonical ./tests/fuzz_compiler.py ./build/alir-v3 $(FUZZ_MUT_N) $$s || exit 1; \
+	done
+	./tests/diff_compiler.py ./build/alir-v3 ./build/alir-canonical
 
-test-fuzz-long: compiler
-	@echo "fuzz-long seed=$(FUZZ_SEED) diff=$(FUZZ_DIFF_N) mut=$(FUZZ_MUT_N)"
+test-fuzz-long: compiler build/alir-canonical
+	@echo "fuzz-long seed=$(FUZZ_SEED) seeds=$(FUZZ_SEEDS) diff=$(FUZZ_DIFF_N) mut=$(FUZZ_MUT_N)"
 	./tests/fuzz_diff.py ./build/alir-v3 $(FUZZ_DIFF_N) $(FUZZ_SEED)
-	./tests/fuzz_compiler.py ./build/alir-v3 $(FUZZ_MUT_N) $(FUZZ_SEED)
+	for s in $(FUZZ_SEEDS); do \
+	    ALIR_CANONICAL=./build/alir-canonical ./tests/fuzz_compiler.py ./build/alir-v3 $(FUZZ_MUT_N) $$s || exit 1; \
+	done
+	./tests/diff_compiler.py ./build/alir-v3 ./build/alir-canonical
 
 bench: compiler
 	python3 bench/run.py
