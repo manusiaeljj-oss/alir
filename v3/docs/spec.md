@@ -1,13 +1,15 @@
 # Spesifikasi Bahasa Alir v3.7
 
-Status: **v3.7.0 (2026-12-25)**. v3.7 menambahkan koleksi native `daftar_int`/
+Status: **v3.7.1 (2026-12-25)**. v3.7 menambahkan koleksi native `daftar_int`/
 `daftar_float` (handle generasi, buffer di luar arena, rewind), perakit
 byte/teks `perakit`, builtin lingkungan `ambil_env`/`ada_file`, pustaka JSON
 baru di `lib/json/` (emit perakit + tokenizer datar), serta `alir-desain`
-tahap 2 (masukan JSON, `bangun-stl` biner, volume/ketertutupan mesh). Semantik
-inti v3.6 tetap; ADR 0009/0016/0017/0018 berstatus **diusulkan** hingga
-penerimaan reviewer. `jalankan` tidak ada di v3.7.0. Dokumen ini adalah
-sumber kebenaran untuk implementasi compiler `v3/`.
+tahap 2 (masukan JSON, `bangun-stl` biner, volume/ketertutupan mesh). v3.7.1
+adalah rilis tambalan tanpa fitur bahasa baru: pengerasan masukan/diagnostik,
+sanitizer sadar lingkungan, differential compiler, penjaga teks runtime, dan
+gerbang rilis mekanis. Semantik inti v3.6/v3.7 tetap; ADR 0009/0017/0018
+berstatus **diusulkan**, ADR 0016 **diterima**. `jalankan` tidak ada di
+v3.7.x. Dokumen ini adalah sumber kebenaran untuk implementasi compiler `v3/`.
 
 Keputusan arsitektur ada di `adr/`:
 - `0001-model-memori-dan-error.md` — arena, kepemilikan, panic.
@@ -16,9 +18,10 @@ Keputusan arsitektur ada di `adr/`:
 - `0004-budget-dan-batas-resource.md` — budget kecil dan batas yang dapat dikonfigurasi.
 - `0005-representasi-nilai-c.md` — nilai agregat C, slice, ambang, `--no-unboxed`.
 - `0009-daftar-int-native.md` — koleksi native `daftar_int`/`daftar_float` (v3.7).
-- `0016-budget-v3.7.md` — anggaran compiler v3.7.0 (usulan/data).
+- `0016-budget-v3.7.md` — anggaran compiler v3.7.0 (diterima; data final v3.7.1).
 - `0017-perakit-teks-byte.md` — perakit byte/teks `perakit`.
 - `0018-lingkungan-dan-proses.md` — `ambil_env`, `ada_file`, keputusan `jalankan`.
+- `0019-sinkron-teks-runtime.md` — penjaga sinkronisasi teks runtime C (opsi B).
 
 ## 0. Visi dan non-goals
 

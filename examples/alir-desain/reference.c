@@ -211,7 +211,7 @@ static int write_stl(const char *path, const Mesh *m) {
     f = fopen(path, "wb");
     if (f == NULL) return -1;
     memset(head, 32, sizeof(head));
-    memcpy(head, "Alir ukur bangun-stl v3.7.0", 27);
+    memcpy(head, "Alir ukur bangun-stl v3.7.1", 27);
     fwrite(head, 1u, 80u, f);
     put_u32(f, (uint32_t)nt);
     for (i = 0; i < nt; i++) {

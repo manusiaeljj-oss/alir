@@ -1,7 +1,7 @@
 # ADR 0016 — Anggaran compiler v3.7.0 (koleksi, perakit, JSON, lingkungan)
 
-- Status: **diusulkan** (data final diisi setelah implementasi Fase 1–4;
-  menunggu penerimaan reviewer)
+- Status: **diterima** (2026-12-25; data final v3.7.0 + verifikasi rilis
+  tambalan v3.7.1; tanpa revisi angka keras)
 - Tanggal: 2026-12-24
 - Terkait: ADR 0004 (budget), ADR 0015 (budget v3.6.0), ADR 0009/0017/0018
 
@@ -45,6 +45,7 @@ compiler sesuai ADR 0004.
 | v3.6.0 + PR #17 | 13.020 | 1.690.177 B | 816.264 B | ~238 ms | ~642 ms |
 | setelah Fase 1–3 (gabungan) | 13.240 | 1.765.582 B | 844.008 B | 300 ms | 673 ms |
 | v3.7.0 final | 13.240 | 1.765.582 B | 844.008 B | 300 ms | 673 ms |
+| v3.7.1 final (tambalan) | 13.249 | 1.766.815 B | 844.968 B | 338 ms | 725 ms |
 
 Catatan pengukuran: Fase 1–3 menambah koleksi/perakit/lingkungan ke compiler
 dan diukur gabungan pada mesin referensi (Termux Android, `cc` Clang,
@@ -54,7 +55,15 @@ mengubah LOC compiler. Kenaikan dari baseline: +220 LOC efektif, +75.405 B
 (LOC ≤15.000, `compiler.c` ≤3 MiB, stage-1 ≤1 MiB, bootstrap ≤500 ms,
 self-host ≤2.000 ms) sehingga **tidak diperlukan revisi angka keras**. Angka
 deterministik final (LOC 13.240, `compiler.c` 1.765.582 B, harness 215 cek)
-dikunci oleh `v3/tests/metrics_check.py` dan README v3.7.0.
+dikunci oleh `v3/tests/metrics_check.py` dan README v3.7.x.
+
+Verifikasi v3.7.1 **[B]**: `make -C v3 metrics` pada Termux aarch64 Clang
+21.1.8 menghasilkan LOC 13.249, `compiler.c` 1.766.815 B, stage-1 844.968 B,
+bootstrap 337,5 ms, self-host 725,4 ms; `make -C v3 check` fixpoint
+byte-identik; seed v0.2 tetap berhasil mengompilasi `compiler.alir` sampai
+menghasilkan `compiler.c` (batas `pre_len` seed 1 MiB tetap terpenuhi).
+Seluruh angka di bawah batas keras ADR 0015; **tidak ada revisi angka keras**.
+ADR 0016 diterima untuk v3.7.0/v3.7.1; ADR 0009/0017/0018 tetap diusulkan.
 
 ## Alternatif yang ditolak
 - Meminifikasi/menghapus komentar compiler untuk memenuhi angka: menurunkan

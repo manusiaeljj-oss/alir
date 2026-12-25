@@ -1,4 +1,4 @@
-# Alir v3.7.0
+# Alir v3.7.1
 
 Bahasa sistem kecil yang deterministik dan self-hosted. **Jaminan "aman
 secara konstruksi" berlaku untuk PROGRAM yang dikompilasi compiler v3 di luar
@@ -17,7 +17,7 @@ karena memakai `daftar_int`; rencana dogfooding menyusul pada ADR 0007.
 | `v3/native/` | port native tahap pertama (`lexer.alir`) dan `galat.alir` |
 | `v3/docs/` | spesifikasi, ADR 0001–0018, review v3.1, kebijakan warning |
 | `v3/tests/` | harness 220 cek, fixture program/frame/diagnostik, `io/`, `compat/`, koleksi/perakit, lingkungan, fuzz, metrics, profile |
-| `v3/bench/` | benchmark C/interpreter, `BASELINE-v3.0.1.md`, `RESULTS-v3.1.0.md`, `RESULTS-v3.3.0.md`, `RESULTS-v3.4.0.md`, `RESULTS-v3.5.0.md`, `RESULTS-v3.6.0.md`, `RESULTS-v3.7.0.md` |
+| `v3/bench/` | benchmark C/interpreter, `BASELINE-v3.0.1.md`, `RESULTS-v3.1.0.md`, `RESULTS-v3.3.0.md`, `RESULTS-v3.4.0.md`, `RESULTS-v3.5.0.md`, `RESULTS-v3.6.0.md`, `RESULTS-v3.7.0.md`, `BASELINE-v3.7.1.md`, `RESULTS-v3.7.1.md` |
 | `lib/json/` | pustaka JSON v3.7.0 (emit `perakit` + tokenizer datar/parse) dan uji selftest |
 | `v3/alir` | tooling `run`, `build`, `test`, `fmt` + manifest `alir.toml` |
 | `selfhost/compiler.c` | seed v0.2 beku untuk bootstrap dari sumber |
@@ -114,7 +114,7 @@ skill `skills/desain-3d/` dan pemasang `skills/install.sh`.
 - `v3/docs/adr/0013-matematika-format-bit.md` — matematika, cetak/parse float, konversi bit
 - `v3/docs/adr/0014-kompatibilitas-versi.md` — kebijakan kompatibilitas dan penguncian versi
 - `v3/docs/adr/0015-budget-v3.6.md` — revisi budget compiler v3.6.0 (`float`)
-- `v3/docs/adr/0016-budget-v3.7.md` — anggaran compiler v3.7.0 (usulan/data fase)
+- `v3/docs/adr/0016-budget-v3.7.md` — anggaran compiler v3.7.0 (diterima; data final v3.7.1)
 - `v3/docs/adr/0017-perakit-teks-byte.md` — perakit byte/teks `perakit`
 - `v3/docs/adr/0018-lingkungan-dan-proses.md` — `ambil_env`, `ada_file`, keputusan `jalankan`
 - `v3/docs/adr/0019-sinkron-teks-runtime.md` — penjaga sinkronisasi teks runtime C (opsi B; opsi A untuk v3.8)
@@ -135,7 +135,8 @@ diperiksa terhadap batas keras ADR 0004/0015 karena bergantung platform/mesin.
 
 ## Benchmark memori
 
-Hasil lengkap dan perintah reproduksi: `v3/bench/RESULTS-v3.7.0.md`,
+Hasil lengkap dan perintah reproduksi: `v3/bench/RESULTS-v3.7.1.md`,
+`v3/bench/BASELINE-v3.7.1.md`, `v3/bench/RESULTS-v3.7.0.md`,
 `v3/bench/RESULTS-v3.6.0.md`, `v3/bench/RESULTS-v3.5.0.md`,
 `v3/bench/RESULTS-v3.4.0.md`, `v3/bench/RESULTS-v3.3.0.md`,
 `v3/bench/RESULTS-v3.1.0.md`; baseline: `v3/bench/BASELINE-v3.0.1.md`.
@@ -196,6 +197,13 @@ terhadap `baseline_kosong` pada mesin yang sama, bukan angka absolut.
   **diusulkan** sampai diterima reviewer; `jalankan` tidak ada di v3.7.0.
   Compiler tetap ditulis dalam dialek v0.x/`--kompat-v02`; `smap_*` masih
   memakai `daftar_int` kompat dan `examples/alir-token` memakai array tetap.
+- v3.7.1 adalah rilis tambalan: tanpa fitur bahasa baru; pengerasan masukan
+  (baris/identifier/literal panjang, NUL, UTF-8/BOM, 8 MiB, siklus/jalur impor
+  panjang), tes sanitizer sadar lingkungan + `ALIR_REQUIRE_SANITIZERS`,
+  differential stage-1 vs kanonik, fuzz multi-seed, penjaga teks runtime
+  (`rt-sync`), tes simbol GCC/Clang `-O2`, dan gerbang rilis
+  `scripts/release-gate.sh`. ADR 0016 **diterima**; ADR 0009/0017/0018 tetap
+  **diusulkan**; rincian di `v3/bench/RESULTS-v3.7.1.md`.
 - Batas resource compiler mengikuti ADR 0015 (revisi budget v3.6.0);
   batas resource kompilasi (`--limit`) mengikuti ADR 0004.
 - `cg_head` mendefinisikan `_POSIX_C_SOURCE 200809L` sebelum include

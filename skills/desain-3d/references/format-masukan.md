@@ -68,7 +68,7 @@ Mesh dibentuk dari tessellasi tertutup: kotak 12 segitiga, bola 32×16
 (960 segitiga), silinder 32 sisi (128 segitiga). Volume mesh dihitung dari
 jumlah volume tetra bertanda; `tertutup` memeriksa setiap sisi tak berarah
 muncul tepat dua kali dengan arah berlawanan. Berkas STL memakai format
-biner standar: header 80 byte (`Alir ukur bangun-stl v3.7.0`), jumlah
+biner standar: header 80 byte (`Alir ukur bangun-stl v3.7.1`), jumlah
 segitiga uint32 little-endian, lalu 50 byte per segitiga (normal + 3 verteks
 float32 little-endian + atribut 0). Bila STL diminta, keluaran JSON menambah:
 

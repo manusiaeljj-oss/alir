@@ -395,7 +395,7 @@ fungsi tulis_stl(path: teks, mv: daftar_float, mf: daftar_int) -> int {
     state ex1: float = 0.0; state ey1: float = 0.0; state ez1: float = 0.0;
     state ex2: float = 0.0; state ey2: float = 0.0; state ez2: float = 0.0;
     state nl: float = 0.0;
-    pb_tambah_teks(pb, "Alir ukur bangun-stl v3.7.0");
+    pb_tambah_teks(pb, "Alir ukur bangun-stl v3.7.1");
     selama (pb_panjang(pb) < 80) { pb_tambah_byte(pb, 32); }
     pb_u32(pb, nt);
     selama (i < nt) {

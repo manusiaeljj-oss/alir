@@ -3,55 +3,119 @@
 Format mengikuti urutan terbaru di atas. Perubahan setelah rilis terbaru
 dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
-## Belum dirilis
+## v3.7.1 - 2026-12-25
 
-### v3.7.1 — Fase 0–1
-- Baseline v3.7.1 dicatat di `v3/bench/BASELINE-v3.7.1.md` (commit `20ad8b2`,
-  status job CI, akar masalah Alpine `cannot find -lubsan`, metrics 13238 LOC /
-  `compiler.c` 1765479 B / stage-1 844856 B; pesan panic overflow float sudah
-  `overflow aritmetika`).
-- Tes sanitizer sadar lingkungan lewat `v3/tests/lib/sanitizer.sh`: runtime
-  UBSan yang tidak tersedia (Alpine/musl) mencetak `SKIP (...)` dan dihitung
-  terpisah di ringkasan harness (`N lulus, M dilewati, 0 gagal`), sedangkan
-  `ALIR_REQUIRE_SANITIZERS=1` (job Ubuntu CI) mengubahnya menjadi gagal.
-  `bitops.sh`, `float_core.sh`, `float_math.sh`, dan `sanitize.sh` memakai
-  helper; `v3/tests/lib/test-sanitizer.sh` menguji cabang skip/wajib/tersedia;
-  `expected-count` 217, dokumen `v3/docs/harness.md` ditambahkan.
-- Fase 2: korpus masukan buruk statis `v3/tests/robust/` (20 kasus × 3 mode
-  `--run`/`--emit-c`/`--typecheck`) dan differential stage-1 vs kanonik
-  `v3/tests/diff_compiler.py` (114 kasus statis termasuk regresi kompat + mutasi multi-seed di
-  `make test-fuzz`; CI memakai `FUZZ_SEEDS="1 2 3 4 5"` dan 60 mutasi per
-  seed). Sanitizer kini juga membangun `v3/compiler.c` kanonik dan menjalankan
-  korpus robust stage-1 + kanonik di bawah ASan/UBSan.
-- Diperbaiki: `cli_mod_diag` menyalin snippet baris >256 byte ke `cli_tmp[256]`
-  (global-buffer-overflow ASan; panic `indeks`/`teks_dari_arr di luar batas`
-  pada kanonik/stage-1 saat diagnostik modul pada baris panjang) — kini
-  memotong langsung dari `rawsrc`. Diagnostik snippet mengganti byte NUL
-  dengan `?` agar output stage-1 (seed `fputs`) dan kanonik (panjang byte)
-  identik untuk masukan ber-NUL. Mode `--kompat-v02` menolak jalur impor
-  >8192 byte tanpa membaca `cli_pbuf` di luar batas. `compiler.c` diregenerasi
-  sampai fixpoint; LOC 13249, `compiler.c` 1766815 B; harness 218 cek.
-- Fase 3: ADR 0019 (opsi B: duplikasi teks runtime dipertahankan, dijaga
-  `v3/tests/rt-sync.py`; opsi A ke v3.8), `v3/tests/toolchain-symbols.sh`
-  (stage-1 GCC/Clang `-O2` + `nm` sembilan simbol `ffi_*`/`env_*`), aturan
-  `__attribute__((used))` dan satu pernyataan per baris di
-  `v3/docs/compiler-warnings.md`; harness 220 cek.
+Rilis tambalan: **tidak ada fitur bahasa baru dan tidak ada perubahan perilaku
+program valid**; korpus emas v3.5.0/v3.6.0/v3.7.0 tetap identik. Fokus:
+build yang benar-benar hijau di GCC/Clang/Ubuntu (dan Alpine sebagai
+peringatan), gerbang rilis mekanis, pengurangan kelas bug teks runtime /
+masukan panjang / perbedaan stage-1 vs kanonik. ADR 0016 **diterima**;
+ADR 0009/0017/0018 tetap **diusulkan**. `jalankan` tetap tidak ada.
 
-### Diperbaiki
-- Build GCC (`-Werror`) untuk v3.7.0: helper `ffi_coll*`, `ffi_coll_append/read/pb_write`,
-  `env_read`, `envptr_null` kini `__attribute__((used)) static` (stage-1 gagal link);
-  `alir_f_pred` tidak lagi memuat dua `if` dalam satu baris
-  (`-Wmisleading-indentation`), di header dan di teks tertanam `rt_text.flow`;
-  jalur panic memeriksa indeks `alir_srcfiles` terhadap ukuran array
-  (`-Warray-bounds` pada C hasil generate); `examples/alir-desain/reference.c`
-  bebas `-Wstringop-truncation`/`-Wmisleading-indentation`; `skills/install.sh`
-  bersih shellcheck (SC1007).
-- `baris_sumber_file` (diagnostik dengan source map) menyalin satu baris sumber
-  ke `cli_tmp[256]` tanpa batas: baris >256 byte menimpa memori (SIGSEGV pada
-  stage-1 dari seed, panic `teks_dari_arr di luar batas` pada kanonik; ditemukan
-  oleh fuzz mutasi compiler di CI). Kini baris dipotong langsung dari `rawsrc`
-  tanpa buffer perantara; tes negatif `14_long_line_diag` ditambahkan
-  (`expected-count` 216). `compiler.c` diregenerasi.
+### Diperbaiki (PR #16–#19 dan temuan tambalan)
+
+- PR #16: `_POSIX_C_SOURCE 200809L` sebelum include pertama agar `pwrite`
+  terdeklarasi di glibc `-std=c11 -Werror` (sudah masuk garis v3.6.0).
+- PR #17/#18: helper `ffi_fparse`/`ffi_fcall`/`ffi_ffmt`, `ffi_coll*`,
+  `ffi_coll_append/read/pb_write`, `env_read`, `envptr_null` ditandai
+  `__attribute__((used)) static` agar stage-1 GCC `-O2` tidak membuangnya
+  (link gagal). `alir_f_pred` dipecah menjadi satu pernyataan per baris
+  (`-Wmisleading-indentation`) di header dan `rt_text.flow`; jalur panic
+  memeriksa indeks `alir_srcfiles` terhadap ukuran array (`-Warray-bounds`);
+  `examples/alir-desain/reference.c` bebas warning stringop/indentasi;
+  `skills/install.sh` bersih shellcheck (`CDPATH=''`).
+- PR #19: `baris_sumber_file` (diagnostik source map) menyalin baris >256 byte
+  ke `cli_tmp[256]` tanpa batas (SIGSEGV stage-1 / panic kanonik); kini
+  memotong langsung dari `rawsrc`; tes negatif `14_long_line_diag`.
+- Fase 2: `cli_mod_diag` (diagnostik tabrakan/visibilitas modul) menyalin
+  snippet baris >256 byte ke `cli_tmp[256]` — global-buffer-overflow ASan
+  (`cli_tmp` 2048 B) dan panic `indeks`/`teks_dari_arr di luar batas` pada
+  kanonik/stage-1; kini memakai `rawsrc` dengan batas 300 byte. Diagnostik
+  snippet mengganti byte NUL dengan `?` agar stage-1 (seed `fputs`) dan
+  kanonik (byte-panjang) identik. `--kompat-v02` menolak `impor` berjalur
+  >8192 byte sebelum membaca `cli_pbuf` di luar batas.
+- CI: `trap_check.py` dipaksa memakai `cc` palsu lewat `CC` eksplisit agar
+  tidak mewarisi `CC=clang` matriks dan meninggalkan `.o` saat SIGINT.
+
+### Fase 0 — Baseline dan inventaris
+
+- `v3/bench/BASELINE-v3.7.1.md`: commit `20ad8b2`, status seluruh job CI
+  `main`, akar masalah Alpine (`ld: cannot find -lubsan`), baseline gate lokal
+  Clang 21.1.8, metrics 13238 LOC / `compiler.c` 1765479 B / stage-1 844856 B;
+  pesan panic overflow float sudah `overflow aritmetika` (bukan "... int").
+
+### Fase 1 — Sanitizer sadar lingkungan (Alpine/musl)
+
+- `v3/tests/lib/sanitizer.sh` mem-probe kompilasi+taut `int main(){return 0;}`
+  dengan flag `-fsanitize` yang sama; runtime tidak tersedia mencetak
+  `SKIP (runtime sanitizer tidak tersedia: ...)` dan keluar 77.
+- Ringkasan harness kini `v3 harness: N lulus, M dilewati, F gagal`;
+  `expected-count` mengunci `N+M`; `ALIR_REQUIRE_SANITIZERS=1` mengubah skip
+  menjadi gagal dan dipasang di job Ubuntu CI (`v3`, `v3-compilers`,
+  `dist-smoke`). Alpine melewati `bitops.sh`/`float_core.sh`/`float_math.sh`
+  dengan 3 skip (bukan 3 gagal) dan `dist-smoke-alpine` hijau.
+- `bitops.sh`, `float_core.sh`, `float_math.sh`, `sanitize.sh` memakai helper;
+  `v3/tests/lib/test-sanitizer.sh` menguji cabang skip/wajib/tersedia;
+  `v3/docs/harness.md` ditambahkan; `sanitize.sh` juga sadar runtime ASan/UBSan.
+
+### Fase 2 — Pengerasan masukan dan differential compiler
+
+- Korpus masukan buruk statis `v3/tests/robust/` (20 kasus, manifest
+  `cases.tsv`, 3 mode `--run`/`--emit-c`/`--typecheck`): baris 300/4096/1 MiB,
+  identifier 100.000 byte, literal teks 1 MiB, 10^4 kurung/blok bersarang,
+  berkas kosong/komentar/CRLF/CR murni, byte NUL, UTF-8 invalid/BOM, berkas
+  tepat 8 MiB dan 8 MiB+1, siklus impor, jalur impor >8192 byte, diagnostik
+  modul baris panjang, source map baris panjang. Root >8 MiB memakai kode
+  keluar 2 sesuai ADR 0004 (root tidak terbaca); kasus lain keluar 1 dengan
+  diagnostik.
+- `v3/tests/diff_compiler.py`: differential stage-1 vs kanonik pada
+  `programs/*.alir`, `frontend/neg/*.alir`, korpus robust (3 mode), dan mutasi
+  (kode keluar, stdout, stderr setelah normalisasi path) — 114 kasus statis
+  0 beda (termasuk regresi `--kompat-v02` jalur impor panjang).
+- `make -C v3 test-fuzz` menjalankan differential compiler + fuzz mutasi
+  multi-seed (`FUZZ_SEEDS`, default `1 2 3 4 5`); CI PR `FUZZ_DIFF_N=60`,
+  `FUZZ_MUT_N=60` per seed (300 mutasi, 0 gagal), nightly tetap lebih besar.
+- `v3/tests/sanitize.sh` membangun stage-1 (`build/compiler.c`) **dan**
+  kanonik (`v3/compiler.c`) dengan ASan/UBSan lalu menjalankan korpus robust
+  pada keduanya; bersih tanpa laporan sanitizer.
+- `v3/compiler.c` diregenerasi fixpoint; LOC efektif 13249, `compiler.c`
+  1766815 B, stage-1 844968 B (dalam batas keras ADR 0015); harness 220 cek.
+
+### Fase 3 — Penjaga teks runtime dan simbol toolchain
+
+- ADR 0019: memilih opsi (B) untuk v3.7.1 — duplikasi teks runtime
+  dipertahankan dan dijaga `v3/tests/rt-sync.py` (`RF_TXT_*` ==
+  `alir_float_rt.h`+`alir_float_wrap.c`, `CL_HDR_*` == `alir_coll_rt.h`,
+  `CL_WRP_*` == `alir_coll_wrap.c`, setelah decode escape Alir); opsi (A)
+  generate dari header dicatat untuk v3.8.
+- `v3/tests/toolchain-symbols.sh`: membangun stage-1 dengan GCC dan Clang
+  `-O2 -Werror` dan memeriksa `nm` memuat sembilan simbol
+  `ffi_coll*`/`ffi_fcall`/`ffi_fparse`/`ffi_ffmt`/`env_read`/`envptr_null`.
+- `v3/docs/compiler-warnings.md`: aturan helper `static` ber-label asm wajib
+  `__attribute__((used))` dan satu baris satu pernyataan di C tertanam.
+- `v3/tests/sanitize.sh`: kompiler kanonik dibangun dengan `-O0` (kompilasi
+  ASan jauh lebih cepat untuk fungsi generated besar) dan batas stack proses
+  dinaikkan (`ulimit -s 65536`) khusus korpus robust ber-ASan/UBSan.
+
+### Fase 4 — Gerbang rilis mekanis dan penutupan
+
+- `scripts/release-gate.sh <versi>` menolak kecuali working tree bersih,
+  `HEAD == origin/main`, VERSION/CHANGELOG/README konsisten, semua job wajib
+  di `.github/required-jobs.txt` pada HEAD `success` (Alpine ditandai
+  `opsional:`), dan `make -C v3 all check docs-check release-check` hijau pada
+  build bersih; skrip tidak membuat tag, hanya mencetak `SIAP TAG`.
+- `RELEASING.md` diperbarui dengan prosedur dan definisi selesai;
+  `.github/required-jobs.txt` ditambahkan; `v3/Makefile` menambah target
+  `release-check`, `test-rt-sync`, `test-toolchain`.
+- ADR 0016 **diterima** dengan data final v3.7.1 (tanpa revisi batas keras);
+  `v3/bench/RESULTS-v3.7.1.md`, `VERSION=3.7.1`, `MIGRATION.md`,
+  `ROADMAP.md`, spec/README, `ALIR_VERSION` contoh dan header STL
+  `alir-desain` diperbarui ke 3.7.1.
+- Verifikasi rilis: fixpoint GCC/Clang `-O0`/`-O2`, harness 220 cek,
+  sanitizer GCC/Clang bersih (SKIP=0 di Ubuntu), fuzz multi-seed, korpus
+  robust & differential 0 beda, korpus emas identik, `dist-smoke` hijau,
+  Alpine hijau dengan 3 skip; tarball `dist/alir-3.7.1.tar.gz` (SHA-256 di
+  catatan rilis GitHub), tag `v3.7.1` + GitHub Release.
 
 ## v3.7.0 - 2026-12-25
 
