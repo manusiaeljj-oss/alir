@@ -28,6 +28,9 @@ try:
     env["TMPDIR"] = tdir
     env["PATH"] = bdir + ":" + env.get("PATH", "")
     env["ALIR_BIN"] = compiler_bin
+    # Paksa wrapper memakai cc palsu di PATH; jangan mewarisi CC matriks CI
+    # (mis. CC=clang) yang akan mengompilasi sungguhan dan meninggalkan .o.
+    env["CC"] = fake_cc
     p = subprocess.Popen([alir_wrapper, "run", src], env=env,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True)
