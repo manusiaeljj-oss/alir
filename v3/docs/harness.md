@@ -7,7 +7,7 @@ native (`v3/tests/lexer-native.sh`). Ringkasan akhir harness berbentuk:
 v3 harness: <N> lulus, <M> dilewati, 0 gagal
 ```
 
-`expected-count` mengunci jumlah cek `N + M` (sekarang 218; termasuk korpus robust). Cek yang
+`expected-count` mengunci jumlah cek `N + M` (sekarang 220; termasuk korpus robust, rt-sync, dan simbol toolchain). Cek yang
 dilewati tidak dihitung sebagai lulus: jumlahnya dilaporkan terpisah dan
 tidak boleh hilang diam-diam.
 
@@ -24,7 +24,7 @@ mengompilasi dan menautkan `int main(void){return 0;}` memakai flag
   `ALIR_REQUIRE_SANITIZERS` bukan `1`: tes mencetak
   `SKIP (runtime sanitizer tidak tersedia: ...)` lalu keluar 77; harness
   menambah penghitung `dilewati`. Pada Alpine ketiga tes itu dilewati dan
-  ringkasan menjadi `v3 harness: 215 lulus, 3 dilewati, 0 gagal` (total 218).
+  ringkasan menjadi `v3 harness: 217 lulus, 3 dilewati, 0 gagal` (total 220).
 - `ALIR_REQUIRE_SANITIZERS=1`: runtime yang tidak tersedia menjadi `FAIL`
   dan menghentikan tes; ini wajib dipakai job Ubuntu/CI.
 
@@ -53,3 +53,12 @@ stdout, dan stderr (path dinormalisasi) pada `programs/*.alir`,
 `frontend/neg/*.alir`, korpus robust (tiga mode), dan opsional mutasi.
 `make -C v3 test-fuzz` menjalankan differential ini dan fuzz mutasi
 multi-seed (`FUZZ_SEEDS`, default `1 2 3 4 5`) untuk stage-1 vs kanonik.
+
+## Sinkronisasi runtime dan simbol toolchain
+
+- `v3/tests/rt-sync.py` membandingkan byte `RF_TXT_*`, `CL_HDR_*`, `CL_WRP_*`
+  di `v3/src/rt_text.flow` dengan `alir_float_rt.h`+`alir_float_wrap.c`,
+  `alir_coll_rt.h`, dan `alir_coll_wrap.c` (ADR 0019 opsi B).
+- `v3/tests/toolchain-symbols.sh` membangun stage-1 dengan GCC dan Clang
+  `-O2 -Werror` (yang terpasang) lalu memeriksa `nm` memuat sembilan simbol
+  `ffi_*`/`env_*`; pada Ubuntu CI kedua compiler diuji.

@@ -12,7 +12,7 @@ SEED_OUT_CFLAGS ?= $(CFLAGS) -Wno-unused-function -Wno-unused-variable -Wno-unus
 SEED    := build/seed
 SEED_C  := $(ROOT)/selfhost/compiler.c
 
-.PHONY: all seed compiler check test test-sanitize test-lexer-native test-fuzz test-fuzz-long bench profile metrics docs docs-check dist-check clean
+.PHONY: all seed compiler check test test-sanitize test-lexer-native test-rt-sync test-toolchain test-fuzz test-fuzz-long bench profile metrics docs docs-check dist-check release-check clean
 
 all: seed compiler
 
@@ -58,6 +58,12 @@ test-lexer-native: compiler
 test-sanitize: $(SEED)
 	./tests/sanitize.sh
 
+test-rt-sync:
+	./tests/rt-sync.py
+
+test-toolchain: compiler
+	./tests/toolchain-symbols.sh
+
 FUZZ_SEED ?= 1
 FUZZ_SEEDS ?= 1 2 3 4 5
 FUZZ_DIFF_N ?= 10
@@ -101,4 +107,7 @@ clean:
 
 dist-check:
 	$(ROOT)/v3/tests/dist-check.sh
+
+release-check:
+	$(MAKE) -C $(ROOT) release-check
 

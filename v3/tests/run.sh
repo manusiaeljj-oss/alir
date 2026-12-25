@@ -935,6 +935,21 @@ EOF
         bad "alir-desain test.sh gagal"
         cat "$tmp/desain.out" "$tmp/desain.err" >&2
     fi
+    # Fase 3 v3.7.1: teks runtime tertanam sinkron dengan header/wrapper.
+    if python3 "$here/rt-sync.py" > "$tmp/rtsync.out" 2>"$tmp/rtsync.err"; then
+        ok
+    else
+        bad "rt-sync.py gagal"
+        cat "$tmp/rtsync.out" "$tmp/rtsync.err" >&2
+    fi
+    # Stage-1 GCC/Clang -O2: helper static ber-label asm tidak boleh dibuang.
+    if "$here/toolchain-symbols.sh" > "$tmp/toolsym.out" 2>"$tmp/toolsym.err"; then
+        ok
+    else
+        bad "toolchain-symbols.sh gagal"
+        cat "$tmp/toolsym.out" "$tmp/toolsym.err" >&2
+    fi
+
     # Fase 2 v3.7.1: korpus masukan buruk statis (mode --run/--emit-c/--typecheck).
     if "$here/robust/run.sh" "$alir" > "$tmp/robust.out" 2>"$tmp/robust.err"; then
         ok

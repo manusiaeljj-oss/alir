@@ -25,3 +25,15 @@ Supresi yang tetap ada dan alasannya:
    seed dan suite regresi v0.2.
 
 Tidak ada flag `-w` yang digunakan.
+
+## Aturan helper runtime C (v3.7.1)
+
+- Helper `static` yang hanya dirujuk lewat label assembler
+  (`__asm__("nama")`) wajib memakai `__attribute__((used))`; tanpa itu GCC
+  `-O2` dapat membuang definisi dan stage-1 gagal link. Daftar simbol yang
+  diperiksa ada di `v3/tests/toolchain-symbols.sh`.
+- Satu baris satu pernyataan di C tertanam (`rt_text.flow` dan header) agar
+  `-Wmisleading-indentation` tidak muncul di GCC/Clang.
+- Teks C tertanam harus sinkron byte-per-byte dengan header/wrapper; dijaga
+  `v3/tests/rt-sync.py` (ADR 0019 opsi B). v3.8 berencana membangkitkan teks
+  dari satu sumber (opsi A).

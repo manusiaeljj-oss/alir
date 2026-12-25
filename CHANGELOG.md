@@ -31,6 +31,11 @@ dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
   identik untuk masukan ber-NUL. Mode `--kompat-v02` menolak jalur impor
   >8192 byte tanpa membaca `cli_pbuf` di luar batas. `compiler.c` diregenerasi
   sampai fixpoint; LOC 13249, `compiler.c` 1766815 B; harness 218 cek.
+- Fase 3: ADR 0019 (opsi B: duplikasi teks runtime dipertahankan, dijaga
+  `v3/tests/rt-sync.py`; opsi A ke v3.8), `v3/tests/toolchain-symbols.sh`
+  (stage-1 GCC/Clang `-O2` + `nm` sembilan simbol `ffi_*`/`env_*`), aturan
+  `__attribute__((used))` dan satu pernyataan per baris di
+  `v3/docs/compiler-warnings.md`; harness 220 cek.
 
 ### Diperbaiki
 - Build GCC (`-Werror`) untuk v3.7.0: helper `ffi_coll*`, `ffi_coll_append/read/pb_write`,
