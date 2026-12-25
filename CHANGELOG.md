@@ -13,7 +13,13 @@ dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
   jalur panic memeriksa indeks `alir_srcfiles` terhadap ukuran array
   (`-Warray-bounds` pada C hasil generate); `examples/alir-desain/reference.c`
   bebas `-Wstringop-truncation`/`-Wmisleading-indentation`; `skills/install.sh`
-  bersih shellcheck (SC1007). `compiler.c` diregenerasi (+473 B).
+  bersih shellcheck (SC1007).
+- `baris_sumber_file` (diagnostik dengan source map) menyalin satu baris sumber
+  ke `cli_tmp[256]` tanpa batas: baris >256 byte menimpa memori (SIGSEGV pada
+  stage-1 dari seed, panic `teks_dari_arr di luar batas` pada kanonik; ditemukan
+  oleh fuzz mutasi compiler di CI). Kini baris dipotong langsung dari `rawsrc`
+  tanpa buffer perantara; tes negatif `14_long_line_diag` ditambahkan
+  (`expected-count` 216). `compiler.c` diregenerasi.
 
 ## v3.7.0 - 2026-12-25
 
