@@ -56943,7 +56943,7 @@ static ALIR_UNUSED int64_t alir_f495(void) {
     alir_globals[1529] = r[1511];
     r[1512] = 5LL;
     alir_globals[1530] = r[1512];
-    r[1513] = alir_tokstr(117128, (const unsigned char *)"3.7.0", 5, 12602, 32);
+    r[1513] = alir_tokstr(117128, (const unsigned char *)"3.7.1", 5, 12602, 32);
     alir_globals[1531] = r[1513];
     r[1514] = 0LL;
     alir_globals[1532] = r[1514];

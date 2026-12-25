@@ -21,7 +21,7 @@ dua jalur input:
   matematika deterministik tanpa `libm` + cetak/parse float + konversi bit
   f32/f64, pustaka JSON baru `lib/json/`, serta contoh `examples/alir-desain/`
   (`ukur` dengan masukan JSON dan `bangun-stl`) dan `skills/desain-3d/`.
-  Rilis terbaru: **v3.7.0**.
+  Rilis terbaru: **v3.7.1**.
 
 Compiler v0.2 sudah **self-hosting**: `selfhost/compiler.alir` ditulis dalam
 Alir v0.2 dan `selfhost/compiler.c` adalah artefak C yang dihasilkan dirinya

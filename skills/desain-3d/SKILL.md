@@ -9,10 +9,10 @@ Skill ini mengajarkan alur kerja singkat dan dapat diverifikasi untuk
 menghitung volume, massa (dari kerapatan bahan), dan kotak pembatas benda
 sederhana: **kotak**, **bola**, dan **silinder**, serta membangun mesh dan
 menulis STL biner lewat `bangun-stl`. Alat yang dipakai adalah
-`examples/alir-desain/ukur` (repositori Alir v3.7.0), sebuah CLI kecil yang
+`examples/alir-desain/ukur` (repositori Alir v3.7.1), sebuah CLI kecil yang
 membaca baris teks atau JSON dari stdin dan menulis satu baris JSON ke stdout.
 
-> Hanya perintah yang benar-benar ada di v3.7.0 yang didokumentasikan di
+> Hanya perintah yang benar-benar ada di v3.7.1 yang didokumentasikan di
 > sini: `kotak`, `bola`, `silinder`, `bahan`, dan `bangun-stl`, masukan JSON,
 > serta keluaran `mesh`. Tidak ada pemanggilan LLM atau `jalankan` proses
 > eksternal di alat ini.

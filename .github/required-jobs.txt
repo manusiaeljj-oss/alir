@@ -1,0 +1,12 @@
+# Job CI wajib untuk tag rilis (nama persis seperti job GitHub Actions).
+# Baris berawalan "opsional:" dicatat sebagai peringatan dan tidak menggagalkan
+# gerbang rilis.
+test
+rust-oracle
+v3
+dist-smoke
+v3-compilers (gcc, -O0)
+v3-compilers (gcc, -O2)
+v3-compilers (clang, -O0)
+v3-compilers (clang, -O2)
+opsional: dist-smoke-alpine

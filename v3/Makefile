@@ -108,6 +108,11 @@ clean:
 dist-check:
 	$(ROOT)/v3/tests/dist-check.sh
 
-release-check:
-	$(MAKE) -C $(ROOT) release-check
+release-check: compiler
+	python3 tests/version-check.py
+	python3 tests/docs-check.py --root $(ROOT)
+	$(MAKE) check
+	$(MAKE) -C $(ROOT) dist-check
+	./tests/sanitize.sh
+	$(MAKE) test-fuzz
 

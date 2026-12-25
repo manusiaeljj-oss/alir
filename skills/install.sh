@@ -140,6 +140,6 @@ for t in $targets; do
     mkdir -p "$t/references"
     cp "$src/SKILL.md" "$t/SKILL.md"
     cp "$src"/references/* "$t/references/"
-    printf 'desain-3d v3.7.0\n' > "$t/.alir-skill-desain-3d"
+    printf 'desain-3d v3.7.1\n' > "$t/.alir-skill-desain-3d"
     echo "install: terpasang di $t"
 done

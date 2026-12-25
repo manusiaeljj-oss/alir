@@ -22,7 +22,7 @@ state cli_text: teks = "";
 state cli_c: Ctx;
 state cli_io: int = 0;
 state cli_mode: int = 5;
-state ALIR_VERSION_STR: teks = "3.7.0";
+state ALIR_VERSION_STR: teks = "3.7.1";
 state cli_compat: int = 0;
 state cli_noopt: int = 0;
 state cli_explain: int = 0;

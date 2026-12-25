@@ -4,6 +4,32 @@ Dokumen ini merangkum **semua yang diterapkan/diubah** pada rilis v3.0.0 dan
 **apa yang wajib diganti** saat naik dari garis v0.2.9. Compiler v0.2 tetap
 tersedia sebagai seed beku dan suite regresi; produksi baru memakai `v3/`.
 
+## v3.7.0 → v3.7.1
+
+Rilis tambalan v3.7.1 tidak menambah fitur bahasa dan tidak mengubah perilaku
+program valid (korpus emas v3.5.0/v3.6.0/v3.7.0 tetap identik). Yang perlu
+diketahui:
+
+1. Diagnostik snippet sumber kini mengganti byte NUL dengan `?` agar keluaran
+   stage-1 (seed) dan kompiler kanonik identik; baris panjang tidak lagi
+   menyalin di luar buffer `cli_tmp` (ditemukan ASan pada diagnostik modul
+   baris >256 byte).
+2. Mode `--kompat-v02`: `impor` dengan jalur >8192 byte ditolak dengan
+   `alir-v3: path impor terlalu panjang` (keluar 1) sebelum membaca buffer.
+   Berkas root >8 MiB tetap menghasilkan diagnostik root tidak terbaca dengan
+   kode keluar 2 sesuai ADR 0004; batas `--limit` lain tetap keluar 1.
+3. Ringkasan harness kini `v3 harness: N lulus, M dilewati, F gagal` dan
+   `expected-count` mengunci `N+M` (220). Tes sanitizer yang runtime-nya tidak
+   tersedia (Alpine/musl tanpa `libubsan`) mencetak `SKIP (...)` dan dihitung
+   sebagai `dilewati`; `ALIR_REQUIRE_SANITIZERS=1` menjadikannya gagal dan
+   wajib dipakai di CI Ubuntu.
+4. `make -C v3 test-fuzz` menjalankan differential stage-1 vs kanonik dan
+   fuzz mutasi multi-seed (`FUZZ_SEEDS`, default `1 2 3 4 5`); korpus masukan
+   buruk statis ada di `v3/tests/robust/`.
+5. ADR 0016 berstatus **diterima**; ADR 0009/0017/0018 tetap **diusulkan**;
+   ADR 0019 (opsi B, `rt-sync`) diterima untuk v3.7.1. `ALIR_VERSION` contoh
+   dan header STL `alir-desain` diperbarui ke 3.7.1.
+
 ## v3.6.0 → v3.7.0
 
 Rilis v3.7.0 menambah koleksi native, perakit, lingkungan, pustaka JSON baru,

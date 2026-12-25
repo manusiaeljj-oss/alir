@@ -1,6 +1,6 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v3.7.0** (koleksi native, perakit, lingkungan, JSON baru, `alir-desain` tahap 2; lihat `CHANGELOG.md`).
+Status saat ini: rilis **v3.7.1** (tambalan pengerasan input, CI/sanitizer sadar lingkungan, differential compiler, penjaga teks runtime, gerbang rilis mekanis; lihat `CHANGELOG.md`).
 Ringkasan migrasi v0.2.9 tetap ada di `MIGRATION.md`; garis v0.2 terakhir
 bertag **v0.2.9**. Compiler v0.2 tetap self-hosting dan mandiri
 (tidak butuh `stage0.c` atau JavaScript).
@@ -165,13 +165,34 @@ bertag **v0.2.9**. Compiler v0.2 tetap self-hosting dan mandiri
 - Fase 6: rilis 3.7.0, docs/spec/MIGRATION/README/RESULTS-v3.7.0.md, tarball.
 - ADR 0009/0016/0017/0018 berstatus diusulkan hingga diterima reviewer.
 
+## Selesai di v3.7.1 (rilis tambalan)
+
+- Fase 0: baseline `v3/bench/BASELINE-v3.7.1.md`, inventaris CI main, akar
+  masalah Alpine (`cannot find -lubsan`), verifikasi pesan panic overflow
+  float; perbaikan `trap_check` agar tidak mewarisi `CC` matriks CI.
+- Fase 1: tes sanitizer sadar lingkungan (`v3/tests/lib/sanitizer.sh`),
+  `SKIP` dihitung terpisah di ringkasan harness, `ALIR_REQUIRE_SANITIZERS=1`
+  di CI Ubuntu, Alpine hijau dengan 3 skip; `v3/docs/harness.md`.
+- Fase 2: korpus masukan buruk statis `v3/tests/robust/`, differential
+  stage-1 vs kanonik `v3/tests/diff_compiler.py`, fuzz multi-seed (5×60),
+  sanitizer stage-1 + kanonik untuk korpus; perbaikan `cli_mod_diag`
+  global-buffer-overflow, perbedaan diagnostik byte NUL, dan jalur impor
+  panjang `--kompat-v02`.
+- Fase 3: ADR 0019 opsi B (`rt-sync`), tes simbol `ffi_*`/`env_*` GCC/Clang
+  `-O2`, aturan `__attribute__((used))`/satu pernyataan per baris.
+- Fase 4: gerbang rilis `scripts/release-gate.sh`, `.github/required-jobs.txt`,
+  `RELEASING.md`, ADR 0016 diterima, `RESULTS-v3.7.1.md`, rilis 3.7.1.
+- Tidak ada fitur bahasa baru; korpus emas v3.5.0/v3.6.0/v3.7.0 identik.
+
 ## Berikutnya
 
 - Terima ADR 0009/0016/0017/0018 dan dogfooding lanjutan sesuai ADR 0007:
   `parser.flow`, `ctx.flow`, `sema_tables.flow`, ...; target
   `test-parser-native`.
-- v3.8: pustaka geometri (`vec3`, transformasi, SDF, marching cubes, penulis
-  STL biner float32) dan aplikasi desain v0.1 di repo terpisah.
+- v3.8: bangkitkan teks runtime dari satu sumber (ADR 0019 opsi A);
+  pertimbangkan `daftar` untuk struct (titik 3D sebagai satu elemen) dari
+  Flowform v0.1; pustaka geometri (`vec3`, transformasi, SDF, marching cubes)
+  dan aplikasi desain v0.1 di repo terpisah.
 - v3.9: renderer perangkat lunak + PNG (CRC32), kelayakan cetak, protokol alat
   agen (CLI JSON/MCP).
 - v4.0: simulasi massa/pusat gravitasi/statis; matematika bit-identik penuh

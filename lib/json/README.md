@@ -1,4 +1,4 @@
-# lib/json — pustaka JSON Alir v3.7.0
+# lib/json — pustaka JSON Alir v3.7.1
 
 Modul `lib/json/json.alir` dibangun di atas `perakit` (emit) dan `daftar_int`
 (tokenizer datar). Tidak memakai `teks_gabung` berulang.
