@@ -50,8 +50,9 @@ jobs:
       - name: v3 fuzzing (rotating seed)
         env:
           FUZZ_SEED: ${{ github.run_number }}
+          FUZZ_SEEDS: "1 2 3 4 5"
           FUZZ_DIFF_N: 60
-          FUZZ_MUT_N: 120
+          FUZZ_MUT_N: 60
           ALIR_FUZZ_ARTIFACT_DIR: v3/fuzz-artifacts
         run: make -C v3 test-fuzz
       - name: Upload fuzz artifacts
@@ -114,6 +115,7 @@ jobs:
       - name: Nightly long fuzz (rotating seed)
         env:
           FUZZ_SEED: ${{ github.run_number }}
+          FUZZ_SEEDS: "1 2 3 4 5"
           FUZZ_DIFF_N: 300
           FUZZ_MUT_N: 600
           ALIR_FUZZ_ARTIFACT_DIR: v3/fuzz-artifacts

@@ -624,6 +624,7 @@ fungsi cli_expand(path: teks) -> teks {
                     selama (q < n && (aa_byte(src, q) == 32 || aa_byte(src, q) == 9)) { q = q + 1; }
                     str_start = q + 1;
                     plen = cli_imp_at(src, str_start, n, 1);
+                    jika (plen < 0 || plen > 8192) { cli_fail(Q643); }
                     rel = teks_dari_arr(cli_pbuf, 0, plen);
                     full = cli_join(dir, rel);
                     child = cli_expand(full);
@@ -802,11 +803,14 @@ fungsi cli_mod_diag(path: teks, line: int, col: int, code: teks, msg: teks, hint
         w = en - st;
         jika (w > 300) { w = 300; }
         k = 0;
-        selama (k < w) { cli_tmp[k] = rawsrc[st + k]; k = k + 1; }
+        selama (k < w) {
+            jika (rawsrc[st + k] == 0) { rawsrc[st + k] = 63; }
+            k = k + 1;
+        }
         aa_tg(SW14);
         aa_tgi(line);
         aa_tg(SW15);
-        aa_tg(teks_dari_arr(cli_tmp, 0, w));
+        aa_tg(teks_dari_arr(rawsrc, st, w));
         aa_tg(SW16);
         aa_tg(hint);
         aa_tg(SW7);

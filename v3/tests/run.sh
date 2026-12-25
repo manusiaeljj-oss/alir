@@ -935,6 +935,13 @@ EOF
         bad "alir-desain test.sh gagal"
         cat "$tmp/desain.out" "$tmp/desain.err" >&2
     fi
+    # Fase 2 v3.7.1: korpus masukan buruk statis (mode --run/--emit-c/--typecheck).
+    if "$here/robust/run.sh" "$alir" > "$tmp/robust.out" 2>"$tmp/robust.err"; then
+        ok
+    else
+        bad "robust/run.sh gagal"
+        cat "$tmp/robust.out" "$tmp/robust.err" >&2
+    fi
     # Fase 1/2 v3.7: daftar native dan perakit.
     if "$here/collections.sh" "$alir" > "$tmp/coll.out" 2>"$tmp/coll.err"; then
         ok

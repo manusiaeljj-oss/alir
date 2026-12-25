@@ -16,7 +16,7 @@ karena memakai `daftar_int`; rencana dogfooding menyusul pada ADR 0007.
 | `v3/src/` | lexer, parser, sema, IR, verifier, optimizer, interpreter, codegen |
 | `v3/native/` | port native tahap pertama (`lexer.alir`) dan `galat.alir` |
 | `v3/docs/` | spesifikasi, ADR 0001–0018, review v3.1, kebijakan warning |
-| `v3/tests/` | harness 217 cek, fixture program/frame/diagnostik, `io/`, `compat/`, koleksi/perakit, lingkungan, fuzz, metrics, profile |
+| `v3/tests/` | harness 218 cek, fixture program/frame/diagnostik, `io/`, `compat/`, koleksi/perakit, lingkungan, fuzz, metrics, profile |
 | `v3/bench/` | benchmark C/interpreter, `BASELINE-v3.0.1.md`, `RESULTS-v3.1.0.md`, `RESULTS-v3.3.0.md`, `RESULTS-v3.4.0.md`, `RESULTS-v3.5.0.md`, `RESULTS-v3.6.0.md`, `RESULTS-v3.7.0.md` |
 | `lib/json/` | pustaka JSON v3.7.0 (emit `perakit` + tokenizer datar/parse) dan uji selftest |
 | `v3/alir` | tooling `run`, `build`, `test`, `fmt` + manifest `alir.toml` |
@@ -122,11 +122,11 @@ skill `skills/desain-3d/` dan pemasang `skills/install.sh`.
 
 | Metrik | Hasil | Batas ADR 0004 (v3.2) |
 |---|---:|---:|
-| LOC efektif compiler | 13238 | ≤15000 keras / ≤14000 target (ADR 0015) |
-| `v3/compiler.c` kanonik | 1765479 B | ≤3 MiB keras / ≤2 MiB target |
-| Binary stage-1 `-O2` stripped | 844008 B | ≤1 MiB keras / ≤900 KiB target (ADR 0015) |
-| Bootstrap seed → `compiler.alir` (median) | 300 ms | ≤500 ms / ≤300 ms |
-| Self-host kanonik `--emit-c` (median) | 673 ms | ≤2000 ms / ≤1000 ms |
+| LOC efektif compiler | 13249 | ≤15000 keras / ≤14000 target (ADR 0015) |
+| `v3/compiler.c` kanonik | 1766815 B | ≤3 MiB keras / ≤2 MiB target |
+| Binary stage-1 `-O2` stripped | 844968 B | ≤1 MiB keras / ≤900 KiB target (ADR 0015) |
+| Bootstrap seed → `compiler.alir` (median) | 338 ms | ≤500 ms / ≤300 ms |
+| Self-host kanonik `--emit-c` (median) | 725 ms | ≤2000 ms / ≤1000 ms |
 
 Angka deterministik (LOC, ukuran `compiler.c`, jumlah cek harness) diperiksa
 persis oleh `make docs-check`; ukuran binary stage-1 dan waktu hanya

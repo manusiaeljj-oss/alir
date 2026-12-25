@@ -29,6 +29,7 @@ fi
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -Wno-unused-function "$root/selfhost/compiler.c" -o "$tmp/seed"
 (cd "$v3" && "$tmp/seed" --fast compiler.alir > "$tmp/v3.c")
 "$cc" -std=c11 $san -I"$v3" -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-parentheses-equality "$tmp/v3.c" -o "$tmp/alir-san"
+"$cc" -std=c11 $san -Wall -Wextra -Werror "$v3/compiler.c" -o "$tmp/alir-canon-san"
 
 # Mode compiler pada program uji dan sumber compiler sendiri.
 for mode in --tokens --parse --typecheck; do
@@ -113,6 +114,21 @@ if ! cmp -s "$tmp/coll_san.i.out" "$tmp/coll_san.c.out" ||
     cat "$tmp/coll_san.i.err" "$tmp/coll_san.c.err" >&2
     exit 1
 fi
+
+# Korpus masukan buruk statis di bawah ASan/UBSan untuk stage-1 (seed) dan
+# kompiler kanonik (v3/compiler.c), pada mode --run/--emit-c/--typecheck.
+for sanbin in "$tmp/alir-san" "$tmp/alir-canon-san"; do
+    if ! "$v3/tests/robust/run.sh" "$sanbin" > "$tmp/robust.out" 2> "$tmp/robust.err"; then
+        echo "SANITIZER: robust gagal untuk $(basename "$sanbin")" >&2
+        cat "$tmp/robust.out" "$tmp/robust.err" >&2
+        exit 1
+    fi
+    if grep -qE "AddressSanitizer|UndefinedBehaviorSanitizer|runtime error:" "$tmp/robust.out" "$tmp/robust.err"; then
+        echo "SANITIZER: robust melaporkan sanitizer untuk $(basename "$sanbin")" >&2
+        cat "$tmp/robust.out" "$tmp/robust.err" >&2
+        exit 1
+    fi
+done
 
 # Panic di bawah sanitizer harus tetap terstruktur (bukan laporan ASan/UBSan).
 set +e
