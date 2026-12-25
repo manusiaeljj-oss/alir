@@ -33,6 +33,8 @@ jobs:
 
   v3:
     runs-on: ubuntu-latest
+    env:
+      ALIR_REQUIRE_SANITIZERS: "1"
     steps:
       - uses: actions/checkout@v4
       - name: v3 harness (differential, optimizer, canonical fixpoint)
@@ -62,6 +64,8 @@ jobs:
 
   dist-smoke:
     runs-on: ubuntu-latest
+    env:
+      ALIR_REQUIRE_SANITIZERS: "1"
     steps:
       - uses: actions/checkout@v4
       - name: Tarball dist-check (Ubuntu/glibc)
@@ -81,6 +85,8 @@ jobs:
 
   v3-compilers:
     runs-on: ubuntu-latest
+    env:
+      ALIR_REQUIRE_SANITIZERS: "1"
     strategy:
       fail-fast: false
       matrix:

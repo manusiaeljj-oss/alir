@@ -11,6 +11,8 @@ if [ -z "$base" ] || [ ! -d "$base" ]; then
 fi
 tmp="$(mktemp -d "$base/alir-bitops.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT INT TERM
+. "$here/lib/sanitizer.sh"
+san_require_or_exit "$cc" "-fsanitize=undefined,shift" "bitops"
 
 run_one() { # tag src expect_panic
     local tag="$1" src="$2" panic="$3" rc

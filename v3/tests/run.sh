@@ -14,6 +14,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 fail=0
 pass=0
+skip=0
 ok()   { pass=$((pass + 1)); }
 bad()  { echo "FAIL: $*" >&2; fail=$((fail + 1)); }
 
@@ -852,9 +853,24 @@ EOF
     cli_rc2 "argumen posisional berlebih" "$arith" ekstra
     if "$alir" --help >/dev/null 2>"$tmp/help.err"; then ok; else bad "--help gagal"; fi
 
-    # Fase 1 v3.5: grid operator bit, panic, UBSan, presedensi, optimizer.
-    if "$here/bitops.sh" "$alir" > "$tmp/bitops.out" 2>"$tmp/bitops.err"; then
+    # Helper sanitizer + tes sadar lingkungan (skip dihitung terpisah).
+    if "$here/lib/test-sanitizer.sh" > "$tmp/santest.out" 2> "$tmp/santest.err"; then
         ok
+    else
+        bad "lib/test-sanitizer.sh gagal"
+        cat "$tmp/santest.out" "$tmp/santest.err" >&2
+    fi
+
+    # Fase 1 v3.5: grid operator bit, panic, UBSan, presedensi, optimizer.
+    set +e
+    "$here/bitops.sh" "$alir" > "$tmp/bitops.out" 2>"$tmp/bitops.err"
+    rc=$?
+    set -e
+    if [ "$rc" -eq 0 ]; then
+        ok
+    elif [ "$rc" -eq 77 ]; then
+        skip=$((skip + 1))
+        cat "$tmp/bitops.out"
     else
         bad "bitops.sh gagal"
         cat "$tmp/bitops.out" "$tmp/bitops.err" >&2
@@ -869,16 +885,30 @@ EOF
     fi
 
     # Fase 1 v3.6: tipe float inti (grid bit, panic, literal, unchecked, storage).
-    if "$here/float_core.sh" "$alir" > "$tmp/flt.out" 2>"$tmp/flt.err"; then
+    set +e
+    "$here/float_core.sh" "$alir" > "$tmp/flt.out" 2>"$tmp/flt.err"
+    rc=$?
+    set -e
+    if [ "$rc" -eq 0 ]; then
         ok
+    elif [ "$rc" -eq 77 ]; then
+        skip=$((skip + 1))
+        cat "$tmp/flt.out"
     else
         bad "float_core.sh gagal"
         cat "$tmp/flt.out" "$tmp/flt.err" >&2
     fi
 
     # Fase 2 v3.6: matematika, cetak/parse, konversi bit f32.
-    if "$here/float_math.sh" "$alir" > "$tmp/fm.out" 2>"$tmp/fm.err"; then
+    set +e
+    "$here/float_math.sh" "$alir" > "$tmp/fm.out" 2>"$tmp/fm.err"
+    rc=$?
+    set -e
+    if [ "$rc" -eq 0 ]; then
         ok
+    elif [ "$rc" -eq 77 ]; then
+        skip=$((skip + 1))
+        cat "$tmp/fm.out"
     else
         bad "float_math.sh gagal"
         cat "$tmp/fm.out" "$tmp/fm.err" >&2
@@ -983,11 +1013,16 @@ EOF
     fi
 fi
 
-echo "v3 harness: $pass lulus, $fail gagal"
+echo "v3 harness: $pass lulus, $skip dilewati, $fail gagal"
+if [ "${ALIR_REQUIRE_SANITIZERS:-0}" = "1" ] && [ "$skip" -ne 0 ]; then
+    echo "FAIL: ALIR_REQUIRE_SANITIZERS=1 tetapi $skip cek dilewati" >&2
+    fail=$((fail + 1))
+fi
 if [ -f "$here/expected-count" ]; then
     exp="$(tr -d '[:space:]' < "$here/expected-count")"
-    if [ "$pass" -ne "$exp" ]; then
-        echo "FAIL: jumlah cek harness $pass != expected-count $exp" >&2
+    total=$((pass + skip))
+    if [ "$total" -ne "$exp" ]; then
+        echo "FAIL: jumlah cek harness $total ($pass lulus + $skip dilewati) != expected-count $exp" >&2
         fail=$((fail + 1))
     fi
 fi

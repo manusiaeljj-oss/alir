@@ -25,7 +25,7 @@ IGNORE_PREFIXES = ("dist/", "build/")
 def doc_files(root):
     names = ["README.md", "CHANGELOG.md", "MIGRATION.md", "ROADMAP.md",
              "RELEASING.md", "Makefile", "v3/README.md", "v3/Makefile",
-             "v3/docs/spec.md", "v3/docs/review-v3.1.md"]
+             "v3/docs/spec.md", "v3/docs/harness.md", "v3/docs/review-v3.1.md"]
     names += sorted(glob.glob(os.path.join(root, "v3", "docs", "adr", "*.md")))
     out = []
     for n in names:
