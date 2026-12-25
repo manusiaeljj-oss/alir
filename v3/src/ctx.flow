@@ -639,9 +639,7 @@ fungsi baris_sumber_file(path: teks, line: int) -> int {
     selama (i < n && rawsrc[i] != 10) { i = i + 1; }
     en = i;
     w = en - st;
-    k = 0;
-    selama (k < w) { cli_tmp[k] = rawsrc[st + k]; k = k + 1; }
-    aa_tg(teks_dari_arr(cli_tmp, 0, w));
+    aa_tg(teks_dari_arr(rawsrc, st, w));
     kembali 0;
 }
 
