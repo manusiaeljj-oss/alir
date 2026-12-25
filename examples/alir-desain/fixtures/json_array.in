@@ -1,0 +1,5 @@
+[
+ {"jenis":"kotak","x":2,"y":3,"z":4,"kerapatan":2.0},
+ {"jenis":"bola","jari_jari":1,"bahan":0.5},
+ {"jenis":"silinder","dimensi":[2,5],"kerapatan":1.5}
+]

@@ -1,14 +1,13 @@
-# Spesifikasi Bahasa Alir v3.6
+# Spesifikasi Bahasa Alir v3.7
 
-Status: **v3.6.0 (2026-12-24)**. v3.6 menambahkan tipe `float` IEEE-754
-binary64 (tanpa konversi implisit, hasil terperiksa selalu terhingga),
-matematika deterministik tanpa `libm`, cetak/parse float, konversi bit
-binary32/binary64, serta kebijakan kompatibilitas/penguncian versi
-(`ALIR_VERSION`, `--versi`, korpus emas `v3/tests/compat/`). Semantik inti
-v3.5 tidak berubah; ADR 0012 (float), 0013 (matematika/format/bit), 0014
-(kompatibilitas), dan 0015 (budget) merinci fitur v3.6.0. ADR 0009
-(`daftar_int` native) tetap usulan dan tidak diimplementasikan di v3.6.0.
-Dokumen ini adalah sumber kebenaran untuk implementasi compiler `v3/`.
+Status: **v3.7.0 (2026-12-25)**. v3.7 menambahkan koleksi native `daftar_int`/
+`daftar_float` (handle generasi, buffer di luar arena, rewind), perakit
+byte/teks `perakit`, builtin lingkungan `ambil_env`/`ada_file`, pustaka JSON
+baru di `lib/json/` (emit perakit + tokenizer datar), serta `alir-desain`
+tahap 2 (masukan JSON, `bangun-stl` biner, volume/ketertutupan mesh). Semantik
+inti v3.6 tetap; ADR 0009/0016/0017/0018 berstatus **diusulkan** hingga
+penerimaan reviewer. `jalankan` tidak ada di v3.7.0. Dokumen ini adalah
+sumber kebenaran untuk implementasi compiler `v3/`.
 
 Keputusan arsitektur ada di `adr/`:
 - `0001-model-memori-dan-error.md` — arena, kepemilikan, panic.
@@ -16,6 +15,10 @@ Keputusan arsitektur ada di `adr/`:
 - `0003-ir-verifier-optimizer.md` — IR, verifier, bukti, `--explain-checks`.
 - `0004-budget-dan-batas-resource.md` — budget kecil dan batas yang dapat dikonfigurasi.
 - `0005-representasi-nilai-c.md` — nilai agregat C, slice, ambang, `--no-unboxed`.
+- `0009-daftar-int-native.md` — koleksi native `daftar_int`/`daftar_float` (v3.7).
+- `0016-budget-v3.7.md` — anggaran compiler v3.7.0 (usulan/data).
+- `0017-perakit-teks-byte.md` — perakit byte/teks `perakit`.
+- `0018-lingkungan-dan-proses.md` — `ambil_env`, `ada_file`, keputusan `jalankan`.
 
 ## 0. Visi dan non-goals
 
@@ -79,6 +82,9 @@ Dibahas lagi setelah v3.0 stabil.
 | `T[]` | slice `(ptr, panjang)`; hanya boleh tipe parameter fungsi. |
 | `struktur Nama` | rekaman tipe nilai. |
 | `enum Nama` | varian bernomor nol. |
+| `daftar_int` | koleksi dinamis `int`; handle generasi 64-bit (ADR 0009). |
+| `daftar_float` | koleksi dinamis `float` (pola bit binary64). |
+| `perakit` | perakit byte/teks dinamis (ADR 0017). |
 
 Aturan:
 
@@ -104,6 +110,14 @@ Aturan:
 - `float` adalah tipe nilai skalar 8 byte; boleh disimpan di `state`,
   `struktur`, array tetap `float[N]`, slice `float[]`, dan ikut aturan nilai
   C (`--no-unboxed`/tabel) serta frame watermark seperti `int`.
+- `daftar_int`/`daftar_float`/`perakit` adalah handle skalar 64-bit ke tabel
+  runtime di luar arena (kapasitas awal 4 elemen/64 byte, tumbuh 2× di bawah
+  256 lalu `cap + cap/4 + 192`). Handle yang sudah dibebaskan (`daftar_bebas`/
+  `pb_bebas`) atau melewati rewind frame menjadi basi dan panic `handle-basi`
+  (kode 9, keluar 70); indeks di luar `0..panjang-1` panic `indeks` (kode 4).
+  Daftar/perakit mengikuti aturan escape dan rewind frame seperti `teks`
+  (ADR 0009/0017); mode `--kompat-v02` mempertahankan `daftar_int` v0.2 dan
+  menolak `daftar_float`/`perakit`/`daftar_f_*`/`pb_*`.
 
 ## 4. Ekspresi
 
@@ -237,6 +251,22 @@ memanggil.
 | `float_cetak_tetap(f,digit)` | `(float,int) -> teks` | `digit` 0..17 tanpa eksponen; di luar panic `argumen` |
 | `float_valid(s)` | `teks -> bool` | validasi grammar desimal (lihat bawah) |
 | `float_dari_teks(s)` | `teks -> float` | parse; tidak valid/Inf/luapan panic `argumen` |
+| `daftar_baru()` | `() -> daftar_int` | daftar int kosong |
+| `daftar_dorong(d,v)` / `daftar_ubah(d,i,v)` | `(daftar_int,int[,int]) -> int` | tambah/ubah; mengembalikan nilai |
+| `daftar_ambil(d,i)` / `daftar_panjang(d)` | `(daftar_int[,int]) -> int` | baca/panjang |
+| `daftar_bebas(d)` | `daftar_int -> int` | bebaskan seketika; handle jadi basi |
+| `daftar_f_baru()` | `() -> daftar_float` | daftar float kosong |
+| `daftar_f_dorong(d,v)` / `daftar_f_ubah(d,i,v)` | `(daftar_float,int/float) -> float` | tambah/ubah; mengembalikan nilai |
+| `daftar_f_ambil(d,i)` | `(daftar_float,int) -> float` | baca elemen |
+| `daftar_f_panjang(d)` / `daftar_f_bebas(d)` | alias `daftar_panjang`/`daftar_bebas` untuk daftar float |
+| `pb_baru()` | `() -> perakit` | perakit kosong |
+| `pb_tambah_teks(pb,s)` / `pb_tambah_int(pb,n)` | `(perakit,teks/int) -> int` | tambah byte; panjang baru |
+| `pb_tambah_float(pb,f,digit)` | `(perakit,float,int) -> int` | fixed `digit` 0..17; panjang baru |
+| `pb_tambah_byte(pb,b)` | `(perakit,int) -> int` | byte 0..255; di luar panic `rentang` |
+| `pb_panjang(pb)` / `pb_ke_teks(pb)` / `pb_bebas(pb)` | `perakit -> int/teks/int` | panjang/salin ke teks/bebas |
+| `pb_tulis_file(path,pb)` | `(teks,perakit) -> int` | tulis isi ke berkas; jumlah byte atau -1 |
+| `ambil_env(nama,a,kapasitas)` | `(teks,int[],int) -> int` | salin nilai env ke array/slice; panjang, 0 kosong, -1 gagal (ADR 0018) |
+| `ada_file(path)` | `teks -> int` | 1 ada, 0 tidak ada/tautan putus, -1 jalur tidak sah |
 
 Pustaka standar port v3 tersedia di `v3/stdlib/teks.alir` dan
 `v3/stdlib/json.alir` (API sama dengan `stdlib/` v0.2 tanpa `bebas_teks`;
@@ -299,8 +329,13 @@ Builtin float (ADR 0012/0013):
   tetap panic `argumen` untuk teks tidak valid tetapi luapan menghasilkan
   ±Inf; `float_cetak_tetap` tetap memeriksa `digit`. Pembagian nol dihitung
   manual ke bit ±Inf/NaN agar C hasil generate tetap bebas UB.
-- Batasan: tidak ada string builder efisien di v3.6.0; merangkai JSON
-  memakai `teks_gabung` berbiaya O(n²); dijadwalkan v3.7 bersama `daftar_int`.
+- v3.7.0 menyediakan `perakit` untuk merakit byte/teks secara linear
+  (`pb_tambah_*` + `pb_ke_teks`/`pb_tulis_file`); `teks_gabung` tetap ada untuk
+  teks pendek/kompatibilitas. Pustaka JSON baru ada di `lib/json/json.alir`
+  (emit di atas `perakit`, tokenizer datar di atas `daftar_int`, validasi dan
+  aksesor); `v3/stdlib/json.alir` lama dipertahankan untuk kompatibilitas.
+  `ambil_env`/`ada_file` mengikuti tabel semantik ADR 0018; `jalankan` tidak
+  tersedia di v3.7.0.
 
 Teks dinamis (dialokasikan di arena runtime, tanpa free manual):
 
@@ -311,10 +346,12 @@ Teks dinamis (dialokasikan di arena runtime, tanpa free manual):
 | `teks_gabung(a, b)` | `(teks, teks) -> teks` |
 | `teks_dari_arr(a, mulai, panjang)` | `(int[], int, int) -> teks` |
 
-`bebas_teks`, `alok`, `bebas`, `ptr_set`, `ptr_byte`, `daftar_*` (FFI/pointer
-mentah v0.2) bukan bagian dari bahasa aman v3.1. Helper FFI internal compiler
-`ffi_fcall`, `ffi_fparse`, `ffi_ffmt` hanya ada di `--kompat-v02` untuk
-interpreter/compiler; bukan bahasa pengguna.
+`bebas_teks`, `alok`, `bebas`, `ptr_set`, `ptr_byte` (FFI/pointer mentah
+v0.2) bukan bagian dari bahasa aman v3.1. Nama `daftar_*`/`pb_*`/`ambil_env`/
+`ada_file` adalah builtin bahasa aman v3.7 (lihat tabel di atas); helper FFI
+internal compiler `ffi_fcall`, `ffi_fparse`, `ffi_ffmt`, `ffi_coll*`,
+`env_read`, `getenv`, `access` hanya ada di `--kompat-v02` untuk
+interpreter/compiler; bukan bahasa pengguna. `jalankan` bukan builtin.
 
 ## 7. `unchecked`
 
@@ -524,12 +561,15 @@ digit* '.' digit+ eksponen? | digit+ eksponen` dengan `eksponen := ('e'|'E')
 
 Arena runtime bersifat append-only dan tanpa free manual. Sejak v3.3.0,
 fungsi yang lolos analisis **frame-aman** memasang watermark `AlirMark {
-nobj, ncell, nsbyte, nsinfo }` saat masuk dan mengembalikan keempat pointer
-ke mark saat keluar (ADR 0008). Rewind tidak universal.
+nobj, ncell, nsbyte, nsinfo, ndaftar }` saat masuk dan mengembalikan pointer
+ke mark saat keluar (ADR 0008/0009). `ndaftar` memotong tabel slot koleksi/
+perakit dan membebaskan buffernya; generasi handle tetap monoton. Rewind
+tidak universal.
 
 Fungsi F frame-aman bila semua berlaku:
-1. F tidak menugaskan `teks` atau agregat berisi `teks`/berstatus tabel ke
-   `state` tingkat-atas, field, atau elemennya.
+1. F tidak menugaskan `teks`, `daftar_int`/`daftar_float`, `perakit`, atau
+   agregat berisi nilai berbahaya/berstatus tabel ke `state` tingkat-atas,
+   field, atau elemennya.
 2. F tidak menulis nilai tersebut melalui parameter slice/rujukan.
 3. Semua callee F juga frame-aman (fixpoint di call graph; taint merambat ke
    pemanggil, termasuk rekursi).
@@ -543,12 +583,17 @@ berjalan tanpa rewind. `--explain-memory` mencetak `frame watermark: aktif`
 atau `dimatikan: <alasan> (baris N)` per fungsi. `--no-frame-rewind`
 menonaktifkan fitur; `--poison-rewind` / `ALIR_POISON_REWIND=1` menandai
 memori yang dibebaskan agar pemakaian handle basi menjadi panic
-deterministik. `--mem-stats` melaporkan `rewind=` dan `reclaimed_bytes=`;
-`rewind=` menghitung jumlah pemanggilan `alir_arena_rewind` pada fungsi yang
-memasang watermark (termasuk jalur yang tidak membebaskan byte), sedangkan
-fungsi yang dilewati analisis kebutuhan alokasi tidak memasang watermark dan
-tampak `rewind=0`. `reclaimed_bytes=` menghitung byte arena yang benar-benar
-dipotong (byte sbyte/sinfo/cell/objek).
+deterministik. `--mem-stats` melaporkan `rewind=`, `reclaimed_bytes=`,
+`daftar=`, dan `daftar_bytes=`; `rewind=` menghitung jumlah pemanggilan
+`alir_arena_rewind` pada fungsi yang memasang watermark (termasuk jalur yang
+tidak membebaskan byte), sedangkan fungsi yang dilewati analisis kebutuhan
+alokasi tidak memasang watermark dan tampak `rewind=0`. `reclaimed_bytes=`
+menghitung byte arena yang benar-benar dipotong ditambah kapasitas buffer
+daftar/perakit yang dibebaskan rewind/free; `daftar=`/`daftar_bytes=` adalah
+puncak slot aktif dan puncak byte kapasitas buffer koleksi/perakit. Batas
+`ALIR_MEM_LIMIT_BYTES`/`ALIR_RUNTIME_LIMIT_BYTES` mencakup kapasitas buffer
+koleksi/perakit di luar arena; pelanggaran menjadi panic `alokasi` sebelum
+`realloc`.
 
 Kembalian skalar/unit/struct nilai-C tanpa `teks` mereset pointer arena ke
 mark. Kembalian `teks` yang dialokasikan setelah mark disalin ke buffer

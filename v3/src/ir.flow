@@ -10,21 +10,21 @@ fungsi ii(c: Ctx, i: int, f: int) -> int { kembali vg(c.ir_ins, i, f, 10); }
 fungsi ii_set(c: Ctx, i: int, f: int, x: int) -> int { kembali vs(c.ir_ins, i, f, 10, x); }
 fungsi iff(c: Ctx, i: int, f: int) -> int { kembali vg(c.ir_fns, i, f, 8); }
 fungsi iff_set(c: Ctx, i: int, f: int, x: int) -> int { kembali vs(c.ir_fns, i, f, 8, x); }
-fungsi reg_ty(c: Ctx, r: int) -> int { kembali daftar_ambil(c.ir_regty, r); }
+fungsi reg_ty(c: Ctx, r: int) -> int { kembali aa_ambil(c.ir_regty, r); }
 fungsi ins_n(c: Ctx) -> int { kembali vrows(c.ir_ins, 10); }
 fungsi irfn_n(c: Ctx) -> int { kembali vrows(c.ir_fns, 8); }
 
 fungsi ir_bug(msg: teks) -> int {
-    tulis_galat(Q177);
-    tulis_galat(msg);
-    tulis_galat("\n");
+    aa_tg(Q177);
+    aa_tg(msg);
+    aa_tg(SW7);
     keluar(3);
     kembali 0;
 }
 
 fungsi ir_reg(c: Ctx, ty: int) -> int {
-    daftar_dorong(c.ir_regty, ty);
-    kembali daftar_panjang(c.ir_regty) - 1;
+    aa_dorong(c.ir_regty, ty);
+    kembali aa_dpanjang(c.ir_regty) - 1;
 }
 
 fungsi ir_emit(c: Ctx, op: int, dest: int, a: int, b: int, x: int, aux: int, tok: int) -> int {
@@ -33,7 +33,7 @@ fungsi ir_emit(c: Ctx, op: int, dest: int, a: int, b: int, x: int, aux: int, tok
     state ln: int = 0;
     state cl: int = 0;
     jika (ins_n(c) - start >= rget(c, R_LIMIT_IR)) {
-        diag_tok(c, tok, "E3022", Q178,
+        diag_tok(c, tok, SW146, Q178,
                  Q179);
     }
     i = vnew(c.ir_ins, 10);
@@ -64,7 +64,7 @@ fungsi ir_fn_new(c: Ctx, sfidx: int, nparams: int, rty: int, name_tok: int) -> i
     iff_set(c, row, 1, ins_n(c));
     iff_set(c, row, 2, -1);
     iff_set(c, row, 3, 0);
-    iff_set(c, row, 4, daftar_panjang(c.ir_regty));
+    iff_set(c, row, 4, aa_dpanjang(c.ir_regty));
     iff_set(c, row, 5, nparams);
     iff_set(c, row, 6, rty);
     iff_set(c, row, 7, name_tok);
@@ -74,7 +74,7 @@ fungsi ir_fn_new(c: Ctx, sfidx: int, nparams: int, rty: int, name_tok: int) -> i
 
 fungsi ir_fn_end(c: Ctx, row: int) -> int {
     iff_set(c, row, 2, ins_n(c));
-    iff_set(c, row, 3, daftar_panjang(c.ir_regty) - iff(c, row, 4));
+    iff_set(c, row, 3, aa_dpanjang(c.ir_regty) - iff(c, row, 4));
     kembali 0;
 }
 
@@ -103,8 +103,8 @@ fungsi ir_set_flag(c: Ctx, ins: int, bit: int) -> int {
 
 # Argumen (reg) untuk pemanggilan disimpan berurutan di ir_args.
 fungsi ir_arg_push(c: Ctx, reg: int) -> int {
-    daftar_dorong(c.ir_args, reg);
-    kembali daftar_panjang(c.ir_args) - 1;
+    aa_dorong(c.ir_args, reg);
+    kembali aa_dpanjang(c.ir_args) - 1;
 }
 
 # ---------------------------------------------------------------------------
@@ -199,7 +199,7 @@ fungsi ir_agg_ref(c: Ctx, node: int) -> int {
 }
 
 # Helper buang hasil tanpa efek (untuk menghindari variabel lokal tak terpakai).
-fungsi t_ignore(c: Ctx, x: int) -> int { kembali x + 0 * daftar_panjang(c.ir_ins); }
+fungsi t_ignore(c: Ctx, x: int) -> int { kembali x + 0 * aa_dpanjang(c.ir_ins); }
 
 # ---------------------------------------------------------------------------
 # Siapkan lvalue target assignment: R_LVKIND (0 var, 1 idx, 2 field),
@@ -626,10 +626,10 @@ fungsi ir_lower_expr(c: Ctx, node: int) -> int {
         jika (bid > 0) {
             argc = nd_d(c, node);
             arg = nd_a(c, node);
-            start = daftar_panjang(c.ir_args);
+            start = aa_dpanjang(c.ir_args);
             i = 0;
             selama (i < argc) {
-                daftar_dorong(c.ir_args, 0);
+                aa_dorong(c.ir_args, 0);
                 i = i + 1;
             }
             i = 0;
@@ -637,15 +637,15 @@ fungsi ir_lower_expr(c: Ctx, node: int) -> int {
                 at = nd_ty(c, arg);
                 a = ir_lower_expr(c, arg);
                 jika (bid == B_BYTE_TEKS && i == 1) {
-                    sreg = daftar_ambil(c.ir_args, start);
+                    sreg = aa_ambil(c.ir_args, start);
                     chk = ir_idx_check(c, a, sreg, nd_a(c, node), tok);
-                    daftar_ubah(c.ir_args, start + i, chk);
+                    aa_ubah(c.ir_args, start + i, chk);
                 } selain jika (bid == B_TULIS_BYTE && i == 0) {
                     chk = ir_reg(c, T_INT);
                     t_ignore(c, ir_emit(c, O_CHK_RANGE, chk, a, 0, 255, 0, tok));
-                    daftar_ubah(c.ir_args, start + i, chk);
+                    aa_ubah(c.ir_args, start + i, chk);
                 } selain {
-                    daftar_ubah(c.ir_args, start + i, a);
+                    aa_ubah(c.ir_args, start + i, a);
                 }
                 arg = nd_next(c, arg);
                 i = i + 1;
@@ -662,10 +662,10 @@ fungsi ir_lower_expr(c: Ctx, node: int) -> int {
         nparams = vg(c.fns, fidx, 3, 8);
         pstart = vg(c.fns, fidx, 4, 8);
         arg = nd_a(c, node);
-        start = daftar_panjang(c.ir_args);
+        start = aa_dpanjang(c.ir_args);
         i = 0;
         selama (i < nparams) {
-            daftar_dorong(c.ir_args, 0);
+            aa_dorong(c.ir_args, 0);
             i = i + 1;
         }
         i = 0;
@@ -682,7 +682,7 @@ fungsi ir_lower_expr(c: Ctx, node: int) -> int {
                 t_ignore(c, ir_emit(c, O_CLONE, a, av, -1, -1, want, nd_tok(c, arg)));
                 av = a;
             }
-            daftar_ubah(c.ir_args, start + i, av);
+            aa_ubah(c.ir_args, start + i, av);
             arg = nd_next(c, arg);
             i = i + 1;
         }
@@ -1052,7 +1052,7 @@ fungsi ir_zero_list(n: int) -> daftar_int {
     state v: daftar_int = daftar_baru();
     state i: int = 0;
     selama (i < n) {
-        daftar_dorong(v, 0);
+        aa_dorong(v, 0);
         i = i + 1;
     }
     kembali v;
@@ -1064,7 +1064,7 @@ fungsi ir_zero_list(n: int) -> daftar_int {
 fungsi ir_prune_clones(c: Ctx) -> int {
     state nf: int = irfn_n(c);
     state nsf: int = vrows(c.fns, 8);
-    state nreg: int = daftar_panjang(c.ir_regty);
+    state nreg: int = aa_dpanjang(c.ir_regty);
     state mt: daftar_int = ir_zero_list(nsf);
     state tag: daftar_int = ir_zero_list(nreg);
     state f: int = 0;
@@ -1104,7 +1104,7 @@ fungsi ir_prune_clones(c: Ctx) -> int {
                 np = iff(c, f, 5);
                 p = 0;
                 selama (p < np) {
-                    daftar_ubah(tag, base + p, p + 1);
+                    aa_ubah(tag, base + p, p + 1);
                     p = p + 1;
                 }
                 ins = iff(c, f, 1);
@@ -1117,30 +1117,30 @@ fungsi ir_prune_clones(c: Ctx) -> int {
                     x = ii(c, ins, 4);
                     aux = ii(c, ins, 5);
                     jika (op == O_COPY_INTO) {
-                        jika (dest >= 0 && daftar_ambil(tag, dest) > 0) {
-                            jika (daftar_ambil(mt, sf) == 0) {
-                                daftar_ubah(mt, sf, 1);
+                        jika (dest >= 0 && aa_ambil(tag, dest) > 0) {
+                            jika (aa_ambil(mt, sf) == 0) {
+                                aa_ubah(mt, sf, 1);
                                 changed = 1;
                             }
                         }
                     } selain jika (op == O_FLD_SET || op == O_IDX_SET || op == O_RAW_IDX_SET) {
-                        jika (a >= 0 && daftar_ambil(tag, a) > 0) {
-                            jika (daftar_ambil(mt, sf) == 0) {
-                                daftar_ubah(mt, sf, 1);
+                        jika (a >= 0 && aa_ambil(tag, a) > 0) {
+                            jika (aa_ambil(mt, sf) == 0) {
+                                aa_ubah(mt, sf, 1);
                                 changed = 1;
                             }
                         }
                     } selain jika (op == O_CALL) {
                         sf2 = aux;
-                        jika (sf2 >= 0 && sf2 < nsf && daftar_ambil(mt, sf2) != 0) {
+                        jika (sf2 >= 0 && sf2 < nsf && aa_ambil(mt, sf2) != 0) {
                             st = a;
                             cnt = b;
                             k = 0;
                             selama (k < cnt) {
-                                r = daftar_ambil(c.ir_args, st + k);
-                                jika (r >= 0 && daftar_ambil(tag, r) > 0) {
-                                    jika (daftar_ambil(mt, sf) == 0) {
-                                        daftar_ubah(mt, sf, 1);
+                                r = aa_ambil(c.ir_args, st + k);
+                                jika (r >= 0 && aa_ambil(tag, r) > 0) {
+                                    jika (aa_ambil(mt, sf) == 0) {
+                                        aa_ubah(mt, sf, 1);
                                         changed = 1;
                                     }
                                 }
@@ -1151,10 +1151,10 @@ fungsi ir_prune_clones(c: Ctx) -> int {
                         st = a;
                         cnt = b;
                         jika (cnt >= 2) {
-                            r = daftar_ambil(c.ir_args, st + 1);
-                            jika (r >= 0 && daftar_ambil(tag, r) > 0) {
-                                jika (daftar_ambil(mt, sf) == 0) {
-                                    daftar_ubah(mt, sf, 1);
+                            r = aa_ambil(c.ir_args, st + 1);
+                            jika (r >= 0 && aa_ambil(tag, r) > 0) {
+                                jika (aa_ambil(mt, sf) == 0) {
+                                    aa_ubah(mt, sf, 1);
                                     changed = 1;
                                 }
                             }
@@ -1164,14 +1164,14 @@ fungsi ir_prune_clones(c: Ctx) -> int {
                     jika (dest >= 0) {
                         jika (op == O_MOV || op == O_FLD_GET || op == O_IDX_GET || op == O_RAW_IDX_GET) {
                             jika (a >= 0) {
-                                daftar_ubah(tag, dest, daftar_ambil(tag, a));
+                                aa_ubah(tag, dest, aa_ambil(tag, a));
                             } selain {
-                                daftar_ubah(tag, dest, 0);
+                                aa_ubah(tag, dest, 0);
                             }
                         } selain jika (op == O_COPY_INTO) {
                             # objek tujuan tetap alias yang sama
                         } selain {
-                            daftar_ubah(tag, dest, 0);
+                            aa_ubah(tag, dest, 0);
                         }
                     }
                     ins = ins + 1;
@@ -1193,9 +1193,9 @@ fungsi ir_prune_clones(c: Ctx) -> int {
             op = ii(c, ins, 0);
             dest = ii(c, ins, 1);
             jika (op == O_CLONE) {
-                daftar_dorong(clones, ins);
+                aa_dorong(clones, ins);
             } selain jika (dest >= 0) {
-                daftar_ubah(uses, dest, daftar_ambil(uses, dest) + 1);
+                aa_ubah(uses, dest, aa_ambil(uses, dest) + 1);
             }
             jika (op == O_CALL || op == O_BUILTIN) {
                 st = ii(c, ins, 2);
@@ -1204,32 +1204,32 @@ fungsi ir_prune_clones(c: Ctx) -> int {
                 jika (op == O_CALL) { sf2 = ii(c, ins, 5); }
                 k = 0;
                 selama (k < cnt) {
-                    r = daftar_ambil(c.ir_args, st + k);
-                    daftar_ubah(uses, r, daftar_ambil(uses, r) + 1);
-                    jika (sf2 >= 0 && sf2 < nsf && daftar_ambil(mt, sf2) != 0) {
-                        daftar_ubah(bad, r, 1);
+                    r = aa_ambil(c.ir_args, st + k);
+                    aa_ubah(uses, r, aa_ambil(uses, r) + 1);
+                    jika (sf2 >= 0 && sf2 < nsf && aa_ambil(mt, sf2) != 0) {
+                        aa_ubah(bad, r, 1);
                     }
                     k = k + 1;
                 }
             } selain {
                 r = ii(c, ins, 2);
-                jika (r >= 0 && r < nreg) { daftar_ubah(uses, r, daftar_ambil(uses, r) + 1); }
+                jika (r >= 0 && r < nreg) { aa_ubah(uses, r, aa_ambil(uses, r) + 1); }
                 r = ii(c, ins, 3);
-                jika (r >= 0 && r < nreg) { daftar_ubah(uses, r, daftar_ambil(uses, r) + 1); }
+                jika (r >= 0 && r < nreg) { aa_ubah(uses, r, aa_ambil(uses, r) + 1); }
                 r = ii(c, ins, 4);
-                jika (r >= 0 && r < nreg) { daftar_ubah(uses, r, daftar_ambil(uses, r) + 1); }
+                jika (r >= 0 && r < nreg) { aa_ubah(uses, r, aa_ambil(uses, r) + 1); }
             }
             ins = ins + 1;
         }
         f = f + 1;
     }
     k = 0;
-    cl = daftar_panjang(clones);
+    cl = aa_dpanjang(clones);
     selama (k < cl) {
-        ins = daftar_ambil(clones, k);
+        ins = aa_ambil(clones, k);
         dest = ii(c, ins, 1);
         src = ii(c, ins, 2);
-        jika (dest >= 0 && src >= 0 && daftar_ambil(uses, dest) == 1 && daftar_ambil(bad, dest) == 0) {
+        jika (dest >= 0 && src >= 0 && aa_ambil(uses, dest) == 1 && aa_ambil(bad, dest) == 0) {
             ii_set(c, ins, 0, O_MOV);
             ii_set(c, ins, 2, src);
             ii_set(c, ins, 3, -1);

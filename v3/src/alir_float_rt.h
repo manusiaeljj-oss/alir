@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #ifndef ALIR_UNUSED
 #define ALIR_UNUSED __attribute__((unused))
 #endif
@@ -690,6 +691,172 @@ __attribute__((used)) static int64_t ffi_ffmt(int64_t a, int64_t digit, int64_t 
 }
 
 
+static ALIR_UNUSED int64_t alir_f_pred(int64_t op, int64_t a) {
+    if (op == 220) return ((a >= 65 && a <= 90) || (a >= 97 && a <= 122) || a == 95) ? 1 : 0;
+    if (op == 221) return (a >= 48 && a <= 57) ? 1 : 0;
+    if (op == 222) return ((a >= 48 && a <= 57) || (a >= 65 && a <= 70) || (a >= 97 && a <= 102)) ? 1 : 0;
+    if (op == 223) return (((a >= 65 && a <= 90) || (a >= 97 && a <= 122) || a == 95 || (a >= 48 && a <= 57))) ? 1 : 0;
+    if (op == 224) {
+        if (a == 40) return 30; if (a == 41) return 31;
+        if (a == 123) return 32; if (a == 125) return 33;
+        if (a == 91) return 34; if (a == 93) return 35;
+        if (a == 44) return 36; if (a == 59) return 37;
+        if (a == 58) return 38; if (a == 46) return 40;
+        if (a == 43) return 50; if (a == 45) return 51;
+        if (a == 42) return 52; if (a == 47) return 53;
+        if (a == 37) return 54; if (a == 61) return 66;
+        if (a == 60) return 60; if (a == 62) return 62;
+        if (a == 33) return 59; if (a == 38) return 73;
+        if (a == 124) return 74; if (a == 94) return 75;
+        if (a == 126) return 76;
+        return -1;
+    }
+    if (op == 225) {
+        if (a >= 48 && a <= 57) return (int)(a - 48);
+        if (a >= 65 && a <= 70) return (int)(a - 55);
+        if (a >= 97 && a <= 102) return (int)(a - 87);
+        return 99;
+    }
+    if (op == 226) return (a == 73 || a == 74 || a == 75) ? 1 : 0;
+    if (op == 227) return (a == 77 || a == 78 || a == 79) ? 1 : 0;
+    if (op == 228) return (a == 40 || a == 41 || a == 87 || a == 10 || a == 11 || a == 12 || a == 13 || a == 14 || a == 15) ? 1 : 0;
+    if (op == 229) return (a == 60 || a == 61 || a == 63 || a == 64 || a == 65) ? 1 : 0;
+    if (op == 230) {
+        int64_t ops[51] = {1,2,3,4,5,6,10,11,12,13,14,15,20,21,22,23,25,26,27,28,29,30,31,32,33,34,35,36,37,40,41,87,83,80,81,82,84,85,86,90,91,92,93,94,42,44,46,48,50,51,70};
+        int i;
+        for (i = 0; i < 51; i++) { if (ops[i] == a) return 1; }
+        return 0;
+    }
+    return 0;
+}
+
+static ALIR_UNUSED int64_t alir_f_i64op(int64_t op, int64_t a, int64_t b, int *st) {
+    uint64_t ua = (uint64_t)a, ub = (uint64_t)b;
+    if (op == 232) {
+        const char *p = (const char *)(intptr_t)a;
+        return (int64_t)(unsigned char)p[b];
+    }
+    if (op == 231) {
+        switch ((int)a) {
+            case 0: return (int64_t)(intptr_t)"akhir berkas";
+            case 1: return (int64_t)(intptr_t)"identifier";
+            case 2: return (int64_t)(intptr_t)"literal integer";
+            case 3: return (int64_t)(intptr_t)"literal teks";
+            case 4: return (int64_t)(intptr_t)"literal float";
+            case 10: return (int64_t)(intptr_t)"'state'";
+            case 11: return (int64_t)(intptr_t)"'fungsi'";
+            case 12: return (int64_t)(intptr_t)"'kembali'";
+            case 13: return (int64_t)(intptr_t)"'jika'";
+            case 14: return (int64_t)(intptr_t)"'selain'";
+            case 15: return (int64_t)(intptr_t)"'selama'";
+            case 16: return (int64_t)(intptr_t)"'struktur'";
+            case 17: return (int64_t)(intptr_t)"'enum'";
+            case 18: return (int64_t)(intptr_t)"'benar'";
+            case 19: return (int64_t)(intptr_t)"'salah'";
+            case 20: return (int64_t)(intptr_t)"'impor'";
+            case 21: return (int64_t)(intptr_t)"'unchecked'";
+            case 22: return (int64_t)(intptr_t)"'publik'";
+            case 23: return (int64_t)(intptr_t)"'sebagai'";
+            case 24: return (int64_t)(intptr_t)"'kosong'";
+            case 25: return (int64_t)(intptr_t)"'henti'";
+            case 26: return (int64_t)(intptr_t)"'lanjut'";
+            case 30: return (int64_t)(intptr_t)"'('";
+            case 31: return (int64_t)(intptr_t)"')'";
+            case 32: return (int64_t)(intptr_t)"'{'";
+            case 33: return (int64_t)(intptr_t)"'}'";
+            case 34: return (int64_t)(intptr_t)"'['";
+            case 35: return (int64_t)(intptr_t)"']'";
+            case 36: return (int64_t)(intptr_t)"','";
+            case 37: return (int64_t)(intptr_t)"';'";
+            case 38: return (int64_t)(intptr_t)"':'";
+            case 39: return (int64_t)(intptr_t)"'->'";
+            case 40: return (int64_t)(intptr_t)"'.'";
+            case 50: return (int64_t)(intptr_t)"'+'";
+            case 51: return (int64_t)(intptr_t)"'-'";
+            case 52: return (int64_t)(intptr_t)"'*'";
+            case 53: return (int64_t)(intptr_t)"'/'";
+            case 54: return (int64_t)(intptr_t)"'%'";
+            case 55: return (int64_t)(intptr_t)"'+%'";
+            case 56: return (int64_t)(intptr_t)"'-%'";
+            case 57: return (int64_t)(intptr_t)"'*%'";
+            case 58: return (int64_t)(intptr_t)"'=='";
+            case 72: return (int64_t)(intptr_t)"'!='";
+            case 59: return (int64_t)(intptr_t)"'!'";
+            case 60: return (int64_t)(intptr_t)"'<'";
+            case 61: return (int64_t)(intptr_t)"'<='";
+            case 62: return (int64_t)(intptr_t)"'>'";
+            case 63: return (int64_t)(intptr_t)"'>='";
+            case 64: return (int64_t)(intptr_t)"'&&'";
+            case 65: return (int64_t)(intptr_t)"'||'";
+            case 66: return (int64_t)(intptr_t)"'='";
+            case 67: return (int64_t)(intptr_t)"'+='";
+            case 68: return (int64_t)(intptr_t)"'-='";
+            case 69: return (int64_t)(intptr_t)"'*='";
+            case 70: return (int64_t)(intptr_t)"'/='";
+            case 71: return (int64_t)(intptr_t)"'%='";
+            case 73: return (int64_t)(intptr_t)"'&'";
+            case 74: return (int64_t)(intptr_t)"'|'";
+            case 75: return (int64_t)(intptr_t)"'^'";
+            case 76: return (int64_t)(intptr_t)"'~'";
+            case 77: return (int64_t)(intptr_t)"'<<'";
+            case 78: return (int64_t)(intptr_t)"'>>'";
+            case 79: return (int64_t)(intptr_t)"'>>>'";
+            default: return (int64_t)(intptr_t)"token";
+        }
+    }
+    uint64_t sh;
+    if (op == 200) {
+        int64_t z;
+        return __builtin_add_overflow(a, b, &z) ? 1 : 0;
+    }
+    if (op == 201) {
+        int64_t z;
+        return __builtin_sub_overflow(a, b, &z) ? 1 : 0;
+    }
+    if (op == 202) {
+        int64_t z;
+        return __builtin_mul_overflow(a, b, &z) ? 1 : 0;
+    }
+    if (op == 203) return (int64_t)(ua + ub);
+    if (op == 204) return (int64_t)(ua - ub);
+    if (op == 205) return (int64_t)(UINT64_C(0) - ua);
+    if (op == 206) return (int64_t)(ua * ub);
+    if (op == 207) return (int64_t)(ua & ub);
+    if (op == 208) return (int64_t)(ua | ub);
+    if (op == 209) return (int64_t)(ua ^ ub);
+    if (op == 210) return (int64_t)(~ua);
+    if (op == 211) { sh = ub & 63u; return (int64_t)(ua << sh); }
+    if (op == 212) {
+        sh = ub & 63u;
+        if (a >= 0) return (int64_t)(ua >> sh);
+        return (int64_t)(~((~ua) >> sh));
+    }
+    if (op == 213) { sh = ub & 63u; return (int64_t)(ua >> sh); }
+    if (op == 214) {
+        int64_t r = a % 64;
+        if (r < 0) r = r + 64;
+        return r;
+    }
+    *st = ALIR_F_INVALID;
+    return 0;
+}
+
+static ALIR_UNUSED int64_t env_read(void *name, void *out, int64_t cap) {
+    const char *v;
+    int64_t len;
+    if (name == (void *)0) { return -1; }
+    v = getenv((const char *)name);
+    if (v == NULL) { return -1; }
+    len = (int64_t)strlen(v);
+    if (cap < 0 || len > cap) { return -1; }
+    if (len > 0 && out != (void *)0) { memcpy(out, v, (size_t)len); }
+    return len;
+}
+
+static ALIR_UNUSED int64_t envptr_null(void *p) {
+    return p == (void *)0 ? 1 : 0;
+}
+
 __attribute__((used)) static int64_t ffi_fcall(int64_t op, int64_t a, int64_t b, void *out) {
     int st = ALIR_F_OK;
     int64_t r = 0;
@@ -738,6 +905,23 @@ __attribute__((used)) static int64_t ffi_fcall(int64_t op, int64_t a, int64_t b,
         case ALIR_F_OP_LOG_RAW: r = alir_f_log_c(a, &st, 1); break;
         case ALIR_F_OP_POW: r = alir_f_pow_c(a, b, &st, 0); break;
         case ALIR_F_OP_POW_RAW: r = alir_f_pow_c(a, b, &st, 1); break;
+        case 200: case 201: case 202: case 203: case 204: case 205: case 206:
+        case 207: case 208: case 209: case 210: case 211: case 212: case 213:
+        case 214:
+            r = alir_f_i64op(op, a, b, &st); break;
+        case 220: case 221: case 222: case 223: case 224: case 225:
+        case 226: case 227: case 228: case 229: case 230:
+            r = alir_f_pred(op, a); break;
+        case 242: {
+            const char *p = (const char *)(intptr_t)a;
+            r = (p == NULL) ? 0 : (int64_t)(intptr_t)getenv(p);
+            break;
+        }
+        case 243: {
+            const char *p = (const char *)(intptr_t)a;
+            r = (p == NULL) ? -1 : (int64_t)access(p, (int)b);
+            break;
+        }
         default: st = ALIR_F_INVALID; break;
     }
     if (out != NULL) { memcpy(out, &r, sizeof(r)); }

@@ -4,9 +4,21 @@
 # ekstern di bawah saat ekspansi sumber.
 ekstern fungsi write(fd: int, buf: teks, n: int) -> int;
 
+fungsi aa_panjang(s: teks) -> int { kembali panjang(s); }
+fungsi aa_byte(s: teks, i: int) -> int { kembali byte_teks(s, i); }
+fungsi aa_gabung(a: teks, b: teks) -> teks { kembali teks_gabung(a, b); }
+fungsi aa_teq(a: teks, b: teks) -> bool { kembali teks_eq(a, b); }
+fungsi aa_ambil(d: daftar_int, i: int) -> int { kembali daftar_ambil(d, i); }
+fungsi aa_ubah(d: daftar_int, i: int, v: int) -> int { kembali daftar_ubah(d, i, v); }
+fungsi aa_dorong(d: daftar_int, v: int) -> int { kembali daftar_dorong(d, v); }
+fungsi aa_dpanjang(d: daftar_int) -> int { kembali daftar_panjang(d); }
+fungsi aa_tt(s: teks) -> int { tulis_teks(s); kembali 0; }
+fungsi aa_tg(s: teks) -> int { tulis_galat(s); kembali 0; }
+fungsi aa_tgi(x: int) -> int { tulis_galat_int(x); kembali 0; }
+
 fungsi galat_byte(b: int) -> int {
     state a: int[1];
-    state t: teks = "";
+    state t: teks = SW0;
     a[0] = b;
     t = teks_dari_arr(a, 0, 1);
     kembali write(2, t, 1);
@@ -19,7 +31,7 @@ state smap_lorig: daftar_int;
 state smap_on: int = 0;
 
 fungsi smap_reset() -> int {
-    smap_paths = "\n";
+    smap_paths = SW7;
     smap_lpaths = daftar_baru();
     smap_lorig = daftar_baru();
     smap_on = 0;
@@ -46,7 +58,7 @@ fungsi smap_path_get(idx: int) -> teks {
     state k: int = 0;
     state b: int[512];
     state len: int = 0;
-    jika (idx < 0) { kembali ""; }
+    jika (idx < 0) { kembali SW0; }
     selama (i < n) {
         jika (byte_teks(smap_paths, i) == 10) {
             jika (cur == idx) { st = i + 1; }
@@ -55,7 +67,7 @@ fungsi smap_path_get(idx: int) -> teks {
         }
         i = i + 1;
     }
-    jika (st < 0 || en < st) { kembali ""; }
+    jika (st < 0 || en < st) { kembali SW0; }
     len = en - st;
     jika (len > 512) { len = 512; }
     k = 0;
@@ -68,7 +80,7 @@ fungsi smap_path_get(idx: int) -> teks {
 
 fungsi smap_path_add(p: teks) -> int {
     state idx: int = smap_path_count();
-    smap_paths = teks_gabung(teks_gabung(smap_paths, p), "\n");
+    smap_paths = teks_gabung(teks_gabung(smap_paths, p), SW7);
     kembali idx;
 }
 
@@ -80,8 +92,8 @@ fungsi smap_line_add(pidx: int, oline: int) -> int {
 }
 
 fungsi smap_file(line: int) -> teks {
-    jika (smap_on == 0) { kembali ""; }
-    jika (line < 1 || line > daftar_panjang(smap_lpaths)) { kembali ""; }
+    jika (smap_on == 0) { kembali SW0; }
+    jika (line < 1 || line > daftar_panjang(smap_lpaths)) { kembali SW0; }
     kembali smap_path_get(daftar_ambil(smap_lpaths, line - 1));
 }
 

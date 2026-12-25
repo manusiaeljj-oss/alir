@@ -22,7 +22,7 @@ mkdir -p "$dest"
 # (bench, tests, stdlib, examples, legacy, selfhost, .github), tanpa artefak build.
 for item in LICENSE CHANGELOG.md MIGRATION.md README.md ROADMAP.md VERSION \
             Makefile dist.sh RELEASING.md assets .github bench examples legacy \
-            release scripts skills selfhost stdlib v3; do
+            release scripts skills selfhost stdlib v3 lib; do
     if [ -e "$here/$item" ]; then
         cp -R "$here/$item" "$dest/"
     fi

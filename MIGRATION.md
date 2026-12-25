@@ -4,6 +4,52 @@ Dokumen ini merangkum **semua yang diterapkan/diubah** pada rilis v3.0.0 dan
 **apa yang wajib diganti** saat naik dari garis v0.2.9. Compiler v0.2 tetap
 tersedia sebagai seed beku dan suite regresi; produksi baru memakai `v3/`.
 
+## v3.6.0 → v3.7.0
+
+Rilis v3.7.0 menambah koleksi native, perakit, lingkungan, pustaka JSON baru,
+dan `alir-desain` tahap 2; program v3.6.0 yang valid tetap sama dan
+`--kompat-v02` tetap memakai dialek seed. Yang perlu diketahui:
+
+1. Tipe baru `daftar_int` (native), `daftar_float`, dan `perakit`; builtin
+   baru `daftar_baru`, `daftar_dorong`, `daftar_ambil`, `daftar_ubah`,
+   `daftar_panjang`, `daftar_bebas`, `daftar_f_baru`, `daftar_f_dorong`,
+   `daftar_f_ambil`, `daftar_f_ubah`, `daftar_f_panjang`, `daftar_f_bebas`,
+   `pb_baru`, `pb_tambah_teks`, `pb_tambah_int`, `pb_tambah_float`,
+   `pb_tambah_byte`, `pb_panjang`, `pb_ke_teks`, `pb_tulis_file`, `pb_bebas`,
+   `ambil_env`, dan `ada_file`. Nama-nama ini kini dicadangkan; identifier
+   pengguna yang bentrok harus diganti. Di `--kompat-v02`, `daftar_f_*`,
+   `perakit`, `pb_*`, `ambil_env`, `ada_file` ditolak; `daftar_*` tetap
+   berarti daftar v0.2.
+2. Handle `daftar_*`/`perakit` memakai generasi: setelah `daftar_bebas`/
+   `pb_bebas` atau rewind frame, handle lama panic `handle-basi` (kode 9,
+   keluar 70), bukan menunjuk data baru. Indeks di luar panjang panic
+   `indeks`. `pb_tambah_byte` di luar 0..255 panic `rentang`; digit
+   `pb_tambah_float` di luar 0..17 panic `argumen`. `--mem-stats` kini
+   mencetak kolom tambahan `daftar=` dan `daftar_bytes=` setelah
+   `reclaimed_bytes=`; skrip yang mem-parse baris lama harus menyesuaikan.
+3. `perakit`/daftar mengikuti aturan escape frame-aman seperti `teks`;
+   `--explain-memory` melaporkan fungsi yang dimatikan. Buffer koleksi di
+   luar arena dihitung terhadap `ALIR_MEM_LIMIT_BYTES`/
+   `ALIR_RUNTIME_LIMIT_BYTES` dan dibebaskan rewind/free.
+4. `ambil_env(nama,a,kapasitas)` menerima array/slice `int`; nilai kosong
+   menghasilkan `0`, nama/nilai tidak valid atau kapasitas salah `-1`, dan
+   tidak ada penulisan parsial. `ada_file(path)` mengembalikan 1/0/-1 dengan
+   semantik `access(F_OK)`. `jalankan` **tidak** disertakan di v3.7.0.
+5. Pustaka JSON baru ada di `lib/json/json.alir` (emit di atas `perakit`,
+   tokenizer datar `json_token` berbasis `daftar_int`, parse/aksesor,
+   kompatibilitas terbatas `HasilJsonTeks`/`HasilJsonInt`/`json_ambil_*`).
+   `v3/stdlib/json.alir` dan `v3/stdlib/teks.alir` lama tidak dihapus dan
+   tetap kompatibel; jangan mencampur nama publik keduanya dalam satu impor
+   tanpa alias.
+6. `examples/alir-desain/ukur.alir` kini menerima masukan JSON selain baris
+   teks, mendukung perintah/argumen `bangun-stl <berkas>` (atau field JSON
+   `bangun_stl`/`stl`) untuk menulis STL biner float32, dan menambahkan field
+   `mesh` (`berkas`, `segitiga`, `volume`, `tertutup`) pada keluaran JSON bila
+   STL diminta. Keluaran untuk masukan baris lama tanpa `bangun-stl` tetap
+   byte-identik. `ALIR_VERSION` contoh diperbarui ke 3.7.0.
+7. `lib/json/` dan `examples/alir-desain/` tidak dihitung ke LOC compiler;
+   ADR 0009/0016/0017/0018 berstatus usulan hingga diterima reviewer.
+
 ## v3.5.0 → v3.6.0
 
 Rilis v3.6.0 menambah `float` binary64, matematika/format/parse/konversi bit,

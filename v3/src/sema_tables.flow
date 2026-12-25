@@ -26,6 +26,43 @@ state h_sy_nx: daftar_int;
 state Q351: teks = "nama bertabrakan dengan kata kunci tipe"; state Q352: teks = "pilih nama lain, mis. nilai atau data"; state Q353: teks = "jumlah simbol dalam satu scope melebihi batas"; state Q354: teks = "naikkan --limit jumlah-simbol-scope atau pecah scope"; state Q355: teks = "nama sudah dideklarasikan di scope ini"; state Q356: teks = "gunakan nama lain atau hapus deklarasi ganda"; state Q357: teks = "daftar_int bukan bagian bahasa Alir v3 aman"; state Q358: teks = "gunakan array tetap atau kompilasi dengan --kompat-v02"; state Q359: teks = "struktur belum dideklarasikan atau rekursif"; state Q360: teks = "deklarasikan struktur lebih dulu; struktur tidak boleh merujuk dirinya sendiri"; state Q361: teks = "tipe struktur belum dideklarasikan"; state Q362: teks = "pindahkan deklarasi struktur ke atas penggunaan ini"; state Q363: teks = "tipe enum belum dideklarasikan"; state Q364: teks = "pindahkan deklarasi enum ke atas penggunaan ini"; state Q365: teks = "gunakan int, bool, teks, float, kosong, atau nama struktur/enum yang sudah dideklarasikan"; state Q366: teks = "ukuran array melebihi batas 1<<30"; state Q367: teks = "elemen array tidak boleh kosong atau slice"; state Q368: teks = "gunakan elemen skalar/struktur/array tetap"; state Q369: teks = "slice hanya boleh menjadi tipe parameter fungsi"; state Q370: teks = "gunakan array tetap T[N] atau simpan di struktur"; state Q371: teks = "elemen slice tidak boleh kosong atau slice"; state Q372: teks = "gunakan T[] dengan elemen non-slice"; state Q373: teks = "nama fungsi bentrok dengan builtin"; state Q374: teks = "pilih nama lain; builtin tidak dapat didefinisikan ulang"; state Q375: teks = "naikkan --limit jumlah-fungsi atau pecah program"; state Q376: teks = "jumlah variabel global melebihi batas"; state Q377: teks = "naikkan --limit jumlah-global atau kurangi state global"; state Q378: teks = "nama field sudah dipakai di struktur ini"; state Q379: teks = "enum harus memiliki minimal satu varian"; state Q380: teks = "tambahkan minimal satu nama varian di dalam enum"; state Q381: teks = "parameter tidak boleh bertipe kosong"; state Q382: teks = "gunakan tipe nilai seperti int atau teks"; state Q383: teks = "nama parameter sudah dipakai fungsi ini"; state Q384: teks = "gunakan nama parameter yang unik"; state Q385: teks = "variabel tidak boleh bertipe kosong"; state Q386: teks = "tipe kosong hanya untuk nilai balik fungsi";
 
 state Q387: teks = "tulis_galat_int"; state Q388: teks = "float_dari_bit"; state Q389: teks = "f32_dari_bit"; state Q390: teks = "float_cetak_tetap"; state Q391: teks = "float_dari_teks"; state Q392: teks = "alokasi_teks"; state Q393: teks = "teks_dari_arr"; state Q394: teks = "daftar_dorong"; state Q395: teks = "daftar_panjang"; state Q396: teks = "daftar_ambil"; state Q397: teks = "daftar_bebas"; state Q398: teks = "__errno_location"; state Q399: teks = "<tidak valid>"; state Q400: teks = "tipe tidak dikenal"; state Q401: teks = "perkecil ukuran array"; state Q402: teks = "anotasi tipe tidak valid"; state Q403: teks = "periksa penulisan tipe"; state Q404: teks = "jumlah fungsi melebihi batas"; state Q405: teks = "gunakan nama field yang unik";
+state P_ERR: teks = "daftar_float/perakit tidak tersedia di mode --kompat-v02"; state P_HINT: teks = "gunakan mode native v3 atau hapus anotasi ini";
+state perakit_ty: int = -1;
+state BI_EXT: teks = "\ndaftar_f_baru=66\ndaftar_f_dorong=67\ndaftar_f_ambil=68\ndaftar_f_ubah=69\ndaftar_f_panjang=23\ndaftar_f_bebas=26\npb_baru=70\npb_tambah_teks=71\npb_tambah_int=72\npb_tambah_float=73\npb_tambah_byte=74\npb_panjang=75\npb_ke_teks=76\npb_tulis_file=77\npb_bebas=78\nambil_env=83\nada_file=84\n";
+
+fungsi bi_ext_lookup(c: Ctx, tok: int) -> int {
+    state off: int = tk_off(c, tok);
+    state len: int = tk_len(c, tok);
+    state n: int = aa_panjang(BI_EXT);
+    state i: int = 1;
+    state ns: int = 0;
+    state ne: int = 0;
+    state id: int = 0;
+    state k: int = 0;
+    state ok: bool = salah;
+    selama (i < n) {
+        ns = i;
+        selama (i < n && aa_byte(BI_EXT, i) != 61) { i = i + 1; }
+        ne = i;
+        i = i + 1;
+        id = 0;
+        selama (i < n && aa_byte(BI_EXT, i) != 10) {
+            id = id * 10 + (aa_byte(BI_EXT, i) - 48);
+            i = i + 1;
+        }
+        i = i + 1;
+        jika (ne - ns == len) {
+            ok = benar;
+            k = 0;
+            selama (k < len) {
+                jika (aa_byte(c.src, off + k) != aa_byte(BI_EXT, ns + k)) { ok = salah; k = len; }
+                k = k + 1;
+            }
+            jika (ok) { kembali id; }
+        }
+    }
+    kembali 0;
+}
 
 fungsi sem_hash_init() -> int {
     state i: int = 0;
@@ -34,13 +71,13 @@ fungsi sem_hash_init() -> int {
     h_en = daftar_baru(); h_en_nx = daftar_baru();
     h_sy = daftar_baru(); h_sy_nx = daftar_baru();
     selama (i < 512) {
-        daftar_dorong(h_fn, 0);
-        daftar_dorong(h_st, 0);
-        daftar_dorong(h_en, 0);
+        aa_dorong(h_fn, 0);
+        aa_dorong(h_st, 0);
+        aa_dorong(h_en, 0);
         i = i + 1;
     }
     i = 0;
-    selama (i < 2048) { daftar_dorong(h_sy, 0); i = i + 1; }
+    selama (i < 2048) { aa_dorong(h_sy, 0); i = i + 1; }
     kembali 0;
 }
 
@@ -51,25 +88,25 @@ fungsi sem_hash(c: Ctx, tok: int, modn: int) -> int {
     state h: int = len % modn;
     state i: int = 0;
     selama (i < len) {
-        h = (h * 131 + byte_teks(src, off + i)) % modn; i = i + 1;
+        h = (h * 131 + aa_byte(src, off + i)) % modn; i = i + 1;
     }
     kembali h;
 }
 
 fungsi sem_hadd(buckets: daftar_int, nexts: daftar_int, h: int, row: int) -> int {
-    daftar_dorong(nexts, daftar_ambil(buckets, h));
-    daftar_ubah(buckets, h, row + 1);
+    aa_dorong(nexts, aa_ambil(buckets, h));
+    aa_ubah(buckets, h, row + 1);
     kembali 0;
 }
 
 fungsi sem_hfind(c: Ctx, tok: int, buckets: daftar_int, nexts: daftar_int,
                  tbl: daftar_int, stride: int, modn: int) -> int {
-    state r: int = daftar_ambil(buckets, sem_hash(c, tok, modn));
+    state r: int = aa_ambil(buckets, sem_hash(c, tok, modn));
     state row: int = 0;
     selama (r > 0) {
         row = r - 1;
         jika (tok_name_eq(c, tok, vg(tbl, row, 0, stride))) { kembali row; }
-        r = daftar_ambil(nexts, row);
+        r = aa_ambil(nexts, row);
     }
     kembali -1;
 }
@@ -82,17 +119,17 @@ fungsi tok_is(c: Ctx, tok: int, lit: teks) -> bool {
 }
 
 fungsi is_prim_name(c: Ctx, tok: int) -> bool {
-    jika (tok_is(c, tok, "int")) { kembali benar; }
-    jika (tok_is(c, tok, "bool")) { kembali benar; }
-    jika (tok_is(c, tok, "teks")) { kembali benar; }
-    jika (tok_is(c, tok, "float")) { kembali benar; }
-    jika (tok_is(c, tok, "kosong")) { kembali benar; }
+    jika (tok_is(c, tok, SW219)) { kembali benar; }
+    jika (tok_is(c, tok, SW220)) { kembali benar; }
+    jika (tok_is(c, tok, SW221)) { kembali benar; }
+    jika (tok_is(c, tok, SW222)) { kembali benar; }
+    jika (tok_is(c, tok, SW155)) { kembali benar; }
     kembali salah;
 }
 
 fungsi sem_check_decl_name(c: Ctx, tok: int) -> int {
-    jika (tok_is(c, tok, "int") || tok_is(c, tok, "bool") || tok_is(c, tok, "teks") || tok_is(c, tok, "float")) {
-        diag_tok(c, tok, "E3002", Q351,
+    jika (tok_is(c, tok, SW219) || tok_is(c, tok, SW220) || tok_is(c, tok, SW221) || tok_is(c, tok, SW222)) {
+        diag_tok(c, tok, SW223, Q351,
                  Q352);
     }
     kembali 0;
@@ -139,11 +176,11 @@ fungsi sem_bind(c: Ctx, scope: int, tok: int, ty: int, kind: int, slot: int, ext
         cnt = cnt + 1; s = vg(c.syms, s, 5, 8);
     }
     jika (cnt >= rget(c, R_LIMIT_SYM)) {
-        diag_tok(c, tok, "E3021", Q353,
+        diag_tok(c, tok, SW224, Q353,
                  Q354);
     }
     jika (dup >= 0) {
-        diag_tok(c, tok, "E3001", Q355,
+        diag_tok(c, tok, SW225, Q355,
                  Q356);
     }
     state idx: int = vnew(c.syms, 8);
@@ -184,7 +221,7 @@ fungsi sem_lookup(c: Ctx, tok: int) -> int {
     state ss: int = 0;
     state d: int = 0;
     jika (sc < 0) { kembali -1; }
-    r = daftar_ambil(h_sy, sem_hash(c, tok, 2048));
+    r = aa_ambil(h_sy, sem_hash(c, tok, 2048));
     selama (r > 0) {
         row = r - 1;
         jika (slice_eq(c, vg(c.syms, row, 0, 8), vg(c.syms, row, 1, 8), off, len)) {
@@ -194,7 +231,7 @@ fungsi sem_lookup(c: Ctx, tok: int) -> int {
                 jika (d > bd) { bd = d; best = row; }
             }
         }
-        r = daftar_ambil(h_sy_nx, row);
+        r = aa_ambil(h_sy_nx, row);
     }
     kembali best;
 }
@@ -230,71 +267,108 @@ fungsi find_field(c: Ctx, sidx: int, tok: int) -> int {
 fungsi builtin_id(c: Ctx, tok: int) -> int {
     state off: int = tk_off(c, tok);
     state len: int = tk_len(c, tok);
-    jika (slice_is(c, off, len, "cetak")) { kembali B_CETAK; }
-    jika (slice_is(c, off, len, "cetak_teks")) { kembali B_CETAK_TEKS; }
-    jika (slice_is(c, off, len, "tulis_teks")) { kembali B_TULIS_TEKS; }
-    jika (slice_is(c, off, len, "tulis_galat")) { kembali B_TULIS_GALAT; }
+    state eid: int = 0;
+    jika (slice_is(c, off, len, SW226)) { kembali B_CETAK; }
+    jika (slice_is(c, off, len, SW227)) { kembali B_CETAK_TEKS; }
+    jika (slice_is(c, off, len, SW228)) { kembali B_TULIS_TEKS; }
+    jika (slice_is(c, off, len, SW229)) { kembali B_TULIS_GALAT; }
     jika (slice_is(c, off, len, Q387)) { kembali B_TULIS_GALAT_INT; }
-    jika (slice_is(c, off, len, "tulis_byte")) { kembali B_TULIS_BYTE; }
-    jika (slice_is(c, off, len, "tulis_arr")) { kembali B_TULIS_ARR; }
-    jika (slice_is(c, off, len, "panjang")) { kembali B_PANJANG; }
-    jika (slice_is(c, off, len, "byte_teks")) { kembali B_BYTE_TEKS; }
-    jika (slice_is(c, off, len, "teks_eq")) { kembali B_TEKS_EQ; }
-    jika (slice_is(c, off, len, "baca_file")) { kembali B_BACA_FILE; }
-    jika (slice_is(c, off, len, "baca_stdin")) { kembali B_BACA_STDIN; }
-    jika (slice_is(c, off, len, "tulis_file")) { kembali B_TULIS_FILE; }
-    jika (slice_is(c, off, len, "ke_float")) { kembali B_KE_FLOAT; }
-    jika (slice_is(c, off, len, "ke_int")) { kembali B_KE_INT; }
-    jika (slice_is(c, off, len, "float_bit")) { kembali B_FLOAT_BIT; }
+    jika (slice_is(c, off, len, SW230)) { kembali B_TULIS_BYTE; }
+    jika (slice_is(c, off, len, SW231)) { kembali B_TULIS_ARR; }
+    jika (slice_is(c, off, len, SW232)) { kembali B_PANJANG; }
+    jika (slice_is(c, off, len, SW233)) { kembali B_BYTE_TEKS; }
+    jika (slice_is(c, off, len, SW234)) { kembali B_TEKS_EQ; }
+    jika (slice_is(c, off, len, SW235)) { kembali B_BACA_FILE; }
+    jika (slice_is(c, off, len, SW236)) { kembali B_BACA_STDIN; }
+    jika (slice_is(c, off, len, SW237)) { kembali B_TULIS_FILE; }
+    jika (slice_is(c, off, len, SW238)) { kembali B_KE_FLOAT; }
+    jika (slice_is(c, off, len, SW239)) { kembali B_KE_INT; }
+    jika (slice_is(c, off, len, SW240)) { kembali B_FLOAT_BIT; }
     jika (slice_is(c, off, len, Q388)) { kembali B_FLOAT_DARI_BIT; }
-    jika (slice_is(c, off, len, "f32_bit")) { kembali B_F32_BIT; }
+    jika (slice_is(c, off, len, SW241)) { kembali B_F32_BIT; }
     jika (slice_is(c, off, len, Q389)) { kembali B_F32_DARI_BIT; }
-    jika (slice_is(c, off, len, "akar")) { kembali B_AKAR; }
-    jika (slice_is(c, off, len, "mutlak")) { kembali B_MUTLAK; }
-    jika (slice_is(c, off, len, "lantai")) { kembali B_LANTAI; }
-    jika (slice_is(c, off, len, "langit")) { kembali B_LANGIT; }
-    jika (slice_is(c, off, len, "potong")) { kembali B_POTONG; }
-    jika (slice_is(c, off, len, "min_f")) { kembali B_MIN_F; }
-    jika (slice_is(c, off, len, "maks_f")) { kembali B_MAKS_F; }
-    jika (slice_is(c, off, len, "sisa")) { kembali B_SISA; }
-    jika (slice_is(c, off, len, "sin")) { kembali B_SIN; }
-    jika (slice_is(c, off, len, "cos")) { kembali B_COS; }
-    jika (slice_is(c, off, len, "atan2")) { kembali B_ATAN2; }
-    jika (slice_is(c, off, len, "eksp")) { kembali B_EKSP; }
-    jika (slice_is(c, off, len, "log")) { kembali B_LOG; }
-    jika (slice_is(c, off, len, "pangkat")) { kembali B_PANGKAT; }
-    jika (slice_is(c, off, len, "float_cetak")) { kembali B_FLOAT_CETAK; }
+    jika (slice_is(c, off, len, SW242)) { kembali B_AKAR; }
+    jika (slice_is(c, off, len, SW243)) { kembali B_MUTLAK; }
+    jika (slice_is(c, off, len, SW244)) { kembali B_LANTAI; }
+    jika (slice_is(c, off, len, SW245)) { kembali B_LANGIT; }
+    jika (slice_is(c, off, len, SW246)) { kembali B_POTONG; }
+    jika (slice_is(c, off, len, SW247)) { kembali B_MIN_F; }
+    jika (slice_is(c, off, len, SW248)) { kembali B_MAKS_F; }
+    jika (slice_is(c, off, len, SW249)) { kembali B_SISA; }
+    jika (slice_is(c, off, len, SW250)) { kembali B_SIN; }
+    jika (slice_is(c, off, len, SW251)) { kembali B_COS; }
+    jika (slice_is(c, off, len, SW252)) { kembali B_ATAN2; }
+    jika (slice_is(c, off, len, SW253)) { kembali B_EKSP; }
+    jika (slice_is(c, off, len, SW254)) { kembali B_LOG; }
+    jika (slice_is(c, off, len, SW255)) { kembali B_PANGKAT; }
+    jika (slice_is(c, off, len, SW256)) { kembali B_FLOAT_CETAK; }
     jika (slice_is(c, off, len, Q390)) { kembali B_FLOAT_CETAK_TETAP; }
-    jika (slice_is(c, off, len, "float_valid")) { kembali B_FLOAT_VALID; }
+    jika (slice_is(c, off, len, SW257)) { kembali B_FLOAT_VALID; }
     jika (slice_is(c, off, len, Q391)) { kembali B_FLOAT_DARI_TEKS; }
-    jika (slice_is(c, off, len, "argc")) { kembali B_ARGC; }
-    jika (slice_is(c, off, len, "arg")) { kembali B_ARG; }
-    jika (slice_is(c, off, len, "keluar")) { kembali B_KELUAR; }
+    jika (slice_is(c, off, len, SW258)) { kembali B_ARGC; }
+    jika (slice_is(c, off, len, SW259)) { kembali B_ARG; }
+    jika (slice_is(c, off, len, SW260)) { kembali B_KELUAR; }
     jika (slice_is(c, off, len, Q392)) { kembali B_ALOKASI_TEKS; }
-    jika (slice_is(c, off, len, "teks_salin")) { kembali B_TEKS_SALIN; }
-    jika (slice_is(c, off, len, "teks_gabung")) { kembali B_TEKS_GABUNG; }
+    jika (slice_is(c, off, len, SW261)) { kembali B_TEKS_SALIN; }
+    jika (slice_is(c, off, len, SW262)) { kembali B_TEKS_GABUNG; }
     jika (slice_is(c, off, len, Q393)) { kembali B_TEKS_DARI_ARR; }
-    jika (slice_is(c, off, len, "bebas_teks")) { kembali B_BEBAS_TEKS; }
-    jika (slice_is(c, off, len, "daftar_baru")) { kembali B_DAFTAR_BARU; }
+    jika (slice_is(c, off, len, SW263)) { kembali B_BEBAS_TEKS; }
+    jika (slice_is(c, off, len, SW264)) { kembali B_DAFTAR_BARU; }
     jika (slice_is(c, off, len, Q394)) { kembali B_DAFTAR_DORONG; }
     jika (slice_is(c, off, len, Q395)) { kembali B_DAFTAR_PANJANG; }
     jika (slice_is(c, off, len, Q396)) { kembali B_DAFTAR_AMBIL; }
-    jika (slice_is(c, off, len, "daftar_ubah")) { kembali B_DAFTAR_UBAH; }
+    jika (slice_is(c, off, len, SW265)) { kembali B_DAFTAR_UBAH; }
     jika (slice_is(c, off, len, Q397)) { kembali B_DAFTAR_BEBAS; }
-    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "write")) { kembali B_EXT_WRITE; }
-    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "alok")) { kembali B_EXT_ALOK; }
-    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "bebas")) { kembali B_EXT_BEBAS; }
-    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "ptr_set")) { kembali B_EXT_PTR_SET; }
-    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "ptr_byte")) { kembali B_EXT_PTR_BYTE; }
-    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "read")) { kembali B_EXT_READ; }
-    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "open")) { kembali B_EXT_OPEN; }
-    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "pwrite")) { kembali B_EXT_PWRITE; }
-    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "close")) { kembali B_EXT_CLOSE; }
+    jika (rget(c, R_COMPAT) == 0) {
+        eid = bi_ext_lookup(c, tok);
+        jika (eid > 0) { kembali eid; }
+    }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW266)) { kembali B_EXT_COLL; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW267)) { kembali B_EXT_COLL_APPEND; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW268)) { kembali B_EXT_COLL_READ; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW269)) { kembali B_EXT_COLL_PBWRITE; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW270)) { kembali B_EXT_WRITE; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW271)) { kembali B_EXT_ALOK; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW272)) { kembali B_EXT_BEBAS; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW273)) { kembali B_EXT_PTR_SET; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW274)) { kembali B_EXT_PTR_BYTE; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW275)) { kembali B_EXT_READ; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW276)) { kembali B_EXT_OPEN; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW277)) { kembali B_EXT_PWRITE; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW278)) { kembali B_EXT_CLOSE; }
     jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, Q398)) { kembali B_EXT_ERRNO; }
-    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "ffi_fcall")) { kembali B_EXT_FCALL; }
-    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "ffi_fparse")) { kembali B_EXT_FPARSE; }
-    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, "ffi_ffmt")) { kembali B_EXT_FFMT; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW279)) { kembali B_EXT_FCALL; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW280)) { kembali B_EXT_FPARSE; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, SW281)) { kembali B_EXT_FFMT; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, ENV_GET_NAME)) { kembali B_EXT_GETENV; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, ENV_ACC_NAME)) { kembali B_EXT_ACCESS; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, ENV_PNULL_NAME)) { kembali B_EXT_PTR_NULL; }
+    jika (rget(c, R_COMPAT) == 1 && slice_is(c, off, len, ENV_READ_NAME)) { kembali B_EXT_ENV_READ; }
     kembali 0;
+}
+
+fungsi bi_sig(bid: int, field: int) -> int {
+    kembali aa_byte(BI_SIG, (bid - 21) * 8 + field) - 48;
+}
+
+fungsi code_match(c: Ctx, code: int, t: int) -> bool {
+    jika (code == 0) { kembali t == T_INT; }
+    jika (code == 1) { kembali t == T_FLOAT; }
+    jika (code == 2) { kembali t == T_TEKS; }
+    jika (code == 3) { kembali ty_kind(c, t) == TYK_PERAKIT; }
+    jika (code == 4) { kembali is_daftar_int(c, t); }
+    jika (code == 5) { kembali is_daftar_float(c, t); }
+    jika (code == 6) { kembali ty_kind(c, t) == TYK_DAFTAR; }
+    kembali salah;
+}
+
+fungsi code_ty(c: Ctx, code: int) -> int {
+    jika (code == 1) { kembali T_FLOAT; }
+    jika (code == 2) { kembali T_TEKS; }
+    jika (code == 3) { kembali perakit_ty; }
+    jika (code == 4) { kembali daftar_ty(c); }
+    jika (code == 5) { kembali daftar_f_ty(c); }
+    kembali T_INT;
 }
 
 fungsi is_daftar(c: Ctx, t: int) -> bool {
@@ -302,7 +376,25 @@ fungsi is_daftar(c: Ctx, t: int) -> bool {
 }
 
 fungsi daftar_ty(c: Ctx) -> int {
-    kembali ty_new(c, TYK_DAFTAR, 0, 0);
+    kembali ty_new(c, TYK_DAFTAR, T_INT, 0);
+}
+
+fungsi daftar_f_ty(c: Ctx) -> int {
+    kembali ty_new(c, TYK_DAFTAR, T_FLOAT, 0);
+}
+
+fungsi is_daftar_int(c: Ctx, t: int) -> bool {
+    jika (ty_kind(c, t) != TYK_DAFTAR) { kembali salah; }
+    kembali ty_a(c, t) == T_INT;
+}
+
+fungsi is_daftar_float(c: Ctx, t: int) -> bool {
+    jika (ty_kind(c, t) != TYK_DAFTAR) { kembali salah; }
+    kembali ty_a(c, t) == T_FLOAT;
+}
+
+fungsi is_perakit(c: Ctx, t: int) -> bool {
+    kembali ty_kind(c, t) == TYK_PERAKIT;
 }
 
 # ---------------------------------------------------------------------------
@@ -320,22 +412,27 @@ fungsi ty_eq(c: Ctx, t1: int, t2: int) -> bool {
     jika (k1 == TYK_STRUCT || k1 == TYK_ENUM) {
         kembali ty_a(c, t1) == ty_a(c, t2);
     }
-    jika (k1 == TYK_DAFTAR) { kembali benar; }
+    jika (k1 == TYK_DAFTAR) { kembali ty_eq(c, ty_a(c, t1), ty_a(c, t2)); }
+    jika (k1 == TYK_PERAKIT) { kembali benar; }
     kembali salah;
 }
 
 fungsi ty_label(c: Ctx, t: int) -> teks {
     state k: int = ty_kind(c, t);
-    jika (k == T_INT) { kembali "int"; }
-    jika (k == T_BOOL) { kembali "bool"; }
-    jika (k == T_TEKS) { kembali "teks"; }
-    jika (k == T_FLOAT) { kembali "float"; }
-    jika (k == T_UNIT) { kembali "kosong"; }
-    jika (k == TYK_ARRAY) { kembali "array"; }
-    jika (k == TYK_SLICE) { kembali "slice"; }
-    jika (k == TYK_STRUCT) { kembali "struktur"; }
-    jika (k == TYK_ENUM) { kembali "enum"; }
-    jika (k == TYK_DAFTAR) { kembali "daftar_int"; }
+    jika (k == T_INT) { kembali SW219; }
+    jika (k == T_BOOL) { kembali SW220; }
+    jika (k == T_TEKS) { kembali SW221; }
+    jika (k == T_FLOAT) { kembali SW222; }
+    jika (k == T_UNIT) { kembali SW155; }
+    jika (k == TYK_ARRAY) { kembali SW282; }
+    jika (k == TYK_SLICE) { kembali SW283; }
+    jika (k == TYK_STRUCT) { kembali SW23; }
+    jika (k == TYK_ENUM) { kembali SW24; }
+    jika (k == TYK_DAFTAR) {
+        jika (ty_a(c, t) == T_FLOAT) { kembali SW284; }
+        kembali SW285;
+    }
+    jika (k == TYK_PERAKIT) { kembali SW286; }
     kembali Q399;
 }
 
@@ -361,28 +458,36 @@ fungsi sema_ann(c: Ctx, ann: int, allow_slice: int, cur_struct: int) -> int {
     state stok: int = -1;
 
     jika (k == AN_BASE) {
-        jika (tok_is(c, dtok, "int")) { kembali T_INT; }
-        jika (tok_is(c, dtok, "bool")) { kembali T_BOOL; }
-        jika (tok_is(c, dtok, "teks")) { kembali T_TEKS; }
-        jika (tok_is(c, dtok, "float")) { kembali T_FLOAT; }
-        jika (tok_is(c, dtok, "kosong")) { kembali T_UNIT; }
-        jika (rget(c, R_COMPAT) == 1 && tok_is(c, dtok, "ptr")) { kembali T_INT; }
-        jika (tok_is(c, dtok, "daftar_int")) {
-            jika (rget(c, R_COMPAT) != 1) {
-                diag_tok(c, dtok, "E3003", Q357,
-                         Q358);
-            }
+        jika (tok_is(c, dtok, SW219)) { kembali T_INT; }
+        jika (tok_is(c, dtok, SW220)) { kembali T_BOOL; }
+        jika (tok_is(c, dtok, SW221)) { kembali T_TEKS; }
+        jika (tok_is(c, dtok, SW222)) { kembali T_FLOAT; }
+        jika (tok_is(c, dtok, SW155)) { kembali T_UNIT; }
+        jika (rget(c, R_COMPAT) == 1 && tok_is(c, dtok, SW287)) { kembali T_INT; }
+        jika (tok_is(c, dtok, SW285)) {
             kembali daftar_ty(c);
+        }
+        jika (tok_is(c, dtok, SW284)) {
+            jika (rget(c, R_COMPAT) == 1) {
+                diag_tok(c, dtok, SW288, P_ERR, P_HINT);
+            }
+            kembali daftar_f_ty(c);
+        }
+        jika (tok_is(c, dtok, SW286)) {
+            jika (rget(c, R_COMPAT) == 1) {
+                diag_tok(c, dtok, SW288, P_ERR, P_HINT);
+            }
+            kembali perakit_ty;
         }
         sidx = find_struct(c, dtok);
         jika (sidx >= 0) {
             stok = vg(c.structs, sidx, 0, 5);
             jika (cur_struct >= 0 && sidx >= cur_struct) {
-                diag_tok(c, dtok, "E3004", Q359,
+                diag_tok(c, dtok, SW289, Q359,
                          Q360);
             }
             jika (stok > dtok) {
-                diag_tok(c, dtok, "E3004", Q361,
+                diag_tok(c, dtok, SW289, Q361,
                          Q362);
             }
             kembali vg(c.structs, sidx, 3, 5);
@@ -391,12 +496,12 @@ fungsi sema_ann(c: Ctx, ann: int, allow_slice: int, cur_struct: int) -> int {
         jika (eidx >= 0) {
             stok = vg(c.enums, eidx, 0, 5);
             jika (stok > dtok) {
-                diag_tok(c, dtok, "E3004", Q363,
+                diag_tok(c, dtok, SW289, Q363,
                          Q364);
             }
             kembali vg(c.enums, eidx, 3, 5);
         }
-        diag_tok(c, dtok, "E3003", Q400,
+        diag_tok(c, dtok, SW288, Q400,
                  Q365);
         kembali T_ERR;
     }
@@ -404,12 +509,12 @@ fungsi sema_ann(c: Ctx, ann: int, allow_slice: int, cur_struct: int) -> int {
     jika (k == AN_ARRAY) {
         elem = sema_ann(c, an_elem(c, ann), 0, cur_struct); nlen = an_len(c, ann);
         jika (nlen > 1073741824) {
-            diag_tok(c, dtok, "E3005", Q366,
+            diag_tok(c, dtok, SW290, Q366,
                      Q401);
         }
         kk = ty_kind(c, elem);
         jika (elem == T_UNIT || kk == TYK_SLICE) {
-            diag_tok(c, dtok, "E3005", Q367,
+            diag_tok(c, dtok, SW290, Q367,
                      Q368);
         }
         kembali ty_new(c, TYK_ARRAY, elem, nlen);
@@ -417,18 +522,18 @@ fungsi sema_ann(c: Ctx, ann: int, allow_slice: int, cur_struct: int) -> int {
 
     jika (k == AN_SLICE) {
         jika (allow_slice != 1) {
-            diag_tok(c, dtok, "E3005", Q369,
+            diag_tok(c, dtok, SW290, Q369,
                      Q370);
         }
         elem = sema_ann(c, an_elem(c, ann), 0, cur_struct); kk = ty_kind(c, elem);
         jika (elem == T_UNIT || kk == TYK_SLICE) {
-            diag_tok(c, dtok, "E3005", Q371,
+            diag_tok(c, dtok, SW290, Q371,
                      Q372);
         }
         kembali ty_new(c, TYK_SLICE, elem, 0);
     }
 
-    diag_tok(c, dtok, "E3003", Q402, Q403);
+    diag_tok(c, dtok, SW288, Q402, Q403);
     kembali T_ERR;
 }
 
@@ -437,6 +542,7 @@ fungsi sema_ann(c: Ctx, ann: int, allow_slice: int, cur_struct: int) -> int {
 # ---------------------------------------------------------------------------
 fungsi sema_collect(c: Ctx) -> Ctx {
     sem_hash_init();
+    perakit_ty = ty_new(c, TYK_PERAKIT, 0, 0);
     state gs: int = sem_scope_push(c, -1);
     rset(c, R_CUR_SCOPE, gs);
     rset(c, R_CUR_FN, -1);
@@ -516,11 +622,11 @@ fungsi sema_collect(c: Ctx) -> Ctx {
             sem_check_decl_name(c, tok);
             b = builtin_id(c, tok);
             jika (b > 0) {
-                diag_tok(c, tok, "E3002", Q373,
+                diag_tok(c, tok, SW223, Q373,
                          Q374);
             }
             jika (vrows(c.fns, 8) >= rget(c, R_LIMIT_FN)) {
-                diag_tok(c, tok, "E3021", Q404,
+                diag_tok(c, tok, SW224, Q404,
                          Q375);
             }
             fidx = vnew(c.fns, 8); sym = sem_bind(c, gs, tok, T_ERR, S_FN, fidx, fidx);
@@ -539,7 +645,7 @@ fungsi sema_collect(c: Ctx) -> Ctx {
             sem_check_decl_name(c, tok);
             ng = ng + 1;
             jika (ng > rget(c, R_LIMIT_GLOB)) {
-                diag_tok(c, tok, "E3021", Q376,
+                diag_tok(c, tok, SW224, Q376,
                          Q377);
             }
             sym = sem_bind(c, gs, tok, T_ERR, S_GLOBAL, 0, 0);
@@ -583,7 +689,7 @@ fungsi sema_resolve(c: Ctx) -> Ctx {
                 j = 0;
                 selama (j < i) {
                     jika (tok_name_eq(c, vg(c.sfields, start + j, 0, 3), vg(c.sfields, row, 0, 3))) {
-                        diag_tok(c, vg(c.sfields, row, 0, 3), "E3001",
+                        diag_tok(c, vg(c.sfields, row, 0, 3), SW225,
                                  Q378,
                                  Q405);
                     }
@@ -594,7 +700,7 @@ fungsi sema_resolve(c: Ctx) -> Ctx {
         } selain jika (kind == N_ENUM) {
             eidx = nd_sym(c, node);
             jika (vg(c.enums, eidx, 2, 5) < 1) {
-                diag_tok(c, vg(c.enums, eidx, 0, 5), "E3001",
+                diag_tok(c, vg(c.enums, eidx, 0, 5), SW225,
                          Q379,
                          Q380);
             }
@@ -613,7 +719,7 @@ fungsi sema_resolve(c: Ctx) -> Ctx {
                 sem_check_decl_name(c, nd_tok(c, pnode));
                 pty = sema_ann(c, nd_a(c, pnode), 1, -1);
                 jika (pty == T_UNIT) {
-                    diag_tok(c, nd_tok(c, pnode), "E3006", Q381,
+                    diag_tok(c, nd_tok(c, pnode), SW214, Q381,
                              Q382);
                 }
                 row = vnew(c.fnpt, 3);
@@ -624,7 +730,7 @@ fungsi sema_resolve(c: Ctx) -> Ctx {
                 j = pstart;
                 selama (j < row) {
                     jika (tok_name_eq(c, vg(c.fnpt, j, 0, 3), nd_tok(c, pnode))) {
-                        diag_tok(c, nd_tok(c, pnode), "E3001",
+                        diag_tok(c, nd_tok(c, pnode), SW225,
                                  Q383,
                                  Q384);
                     }
@@ -636,7 +742,7 @@ fungsi sema_resolve(c: Ctx) -> Ctx {
         } selain jika (kind == N_DECL) {
             sym = nd_sym(c, node); ty = sema_ann(c, nd_a(c, node), 0, -1);
             jika (ty == T_UNIT) {
-                diag_tok(c, nd_tok(c, node), "E3006", Q385,
+                diag_tok(c, nd_tok(c, node), SW214, Q385,
                          Q386);
             }
             vs(c.syms, sym, 2, 8, ty);

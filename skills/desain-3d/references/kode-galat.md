@@ -15,6 +15,9 @@ dan keluar dengan kode bukan nol (0 bila sukses, 1 untuk galat masukan).
 | `angka-tidak-valid` | token angka tidak dapat diparse | gunakan `10`, `2.5`, `1e1`; bukan `abc`, `1,5`, `NaN` |
 | `nilai-tidak-valid` | dimensi/jari-jari/tinggi/kerapatan `<= 0` atau `> 1e50` | gunakan nilai positif wajar dalam cm atau g/cm³ |
 | `bahan-tidak-valid` | baris `bahan` tanpa kerapatan valid | tulis `bahan 1.24`, `bahan kerapatan 1.24`, atau `bahan plastik 1.24` |
+| `json-tidak-valid` | sintaks JSON rusak/ekor berlebih | perbaiki koma/kutip/kurung; atau pakai masukan baris teks |
+| `skema-tidak-valid` | akar/field JSON salah tipe atau `benda` bukan array | tulis `{"benda":[...]}` atau array benda; `jenis`/`bangun_stl` harus teks |
+| `tulis-gagal` | berkas STL tidak dapat dibuka/ditulis | periksa jalur keluaran dan izin tulis |
 
 ## Alur perbaikan
 

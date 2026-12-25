@@ -8,11 +8,18 @@ state Q246: teks = "periksa tipe ekspresi; tidak ada konversi implisit di Alir v
 
 state Q313: teks = ", ditemukan "; state Q314: teks = "variabel tidak dikenal"; state Q315: teks = "fungsi bukan nilai"; state Q316: teks = "operan operator unary '-'"; state Q317: teks = "operan operator '-%'"; state Q318: teks = "operator unary tidak dikenal"; state Q319: teks = "gunakan -, -%, atau !"; state Q320: teks = "operan kiri aritmetika"; state Q321: teks = "operan kanan aritmetika"; state Q322: teks = "operan kiri aritmetika int"; state Q323: teks = "operan kanan aritmetika int"; state Q324: teks = "operan kiri perbandingan"; state Q325: teks = "operan kanan perbandingan"; state Q326: teks = "operan kiri logika"; state Q327: teks = "operan kanan logika"; state Q328: teks = "operan kiri bit"; state Q329: teks = "operan kanan bit"; state Q330: teks = "operator biner tidak dikenal"; state Q331: teks = "periksa operator yang dipakai"; state Q332: teks = "indeks harus 0..panjang-1"; state Q333: teks = "nilai tidak dapat diindeks"; state Q334: teks = "tipe argumen tidak cocok"; state Q335: teks = "argumen harus daftar_int"; state Q336: teks = "gunakan teks atau array tetap"; state Q337: teks = "builtin tidak dikenal"; state Q338: teks = "periksa nama builtin"; state Q339: teks = "nama ini bukan fungsi"; state Q340: teks = "fungsi tidak dikenal"; state Q341: teks = "bukan ekspresi yang valid"; state Q342: teks = "periksa sintaks ekspresi"; state Q343: teks = "kondisi harus bertipe bool"; state Q344: teks = "tipe nilai assignment"; state Q345: teks = "target assignment gabungan"; state Q346: teks = "nilai assignment gabungan"; state Q347: teks = "tipe nilai kembali"; state Q348: teks = "gunakan di dalam blok selama"; state Q349: teks = "pernyataan tidak dikenal"; state Q350: teks = "periksa sintaks pernyataan";
 
+state M_DFL: teks = "argumen harus daftar_float";
+state M_DFL_H: teks = "gunakan hasil daftar_f_baru() atau variabel bertipe daftar_float";
+state M_PB: teks = "argumen harus perakit";
+state M_PB_H: teks = "gunakan hasil pb_baru() atau variabel bertipe perakit";
+state M_DL: teks = "argumen harus daftar_int atau daftar_float";
+state M_DL_H: teks = "gunakan daftar_baru()/daftar_f_baru()";
+
 fungsi diag_mismatch(c: Ctx, tok: int, code: teks, what: teks, got: int, want: int) -> int {
-    state msg: teks = teks_gabung(what, ": diharapkan ");
-    msg = teks_gabung(msg, ty_label(c, want));
-    msg = teks_gabung(msg, Q313);
-    msg = teks_gabung(msg, ty_label(c, got));
+    state msg: teks = aa_gabung(what, SW201);
+    msg = aa_gabung(msg, ty_label(c, want));
+    msg = aa_gabung(msg, Q313);
+    msg = aa_gabung(msg, ty_label(c, got));
     diag_tok(c, tok, code, msg, Q246);
     kembali 0;
 }
@@ -48,19 +55,19 @@ fungsi sema_ident(c: Ctx, node: int) -> int {
     state ty: int = T_ERR;
     jika (sym < 0) {
         jika (builtin_id(c, tok) > 0) {
-            diag_tok(c, tok, "E3008", Q247,
+            diag_tok(c, tok, SW202, Q247,
                      Q248);
         }
-        diag_tok(c, tok, "E3007", Q314,
+        diag_tok(c, tok, SW203, Q314,
                  Q249);
     }
     sk = vg(c.syms, sym, 3, 8);
     jika (sk == S_FN) {
-        diag_tok(c, tok, "E3008", Q315,
+        diag_tok(c, tok, SW202, Q315,
                  Q250);
     }
     jika (sk == S_TYPE) {
-        diag_tok(c, tok, "E3008", Q251,
+        diag_tok(c, tok, SW202, Q251,
                  Q252);
     }
     ty = vg(c.syms, sym, 2, 8);
@@ -77,25 +84,25 @@ fungsi sema_unary(c: Ctx, node: int) -> int {
         jika (t == T_FLOAT) { r = T_FLOAT; }
         selain jika (t == T_INT) { r = T_INT; }
         selain {
-            diag_mismatch(c, nd_tok(c, node), "E3011", Q316, t, T_INT);
+            diag_mismatch(c, nd_tok(c, node), SW204, Q316, t, T_INT);
         }
     } selain jika (op == K_MINUSP) {
         jika (t != T_INT) {
-            diag_mismatch(c, nd_tok(c, node), "E3011", Q317, t, T_INT);
+            diag_mismatch(c, nd_tok(c, node), SW204, Q317, t, T_INT);
         }
         r = T_INT;
     } selain jika (op == K_BANG) {
         jika (t != T_BOOL) {
-            diag_mismatch(c, nd_tok(c, node), "E3011", "operan '!'", t, T_BOOL);
+            diag_mismatch(c, nd_tok(c, node), SW204, SW205, t, T_BOOL);
         }
         r = T_BOOL;
     } selain jika (op == K_TILDE) {
         jika (t != T_INT) {
-            diag_mismatch(c, nd_tok(c, node), "E3011", "operan '~'", t, T_INT);
+            diag_mismatch(c, nd_tok(c, node), SW204, SW206, t, T_INT);
         }
         r = T_INT;
     } selain {
-        diag_tok(c, nd_tok(c, node), "E3011", Q318,
+        diag_tok(c, nd_tok(c, node), SW204, Q318,
                  Q319);
     }
     nd_set(c, node, 6, r);
@@ -116,59 +123,59 @@ fungsi sema_binary(c: Ctx, node: int) -> int {
             r = T_FLOAT;
         } selain {
             jika (lt != T_INT && lt != T_FLOAT) {
-                diag_mismatch(c, tok, "E3011", Q320, lt, T_INT);
+                diag_mismatch(c, tok, SW204, Q320, lt, T_INT);
             } selain jika (rt != T_INT && rt != T_FLOAT) {
-                diag_mismatch(c, tok, "E3011", Q321, rt, T_INT);
+                diag_mismatch(c, tok, SW204, Q321, rt, T_INT);
             } selain {
-                diag_mismatch(c, tok, "E3011", Q253, rt, lt);
+                diag_mismatch(c, tok, SW204, Q253, rt, lt);
             }
             r = T_INT;
         }
     } selain jika (op == K_PERCENT || op == K_PLUSP || op == K_MINUSP || op == K_STARP) {
         jika (lt != T_INT) {
-            diag_mismatch(c, tok, "E3011", Q322, lt, T_INT);
+            diag_mismatch(c, tok, SW204, Q322, lt, T_INT);
         }
         jika (rt != T_INT) {
-            diag_mismatch(c, tok, "E3011", Q323, rt, T_INT);
+            diag_mismatch(c, tok, SW204, Q323, rt, T_INT);
         }
         r = T_INT;
     } selain jika (op == K_LT || op == K_LE || op == K_GT || op == K_GE) {
         jika (!(lt == T_INT || lt == T_FLOAT)) {
-            diag_mismatch(c, tok, "E3011", Q324, lt, T_INT);
+            diag_mismatch(c, tok, SW204, Q324, lt, T_INT);
         }
         jika (rt != lt) {
-            diag_mismatch(c, tok, "E3011", Q325, rt, lt);
+            diag_mismatch(c, tok, SW204, Q325, rt, lt);
         }
         r = T_BOOL;
     } selain jika (op == K_EQEQ || op == K_NEQ) {
         jika (!ty_eq(c, lt, rt)) {
-            diag_mismatch(c, tok, "E3011", Q254, rt, lt);
+            diag_mismatch(c, tok, SW204, Q254, rt, lt);
         }
         state klt: int = ty_kind(c, lt);
         jika (!(klt == T_INT || klt == T_BOOL || klt == T_TEKS || klt == T_FLOAT || klt == TYK_ENUM)) {
-            diag_tok(c, tok, "E3011", Q255,
+            diag_tok(c, tok, SW204, Q255,
                      Q256);
         }
         r = T_BOOL;
     } selain jika (op == K_ANDAND || op == K_OROR) {
         jika (lt != T_BOOL) {
-            diag_mismatch(c, tok, "E3011", Q326, lt, T_BOOL);
+            diag_mismatch(c, tok, SW204, Q326, lt, T_BOOL);
         }
         jika (rt != T_BOOL) {
-            diag_mismatch(c, tok, "E3011", Q327, rt, T_BOOL);
+            diag_mismatch(c, tok, SW204, Q327, rt, T_BOOL);
         }
         r = T_BOOL;
     } selain jika (op == K_AMP || op == K_PIPE || op == K_CARET ||
                   op == K_SHL || op == K_SHR || op == K_USHR) {
         jika (lt != T_INT) {
-            diag_mismatch(c, tok, "E3011", Q328, lt, T_INT);
+            diag_mismatch(c, tok, SW204, Q328, lt, T_INT);
         }
         jika (rt != T_INT) {
-            diag_mismatch(c, tok, "E3011", Q329, rt, T_INT);
+            diag_mismatch(c, tok, SW204, Q329, rt, T_INT);
         }
         r = T_INT;
     } selain {
-        diag_tok(c, tok, "E3011", Q330, Q331);
+        diag_tok(c, tok, SW204, Q330, Q331);
     }
     nd_set(c, node, 6, r);
     kembali r;
@@ -183,10 +190,10 @@ fungsi teks_tok_len(c: Ctx, tok: int) -> int {
     state ch: int = 0;
     state cnt: int = 0;
     selama (i < end) {
-        ch = byte_teks(c.src, off + i);
+        ch = aa_byte(c.src, off + i);
         jika (ch == 92) {
             jika (i + 1 < end) {
-                jika (byte_teks(c.src, off + i + 1) == 120 && i + 3 < end) {
+                jika (aa_byte(c.src, off + i + 1) == 120 && i + 3 < end) {
                     i = i + 4;
                 } selain {
                     i = i + 2;
@@ -211,7 +218,7 @@ fungsi sema_index(c: Ctx, node: int) -> int {
     state idxv: int = 0;
     state nlim: int = 0;
     jika (it != T_INT) {
-        diag_mismatch(c, nd_tok(c, node), "E3011", "indeks", it, T_INT);
+        diag_mismatch(c, nd_tok(c, node), SW204, SW136, it, T_INT);
     }
     jika (kb == TYK_ARRAY) {
         r = ty_a(c, bt);
@@ -219,7 +226,7 @@ fungsi sema_index(c: Ctx, node: int) -> int {
         jika (nd_kind(c, inode) == N_INT) {
             idxv = nd_a(c, inode);
             jika (idxv < 0 || idxv >= nlim) {
-                diag_tok(c, nd_tok(c, inode), "E3019", Q257,
+                diag_tok(c, nd_tok(c, inode), SW207, Q257,
                          Q258);
             }
         }
@@ -231,12 +238,12 @@ fungsi sema_index(c: Ctx, node: int) -> int {
             idxv = nd_a(c, inode);
             nlim = teks_tok_len(c, nd_tok(c, nd_a(c, node)));
             jika (idxv < 0 || idxv >= nlim) {
-                diag_tok(c, nd_tok(c, inode), "E3019", Q259,
+                diag_tok(c, nd_tok(c, inode), SW207, Q259,
                          Q332);
             }
         }
     } selain {
-        diag_tok(c, nd_tok(c, node), "E3018", Q333,
+        diag_tok(c, nd_tok(c, node), SW208, Q333,
                  Q260);
     }
     nd_set(c, node, 6, r);
@@ -250,13 +257,13 @@ fungsi sema_field(c: Ctx, node: int) -> int {
     state frow: int = -1;
     state fty: int = T_ERR;
     jika (ty_kind(c, bt) != TYK_STRUCT) {
-        diag_tok(c, tok, "E3010", Q261,
+        diag_tok(c, tok, SW209, Q261,
                  Q262);
     }
     sidx = ty_a(c, bt);
     frow = find_field(c, sidx, tok);
     jika (frow < 0) {
-        diag_tok(c, tok, "E3010", Q263,
+        diag_tok(c, tok, SW209, Q263,
                  Q264);
     }
     fty = vg(c.sfields, frow, 2, 3);
@@ -270,7 +277,7 @@ fungsi sema_field(c: Ctx, node: int) -> int {
 # ---------------------------------------------------------------------------
 fungsi need_n(c: Ctx, tok: int, got: int, want: int) -> int {
     jika (got != want) {
-        diag_tok(c, tok, "E3009", Q265,
+        diag_tok(c, tok, SW210, Q265,
                  Q266);
     }
     kembali 0;
@@ -279,7 +286,7 @@ fungsi need_n(c: Ctx, tok: int, got: int, want: int) -> int {
 fungsi chk_exact(c: Ctx, arg: int, want: int) -> int {
     state t: int = sema_expr(c, arg);
     jika (!ty_eq(c, want, t)) {
-        diag_mismatch(c, nd_tok(c, arg), "E3011", Q334, t, want);
+        diag_mismatch(c, nd_tok(c, arg), SW204, Q334, t, want);
     }
     kembali t;
 }
@@ -287,7 +294,7 @@ fungsi chk_exact(c: Ctx, arg: int, want: int) -> int {
 fungsi chk_intarr(c: Ctx, arg: int) -> int {
     state t: int = sema_expr(c, arg);
     jika (!is_int_arr(c, t)) {
-        diag_tok(c, nd_tok(c, arg), "E3011", Q267,
+        diag_tok(c, nd_tok(c, arg), SW204, Q267,
                  Q268);
     }
     kembali t;
@@ -295,9 +302,33 @@ fungsi chk_intarr(c: Ctx, arg: int) -> int {
 
 fungsi chk_daftar(c: Ctx, arg: int) -> int {
     state t: int = sema_expr(c, arg);
-    jika (!is_daftar(c, t)) {
-        diag_tok(c, nd_tok(c, arg), "E3011", Q335,
+    jika (!is_daftar_int(c, t)) {
+        diag_tok(c, nd_tok(c, arg), SW204, Q335,
                  Q269);
+    }
+    kembali t;
+}
+
+fungsi chk_daftar_f(c: Ctx, arg: int) -> int {
+    state t: int = sema_expr(c, arg);
+    jika (!is_daftar_float(c, t)) {
+        diag_tok(c, nd_tok(c, arg), SW204, M_DFL, M_DFL_H);
+    }
+    kembali t;
+}
+
+fungsi chk_any_daftar(c: Ctx, arg: int) -> int {
+    state t: int = sema_expr(c, arg);
+    jika (!is_daftar_int(c, t) && !is_daftar_float(c, t)) {
+        diag_tok(c, nd_tok(c, arg), SW204, M_DL, M_DL_H);
+    }
+    kembali t;
+}
+
+fungsi chk_perakit(c: Ctx, arg: int) -> int {
+    state t: int = sema_expr(c, arg);
+    jika (!is_perakit(c, t)) {
+        diag_tok(c, nd_tok(c, arg), SW204, M_PB, M_PB_H);
     }
     kembali t;
 }
@@ -306,7 +337,7 @@ fungsi chk_panjang(c: Ctx, arg: int) -> int {
     state t: int = sema_expr(c, arg);
     state k: int = ty_kind(c, t);
     jika (!(k == T_TEKS || k == TYK_ARRAY || k == TYK_SLICE)) {
-        diag_tok(c, nd_tok(c, arg), "E3011", Q270,
+        diag_tok(c, nd_tok(c, arg), SW204, Q270,
                  Q336);
     }
     kembali t;
@@ -321,6 +352,10 @@ fungsi sema_builtin(c: Ctx, node: int, bid: int) -> int {
     state a4: int = -1;
     state a5: int = -1;
     state ret: int = T_ERR;
+    state sg_arg: int = -1;
+    state sg_i: int = 0;
+    state sg_ty: int = T_ERR;
+    state sg_code: int = 0;
     jika (a1 >= 0 && argc >= 2) { a2 = nd_next(c, a1); }
     jika (a2 >= 0 && argc >= 3) { a3 = nd_next(c, a2); }
     jika (a3 >= 0 && argc >= 4) { a4 = nd_next(c, a3); }
@@ -371,11 +406,24 @@ fungsi sema_builtin(c: Ctx, node: int, bid: int) -> int {
         chk_exact(c, a1, T_TEKS);
         chk_exact(c, a2, T_TEKS);
         ret = T_BOOL;
-    } selain jika (bid == B_BACA_FILE) {
+    } selain jika (bid == B_BACA_FILE || bid == B_AMBIL_ENV) {
         need_n(c, tok, argc, 3);
         chk_exact(c, a1, T_TEKS);
         chk_intarr(c, a2);
         chk_exact(c, a3, T_INT);
+        ret = T_INT;
+    } selain jika (bid == B_ADA_FILE) {
+        need_n(c, tok, argc, 1);
+        chk_exact(c, a1, T_TEKS);
+        ret = T_INT;
+    } selain jika (bid == B_EXT_GETENV) {
+        need_n(c, tok, argc, 1);
+        chk_exact(c, a1, T_INT);
+        ret = T_INT;
+    } selain jika (bid == B_EXT_ACCESS) {
+        need_n(c, tok, argc, 2);
+        chk_exact(c, a1, T_INT);
+        chk_exact(c, a2, T_INT);
         ret = T_INT;
     } selain jika (bid == B_BACA_STDIN) {
         need_n(c, tok, argc, 2);
@@ -435,7 +483,7 @@ fungsi sema_builtin(c: Ctx, node: int, bid: int) -> int {
         chk_exact(c, a1, T_INT); chk_exact(c, a2, T_INT); chk_exact(c, a3, T_INT);
         chk_exact(c, a4, T_INT); chk_exact(c, a5, T_INT);
         ret = T_INT;
-    } selain jika (bid == B_EXT_ALOK || bid == B_EXT_BEBAS || bid == B_EXT_CLOSE || bid == B_EXT_ERRNO) {
+    } selain jika (bid == B_EXT_ALOK || bid == B_EXT_BEBAS || bid == B_EXT_CLOSE || bid == B_EXT_ERRNO || bid == B_EXT_PTR_NULL) {
         jika (bid == B_EXT_ERRNO) { need_n(c, tok, argc, 0); }
         selain { need_n(c, tok, argc, 1); chk_exact(c, a1, T_INT); }
         ret = T_INT;
@@ -444,7 +492,7 @@ fungsi sema_builtin(c: Ctx, node: int, bid: int) -> int {
         chk_exact(c, a1, T_INT);
         chk_exact(c, a2, T_INT);
         ret = T_INT;
-    } selain jika (bid == B_EXT_READ || bid == B_EXT_OPEN) {
+    } selain jika (bid == B_EXT_READ || bid == B_EXT_OPEN || bid == B_EXT_ENV_READ) {
         need_n(c, tok, argc, 3);
         chk_exact(c, a1, T_INT);
         chk_exact(c, a2, T_INT);
@@ -483,35 +531,23 @@ fungsi sema_builtin(c: Ctx, node: int, bid: int) -> int {
         chk_exact(c, a2, T_TEKS);
         chk_exact(c, a3, T_INT);
         ret = T_INT;
-    } selain jika (bid == B_DAFTAR_BARU) {
-        need_n(c, tok, argc, 0);
-        ret = daftar_ty(c);
-    } selain jika (bid == B_DAFTAR_PANJANG) {
-        need_n(c, tok, argc, 1);
-        chk_daftar(c, a1);
-        ret = T_INT;
-    } selain jika (bid == B_DAFTAR_AMBIL) {
-        need_n(c, tok, argc, 2);
-        chk_daftar(c, a1);
-        chk_exact(c, a2, T_INT);
-        ret = T_INT;
-    } selain jika (bid == B_DAFTAR_DORONG) {
-        need_n(c, tok, argc, 2);
-        chk_daftar(c, a1);
-        chk_exact(c, a2, T_INT);
-        ret = T_INT;
-    } selain jika (bid == B_DAFTAR_UBAH) {
-        need_n(c, tok, argc, 3);
-        chk_daftar(c, a1);
-        chk_exact(c, a2, T_INT);
-        chk_exact(c, a3, T_INT);
-        ret = T_INT;
-    } selain jika (bid == B_DAFTAR_BEBAS) {
-        need_n(c, tok, argc, 1);
-        chk_daftar(c, a1);
-        ret = T_INT;
+    } selain jika ((bid >= B_DAFTAR_BARU && bid <= B_DAFTAR_BEBAS) ||
+                   (bid >= B_DAFTAR_F_BARU && bid <= B_EXT_COLL_PBWRITE)) {
+        need_n(c, tok, argc, bi_sig(bid, 1));
+        sg_arg = a1;
+        sg_i = 0;
+        selama (sg_i < argc) {
+            sg_code = bi_sig(bid, 2 + sg_i);
+            sg_ty = sema_expr(c, sg_arg);
+            jika (!code_match(c, sg_code, sg_ty)) {
+                diag_mismatch(c, nd_tok(c, sg_arg), "E3011", Q334, sg_ty, code_ty(c, sg_code));
+            }
+            sg_arg = nd_next(c, sg_arg);
+            sg_i = sg_i + 1;
+        }
+        ret = code_ty(c, bi_sig(bid, 0));
     } selain {
-        diag_tok(c, tok, "E3008", Q337, Q338);
+        diag_tok(c, tok, SW202, Q337, Q338);
     }
     nd_set(c, node, 6, ret);
     nd_set(c, node, 7, 0 - bid);
@@ -534,12 +570,8 @@ fungsi sema_call(c: Ctx, node: int) -> int {
 
     jika (bid > 0) {
         jika (bid == B_BEBAS_TEKS && rget(c, R_COMPAT) != 1) {
-            diag_tok(c, tok, "E3008", Q271,
+            diag_tok(c, tok, SW202, Q271,
                      Q272);
-        }
-        jika (bid >= B_DAFTAR_BARU && bid <= B_DAFTAR_BEBAS && rget(c, R_COMPAT) != 1) {
-            diag_tok(c, tok, "E3008", Q273,
-                     Q274);
         }
         kembali sema_builtin(c, node, bid);
     }
@@ -547,15 +579,15 @@ fungsi sema_call(c: Ctx, node: int) -> int {
     jika (fidx < 0) {
         sym = sem_lookup(c, tok);
         jika (sym >= 0) {
-            diag_tok(c, tok, "E3008", Q339,
+            diag_tok(c, tok, SW202, Q339,
                      Q275);
         }
-        diag_tok(c, tok, "E3008", Q340,
+        diag_tok(c, tok, SW202, Q340,
                  Q276);
     }
     nparams = vg(c.fns, fidx, 3, 8);
     jika (argc != nparams) {
-        diag_tok(c, tok, "E3009", Q277,
+        diag_tok(c, tok, SW210, Q277,
                  Q278);
     }
     pstart = vg(c.fns, fidx, 4, 8);
@@ -565,7 +597,7 @@ fungsi sema_call(c: Ctx, node: int) -> int {
         at = sema_expr(c, arg);
         want = vg(c.fnpt, pstart + i, 1, 3);
         jika (!arg_compat(c, want, at)) {
-            diag_mismatch(c, nd_tok(c, arg), "E3011", Q279, at, want);
+            diag_mismatch(c, nd_tok(c, arg), SW204, Q279, at, want);
         }
         arg = nd_next(c, arg);
         i = i + 1;
@@ -619,10 +651,10 @@ fungsi sema_expr(c: Ctx, node: int) -> int {
         kembali sema_index(c, node);
     }
     jika (k == N_INIT) {
-        diag_tok(c, nd_tok(c, node), "E3017", Q280,
+        diag_tok(c, nd_tok(c, node), SW211, Q280,
                  Q281);
     }
-    diag_tok(c, nd_tok(c, node), "E3011", Q341, Q342);
+    diag_tok(c, nd_tok(c, node), SW204, Q341, Q342);
     kembali t;
 }
 
@@ -633,7 +665,7 @@ fungsi check_cond(c: Ctx, node: int) -> bool {
     state t: int = sema_expr(c, node);
     jika (t == T_BOOL) { kembali benar; }
     jika (rget(c, R_COMPAT) == 1 && t == T_INT) { kembali benar; }
-    diag_tok(c, nd_tok(c, node), "E3012", Q343,
+    diag_tok(c, nd_tok(c, node), SW212, Q343,
              Q282);
     kembali salah;
 }
@@ -654,7 +686,7 @@ fungsi check_init(c: Ctx, node: int, target_ty: int) -> int {
     jika (k != N_INIT) {
         got = sema_expr(c, node);
         jika (!ty_eq(c, target_ty, got)) {
-            diag_mismatch(c, nd_tok(c, node), "E3011", Q283, got, target_ty);
+            diag_mismatch(c, nd_tok(c, node), SW204, Q283, got, target_ty);
         }
         kembali 0;
     }
@@ -665,7 +697,7 @@ fungsi check_init(c: Ctx, node: int, target_ty: int) -> int {
         ety = ty_a(c, target_ty);
         cap = ty_len(c, target_ty);
         jika (cnt > cap) {
-            diag_tok(c, nd_tok(c, node), "E3017", Q284,
+            diag_tok(c, nd_tok(c, node), SW211, Q284,
                      Q285);
         }
         i = 0;
@@ -682,7 +714,7 @@ fungsi check_init(c: Ctx, node: int, target_ty: int) -> int {
         start = vg(c.structs, sidx, 1, 5);
         cap = vg(c.structs, sidx, 2, 5);
         jika (cnt > cap) {
-            diag_tok(c, nd_tok(c, node), "E3017", Q286,
+            diag_tok(c, nd_tok(c, node), SW211, Q286,
                      Q287);
         }
         i = 0;
@@ -694,7 +726,7 @@ fungsi check_init(c: Ctx, node: int, target_ty: int) -> int {
         }
         kembali 0;
     }
-    diag_tok(c, nd_tok(c, node), "E3017", Q288,
+    diag_tok(c, nd_tok(c, node), SW211, Q288,
              Q289);
     kembali 0;
 }
@@ -717,7 +749,7 @@ fungsi is_lvalue(c: Ctx, node: int) -> bool {
         }
         bt = nd_ty(c, node);
         jika (ty_kind(c, bt) == TYK_SLICE) {
-            diag_tok(c, nd_tok(c, node), "E3013", Q290,
+            diag_tok(c, nd_tok(c, node), SW213, Q290,
                      Q291);
         }
         kembali benar;
@@ -781,7 +813,7 @@ fungsi sema_stmt(c: Ctx, node: int) -> int {
         sem_check_decl_name(c, tok);
         ty = sema_ann(c, nd_a(c, node), 0, -1);
         jika (ty == T_UNIT) {
-            diag_tok(c, tok, "E3006", Q292,
+            diag_tok(c, tok, SW214, Q292,
                      Q293);
         }
         init = nd_b(c, node);
@@ -799,35 +831,35 @@ fungsi sema_stmt(c: Ctx, node: int) -> int {
         op = nd_c(c, node);
         ty = sema_expr(c, target);
         jika (!is_lvalue(c, target)) {
-            diag_tok(c, tok, "E3013", Q294,
+            diag_tok(c, tok, SW213, Q294,
                      Q295);
         }
         t2 = sema_expr(c, val);
         jika (op == K_ASSIGN) {
             jika (!ty_eq(c, ty, t2)) {
-                diag_mismatch(c, tok, "E3014", Q344, t2, ty);
+                diag_mismatch(c, tok, SW215, Q344, t2, ty);
             }
         } selain jika (ty == T_FLOAT) {
             jika (op == K_PERCENTEQ) {
-                diag_tok(c, tok, "E3014", Q296,
+                diag_tok(c, tok, SW215, Q296,
                          Q297);
             }
             jika (t2 != T_FLOAT) {
-                diag_mismatch(c, tok, "E3014", Q298, t2, T_FLOAT);
+                diag_mismatch(c, tok, SW215, Q298, t2, T_FLOAT);
             }
         } selain {
             jika (ty != T_INT) {
-                diag_mismatch(c, tok, "E3014", Q345, ty, T_INT);
+                diag_mismatch(c, tok, SW215, Q345, ty, T_INT);
             }
             jika (t2 != T_INT) {
-                diag_mismatch(c, tok, "E3014", Q346, t2, T_INT);
+                diag_mismatch(c, tok, SW215, Q346, t2, T_INT);
             }
         }
         kembali 0;
     }
     jika (k == N_EXPR) {
         jika (nd_kind(c, nd_a(c, node)) != N_CALL) {
-            diag_tok(c, tok, "E3020", Q299,
+            diag_tok(c, tok, SW216, Q299,
                      Q300);
         }
         sema_expr(c, nd_a(c, node));
@@ -854,24 +886,24 @@ fungsi sema_stmt(c: Ctx, node: int) -> int {
     jika (k == N_RETURN) {
         fnidx = rget(c, R_CUR_FN);
         jika (fnidx < 0) {
-            diag_tok(c, tok, "E3015", Q301,
+            diag_tok(c, tok, SW217, Q301,
                      Q302);
         }
         retty = rget(c, R_CUR_RET);
         val = nd_a(c, node);
         jika (val < 0) {
             jika (retty != T_UNIT) {
-                diag_tok(c, tok, "E3015", Q303,
+                diag_tok(c, tok, SW217, Q303,
                          Q304);
             }
         } selain {
             jika (retty == T_UNIT) {
-                diag_tok(c, tok, "E3015", Q305,
+                diag_tok(c, tok, SW217, Q305,
                          Q306);
             }
             ty = sema_expr(c, val);
             jika (!ty_eq(c, retty, ty)) {
-                diag_mismatch(c, tok, "E3015", Q347, ty, retty);
+                diag_mismatch(c, tok, SW217, Q347, ty, retty);
             }
         }
         kembali 0;
@@ -879,9 +911,9 @@ fungsi sema_stmt(c: Ctx, node: int) -> int {
     jika (k == N_BREAK || k == N_CONTINUE) {
         jika (rget(c, R_LOOP_DEPTH) <= 0) {
             jika (k == N_BREAK) {
-                diag_tok(c, tok, "E3016", Q307, Q348);
+                diag_tok(c, tok, SW218, Q307, Q348);
             } selain {
-                diag_tok(c, tok, "E3016", Q308, Q348);
+                diag_tok(c, tok, SW218, Q308, Q348);
             }
         }
         kembali 0;
@@ -912,7 +944,7 @@ fungsi sema_stmt(c: Ctx, node: int) -> int {
     jika (k == N_EMPTY) {
         kembali 0;
     }
-    diag_tok(c, tok, "E3011", Q349, Q350);
+    diag_tok(c, tok, SW204, Q349, Q350);
     kembali 0;
 }
 
@@ -951,7 +983,7 @@ fungsi sema_function(c: Ctx, node: int) -> int {
     }
     sema_stmt(c, body);
     jika (retty != T_UNIT && !stmt_returns(c, body)) {
-        diag_tok(c, nd_tok(c, node), "E3015", Q309,
+        diag_tok(c, nd_tok(c, node), SW217, Q309,
                  Q310);
     }
     rset(c, R_CUR_SCOPE, oldsc);
@@ -977,7 +1009,7 @@ fungsi sema_check(c: Ctx) -> Ctx {
         } selain jika (k == N_STRUKTUR || k == N_ENUM) {
             # sudah diproses pada pass A/B
         } selain jika (k == N_IMPOR) {
-            diag_tok(c, nd_tok(c, node), "E3010", Q311,
+            diag_tok(c, nd_tok(c, node), SW209, Q311,
                      Q312);
         } selain jika (k == N_DECL) {
             init = nd_b(c, node);

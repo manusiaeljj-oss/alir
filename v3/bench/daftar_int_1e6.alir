@@ -1,0 +1,5 @@
+state d: daftar_int = daftar_baru();
+state i: int = 0;
+selama (i < 1000000) { daftar_dorong(d, i); i = i + 1; }
+cetak(daftar_panjang(d));
+cetak(daftar_ambil(d, 999999));

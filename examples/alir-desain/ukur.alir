@@ -1,8 +1,18 @@
-# Ukur — alat CLI pengukur benda (contoh penerimaan Alir v3.6).
-# Masukan baris teks; keluaran JSON satu baris (lihat skills/desain-3d).
+# Ukur — alat CLI pengukur benda (contoh penerimaan Alir v3.6/v3.7).
+# Tahap 1: masukan baris teks; tahap 2: masukan JSON, bangun-stl mesh biner.
+impor "../../lib/json/json.alir";
 
 state P: int = 0;
 state TOKBUF: int[512];
+state OBJS: daftar_float = daftar_f_baru();
+state TOT_V: float = 0.0;
+state TOT_M: float = 0.0;
+state NB: int = 0;
+state STL_PATH: teks = "";
+state M_SEG: int = 0;
+state M_VOL: float = 0.0;
+state M_TUTUP: int = 0;
+state M_TULIS: int = 0;
 
 fungsi ambil(src: teks, end: int) -> teks {
     state i: int = P;
@@ -23,39 +33,28 @@ fungsi ambil(src: teks, end: int) -> teks {
 }
 
 fungsi galat_json(kode: teks, pesan: teks, baris: int, saran: teks) -> int {
-    state s: teks = "";
-    s = teks_gabung(s, "{\"ok\":false,\"galat\":{\"kode\":\"");
-    s = teks_gabung(s, kode);
-    s = teks_gabung(s, "\",\"pesan\":\"");
-    s = teks_gabung(s, pesan);
-    s = teks_gabung(s, "\",\"baris\":");
-    s = teks_gabung(s, int_teks(baris));
-    s = teks_gabung(s, ",\"saran\":\"");
-    s = teks_gabung(s, saran);
-    s = teks_gabung(s, "\"}}");
-    cetak_teks(s);
+    state pb: perakit = pb_baru();
+    json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "ok");
+    json_pb_bool(pb, salah);
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "galat");
+    json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "kode");
+    json_pb_teks(pb, kode);
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "pesan");
+    json_pb_teks(pb, pesan);
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "baris");
+    json_pb_int(pb, baris);
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "saran");
+    json_pb_teks(pb, saran);
+    json_pb_objek_tutup(pb);
+    json_pb_objek_tutup(pb);
+    cetak_teks(pb_ke_teks(pb));
     kembali 1;
-}
-
-fungsi int_teks(x: int) -> teks {
-    state b: int[24];
-    state o: int[24];
-    state v: int = x;
-    state i: int = 0;
-    state n: int = 0;
-    jika (v < 0) { v = 0; }
-    jika (v == 0) { kembali "0"; }
-    selama (v > 0 && i < 23) {
-        b[i] = 48 + (v % 10);
-        v = v / 10;
-        i = i + 1;
-    }
-    selama (i > 0) {
-        i = i - 1;
-        o[n] = b[i];
-        n = n + 1;
-    }
-    kembali teks_dari_arr(o, 0, n);
 }
 
 fungsi angka(t: teks) -> bool {
@@ -81,6 +80,645 @@ fungsi token_float(t: teks) -> float {
 
 fungsi nilai_ok(v: float) -> bool {
     kembali v > 0.0 && v <= 1.0e50;
+}
+
+fungsi catat_benda(kind: int, p1: float, p2: float, p3: float) -> int {
+    daftar_f_dorong(OBJS, ke_float(kind));
+    daftar_f_dorong(OBJS, p1);
+    daftar_f_dorong(OBJS, p2);
+    daftar_f_dorong(OBJS, p3);
+    kembali 0;
+}
+
+fungsi tulis_benda(pb: perakit, jenis: teks, vol: float, massa: float,
+                   bx: float, by: float, bz: float) -> int {
+    jika (NB > 0) { json_pb_koma(pb); }
+    json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "jenis");
+    json_pb_teks(pb, jenis);
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "volume");
+    pb_tambah_teks(pb, float_cetak_tetap(vol, 6));
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "massa_g");
+    pb_tambah_teks(pb, float_cetak_tetap(massa, 6));
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "kotak_pembatas");
+    json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "x");
+    pb_tambah_teks(pb, float_cetak_tetap(bx, 6));
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "y");
+    pb_tambah_teks(pb, float_cetak_tetap(by, 6));
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "z");
+    pb_tambah_teks(pb, float_cetak_tetap(bz, 6));
+    json_pb_objek_tutup(pb);
+    json_pb_objek_tutup(pb);
+    TOT_V = TOT_V + vol;
+    TOT_M = TOT_M + massa;
+    NB = NB + 1;
+    kembali 0;
+}
+
+# --- Mesh segitiga terindeks (daftar_float xyz, daftar_int indeks) ---
+
+fungsi mesh_v(mv: daftar_float, x: float, y: float, z: float) -> int {
+    state idx: int = daftar_f_panjang(mv) / 3;
+    daftar_f_dorong(mv, x);
+    daftar_f_dorong(mv, y);
+    daftar_f_dorong(mv, z);
+    kembali idx;
+}
+
+fungsi mesh_f(mf: daftar_int, a: int, b: int, c: int) -> int {
+    daftar_dorong(mf, a);
+    daftar_dorong(mf, b);
+    kembali daftar_dorong(mf, c);
+}
+
+fungsi mesh_kotak(mv: daftar_float, mf: daftar_int, a: float, b: float, c: float) -> int {
+    state hx: float = a * 0.5;
+    state hy: float = b * 0.5;
+    state hz: float = c * 0.5;
+    state v0: int = mesh_v(mv, 0.0 - hx, 0.0 - hy, 0.0 - hz);
+    state v1: int = mesh_v(mv, hx, 0.0 - hy, 0.0 - hz);
+    state v2: int = mesh_v(mv, hx, hy, 0.0 - hz);
+    state v3: int = mesh_v(mv, 0.0 - hx, hy, 0.0 - hz);
+    state v4: int = mesh_v(mv, 0.0 - hx, 0.0 - hy, hz);
+    state v5: int = mesh_v(mv, hx, 0.0 - hy, hz);
+    state v6: int = mesh_v(mv, hx, hy, hz);
+    state v7: int = mesh_v(mv, 0.0 - hx, hy, hz);
+    mesh_f(mf, v0, v2, v1); mesh_f(mf, v0, v3, v2);
+    mesh_f(mf, v4, v5, v6); mesh_f(mf, v4, v6, v7);
+    mesh_f(mf, v0, v1, v5); mesh_f(mf, v0, v5, v4);
+    mesh_f(mf, v3, v7, v6); mesh_f(mf, v3, v6, v2);
+    mesh_f(mf, v0, v4, v7); mesh_f(mf, v0, v7, v3);
+    mesh_f(mf, v1, v2, v6); mesh_f(mf, v1, v6, v5);
+    kembali 0;
+}
+
+fungsi mesh_bola(mv: daftar_float, mf: daftar_int, r: float) -> int {
+    state S: int = 32;
+    state R: int = 16;
+    state pi: float = 3.14159265358979323846;
+    state top: int = mesh_v(mv, 0.0, 0.0, r);
+    state bot: int = mesh_v(mv, 0.0, 0.0, 0.0 - r);
+    state rb: int = bot + 1;
+    state ring: int = 1;
+    state seg: int = 0;
+    state theta: float = 0.0;
+    state phi: float = 0.0;
+    state rad: float = 0.0;
+    state z: float = 0.0;
+    state x: float = 0.0;
+    state y: float = 0.0;
+    state base: int = 0;
+    state btop: int = 0;
+    state bbot: int = 0;
+    state sn: int = 0;
+    state s: int = 0;
+    selama (ring < R) {
+        theta = pi * ke_float(ring) / ke_float(R);
+        z = r * cos(theta);
+        rad = r * sin(theta);
+        seg = 0;
+        selama (seg < S) {
+            phi = 2.0 * pi * ke_float(seg) / ke_float(S);
+            x = rad * cos(phi);
+            y = rad * sin(phi);
+            mesh_v(mv, x, y, z);
+            seg = seg + 1;
+        }
+        ring = ring + 1;
+    }
+    s = 0;
+    selama (s < S) {
+        sn = (s + 1) % S;
+        mesh_f(mf, top, rb + s, rb + sn);
+        btop = rb + (R - 2) * S;
+        mesh_f(mf, bot, btop + sn, btop + s);
+        s = s + 1;
+    }
+    ring = 1;
+    selama (ring < R - 1) {
+        base = rb + (ring - 1) * S;
+        s = 0;
+        selama (s < S) {
+            sn = (s + 1) % S;
+            btop = base + s;
+            bbot = base + sn;
+            mesh_f(mf, btop, base + S + s, base + S + sn);
+            mesh_f(mf, btop, base + S + sn, bbot);
+            s = s + 1;
+        }
+        ring = ring + 1;
+    }
+    kembali 0;
+}
+
+fungsi mesh_silinder(mv: daftar_float, mf: daftar_int, r: float, t: float) -> int {
+    state S: int = 32;
+    state pi: float = 3.14159265358979323846;
+    state hz: float = t * 0.5;
+    state cb: int = mesh_v(mv, 0.0, 0.0, 0.0 - hz);
+    state ct: int = mesh_v(mv, 0.0, 0.0, hz);
+    state tbase: int = ct + 1;
+    state bbase: int = ct + 1 + S;
+    state seg: int = 0;
+    state phi: float = 0.0;
+    state x: float = 0.0;
+    state y: float = 0.0;
+    state sn: int = 0;
+    state ts: int = 0;
+    state tn: int = 0;
+    state bs: int = 0;
+    state bn: int = 0;
+    selama (seg < S) {
+        phi = 2.0 * pi * ke_float(seg) / ke_float(S);
+        x = r * cos(phi);
+        y = r * sin(phi);
+        mesh_v(mv, x, y, hz);
+        seg = seg + 1;
+    }
+    seg = 0;
+    selama (seg < S) {
+        phi = 2.0 * pi * ke_float(seg) / ke_float(S);
+        x = r * cos(phi);
+        y = r * sin(phi);
+        mesh_v(mv, x, y, 0.0 - hz);
+        seg = seg + 1;
+    }
+    seg = 0;
+    selama (seg < S) {
+        sn = (seg + 1) % S;
+        ts = tbase + seg;
+        tn = tbase + sn;
+        bs = bbase + seg;
+        bn = bbase + sn;
+        mesh_f(mf, ct, ts, tn);
+        mesh_f(mf, cb, bn, bs);
+        mesh_f(mf, ts, bs, bn);
+        mesh_f(mf, ts, bn, tn);
+        seg = seg + 1;
+    }
+    kembali 0;
+}
+
+fungsi mesh_volume(mv: daftar_float, mf: daftar_int) -> float {
+    state nt: int = daftar_panjang(mf) / 3;
+    state i: int = 0;
+    state ia: int = 0;
+    state ib: int = 0;
+    state ic: int = 0;
+    state x0: float = 0.0;
+    state y0: float = 0.0;
+    state z0: float = 0.0;
+    state x1: float = 0.0;
+    state y1: float = 0.0;
+    state z1: float = 0.0;
+    state x2: float = 0.0;
+    state y2: float = 0.0;
+    state z2: float = 0.0;
+    state v: float = 0.0;
+    selama (i < nt) {
+        ia = daftar_ambil(mf, i * 3) * 3;
+        ib = daftar_ambil(mf, i * 3 + 1) * 3;
+        ic = daftar_ambil(mf, i * 3 + 2) * 3;
+        x0 = daftar_f_ambil(mv, ia); y0 = daftar_f_ambil(mv, ia + 1); z0 = daftar_f_ambil(mv, ia + 2);
+        x1 = daftar_f_ambil(mv, ib); y1 = daftar_f_ambil(mv, ib + 1); z1 = daftar_f_ambil(mv, ib + 2);
+        x2 = daftar_f_ambil(mv, ic); y2 = daftar_f_ambil(mv, ic + 1); z2 = daftar_f_ambil(mv, ic + 2);
+        v = v + (x0 * (y1 * z2 - z1 * y2) + y0 * (z1 * x2 - x1 * z2) + z0 * (x1 * y2 - y1 * x2)) / 6.0;
+        i = i + 1;
+    }
+    kembali v;
+}
+
+fungsi edge_tambah(keys: daftar_int, cnts: daftar_int, sgn: daftar_int,
+                   cap: int, vcnt: int, u: int, v: int) -> int {
+    state lo: int = u;
+    state hi: int = v;
+    state k: int = 0;
+    state idx: int = 0;
+    jika (u == v) { kembali 1; }
+    jika (u > v) { lo = v; hi = u; }
+    k = lo * vcnt + hi;
+    idx = k % cap;
+    selama (daftar_ambil(keys, idx) != 0 - 1 && daftar_ambil(keys, idx) != k) {
+        idx = idx + 1;
+        jika (idx >= cap) { idx = 0; }
+    }
+    jika (daftar_ambil(keys, idx) == 0 - 1) {
+        daftar_ubah(keys, idx, k);
+        daftar_ubah(cnts, idx, 0);
+        daftar_ubah(sgn, idx, 0);
+    }
+    daftar_ubah(cnts, idx, daftar_ambil(cnts, idx) + 1);
+    jika (u < v) {
+        daftar_ubah(sgn, idx, daftar_ambil(sgn, idx) + 1);
+    } selain {
+        daftar_ubah(sgn, idx, daftar_ambil(sgn, idx) - 1);
+    }
+    kembali 0;
+}
+
+fungsi mesh_closure(mv: daftar_float, mf: daftar_int, vcnt: int) -> int {
+    state nt: int = daftar_panjang(mf) / 3;
+    state cap: int = 8;
+    state i: int = 0;
+    state a: int = 0;
+    state b: int = 0;
+    state c: int = 0;
+    state used: int = 0;
+    state bad: int = 0;
+    state keys: daftar_int = daftar_baru();
+    state cnts: daftar_int = daftar_baru();
+    state sgn: daftar_int = daftar_baru();
+    jika (nt <= 0 || vcnt <= 0) { kembali 0; }
+    selama (cap < nt * 6) { cap = cap * 2; }
+    i = 0;
+    selama (i < cap) {
+        daftar_dorong(keys, 0 - 1);
+        daftar_dorong(cnts, 0);
+        daftar_dorong(sgn, 0);
+        i = i + 1;
+    }
+    i = 0;
+    selama (i < nt) {
+        a = daftar_ambil(mf, i * 3);
+        b = daftar_ambil(mf, i * 3 + 1);
+        c = daftar_ambil(mf, i * 3 + 2);
+        bad = bad + edge_tambah(keys, cnts, sgn, cap, vcnt, a, b);
+        bad = bad + edge_tambah(keys, cnts, sgn, cap, vcnt, b, c);
+        bad = bad + edge_tambah(keys, cnts, sgn, cap, vcnt, c, a);
+        i = i + 1;
+    }
+    jika (bad != 0) { kembali 0; }
+    i = 0;
+    selama (i < cap) {
+        jika (daftar_ambil(keys, i) != 0 - 1) {
+            used = used + 1;
+            jika (daftar_ambil(cnts, i) != 2 || daftar_ambil(sgn, i) != 0) { kembali 0; }
+        }
+        i = i + 1;
+    }
+    jika (used == 0) { kembali 0; }
+    kembali 1;
+}
+
+fungsi pb_u32(pb: perakit, n: int) -> int {
+    pb_tambah_byte(pb, n & 255);
+    pb_tambah_byte(pb, (n >> 8) & 255);
+    pb_tambah_byte(pb, (n >> 16) & 255);
+    kembali pb_tambah_byte(pb, (n >> 24) & 255);
+}
+
+fungsi pb_f32(pb: perakit, f: float) -> int {
+    state b: int = f32_bit(f);
+    pb_tambah_byte(pb, b & 255);
+    pb_tambah_byte(pb, (b >> 8) & 255);
+    pb_tambah_byte(pb, (b >> 16) & 255);
+    kembali pb_tambah_byte(pb, (b >> 24) & 255);
+}
+
+fungsi tulis_stl(path: teks, mv: daftar_float, mf: daftar_int) -> int {
+    state pb: perakit = pb_baru();
+    state nt: int = daftar_panjang(mf) / 3;
+    state i: int = 0;
+    state ia: int = 0;
+    state ib: int = 0;
+    state ic: int = 0;
+    state x0: float = 0.0; state y0: float = 0.0; state z0: float = 0.0;
+    state x1: float = 0.0; state y1: float = 0.0; state z1: float = 0.0;
+    state x2: float = 0.0; state y2: float = 0.0; state z2: float = 0.0;
+    state nx: float = 0.0; state ny: float = 0.0; state nz: float = 0.0;
+    state ex1: float = 0.0; state ey1: float = 0.0; state ez1: float = 0.0;
+    state ex2: float = 0.0; state ey2: float = 0.0; state ez2: float = 0.0;
+    state nl: float = 0.0;
+    pb_tambah_teks(pb, "Alir ukur bangun-stl v3.7.0");
+    selama (pb_panjang(pb) < 80) { pb_tambah_byte(pb, 32); }
+    pb_u32(pb, nt);
+    selama (i < nt) {
+        ia = daftar_ambil(mf, i * 3) * 3;
+        ib = daftar_ambil(mf, i * 3 + 1) * 3;
+        ic = daftar_ambil(mf, i * 3 + 2) * 3;
+        x0 = daftar_f_ambil(mv, ia); y0 = daftar_f_ambil(mv, ia + 1); z0 = daftar_f_ambil(mv, ia + 2);
+        x1 = daftar_f_ambil(mv, ib); y1 = daftar_f_ambil(mv, ib + 1); z1 = daftar_f_ambil(mv, ib + 2);
+        x2 = daftar_f_ambil(mv, ic); y2 = daftar_f_ambil(mv, ic + 1); z2 = daftar_f_ambil(mv, ic + 2);
+        ex1 = x1 - x0; ey1 = y1 - y0; ez1 = z1 - z0;
+        ex2 = x2 - x0; ey2 = y2 - y0; ez2 = z2 - z0;
+        nx = ey1 * ez2 - ez1 * ey2;
+        ny = ez1 * ex2 - ex1 * ez2;
+        nz = ex1 * ey2 - ey1 * ex2;
+        nl = akar(nx * nx + ny * ny + nz * nz);
+        jika (nl > 0.0) { nx = nx / nl; ny = ny / nl; nz = nz / nl; }
+        selain { nx = 0.0; ny = 0.0; nz = 0.0; }
+        pb_f32(pb, nx); pb_f32(pb, ny); pb_f32(pb, nz);
+        pb_f32(pb, x0); pb_f32(pb, y0); pb_f32(pb, z0);
+        pb_f32(pb, x1); pb_f32(pb, y1); pb_f32(pb, z1);
+        pb_f32(pb, x2); pb_f32(pb, y2); pb_f32(pb, z2);
+        pb_tambah_byte(pb, 0);
+        pb_tambah_byte(pb, 0);
+        i = i + 1;
+    }
+    kembali pb_tulis_file(path, pb);
+}
+
+fungsi mesh_bangun(path: teks) -> int {
+    state mv: daftar_float = daftar_f_baru();
+    state mf: daftar_int = daftar_baru();
+    state n: int = daftar_f_panjang(OBJS) / 4;
+    state i: int = 0;
+    state kind: int = 0;
+    state p1: float = 0.0;
+    state p2: float = 0.0;
+    state p3: float = 0.0;
+    selama (i < n) {
+        kind = ke_int(daftar_f_ambil(OBJS, i * 4));
+        p1 = daftar_f_ambil(OBJS, i * 4 + 1);
+        p2 = daftar_f_ambil(OBJS, i * 4 + 2);
+        p3 = daftar_f_ambil(OBJS, i * 4 + 3);
+        jika (kind == 1) { mesh_kotak(mv, mf, p1, p2, p3); }
+        selain jika (kind == 2) { mesh_bola(mv, mf, p1); }
+        selain jika (kind == 3) { mesh_silinder(mv, mf, p1, p2); }
+        i = i + 1;
+    }
+    M_SEG = daftar_panjang(mf) / 3;
+    M_VOL = mesh_volume(mv, mf);
+    M_TUTUP = mesh_closure(mv, mf, daftar_f_panjang(mv) / 3);
+    M_TULIS = 0;
+    jika (panjang(path) > 0) { M_TULIS = tulis_stl(path, mv, mf); }
+    kembali 0;
+}
+
+fungsi tambah_mesh_json(pb: perakit) -> int {
+    jika (M_TULIS < 0) { kembali 0 - 1; }
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "mesh");
+    json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "berkas");
+    json_pb_teks(pb, STL_PATH);
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "segitiga");
+    json_pb_int(pb, M_SEG);
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "volume");
+    pb_tambah_teks(pb, float_cetak_tetap(M_VOL, 6));
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "tertutup");
+    jika (M_TUTUP == 1) { json_pb_bool(pb, benar); } selain { json_pb_bool(pb, salah); }
+    json_pb_objek_tutup(pb);
+    kembali 0;
+}
+
+# --- Pembaca JSON tahap 2 ---
+
+fungsi field_tok(s: teks, toks: daftar_int, obj: int, kunci: teks) -> int {
+    kembali json_cari_kunci(s, toks, obj, kunci);
+}
+
+fungsi field_num(s: teks, toks: daftar_int, obj: int, kunci: teks) -> int {
+    state v: int = json_cari_kunci(s, toks, obj, kunci);
+    jika (v >= 0 && json_tok_kind(toks, v) == 9) { kembali v; }
+    kembali 0 - 1;
+}
+
+fungsi dim_num(s: teks, toks: daftar_int, obj: int, ke: int) -> int {
+    state v: int = json_cari_kunci(s, toks, obj, "dimensi");
+    state e: int = 0;
+    jika (v < 0 || json_tok_kind(toks, v) != 4) { kembali 0 - 1; }
+    e = json_array_ke(toks, v, ke);
+    jika (e < 0 || json_tok_kind(toks, e) != 9) { kembali 0 - 1; }
+    kembali e;
+}
+
+fungsi pilih_num(s: teks, toks: daftar_int, obj: int, k1: teks, k2: teks, k3: teks, dim: int) -> int {
+    state v: int = 0;
+    v = field_num(s, toks, obj, k1);
+    jika (v >= 0) { kembali v; }
+    jika (panjang(k2) > 0) {
+        v = field_num(s, toks, obj, k2);
+        jika (v >= 0) { kembali v; }
+    }
+    jika (panjang(k3) > 0) {
+        v = field_num(s, toks, obj, k3);
+        jika (v >= 0) { kembali v; }
+    }
+    jika (dim >= 0) { kembali dim_num(s, toks, obj, dim); }
+    kembali 0 - 1;
+}
+
+fungsi mulai_json(src: teks, cli_stl: teks) -> teks {
+    state pb: perakit = pb_baru();
+    state toks: daftar_int = json_token(src);
+    state root: int = 0;
+    state arr: int = 0;
+    state nitem: int = 0;
+    state i: int = 0;
+    state ev: int = 0;
+    state jt: int = 0;
+    state jenis: teks = "";
+    state dens: float = 1.0;
+    state obj_dens: float = 1.0;
+    state v: int = 0;
+    state a: float = 0.0;
+    state b: float = 0.0;
+    state c: float = 0.0;
+    state r: float = 0.0;
+    state t: float = 0.0;
+    state vol: float = 0.0;
+    state massa: float = 0.0;
+    state bx: float = 0.0;
+    state by: float = 0.0;
+    state bz: float = 0.0;
+    state pi: float = 3.14159265358979323846;
+    state sfield: int = 0;
+    jika (!json_valid(src)) {
+        galat_json("json-tidak-valid", "masukan JSON tidak valid", 0,
+                   "perbaiki sintaks JSON atau gunakan masukan baris teks");
+        kembali "";
+    }
+    root = json_tok_kind(toks, 0);
+    jika (root == 2) {
+        v = field_num(src, toks, 0, "kerapatan");
+        jika (v >= 0) {
+            dens = json_token_float(src, toks, v);
+            jika (!nilai_ok(dens)) {
+                galat_json("nilai-tidak-valid", "kerapatan harus > 0 dan <= 1e50", 0,
+                           "perbaiki nilai kerapatan");
+                kembali "";
+            }
+        }
+        v = field_tok(src, toks, 0, "bahan");
+        jika (v >= 0) {
+            jika (json_tok_kind(toks, v) != 9) {
+                galat_json("skema-tidak-valid", "field bahan harus berupa angka", 0,
+                           "tulis \"bahan\": 1.24");
+                kembali "";
+            }
+            dens = json_token_float(src, toks, v);
+            jika (!nilai_ok(dens)) {
+                galat_json("nilai-tidak-valid", "kerapatan harus > 0 dan <= 1e50", 0,
+                           "perbaiki nilai kerapatan");
+                kembali "";
+            }
+        }
+        arr = field_tok(src, toks, 0, "benda");
+        jika (arr < 0) { arr = field_tok(src, toks, 0, "objek"); }
+        jika (arr < 0 || json_tok_kind(toks, arr) != 4) {
+            galat_json("skema-tidak-valid", "field benda harus berupa array", 0,
+                       "tulis {\"benda\":[...]}");
+            kembali "";
+        }
+        sfield = field_tok(src, toks, 0, "bangun_stl");
+        jika (sfield < 0) { sfield = field_tok(src, toks, 0, "bangun-stl"); }
+        jika (sfield < 0) { sfield = field_tok(src, toks, 0, "stl"); }
+        jika (sfield >= 0) {
+            jika (json_tok_kind(toks, sfield) != 8) {
+                galat_json("skema-tidak-valid", "field bangun_stl harus berupa teks", 0,
+                           "tulis \"bangun_stl\": \"keluaran.stl\"");
+                kembali "";
+            }
+            STL_PATH = json_token_teks(src, toks, sfield);
+        }
+    } selain jika (root == 4) {
+        arr = 0;
+    } selain {
+        galat_json("skema-tidak-valid", "akar JSON harus objek atau array benda", 0,
+                   "tulis {\"benda\":[...]} atau array benda");
+        kembali "";
+    }
+    jika (panjang(STL_PATH) == 0) { STL_PATH = cli_stl; }
+    nitem = json_array_panjang(toks, arr);
+    jika (nitem <= 0) {
+        galat_json("tanpa-benda", "tidak ada benda dalam masukan", 0,
+                   "tambahkan benda kotak/bola/silinder");
+        kembali "";
+    }
+    json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "ok");
+    json_pb_bool(pb, benar);
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "benda");
+    json_pb_array_awal(pb);
+    i = 0;
+    selama (i < nitem) {
+        ev = json_array_ke(toks, arr, i);
+        jika (ev < 0 || json_tok_kind(toks, ev) != 2) {
+            galat_json("skema-tidak-valid", "setiap benda harus berupa objek", 0,
+                       "tulis benda sebagai {\"jenis\":...}");
+            kembali "";
+        }
+        jt = field_tok(src, toks, ev, "jenis");
+        jika (jt < 0 || json_tok_kind(toks, jt) != 8) {
+            galat_json("skema-tidak-valid", "field jenis wajib berupa teks", 0,
+                       "tulis \"jenis\":\"kotak\"");
+            kembali "";
+        }
+        jenis = json_token_teks(src, toks, jt);
+        obj_dens = dens;
+        v = field_num(src, toks, ev, "kerapatan");
+        jika (v >= 0) { obj_dens = json_token_float(src, toks, v); }
+        selain {
+            v = field_num(src, toks, ev, "bahan");
+            jika (v >= 0) { obj_dens = json_token_float(src, toks, v); }
+        }
+        jika (!nilai_ok(obj_dens)) {
+            galat_json("nilai-tidak-valid", "kerapatan harus > 0 dan <= 1e50", 0,
+                       "perbaiki nilai kerapatan");
+            kembali "";
+        }
+        jika (teks_eq(jenis, "kotak")) {
+            state va: int = field_num(src, toks, ev, "a");
+            state vb: int = field_num(src, toks, ev, "b");
+            state vc: int = field_num(src, toks, ev, "c");
+            jika (va < 0) { va = field_num(src, toks, ev, "x"); }
+            jika (vb < 0) { vb = field_num(src, toks, ev, "y"); }
+            jika (vc < 0) { vc = field_num(src, toks, ev, "z"); }
+            jika (va < 0 || vb < 0 || vc < 0) {
+                va = dim_num(src, toks, ev, 0);
+                vb = dim_num(src, toks, ev, 1);
+                vc = dim_num(src, toks, ev, 2);
+            }
+            jika (va < 0 || vb < 0 || vc < 0) {
+                galat_json("angka-tidak-valid", "dimensi kotak bukan angka valid", 0,
+                           "tulis field a, b, c berupa angka");
+                kembali "";
+            }
+            a = json_token_float(src, toks, va);
+            b = json_token_float(src, toks, vb);
+            c = json_token_float(src, toks, vc);
+            jika (!nilai_ok(a) || !nilai_ok(b) || !nilai_ok(c)) {
+                galat_json("nilai-tidak-valid", "dimensi harus > 0 dan <= 1e50", 0,
+                           "perbaiki dimensi kotak");
+                kembali "";
+            }
+            vol = a * b * c; massa = vol * obj_dens; bx = a; by = b; bz = c;
+            catat_benda(1, a, b, c);
+            tulis_benda(pb, "kotak", vol, massa, bx, by, bz);
+        } selain jika (teks_eq(jenis, "bola")) {
+            v = pilih_num(src, toks, ev, "r", "jari", "jari_jari", 0);
+            jika (v < 0) {
+                galat_json("angka-tidak-valid", "jari-jari bola bukan angka valid", 0,
+                           "tulis field r berupa angka");
+                kembali "";
+            }
+            r = json_token_float(src, toks, v);
+            jika (!nilai_ok(r)) {
+                galat_json("nilai-tidak-valid", "jari-jari harus > 0 dan <= 1e50", 0,
+                           "perbaiki jari-jari bola");
+                kembali "";
+            }
+            vol = (4.0 / 3.0) * pi * r * r * r;
+            massa = vol * obj_dens; bx = 2.0 * r; by = bx; bz = bx;
+            catat_benda(2, r, 0.0, 0.0);
+            tulis_benda(pb, "bola", vol, massa, bx, by, bz);
+        } selain jika (teks_eq(jenis, "silinder")) {
+            v = pilih_num(src, toks, ev, "r", "jari", "jari_jari", 0);
+            state vt: int = pilih_num(src, toks, ev, "t", "tinggi", "", 1);
+            jika (v < 0 || vt < 0) {
+                galat_json("angka-tidak-valid", "argumen silinder bukan angka valid", 0,
+                           "tulis field r dan t berupa angka");
+                kembali "";
+            }
+            r = json_token_float(src, toks, v);
+            t = json_token_float(src, toks, vt);
+            jika (!nilai_ok(r) || !nilai_ok(t)) {
+                galat_json("nilai-tidak-valid", "dimensi harus > 0 dan <= 1e50", 0,
+                           "perbaiki dimensi silinder");
+                kembali "";
+            }
+            vol = pi * r * r * t;
+            massa = vol * obj_dens; bx = 2.0 * r; by = bx; bz = t;
+            catat_benda(3, r, t, 0.0);
+            tulis_benda(pb, "silinder", vol, massa, bx, by, bz);
+        } selain {
+            galat_json("jenis-tidak-dikenal", "jenis benda tidak dikenal", 0,
+                       "gunakan jenis kotak, bola, atau silinder");
+            kembali "";
+        }
+        i = i + 1;
+    }
+    json_pb_array_tutup(pb);
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "total");
+    json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "volume");
+    pb_tambah_teks(pb, float_cetak_tetap(TOT_V, 6));
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "massa_g");
+    pb_tambah_teks(pb, float_cetak_tetap(TOT_M, 6));
+    json_pb_objek_tutup(pb);
+    jika (panjang(STL_PATH) > 0) {
+        mesh_bangun(STL_PATH);
+        jika (tambah_mesh_json(pb) < 0) {
+            galat_json("tulis-gagal", "gagal menulis berkas STL", 0,
+                       "periksa jalur keluaran dan izin tulis");
+            kembali "";
+        }
+    }
+    json_pb_objek_tutup(pb);
+    kembali pb_ke_teks(pb);
 }
 
 fungsi mulai() -> int {
@@ -110,7 +748,6 @@ fungsi mulai() -> int {
     state by: float = 0.0;
     state bz: float = 0.0;
     state jenis: teks = "";
-    state hasil: teks = "{\"ok\":true,\"benda\":[";
     state total_v: float = 0.0;
     state total_m: float = 0.0;
     state nbenda: int = 0;
@@ -120,6 +757,11 @@ fungsi mulai() -> int {
     state saran: teks = "";
     state v: float = 0.0;
     state cek: bool = benar;
+    state out: teks = "";
+    state pb: perakit = pb_baru();
+    state cli_stl: teks = "";
+    state first: int = 0;
+    state k: int = 0;
 
     jika (n < 0) {
         kembali galat_json("masukan-terlalu-besar", "masukan melebihi 65536 byte",
@@ -127,6 +769,31 @@ fungsi mulai() -> int {
     }
     src = teks_dari_arr(buf, 0, n);
     srcn = panjang(src);
+    jika (argc() > 1 && teks_eq(arg(1), "bangun-stl")) {
+        jika (argc() < 3) {
+            kembali galat_json("argumen-jumlah", "bangun-stl butuh jalur berkas", 0,
+                               "jalankan: ukur bangun-stl <berkas.stl>");
+        }
+        cli_stl = arg(2);
+    }
+    k = 0;
+    selama (k < srcn && (byte_teks(src, k) == 32 || byte_teks(src, k) == 9 ||
+           byte_teks(src, k) == 10 || byte_teks(src, k) == 13)) { k = k + 1; }
+    jika (k < srcn) { first = byte_teks(src, k); }
+    jika (first == 123 || first == 91) {
+        out = mulai_json(src, cli_stl);
+        jika (panjang(out) == 0) { kembali 1; }
+        cetak_teks(out);
+        kembali 0;
+    }
+    jika (panjang(cli_stl) > 0) { STL_PATH = cli_stl; }
+    json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "ok");
+    json_pb_bool(pb, benar);
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "benda");
+    json_pb_array_awal(pb);
+    TOT_V = 0.0; TOT_M = 0.0; NB = 0;
     selama (pos < srcn) {
         jika (pos < srcn && byte_teks(src, pos) == 10) {
             pos = pos + 1; baris = baris + 1;
@@ -220,6 +887,18 @@ fungsi mulai() -> int {
                     } selain {
                         gflag = 0;
                     }
+                } selain jika (teks_eq(cmd, "bangun-stl")) {
+                    t1 = ambil(src, lend); t2 = ambil(src, lend);
+                    jika (panjang(t1) == 0) {
+                        gflag = 1; kode = "argumen-jumlah"; pesan = "bangun-stl butuh jalur berkas";
+                        saran = "tulis: bangun-stl <berkas.stl>";
+                    } selain jika (panjang(t2) > 0) {
+                        gflag = 1; kode = "argumen-jumlah"; pesan = "bangun-stl kelebihan argumen";
+                        saran = "tulis: bangun-stl <berkas.stl>";
+                    } selain {
+                        STL_PATH = t1;
+                        gflag = 0;
+                    }
                 } selain {
                     gflag = 1; kode = "jenis-tidak-dikenal"; pesan = "perintah tidak dikenal";
                     saran = "gunakan kotak, bola, silinder, atau bahan";
@@ -227,41 +906,41 @@ fungsi mulai() -> int {
                 jika (gflag == 1) {
                     kembali galat_json(kode, pesan, baris, saran);
                 }
-                jika (!teks_eq(cmd, "bahan")) {
+                jika (!teks_eq(cmd, "bahan") && !teks_eq(cmd, "bangun-stl")) {
                     massa = vol * dens;
-                    jika (nbenda > 0) { hasil = teks_gabung(hasil, ","); }
-                    hasil = teks_gabung(hasil, "{\"jenis\":\"");
-                    hasil = teks_gabung(hasil, jenis);
-                    hasil = teks_gabung(hasil, "\",\"volume\":");
-                    hasil = teks_gabung(hasil, float_cetak_tetap(vol, 6));
-                    hasil = teks_gabung(hasil, ",\"massa_g\":");
-                    hasil = teks_gabung(hasil, float_cetak_tetap(massa, 6));
-                    hasil = teks_gabung(hasil, ",\"kotak_pembatas\":{\"x\":");
-                    hasil = teks_gabung(hasil, float_cetak_tetap(bx, 6));
-                    hasil = teks_gabung(hasil, ",\"y\":");
-                    hasil = teks_gabung(hasil, float_cetak_tetap(by, 6));
-                    hasil = teks_gabung(hasil, ",\"z\":");
-                    hasil = teks_gabung(hasil, float_cetak_tetap(bz, 6));
-                    hasil = teks_gabung(hasil, "}}");
-                    total_v = total_v + vol;
-                    total_m = total_m + massa;
-                    nbenda = nbenda + 1;
+                    tulis_benda(pb, jenis, vol, massa, bx, by, bz);
+                    jika (teks_eq(jenis, "kotak")) { catat_benda(1, a, b, c); }
+                    selain jika (teks_eq(jenis, "bola")) { catat_benda(2, r, 0.0, 0.0); }
+                    selain { catat_benda(3, r, t, 0.0); }
                 }
             }
             pos = lend + 1;
             baris = baris + 1;
         }
     }
-    jika (nbenda == 0) {
+    jika (NB == 0) {
         kembali galat_json("tanpa-benda", "tidak ada benda dalam masukan",
                             0, "tambahkan baris kotak/bola/silinder");
     }
-    hasil = teks_gabung(hasil, "],\"total\":{\"volume\":");
-    hasil = teks_gabung(hasil, float_cetak_tetap(total_v, 6));
-    hasil = teks_gabung(hasil, ",\"massa_g\":");
-    hasil = teks_gabung(hasil, float_cetak_tetap(total_m, 6));
-    hasil = teks_gabung(hasil, "}}");
-    cetak_teks(hasil);
+    json_pb_array_tutup(pb);
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "total");
+    json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "volume");
+    pb_tambah_teks(pb, float_cetak_tetap(TOT_V, 6));
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "massa_g");
+    pb_tambah_teks(pb, float_cetak_tetap(TOT_M, 6));
+    json_pb_objek_tutup(pb);
+    jika (panjang(STL_PATH) > 0) {
+        mesh_bangun(STL_PATH);
+        jika (tambah_mesh_json(pb) < 0) {
+            kembali galat_json("tulis-gagal", "gagal menulis berkas STL", 0,
+                               "periksa jalur keluaran dan izin tulis");
+        }
+    }
+    json_pb_objek_tutup(pb);
+    cetak_teks(pb_ke_teks(pb));
     kembali 0;
 }
 

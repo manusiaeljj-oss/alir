@@ -62,10 +62,10 @@ fungsi p_at(c: Ctx, kind: int) -> bool {
 fungsi p_expect(c: Ctx, kind: int) -> int {
     state t: int = pcur(c);
     jika (ptk(c) != kind) {
-        state msg: teks = teks_gabung("diharapkan ", tok_desc(kind));
-        msg = teks_gabung(msg, Q234);
-        msg = teks_gabung(msg, tok_desc(ptk(c)));
-        diag_tok(c, t, "E2002", msg, Q208);
+        state msg: teks = aa_gabung(SW186, tok_desc(kind));
+        msg = aa_gabung(msg, Q234);
+        msg = aa_gabung(msg, tok_desc(ptk(c)));
+        diag_tok(c, t, SW187, msg, Q208);
     }
     padv(c);
     kembali t;
@@ -78,7 +78,7 @@ fungsi p_at_name(c: Ctx) -> bool {
 fungsi p_name(c: Ctx) -> int {
     state t: int = pcur(c);
     jika (!p_at_name(c)) {
-        diag_tok(c, t, "E2003", Q235,
+        diag_tok(c, t, SW188, Q235,
                  Q209);
     }
     padv(c);
@@ -88,7 +88,7 @@ fungsi p_name(c: Ctx) -> int {
 fungsi p_enter(c: Ctx) -> int {
     state d: int = rget(c, R_EXPR_DEPTH) + 1;
     jika (d > rget(c, R_LIMIT_DEPTH)) {
-        diag_tok(c, pcur(c), "E2004", Q236,
+        diag_tok(c, pcur(c), SW189, Q236,
                  Q210);
     }
     kembali rset(c, R_EXPR_DEPTH, d);
@@ -115,12 +115,7 @@ fungsi nd_left(c: Ctx, kind: int, tok: int) -> int {
 # ---------------------------------------------------------------------------
 # Literal integer: nilai bertanda; neg=true bila didahului unary '-'.
 # ---------------------------------------------------------------------------
-fungsi lit_digit(ch: int) -> int {
-    jika (ch >= 48 && ch <= 57) { kembali ch - 48; }
-    jika (ch >= 65 && ch <= 70) { kembali ch - 55; }
-    jika (ch >= 97 && ch <= 102) { kembali ch - 87; }
-    kembali 99;
-}
+fungsi lit_digit(ch: int) -> int { kembali mi(225, ch, 0); }
 
 fungsi p_int_value(c: Ctx, tok: int, neg: bool) -> int {
     state off: int = tk_off(c, tok);
@@ -136,8 +131,8 @@ fungsi p_int_value(c: Ctx, tok: int, neg: bool) -> int {
     state next: int = 0;
     state firsti: int = 0;
 
-    jika (len >= 2 && byte_teks(c.src, off) == 48) {
-        ch = byte_teks(c.src, off + 1);
+    jika (len >= 2 && aa_byte(c.src, off) == 48) {
+        ch = aa_byte(c.src, off + 1);
         jika (ch == 120) {
             base = 16;
             i = 2;
@@ -149,36 +144,36 @@ fungsi p_int_value(c: Ctx, tok: int, neg: bool) -> int {
     firsti = 0;
     jika (base == 16 || base == 2) { firsti = 2; }
     selama (i < len) {
-        ch = byte_teks(c.src, off + i);
+        ch = aa_byte(c.src, off + i);
         i = i + 1;
         jika (ch == 95) {
             jika (i - 2 < firsti || i >= len) {
-                diag_tok(c, tok, "E2001", Q211,
+                diag_tok(c, tok, SW190, Q211,
                          Q237);
             }
-            prev = byte_teks(c.src, off + i - 2);
-            next = byte_teks(c.src, off + i);
+            prev = aa_byte(c.src, off + i - 2);
+            next = aa_byte(c.src, off + i);
             jika (base == 10) {
                 jika (!(prev >= 48 && prev <= 57) || !(next >= 48 && next <= 57)) {
-                    diag_tok(c, tok, "E2001", Q211,
+                    diag_tok(c, tok, SW190, Q211,
                              Q237);
                 }
             } selain jika (base == 16) {
                 jika (!((prev >= 48 && prev <= 57) || (prev >= 65 && prev <= 70) || (prev >= 97 && prev <= 102)) ||
                     !((next >= 48 && next <= 57) || (next >= 65 && next <= 70) || (next >= 97 && next <= 102))) {
-                    diag_tok(c, tok, "E2001", Q211,
+                    diag_tok(c, tok, SW190, Q211,
                              Q237);
                 }
             } selain {
                 jika (!(prev == 48 || prev == 49) || !(next == 48 || next == 49)) {
-                    diag_tok(c, tok, "E2001", Q211,
+                    diag_tok(c, tok, SW190, Q211,
                              Q237);
                 }
             }
         } selain {
             d = lit_digit(ch);
             jika (special) {
-                diag_tok(c, tok, "E2001", Q212,
+                diag_tok(c, tok, SW190, Q212,
                          Q213);
             }
             jika (acc > (batas - d) / base) {
@@ -186,7 +181,7 @@ fungsi p_int_value(c: Ctx, tok: int, neg: bool) -> int {
                     acc == (batas - d) / base + 1 && (batas - d) % base == base - 1) {
                     special = benar;
                 } selain {
-                    diag_tok(c, tok, "E2001", Q212,
+                    diag_tok(c, tok, SW190, Q212,
                              Q213);
                 }
             } selain {
@@ -211,18 +206,18 @@ fungsi p_float_bits(c: Ctx, tok: int) -> int {
     state len: int = tk_len(c, tok);
     state i: int = 0;
     jika (len > 4096) {
-        diag_tok(c, tok, "E2020", Q238, Q239);
+        diag_tok(c, tok, SW191, Q238, Q239);
     }
     selama (i < len) {
-        ptr_set(PBUF, i, byte_teks(c.src, off + i));
+        ptr_set(PBUF, i, aa_byte(c.src, off + i));
         i = i + 1;
     }
     FSTAT = ffi_fparse(PBUF, len, FBUF);
     jika (FSTAT == 1) {
-        diag_tok(c, tok, "E2020", Q214,
+        diag_tok(c, tok, SW191, Q214,
                  Q215);
     } selain jika (FSTAT != 0) {
-        diag_tok(c, tok, "E2020", Q240,
+        diag_tok(c, tok, SW191, Q240,
                  Q216);
     }
     kembali f_buf_get(FBUF);
@@ -247,13 +242,13 @@ fungsi p_ann(c: Ctx) -> int {
         } selain {
             ntok = pcur(c);
             jika (ptk(c) != K_INT) {
-                diag_tok(c, ntok, "E2005", Q217,
+                diag_tok(c, ntok, SW192, Q217,
                          Q241);
             }
             padv(c);
             sz = p_int_value(c, ntok, salah);
             jika (sz <= 0) {
-                diag_tok(c, ntok, "E2005", Q218,
+                diag_tok(c, ntok, SW192, Q218,
                          Q219);
             }
             p_expect(c, K_RBRACKET);
@@ -271,13 +266,8 @@ fungsi p_bin(c: Ctx, op: int, tok: int, lhs: int, rhs: int) -> int {
     kembali n;
 }
 
-fungsi p_bitop(op: int) -> bool {
-    kembali op == K_AMP || op == K_PIPE || op == K_CARET;
-}
-
-fungsi p_shiftop(op: int) -> bool {
-    kembali op == K_SHL || op == K_SHR || op == K_USHR;
-}
+fungsi p_bitop(op: int) -> bool { kembali mi(226, op, 0) != 0; }
+fungsi p_shiftop(op: int) -> bool { kembali mi(227, op, 0) != 0; }
 
 fungsi p_mix_check(c: Ctx, tok: int, op: int, node: int) -> bool {
     state k: int = nd_kind(c, node);
@@ -285,7 +275,7 @@ fungsi p_mix_check(c: Ctx, tok: int, op: int, node: int) -> bool {
     jika (k != N_BINARY) { kembali salah; }
     lop = nd_a(c, node);
     jika (p_bitop(lop) && lop != op) {
-        diag_tok(c, tok, "E2012", Q220,
+        diag_tok(c, tok, SW193, Q220,
                  Q221);
         kembali benar;
     }
@@ -411,7 +401,7 @@ fungsi p_shift(c: Ctx) -> int {
         op = ptk(c);
         tok = pcur(c);
         jika (nd_kind(c, left) == N_BINARY && p_shiftop(nd_a(c, left))) {
-            diag_tok(c, tok, "E2013", Q222,
+            diag_tok(c, tok, SW194, Q222,
                      Q223);
             kembali left;
         }
@@ -529,7 +519,7 @@ fungsi p_postfix(c: Ctx) -> int {
     selama (benar) {
         jika (p_at(c, K_LPAREN)) {
             jika (nd_kind(c, e) != N_IDENT) {
-                diag_tok(c, pcur(c), "E2006", Q224,
+                diag_tok(c, pcur(c), SW195, Q224,
                          Q225);
             }
             padv(c);
@@ -549,7 +539,7 @@ fungsi p_postfix(c: Ctx) -> int {
             padv(c);
             t = pcur(c);
             jika (ptk(c) != K_IDENT) {
-                diag_tok(c, t, "E2007", Q226,
+                diag_tok(c, t, SW196, Q226,
                          Q242);
             }
             padv(c);
@@ -599,7 +589,7 @@ fungsi p_primary(c: Ctx) -> int {
         p_expect(c, K_RPAREN);
         kembali p_mark_paren(c, t, e);
     }
-    diag_tok(c, t, "E2008", Q243, Q244);
+    diag_tok(c, t, SW197, Q243, Q244);
     kembali -1;
 }
 
@@ -768,11 +758,11 @@ fungsi p_stmt_tail(c: Ctx) -> int {
         padv(c);
         t = pcur(c);
         jika (!p_at(c, K_TEKS)) {
-            diag_tok(c, t, "E2009", Q227,
+            diag_tok(c, t, SW198, Q227,
                      Q228);
         }
         jika (tk_len(c, t) <= 2) {
-            diag_tok(c, t, "E2009", Q229,
+            diag_tok(c, t, SW198, Q229,
                      Q230);
         }
         padv(c);
@@ -922,7 +912,7 @@ fungsi p_impor_decl(c: Ctx) -> int {
     p_expect(c, K_IMPOR);
     path = pcur(c);
     jika (!p_at(c, K_TEKS)) {
-        diag_tok(c, path, "E2010", Q245,
+        diag_tok(c, path, SW199, Q245,
                  Q231);
     }
     padv(c);
@@ -948,7 +938,7 @@ fungsi p_item(c: Ctx) -> int {
     jika (k == K_STATE) { kembali p_state_decl(c); }
     jika (k == K_IMPOR) { kembali p_impor_decl(c); }
     jika (pub == 1) {
-        diag_tok(c, pcur(c), "E2011", Q232,
+        diag_tok(c, pcur(c), SW200, Q232,
                  Q233);
     }
     kembali p_stmt(c);

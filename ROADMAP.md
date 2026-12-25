@@ -1,6 +1,6 @@
 # ROADMAP Alir
 
-Status saat ini: rilis **v3.6.0** (`float`, matematika/format/bit, penguncian versi, `alir-desain`; lihat `CHANGELOG.md`).
+Status saat ini: rilis **v3.7.0** (koleksi native, perakit, lingkungan, JSON baru, `alir-desain` tahap 2; lihat `CHANGELOG.md`).
 Ringkasan migrasi v0.2.9 tetap ada di `MIGRATION.md`; garis v0.2 terakhir
 bertag **v0.2.9**. Compiler v0.2 tetap self-hosting dan mandiri
 (tidak butuh `stage0.c` atau JavaScript).
@@ -149,13 +149,27 @@ bertag **v0.2.9**. Compiler v0.2 tetap self-hosting dan mandiri
 - Fase 5: rilis 3.6.0, spec/MIGRATION/README/RESULTS-v3.6.0.md, tarball.
 - Fase 4 `daftar_int` native (ADR 0009) tidak dikerjakan; ADR tetap diusulkan.
 
+## Selesai di v3.7.0
+
+- Fase 0: ADR 0009 final, ADR 0016/0017/0018, matriks CI GCC/Clang × O0/O2
+  dan smoke Alpine non-gating.
+- Fase 1: `daftar_int`/`daftar_float` native (handle generasi, buffer luar
+  arena, `ndaftar`, rewind/poison/batas memori, `--mem-stats` diperluas).
+- Fase 2: `perakit` byte/teks (`pb_*`) linear; benchmark 10^6 daftar dan
+  1/16 MiB perakit.
+- Fase 3: `ambil_env`/`ada_file` (ADR 0018; `jalankan` ditunda).
+- Fase 4: pustaka JSON baru `lib/json/` (emit `perakit`, tokenizer datar
+  `daftar_int`, validasi/aksesor/Unicode).
+- Fase 5: `alir-desain` tahap 2 (masukan JSON, `bangun-stl` STL biner, volume/
+  ketertutupan mesh, acuan C, 16 fixture) dan pembaruan skill `desain-3d`.
+- Fase 6: rilis 3.7.0, docs/spec/MIGRATION/README/RESULTS-v3.7.0.md, tarball.
+- ADR 0009/0016/0017/0018 berstatus diusulkan hingga diterima reviewer.
+
 ## Berikutnya
 
-- v3.7: terima ADR 0009 dan implementasikan `daftar_int`/`daftar_float` native
-  (handle generasi, buffer di luar arena), string builder, `ambil_env` dan
-  menjalankan proses, pustaka JSON (emit+parse) di `lib/`.
-- Dogfooding lanjutan sesuai ADR 0007: `parser.flow`, `ctx.flow`,
-  `sema_tables.flow`, ...; target `test-parser-native`.
+- Terima ADR 0009/0016/0017/0018 dan dogfooding lanjutan sesuai ADR 0007:
+  `parser.flow`, `ctx.flow`, `sema_tables.flow`, ...; target
+  `test-parser-native`.
 - v3.8: pustaka geometri (`vec3`, transformasi, SDF, marching cubes, penulis
   STL biner float32) dan aplikasi desain v0.1 di repo terpisah.
 - v3.9: renderer perangkat lunak + PNG (CRC32), kelayakan cetak, protokol alat

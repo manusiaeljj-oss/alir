@@ -505,7 +505,7 @@ PY
     if "$alir" --mem-stats --emit-c "$arith" > "$tmp/stats.c" 2> "$tmp/stats.ce" &&
        "$cc" -std=c11 -O2 -Wall -Wextra -Werror "$tmp/stats.c" -o "$tmp/stats.bin" 2> "$tmp/stats.gcc" &&
        "$tmp/stats.bin" > "$tmp/stats.out" 2> "$tmp/stats.err" &&
-       grep -qE '^alir-stats: obj=[0-9]+ cell=[0-9]+ sbyte=[0-9]+ sinfo=[0-9]+ rewind=[0-9]+ reclaimed_bytes=[0-9]+$' "$tmp/stats.err"; then
+       grep -qE '^alir-stats: obj=[0-9]+ cell=[0-9]+ sbyte=[0-9]+ sinfo=[0-9]+ rewind=[0-9]+ reclaimed_bytes=[0-9]+ daftar=[0-9]+ daftar_bytes=[0-9]+$' "$tmp/stats.err"; then
         ok
     else
         bad "--mem-stats tidak mencetak angka deterministik"
@@ -904,6 +904,27 @@ EOF
     else
         bad "alir-desain test.sh gagal"
         cat "$tmp/desain.out" "$tmp/desain.err" >&2
+    fi
+    # Fase 1/2 v3.7: daftar native dan perakit.
+    if "$here/collections.sh" "$alir" > "$tmp/coll.out" 2>"$tmp/coll.err"; then
+        ok
+    else
+        bad "collections.sh gagal"
+        cat "$tmp/coll.out" "$tmp/coll.err" >&2
+    fi
+    # Fase 3 v3.7: ambil_env/ada_file.
+    if "$here/env_io.sh" "$alir" > "$tmp/env.out" 2>"$tmp/env.err"; then
+        ok
+    else
+        bad "env_io.sh gagal"
+        cat "$tmp/env.out" "$tmp/env.err" >&2
+    fi
+    # Fase 4 v3.7: pustaka JSON baru di lib/json.
+    if "$root/lib/json/test.sh" "$alir" > "$tmp/json.out" 2>"$tmp/json.err"; then
+        ok
+    else
+        bad "lib/json/test.sh gagal"
+        cat "$tmp/json.out" "$tmp/json.err" >&2
     fi
     if "$root/skills/test-install.sh" > "$tmp/skill.out" 2>"$tmp/skill.err"; then
         ok

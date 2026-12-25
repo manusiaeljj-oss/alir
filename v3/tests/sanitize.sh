@@ -71,6 +71,40 @@ for src in "$v3"/tests/frame/*.alir; do
     fi
 done
 
+# Koleksi/perakit/lingkungan di bawah ASan/UBSan (interpreter dan C hasil generate).
+cat > "$tmp/coll_san.alir" <<'ALIR'
+fungsi kerja(i: int) -> int {
+    state d: daftar_int = daftar_baru();
+    state f: daftar_float = daftar_f_baru();
+    state pb: perakit = pb_baru();
+    state j: int = 0;
+    selama (j < 64) {
+        daftar_dorong(d, j + i);
+        daftar_f_dorong(f, ke_float(j));
+        pb_tambah_int(pb, j);
+        j = j + 1;
+    }
+    state t: teks = pb_ke_teks(pb);
+    state a: int[16];
+    state n: int = ambil_env("ALIR_SAN_NOPE", a, 16);
+    kembali daftar_panjang(d) + daftar_f_panjang(f) + panjang(t) + n;
+}
+state i: int = 0;
+state acc: int = 0;
+selama (i < 200) { acc = acc + kerja(i); i = i + 1; }
+cetak(acc);
+ALIR
+"$tmp/alir-san" --poison-rewind "$tmp/coll_san.alir" > "$tmp/coll_san.i.out" 2> "$tmp/coll_san.i.err"
+"$tmp/alir-san" --poison-rewind --emit-c "$tmp/coll_san.alir" > "$tmp/coll_san.c"
+"$cc" -std=c11 $san -Wall -Wextra -Werror "$tmp/coll_san.c" -o "$tmp/coll_san"
+ALIR_POISON_REWIND=1 "$tmp/coll_san" > "$tmp/coll_san.c.out" 2> "$tmp/coll_san.c.err"
+if ! cmp -s "$tmp/coll_san.i.out" "$tmp/coll_san.c.out" ||
+   grep -q "runtime error\|AddressSanitizer\|UndefinedBehaviorSanitizer" "$tmp/coll_san.i.err" "$tmp/coll_san.c.err"; then
+    echo "SANITIZER: koleksi/perakit melaporkan sanitizer atau beda output" >&2
+    cat "$tmp/coll_san.i.err" "$tmp/coll_san.c.err" >&2
+    exit 1
+fi
+
 # Panic di bawah sanitizer harus tetap terstruktur (bukan laporan ASan/UBSan).
 set +e
 "$tmp/alir-san" "$v3/tests/programs/panic_index.alir" > /dev/null 2> "$tmp/pi.err"

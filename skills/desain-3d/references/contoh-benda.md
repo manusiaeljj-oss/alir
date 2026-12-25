@@ -49,3 +49,22 @@ Perhatikan setiap `bahan` hanya memengaruhi benda sesudahnya.
 
 Nilai di atas adalah perkiraan untuk latihan; masukkan kerapatan yang Anda
 ingin pakai secara eksplisit di baris `bahan`.
+
+
+## 6. JSON + STL biner
+Masukan JSON dengan `bangun_stl` menulis mesh dan menambahkan field `mesh`:
+```json
+{"bahan":1.24,"benda":[
+  {"jenis":"kotak","a":10,"b":20,"c":30},
+  {"jenis":"silinder","r":4,"t":12}
+],"bangun_stl":"keluaran.stl"}
+```
+Atau dengan masukan baris:
+```text
+kotak 10 20 30
+silinder 4 12
+bangun-stl keluaran.stl
+```
+Keduanya menghasilkan `mesh` dengan `segitiga: 140`, `volume` ≈ 6599.317469
+(galat ≈ 0,059% dari volume analitik), `tertutup: true`, dan berkas STL
+biner 7.084 byte.

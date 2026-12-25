@@ -1,0 +1,5 @@
+state d: daftar_float = daftar_f_baru();
+state i: int = 0;
+selama (i < 1000000) { daftar_f_dorong(d, ke_float(i)); i = i + 1; }
+cetak(daftar_f_panjang(d));
+cetak(float_bit(daftar_f_ambil(d, 999999)));

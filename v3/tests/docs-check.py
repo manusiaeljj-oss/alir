@@ -12,7 +12,7 @@ import sys
 
 PATH_RE = re.compile(
     r'(?<![A-Za-z0-9_./-])'
-    r'((?:v3|selfhost|stdlib|examples|legacy|bench|release|assets|\.github)/'
+    r'((?:v3|lib|selfhost|stdlib|examples|legacy|bench|release|assets|\.github)/'
     r'[A-Za-z0-9_./*-]+)'
 )
 TOP_RE = re.compile(

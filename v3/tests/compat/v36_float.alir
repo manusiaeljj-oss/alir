@@ -1,0 +1,6 @@
+state f: float = float_dari_teks("2.5");
+cetak(float_bit(f));
+cetak(ke_int(f));
+cetak(float_bit(f * 2.0));
+cetak(float_bit(float_dari_teks("-0.0")));
+cetak(float_bit(akar(2.0)));

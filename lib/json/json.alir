@@ -1,0 +1,729 @@
+# Pustaka JSON Alir v3.7 — emit berbasis `perakit`, tokenizer datar
+# berbasis `daftar_int`, validator/aksesor tanpa `teks_gabung` berulang.
+#
+# Token datar: stride 3 -> (jenis, awal, akhir) indeks byte pada teks sumber.
+# Jenis: 0 tidak valid, 1 akhir, 2 '{', 3 '}', 4 '[', 5 ']', 6 ':', 7 ',',
+#        8 teks, 9 angka, 10 benar, 11 salah, 12 null.
+# Token teks mencakup tanda kutip (awal..akhir). Token akhir memiliki
+# awal=akhir=panjang(sumber).
+
+publik fungsi json_kind_tidak_valid() -> int { kembali 0; }
+publik fungsi json_kind_akhir() -> int { kembali 1; }
+publik fungsi json_kind_objek_awal() -> int { kembali 2; }
+publik fungsi json_kind_objek_akhir() -> int { kembali 3; }
+publik fungsi json_kind_array_awal() -> int { kembali 4; }
+publik fungsi json_kind_array_akhir() -> int { kembali 5; }
+publik fungsi json_kind_titik_dua() -> int { kembali 6; }
+publik fungsi json_kind_koma() -> int { kembali 7; }
+publik fungsi json_kind_teks() -> int { kembali 8; }
+publik fungsi json_kind_angka() -> int { kembali 9; }
+publik fungsi json_kind_benar() -> int { kembali 10; }
+publik fungsi json_kind_salah() -> int { kembali 11; }
+publik fungsi json_kind_null() -> int { kembali 12; }
+
+publik struktur HasilJsonTeks {
+    nilai: teks;
+    ditemukan: bool;
+}
+
+publik struktur HasilJsonInt {
+    nilai: int;
+    ditemukan: bool;
+}
+
+publik fungsi json_digit(c: int) -> bool {
+    kembali c >= 48 && c <= 57;
+}
+
+publik fungsi json_hex_digit(n: int) -> int {
+    jika (n < 10) { kembali 48 + n; }
+    kembali 87 + n;
+}
+
+publik fungsi json_nilai_hex(c: int) -> int {
+    jika (c >= 48 && c <= 57) { kembali c - 48; }
+    jika (c >= 97 && c <= 102) { kembali c - 87; }
+    jika (c >= 65 && c <= 70) { kembali c - 55; }
+    kembali 0 - 1;
+}
+
+publik fungsi json_baca_hex4(s: teks, pos: int) -> int {
+    state n: int = panjang(s);
+    state v: int = 0;
+    state k: int = 0;
+    state d: int = 0;
+    jika (pos < 0 || pos + 4 > n) { kembali 0 - 1; }
+    selama (k < 4) {
+        d = json_nilai_hex(byte_teks(s, pos + k));
+        jika (d < 0) { kembali 0 - 1; }
+        v = v * 16 + d;
+        k = k + 1;
+    }
+    kembali v;
+}
+
+# --- Emit ---
+
+publik fungsi json_pb_escape(pb: perakit, s: teks) -> int {
+    state n: int = panjang(s);
+    state i: int = 0;
+    state c: int = 0;
+    selama (i < n) {
+        c = byte_teks(s, i);
+        jika (c == 34) { pb_tambah_byte(pb, 92); pb_tambah_byte(pb, 34); }
+        selain jika (c == 92) { pb_tambah_byte(pb, 92); pb_tambah_byte(pb, 92); }
+        selain jika (c == 8) { pb_tambah_byte(pb, 92); pb_tambah_byte(pb, 98); }
+        selain jika (c == 12) { pb_tambah_byte(pb, 92); pb_tambah_byte(pb, 102); }
+        selain jika (c == 10) { pb_tambah_byte(pb, 92); pb_tambah_byte(pb, 110); }
+        selain jika (c == 13) { pb_tambah_byte(pb, 92); pb_tambah_byte(pb, 114); }
+        selain jika (c == 9) { pb_tambah_byte(pb, 92); pb_tambah_byte(pb, 116); }
+        selain jika (c >= 32) { pb_tambah_byte(pb, c); }
+        selain {
+            pb_tambah_byte(pb, 92);
+            pb_tambah_byte(pb, 117);
+            pb_tambah_byte(pb, 48);
+            pb_tambah_byte(pb, 48);
+            pb_tambah_byte(pb, json_hex_digit(c / 16));
+            pb_tambah_byte(pb, json_hex_digit(c % 16));
+        }
+        i = i + 1;
+    }
+    kembali pb_panjang(pb);
+}
+
+publik fungsi json_escape(s: teks) -> teks {
+    state pb: perakit = pb_baru();
+    json_pb_escape(pb, s);
+    kembali pb_ke_teks(pb);
+}
+
+publik fungsi json_pb_teks(pb: perakit, s: teks) -> int {
+    pb_tambah_byte(pb, 34);
+    json_pb_escape(pb, s);
+    kembali pb_tambah_byte(pb, 34);
+}
+
+publik fungsi json_teks(s: teks) -> teks {
+    state pb: perakit = pb_baru();
+    json_pb_teks(pb, s);
+    kembali pb_ke_teks(pb);
+}
+
+publik fungsi json_pb_int(pb: perakit, n: int) -> int {
+    kembali pb_tambah_int(pb, n);
+}
+
+publik fungsi json_int(n: int) -> teks {
+    state pb: perakit = pb_baru();
+    pb_tambah_int(pb, n);
+    kembali pb_ke_teks(pb);
+}
+
+publik fungsi json_pb_float(pb: perakit, f: float, digit: int) -> int {
+    state t: teks = float_cetak_tetap(f, digit);
+    state c: int = byte_teks(t, 0);
+    state c2: int = 0;
+    jika (panjang(t) > 1) { c2 = byte_teks(t, 1); }
+    jika (c == 78 || c == 73 || (c == 45 && (c2 == 78 || c2 == 73))) {
+        pb_tambah_teks(pb, "null");
+        kembali pb_panjang(pb);
+    }
+    kembali pb_tambah_float(pb, f, digit);
+}
+
+publik fungsi json_float(f: float, digit: int) -> teks {
+    state pb: perakit = pb_baru();
+    json_pb_float(pb, f, digit);
+    kembali pb_ke_teks(pb);
+}
+
+publik fungsi json_pb_bool(pb: perakit, b: bool) -> int {
+    jika (b) { kembali pb_tambah_teks(pb, "true"); }
+    kembali pb_tambah_teks(pb, "false");
+}
+
+publik fungsi json_bool(b: bool) -> teks {
+    jika (b) { kembali teks_salin("true"); }
+    kembali teks_salin("false");
+}
+
+publik fungsi json_pb_null(pb: perakit) -> int {
+    kembali pb_tambah_teks(pb, "null");
+}
+
+publik fungsi json_null() -> teks {
+    kembali teks_salin("null");
+}
+
+publik fungsi json_pb_objek_awal(pb: perakit) -> int { kembali pb_tambah_byte(pb, 123); }
+publik fungsi json_pb_objek_tutup(pb: perakit) -> int { kembali pb_tambah_byte(pb, 125); }
+publik fungsi json_pb_array_awal(pb: perakit) -> int { kembali pb_tambah_byte(pb, 91); }
+publik fungsi json_pb_array_tutup(pb: perakit) -> int { kembali pb_tambah_byte(pb, 93); }
+publik fungsi json_pb_koma(pb: perakit) -> int { kembali pb_tambah_byte(pb, 44); }
+publik fungsi json_pb_titik_dua(pb: perakit) -> int { kembali pb_tambah_byte(pb, 58); }
+
+publik fungsi json_pb_kunci(pb: perakit, kunci: teks) -> int {
+    json_pb_teks(pb, kunci);
+    kembali pb_tambah_byte(pb, 58);
+}
+
+# Kompatibilitas API emit lama (dibangun di atas perakit; satu salinan per panggilan).
+publik fungsi json_objek_awal() -> teks { kembali teks_salin("{"); }
+
+publik fungsi json_objek_tutup(buf: teks) -> teks {
+    state pb: perakit = pb_baru();
+    pb_tambah_teks(pb, buf);
+    pb_tambah_byte(pb, 125);
+    kembali pb_ke_teks(pb);
+}
+
+publik fungsi json_tambah_awalan(buf: teks, kunci: teks) -> teks {
+    state pb: perakit = pb_baru();
+    pb_tambah_teks(pb, buf);
+    jika (panjang(buf) > 1) { pb_tambah_byte(pb, 44); }
+    json_pb_teks(pb, kunci);
+    pb_tambah_byte(pb, 58);
+    kembali pb_ke_teks(pb);
+}
+
+publik fungsi json_tambah_teks(buf: teks, kunci: teks, nilai: teks) -> teks {
+    state pb: perakit = pb_baru();
+    pb_tambah_teks(pb, json_tambah_awalan(buf, kunci));
+    json_pb_teks(pb, nilai);
+    kembali pb_ke_teks(pb);
+}
+
+publik fungsi json_tambah_int(buf: teks, kunci: teks, nilai: int) -> teks {
+    state pb: perakit = pb_baru();
+    pb_tambah_teks(pb, json_tambah_awalan(buf, kunci));
+    pb_tambah_int(pb, nilai);
+    kembali pb_ke_teks(pb);
+}
+
+publik fungsi json_tambah_bool(buf: teks, kunci: teks, nilai: bool) -> teks {
+    state pb: perakit = pb_baru();
+    pb_tambah_teks(pb, json_tambah_awalan(buf, kunci));
+    json_pb_bool(pb, nilai);
+    kembali pb_ke_teks(pb);
+}
+
+# --- Tokenizer datar ---
+
+fungsi json_scan_string(s: teks, n: int, st: int) -> int {
+    state i: int = st + 1;
+    state c: int = 0;
+    state e: int = 0;
+    state k: int = 0;
+    state d: int = 0;
+    selama (i < n) {
+        c = byte_teks(s, i);
+        jika (c == 34) { kembali i + 1; }
+        jika (c < 32) { kembali 0 - 1; }
+        jika (c == 92) {
+            i = i + 1;
+            jika (i >= n) { kembali 0 - 1; }
+            e = byte_teks(s, i);
+            jika (e == 34 || e == 92 || e == 47 || e == 98 || e == 102 ||
+                e == 110 || e == 114 || e == 116) {
+                i = i + 1;
+            } selain jika (e == 117) {
+                jika (i + 4 >= n) { kembali 0 - 1; }
+                k = 1;
+                selama (k <= 4) {
+                    d = json_nilai_hex(byte_teks(s, i + k));
+                    jika (d < 0) { kembali 0 - 1; }
+                    k = k + 1;
+                }
+                i = i + 5;
+            } selain {
+                kembali 0 - 1;
+            }
+        } selain {
+            i = i + 1;
+        }
+    }
+    kembali 0 - 1;
+}
+
+fungsi json_scan_number(s: teks, n: int, st: int) -> int {
+    state i: int = st;
+    state c: int = 0;
+    jika (i < n && byte_teks(s, i) == 45) { i = i + 1; }
+    jika (i >= n) { kembali 0 - 1; }
+    c = byte_teks(s, i);
+    jika (c == 48) {
+        i = i + 1;
+        jika (i < n && json_digit(byte_teks(s, i))) { kembali 0 - 1; }
+    } selain jika (c >= 49 && c <= 57) {
+        i = i + 1;
+        selama (i < n && json_digit(byte_teks(s, i))) { i = i + 1; }
+    } selain {
+        kembali 0 - 1;
+    }
+    jika (i < n && byte_teks(s, i) == 46) {
+        i = i + 1;
+        jika (i >= n || !json_digit(byte_teks(s, i))) { kembali 0 - 1; }
+        selama (i < n && json_digit(byte_teks(s, i))) { i = i + 1; }
+    }
+    jika (i < n && (byte_teks(s, i) == 101 || byte_teks(s, i) == 69)) {
+        i = i + 1;
+        jika (i < n && (byte_teks(s, i) == 43 || byte_teks(s, i) == 45)) { i = i + 1; }
+        jika (i >= n || !json_digit(byte_teks(s, i))) { kembali 0 - 1; }
+        selama (i < n && json_digit(byte_teks(s, i))) { i = i + 1; }
+    }
+    kembali i;
+}
+
+fungsi json_push_tok(toks: daftar_int, kind: int, awal: int, akhir: int) -> int {
+    daftar_dorong(toks, kind);
+    daftar_dorong(toks, awal);
+    kembali daftar_dorong(toks, akhir);
+}
+
+publik fungsi json_token(s: teks) -> daftar_int {
+    state toks: daftar_int = daftar_baru();
+    state n: int = panjang(s);
+    state i: int = 0;
+    state c: int = 0;
+    state j: int = 0;
+    state stop: bool = salah;
+    selama (i < n && !stop) {
+        c = byte_teks(s, i);
+        jika (c == 32 || c == 9 || c == 10 || c == 13) {
+            i = i + 1;
+        } selain jika (c == 123) {
+            json_push_tok(toks, 2, i, i + 1); i = i + 1;
+        } selain jika (c == 125) {
+            json_push_tok(toks, 3, i, i + 1); i = i + 1;
+        } selain jika (c == 91) {
+            json_push_tok(toks, 4, i, i + 1); i = i + 1;
+        } selain jika (c == 93) {
+            json_push_tok(toks, 5, i, i + 1); i = i + 1;
+        } selain jika (c == 58) {
+            json_push_tok(toks, 6, i, i + 1); i = i + 1;
+        } selain jika (c == 44) {
+            json_push_tok(toks, 7, i, i + 1); i = i + 1;
+        } selain jika (c == 34) {
+            j = json_scan_string(s, n, i);
+            jika (j < 0) {
+                json_push_tok(toks, 0, i, i);
+                stop = benar;
+            } selain {
+                json_push_tok(toks, 8, i, j);
+                i = j;
+            }
+        } selain jika (c == 45 || (c >= 48 && c <= 57)) {
+            j = json_scan_number(s, n, i);
+            jika (j < 0) {
+                json_push_tok(toks, 0, i, i);
+                stop = benar;
+            } selain {
+                json_push_tok(toks, 9, i, j);
+                i = j;
+            }
+        } selain jika (c == 116) {
+            jika (i + 3 < n && byte_teks(s, i + 1) == 114 &&
+                byte_teks(s, i + 2) == 117 && byte_teks(s, i + 3) == 101) {
+                json_push_tok(toks, 10, i, i + 4); i = i + 4;
+            } selain {
+                json_push_tok(toks, 0, i, i); stop = benar;
+            }
+        } selain jika (c == 102) {
+            jika (i + 4 < n && byte_teks(s, i + 1) == 97 &&
+                byte_teks(s, i + 2) == 108 && byte_teks(s, i + 3) == 115 &&
+                byte_teks(s, i + 4) == 101) {
+                json_push_tok(toks, 11, i, i + 5); i = i + 5;
+            } selain {
+                json_push_tok(toks, 0, i, i); stop = benar;
+            }
+        } selain jika (c == 110) {
+            jika (i + 3 < n && byte_teks(s, i + 1) == 117 &&
+                byte_teks(s, i + 2) == 108 && byte_teks(s, i + 3) == 108) {
+                json_push_tok(toks, 12, i, i + 4); i = i + 4;
+            } selain {
+                json_push_tok(toks, 0, i, i); stop = benar;
+            }
+        } selain {
+            json_push_tok(toks, 0, i, i);
+            stop = benar;
+        }
+    }
+    jika (!stop) { json_push_tok(toks, 1, n, n); }
+    kembali toks;
+}
+
+publik fungsi json_token_count(toks: daftar_int) -> int {
+    kembali daftar_panjang(toks) / 3;
+}
+
+publik fungsi json_tok_kind(toks: daftar_int, idx: int) -> int {
+    jika (idx < 0 || idx >= daftar_panjang(toks) / 3) { kembali 0; }
+    kembali daftar_ambil(toks, idx * 3);
+}
+
+publik fungsi json_tok_awal(toks: daftar_int, idx: int) -> int {
+    jika (idx < 0 || idx >= daftar_panjang(toks) / 3) { kembali 0; }
+    kembali daftar_ambil(toks, idx * 3 + 1);
+}
+
+publik fungsi json_tok_akhir(toks: daftar_int, idx: int) -> int {
+    jika (idx < 0 || idx >= daftar_panjang(toks) / 3) { kembali 0; }
+    kembali daftar_ambil(toks, idx * 3 + 2);
+}
+
+# --- Validasi dan lompatan nilai ---
+
+fungsi json_skip_value(toks: daftar_int, idx: int, depth: int) -> int {
+    state cnt: int = daftar_panjang(toks) / 3;
+    state k: int = 0;
+    state j: int = 0;
+    jika (idx < 0 || idx >= cnt || depth > 256) { kembali 0 - 1; }
+    k = daftar_ambil(toks, idx * 3);
+    jika (k == 8 || k == 9 || k == 10 || k == 11 || k == 12) { kembali idx + 1; }
+    jika (k == 2) {
+        j = idx + 1;
+        jika (j >= cnt) { kembali 0 - 1; }
+        jika (daftar_ambil(toks, j * 3) == 3) { kembali j + 1; }
+        selama (j < cnt) {
+            jika (daftar_ambil(toks, j * 3) != 8) { kembali 0 - 1; }
+            j = j + 1;
+            jika (j >= cnt || daftar_ambil(toks, j * 3) != 6) { kembali 0 - 1; }
+            j = j + 1;
+            j = json_skip_value(toks, j, depth + 1);
+            jika (j < 0) { kembali 0 - 1; }
+            jika (j >= cnt) { kembali 0 - 1; }
+            jika (daftar_ambil(toks, j * 3) == 7) {
+                j = j + 1;
+            } selain jika (daftar_ambil(toks, j * 3) == 3) {
+                kembali j + 1;
+            } selain {
+                kembali 0 - 1;
+            }
+        }
+        kembali 0 - 1;
+    }
+    jika (k == 4) {
+        j = idx + 1;
+        jika (j >= cnt) { kembali 0 - 1; }
+        jika (daftar_ambil(toks, j * 3) == 5) { kembali j + 1; }
+        selama (j < cnt) {
+            j = json_skip_value(toks, j, depth + 1);
+            jika (j < 0) { kembali 0 - 1; }
+            jika (j >= cnt) { kembali 0 - 1; }
+            jika (daftar_ambil(toks, j * 3) == 7) {
+                j = j + 1;
+            } selain jika (daftar_ambil(toks, j * 3) == 5) {
+                kembali j + 1;
+            } selain {
+                kembali 0 - 1;
+            }
+        }
+        kembali 0 - 1;
+    }
+    kembali 0 - 1;
+}
+
+publik fungsi json_valid(s: teks) -> bool {
+    state toks: daftar_int = json_token(s);
+    state cnt: int = daftar_panjang(toks) / 3;
+    state j: int = 0;
+    jika (cnt <= 0) { kembali salah; }
+    jika (daftar_ambil(toks, (cnt - 1) * 3) != 1) { kembali salah; }
+    j = json_skip_value(toks, 0, 0);
+    kembali j == cnt - 1;
+}
+
+publik fungsi json_valid_objek(s: teks) -> bool {
+    state toks: daftar_int = json_token(s);
+    state cnt: int = daftar_panjang(toks) / 3;
+    state j: int = 0;
+    jika (cnt <= 1) { kembali salah; }
+    jika (daftar_ambil(toks, 0) != 2) { kembali salah; }
+    jika (daftar_ambil(toks, (cnt - 1) * 3) != 1) { kembali salah; }
+    j = json_skip_value(toks, 0, 0);
+    kembali j == cnt - 1;
+}
+
+# --- Decode string ---
+
+publik fungsi json_unescape_slice(s: teks, awal: int, akhir: int) -> teks {
+    state pb: perakit = pb_baru();
+    state n: int = panjang(s);
+    state i: int = awal;
+    state c: int = 0;
+    state e: int = 0;
+    state cp: int = 0;
+    state lo: int = 0;
+    jika (awal < 0) { i = 0; }
+    jika (akhir > n) { akhir = n; }
+    selama (i < akhir) {
+        c = byte_teks(s, i);
+        jika (c != 92) {
+            pb_tambah_byte(pb, c);
+            i = i + 1;
+        } selain {
+            i = i + 1;
+            jika (i >= akhir) {
+                pb_tambah_byte(pb, 92);
+            } selain {
+                e = byte_teks(s, i);
+                jika (e == 34) { pb_tambah_byte(pb, 34); i = i + 1; }
+                selain jika (e == 92) { pb_tambah_byte(pb, 92); i = i + 1; }
+                selain jika (e == 47) { pb_tambah_byte(pb, 47); i = i + 1; }
+                selain jika (e == 98) { pb_tambah_byte(pb, 8); i = i + 1; }
+                selain jika (e == 102) { pb_tambah_byte(pb, 12); i = i + 1; }
+                selain jika (e == 110) { pb_tambah_byte(pb, 10); i = i + 1; }
+                selain jika (e == 114) { pb_tambah_byte(pb, 13); i = i + 1; }
+                selain jika (e == 116) { pb_tambah_byte(pb, 9); i = i + 1; }
+                selain jika (e == 117) {
+                    cp = json_baca_hex4(s, i + 1);
+                    i = i + 5;
+                    jika (cp < 0) {
+                        cp = 65533;
+                    } selain jika (cp >= 55296 && cp <= 56319) {
+                        lo = 0 - 1;
+                        jika (i + 5 < akhir && byte_teks(s, i) == 92 &&
+                            byte_teks(s, i + 1) == 117) {
+                            lo = json_baca_hex4(s, i + 2);
+                            jika (lo < 56320 || lo > 57343) { lo = 0 - 1; }
+                        }
+                        jika (lo >= 0) {
+                            cp = 65536 + (cp - 55296) * 1024 + (lo - 56320);
+                            i = i + 6;
+                        } selain {
+                            cp = 65533;
+                        }
+                    } selain jika (cp >= 56320 && cp <= 57343) {
+                        cp = 65533;
+                    }
+                    jika (cp <= 127) {
+                        pb_tambah_byte(pb, cp);
+                    } selain jika (cp <= 2047) {
+                        pb_tambah_byte(pb, 192 + cp / 64);
+                        pb_tambah_byte(pb, 128 + cp % 64);
+                    } selain jika (cp <= 65535) {
+                        pb_tambah_byte(pb, 224 + cp / 4096);
+                        pb_tambah_byte(pb, 128 + (cp / 64) % 64);
+                        pb_tambah_byte(pb, 128 + cp % 64);
+                    } selain {
+                        pb_tambah_byte(pb, 240 + cp / 262144);
+                        pb_tambah_byte(pb, 128 + (cp / 4096) % 64);
+                        pb_tambah_byte(pb, 128 + (cp / 64) % 64);
+                        pb_tambah_byte(pb, 128 + cp % 64);
+                    }
+                } selain {
+                    pb_tambah_byte(pb, e);
+                    i = i + 1;
+                }
+            }
+        }
+    }
+    kembali pb_ke_teks(pb);
+}
+
+publik fungsi json_token_teks(s: teks, toks: daftar_int, idx: int) -> teks {
+    state a: int = 0;
+    state b: int = 0;
+    jika (json_tok_kind(toks, idx) != 8) { kembali teks_salin(""); }
+    a = json_tok_awal(toks, idx);
+    b = json_tok_akhir(toks, idx);
+    kembali json_unescape_slice(s, a + 1, b - 1);
+}
+
+publik fungsi json_token_salin(s: teks, toks: daftar_int, idx: int) -> teks {
+    state pb: perakit = pb_baru();
+    state a: int = json_tok_awal(toks, idx);
+    state b: int = json_tok_akhir(toks, idx);
+    state i: int = a;
+    selama (i < b && i < panjang(s)) {
+        pb_tambah_byte(pb, byte_teks(s, i));
+        i = i + 1;
+    }
+    kembali pb_ke_teks(pb);
+}
+
+publik fungsi json_token_float(s: teks, toks: daftar_int, idx: int) -> float {
+    state t: teks = "";
+    state pb: perakit = pb_baru();
+    jika (json_tok_kind(toks, idx) != 9) { kembali 0.0; }
+    t = json_token_salin(s, toks, idx);
+    jika (float_valid(t)) { kembali float_dari_teks(t); }
+    pb = pb_baru();
+    pb_tambah_teks(pb, t);
+    pb_tambah_teks(pb, ".0");
+    kembali float_dari_teks(pb_ke_teks(pb));
+}
+
+publik fungsi json_token_int(s: teks, toks: daftar_int, idx: int) -> int {
+    state a: int = 0;
+    state b: int = 0;
+    state i: int = 0;
+    state c: int = 0;
+    state neg: int = 0;
+    state v: int = 0;
+    state d: int = 0;
+    jika (json_tok_kind(toks, idx) != 9) { kembali 0; }
+    a = json_tok_awal(toks, idx);
+    b = json_tok_akhir(toks, idx);
+    i = a;
+    jika (i < b && byte_teks(s, i) == 45) { neg = 1; i = i + 1; }
+    jika (i >= b) { kembali 0; }
+    selama (i < b) {
+        c = byte_teks(s, i);
+        jika (!json_digit(c)) { kembali 0; }
+        d = c - 48;
+        jika (v > (9223372036854775807 - d) / 10) { kembali 0; }
+        v = v * 10 + d;
+        i = i + 1;
+    }
+    jika (neg == 1) { kembali 0 - v; }
+    kembali v;
+}
+
+publik fungsi json_token_bool(toks: daftar_int, idx: int) -> bool {
+    kembali json_tok_kind(toks, idx) == 10;
+}
+
+publik fungsi json_token_null(toks: daftar_int, idx: int) -> bool {
+    kembali json_tok_kind(toks, idx) == 12;
+}
+
+# --- Akses wadah ---
+
+publik fungsi json_cari_kunci(s: teks, toks: daftar_int, idx: int, kunci: teks) -> int {
+    state cnt: int = daftar_panjang(toks) / 3;
+    state j: int = 0;
+    state kt: teks = "";
+    jika (json_tok_kind(toks, idx) != 2) { kembali 0 - 1; }
+    j = idx + 1;
+    jika (j >= cnt) { kembali 0 - 1; }
+    jika (json_tok_kind(toks, j) == 3) { kembali 0 - 1; }
+    selama (j < cnt) {
+        jika (json_tok_kind(toks, j) != 8) { kembali 0 - 1; }
+        kt = json_token_teks(s, toks, j);
+        j = j + 1;
+        jika (j >= cnt || json_tok_kind(toks, j) != 6) { kembali 0 - 1; }
+        j = j + 1;
+        jika (j >= cnt) { kembali 0 - 1; }
+        jika (teks_eq(kt, kunci)) { kembali j; }
+        j = json_skip_value(toks, j, 0);
+        jika (j < 0 || j >= cnt) { kembali 0 - 1; }
+        jika (json_tok_kind(toks, j) == 7) {
+            j = j + 1;
+        } selain jika (json_tok_kind(toks, j) == 3) {
+            kembali 0 - 1;
+        } selain {
+            kembali 0 - 1;
+        }
+    }
+    kembali 0 - 1;
+}
+
+publik fungsi json_array_panjang(toks: daftar_int, idx: int) -> int {
+    state cnt: int = daftar_panjang(toks) / 3;
+    state j: int = 0;
+    state c: int = 0;
+    jika (json_tok_kind(toks, idx) != 4) { kembali 0 - 1; }
+    j = idx + 1;
+    jika (j >= cnt) { kembali 0 - 1; }
+    jika (json_tok_kind(toks, j) == 5) { kembali 0; }
+    selama (j < cnt) {
+        j = json_skip_value(toks, j, 0);
+        jika (j < 0 || j >= cnt) { kembali 0 - 1; }
+        c = c + 1;
+        jika (json_tok_kind(toks, j) == 7) {
+            j = j + 1;
+        } selain jika (json_tok_kind(toks, j) == 5) {
+            kembali c;
+        } selain {
+            kembali 0 - 1;
+        }
+    }
+    kembali 0 - 1;
+}
+
+publik fungsi json_array_ke(toks: daftar_int, idx: int, ke: int) -> int {
+    state cnt: int = daftar_panjang(toks) / 3;
+    state j: int = 0;
+    state c: int = 0;
+    jika (ke < 0 || json_tok_kind(toks, idx) != 4) { kembali 0 - 1; }
+    j = idx + 1;
+    jika (j >= cnt) { kembali 0 - 1; }
+    jika (json_tok_kind(toks, j) == 5) { kembali 0 - 1; }
+    selama (j < cnt) {
+        jika (c == ke) { kembali j; }
+        j = json_skip_value(toks, j, 0);
+        jika (j < 0 || j >= cnt) { kembali 0 - 1; }
+        c = c + 1;
+        jika (json_tok_kind(toks, j) == 7) {
+            j = j + 1;
+        } selain {
+            kembali 0 - 1;
+        }
+    }
+    kembali 0 - 1;
+}
+
+publik fungsi json_ambil_field_teks(s: teks, toks: daftar_int, idx: int, kunci: teks) -> teks {
+    state v: int = json_cari_kunci(s, toks, idx, kunci);
+    jika (v < 0) { kembali teks_salin(""); }
+    kembali json_token_teks(s, toks, v);
+}
+
+publik fungsi json_ambil_field_int(s: teks, toks: daftar_int, idx: int, kunci: teks) -> int {
+    state v: int = json_cari_kunci(s, toks, idx, kunci);
+    jika (v < 0) { kembali 0; }
+    kembali json_token_int(s, toks, v);
+}
+
+publik fungsi json_ambil_field_float(s: teks, toks: daftar_int, idx: int, kunci: teks) -> float {
+    state v: int = json_cari_kunci(s, toks, idx, kunci);
+    jika (v < 0) { kembali 0.0; }
+    kembali json_token_float(s, toks, v);
+}
+
+# Kompatibilitas API lama: field tingkat atas.
+publik fungsi json_ambil_teks(json: teks, kunci: teks) -> HasilJsonTeks {
+    state res: HasilJsonTeks;
+    state toks: daftar_int = json_token(json);
+    state v: int = 0;
+    res.nilai = teks_salin("");
+    res.ditemukan = salah;
+    jika (!json_valid(json)) { kembali res; }
+    v = json_cari_kunci(json, toks, 0, kunci);
+    jika (v < 0) { kembali res; }
+    jika (json_tok_kind(toks, v) != 8) { kembali res; }
+    res.nilai = json_token_teks(json, toks, v);
+    res.ditemukan = benar;
+    kembali res;
+}
+
+publik fungsi json_ambil_int(json: teks, kunci: teks) -> HasilJsonInt {
+    state res: HasilJsonInt;
+    state toks: daftar_int = json_token(json);
+    state v: int = 0;
+    state t: teks = "";
+    state i: int = 0;
+    state n: int = 0;
+    state c: int = 0;
+    res.nilai = 0;
+    res.ditemukan = salah;
+    jika (!json_valid(json)) { kembali res; }
+    v = json_cari_kunci(json, toks, 0, kunci);
+    jika (v < 0) { kembali res; }
+    jika (json_tok_kind(toks, v) != 9) { kembali res; }
+    t = json_token_salin(json, toks, v);
+    n = panjang(t);
+    jika (n <= 0) { kembali res; }
+    i = 0;
+    jika (byte_teks(t, 0) == 45) { i = 1; }
+    jika (i >= n) { kembali res; }
+    selama (i < n) {
+        c = byte_teks(t, i);
+        jika (!json_digit(c)) { kembali res; }
+        i = i + 1;
+    }
+    res.nilai = json_token_int(json, toks, v);
+    res.ditemukan = benar;
+    kembali res;
+}

@@ -1,0 +1,115 @@
+impor "json.alir";
+
+fungsi bb(b: bool) -> int { jika (b) { kembali 1; } kembali 0; }
+
+state pb: perakit = pb_baru();
+json_pb_objek_awal(pb);
+json_pb_kunci(pb, "a");
+json_pb_teks(pb, "hi\n\"x\"\\");
+json_pb_koma(pb);
+json_pb_kunci(pb, "n");
+json_pb_int(pb, -42);
+json_pb_koma(pb);
+json_pb_kunci(pb, "f");
+json_pb_float(pb, 1.25, 2);
+json_pb_koma(pb);
+json_pb_kunci(pb, "b");
+json_pb_bool(pb, benar);
+json_pb_koma(pb);
+json_pb_kunci(pb, "z");
+json_pb_null(pb);
+json_pb_koma(pb);
+json_pb_kunci(pb, "arr");
+json_pb_array_awal(pb);
+json_pb_int(pb, 1); json_pb_koma(pb);
+json_pb_int(pb, 2); json_pb_koma(pb);
+json_pb_int(pb, 3);
+json_pb_array_tutup(pb);
+json_pb_koma(pb);
+json_pb_kunci(pb, "obj");
+json_pb_objek_awal(pb);
+json_pb_kunci(pb, "x");
+json_pb_int(pb, 7);
+json_pb_objek_tutup(pb);
+json_pb_objek_tutup(pb);
+state s: teks = pb_ke_teks(pb);
+tulis_teks(s); tulis_teks("\n");
+cetak(bb(json_valid(s)));
+state toks: daftar_int = json_token(s);
+cetak(json_token_count(toks));
+cetak(json_tok_kind(toks, 0));
+cetak(json_cari_kunci(s, toks, 0, "a"));
+cetak(json_cari_kunci(s, toks, 0, "tidak"));
+state av: teks = json_ambil_field_teks(s, toks, 0, "a");
+tulis_teks(av); tulis_teks("\n");
+cetak(json_ambil_field_int(s, toks, 0, "n"));
+cetak(float_bit(json_ambil_field_float(s, toks, 0, "f")));
+state ar: int = json_cari_kunci(s, toks, 0, "arr");
+cetak(json_array_panjang(toks, ar));
+state e0: int = json_array_ke(toks, ar, 0);
+state e2: int = json_array_ke(toks, ar, 2);
+cetak(json_token_int(s, toks, e0));
+cetak(json_token_int(s, toks, e2));
+state ov: int = json_cari_kunci(s, toks, 0, "obj");
+cetak(json_ambil_field_int(s, toks, ov, "x"));
+
+state u: teks = "{\"u\":\"\\u0041\\u00e9\\ud83d\\ude00\",\"c\":\"\\b\\f\\n\\r\\t\\/\\\\\\\"\"}";
+cetak(bb(json_valid(u)));
+state ut: daftar_int = json_token(u);
+state uv: int = json_cari_kunci(u, ut, 0, "u");
+state us: teks = json_token_teks(u, ut, uv);
+cetak(panjang(us));
+state ui: int = 0;
+selama (ui < panjang(us)) { cetak(byte_teks(us, ui)); ui = ui + 1; }
+state cv: int = json_cari_kunci(u, ut, 0, "c");
+state cs: teks = json_token_teks(u, ut, cv);
+ui = 0;
+selama (ui < panjang(cs)) { cetak(byte_teks(cs, ui)); ui = ui + 1; }
+
+cetak(bb(json_valid("{}")));
+cetak(bb(json_valid("[]")));
+cetak(bb(json_valid("{\"x\":[1,2,3,true,false,null,\"z\"]}")));
+cetak(bb(json_valid("{\"x\":[1,]}")));
+cetak(bb(json_valid("{\"x\":01}")));
+cetak(bb(json_valid("{\"x\":1.}")));
+cetak(bb(json_valid("{\"x\":1e}")));
+cetak(bb(json_valid("{\"x\":tru}")));
+cetak(bb(json_valid("")));
+cetak(bb(json_valid("[1 2]")));
+cetak(bb(json_valid("{\"a\":1} tail")));
+
+state nt: daftar_int = json_token("10");
+cetak(json_token_int("10", nt, 0));
+state nt2: daftar_int = json_token("-42");
+cetak(json_token_int("-42", nt2, 0));
+state nt3: daftar_int = json_token("1.5");
+cetak(float_bit(json_token_float("1.5", nt3, 0)));
+state nt4: daftar_int = json_token("1e2");
+cetak(float_bit(json_token_float("1e2", nt4, 0)));
+
+tulis_teks(json_escape("a\"b\\c\n\t")); tulis_teks("\n");
+state obj: teks = json_objek_awal();
+obj = json_tambah_teks(obj, "k", "v");
+obj = json_tambah_int(obj, "n", 3);
+obj = json_tambah_bool(obj, "b", benar);
+obj = json_objek_tutup(obj);
+tulis_teks(obj); tulis_teks("\n");
+state h: HasilJsonTeks = json_ambil_teks(s, "a");
+tulis_teks(h.nilai); tulis_teks("\n");
+state hi: HasilJsonInt = json_ambil_int(s, "n");
+cetak(hi.nilai);
+
+state lb: perakit = pb_baru();
+json_pb_array_awal(lb);
+state k: int = 0;
+selama (k < 200) {
+    jika (k > 0) { json_pb_koma(lb); }
+    json_pb_int(lb, k);
+    k = k + 1;
+}
+json_pb_array_tutup(lb);
+state ls: teks = pb_ke_teks(lb);
+cetak(bb(json_valid(ls)));
+cetak(panjang(ls));
+state lt: daftar_int = json_token(ls);
+cetak(json_array_panjang(lt, 0));

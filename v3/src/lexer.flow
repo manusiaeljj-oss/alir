@@ -5,46 +5,35 @@ state Q186: teks = "terlalu banyak token (batas token terlampaui)"; state Q187: 
 
 state Q196: teks = "contoh: 0x1F atau 0b1010"; state Q197: teks = "literal teks tidak ditutup"; state Q198: teks = "contoh: \\x41"; state Q199: teks = "escape tidak dikenal"; state Q200: teks = "gunakan \\n \\t atau \\xHH"; state Q201: teks = "karakter tidak dikenal";
 
-fungsi is_alpha(ch: int) -> bool {
-    kembali (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || ch == 95;
-}
-
-fungsi is_digit(ch: int) -> bool {
-    kembali ch >= 48 && ch <= 57;
-}
-
-fungsi is_hex(ch: int) -> bool {
-    kembali (ch >= 48 && ch <= 57) || (ch >= 65 && ch <= 70) || (ch >= 97 && ch <= 102);
-}
-
-fungsi is_ident_cont(ch: int) -> bool {
-    kembali is_alpha(ch) || is_digit(ch);
-}
+fungsi is_alpha(ch: int) -> bool { kembali mi(220, ch, 0) != 0; }
+fungsi is_digit(ch: int) -> bool { kembali mi(221, ch, 0) != 0; }
+fungsi is_hex(ch: int) -> bool { kembali mi(222, ch, 0) != 0; }
+fungsi is_ident_cont(ch: int) -> bool { kembali mi(223, ch, 0) != 0; }
 
 fungsi kw_lookup(c: Ctx, off: int, len: int) -> int {
-    jika (slice_is(c, off, len, "state")) { kembali K_STATE; }
-    jika (slice_is(c, off, len, "fungsi")) { kembali K_FUNGSI; }
-    jika (slice_is(c, off, len, "kembali")) { kembali K_KEMBALI; }
-    jika (slice_is(c, off, len, "jika")) { kembali K_JIKA; }
-    jika (slice_is(c, off, len, "selain")) { kembali K_SELAIN; }
-    jika (slice_is(c, off, len, "selama")) { kembali K_SELAMA; }
-    jika (slice_is(c, off, len, "struktur")) { kembali K_STRUKTUR; }
-    jika (slice_is(c, off, len, "enum")) { kembali K_ENUM; }
-    jika (slice_is(c, off, len, "benar")) { kembali K_BENAR; }
-    jika (slice_is(c, off, len, "salah")) { kembali K_SALAH; }
-    jika (slice_is(c, off, len, "impor")) { kembali K_IMPOR; }
-    jika (slice_is(c, off, len, "unchecked")) { kembali K_UNCHECKED; }
-    jika (slice_is(c, off, len, "publik")) { kembali K_PUBLIK; }
-    jika (slice_is(c, off, len, "sebagai")) { kembali K_SEBAGAI; }
-    jika (slice_is(c, off, len, "kosong")) { kembali K_KOSONG; }
-    jika (slice_is(c, off, len, "henti")) { kembali K_HENTI; }
-    jika (slice_is(c, off, len, "lanjut")) { kembali K_LANJUT; }
+    jika (slice_is(c, off, len, SW25)) { kembali K_STATE; }
+    jika (slice_is(c, off, len, SW22)) { kembali K_FUNGSI; }
+    jika (slice_is(c, off, len, SW147)) { kembali K_KEMBALI; }
+    jika (slice_is(c, off, len, SW148)) { kembali K_JIKA; }
+    jika (slice_is(c, off, len, SW149)) { kembali K_SELAIN; }
+    jika (slice_is(c, off, len, SW150)) { kembali K_SELAMA; }
+    jika (slice_is(c, off, len, SW23)) { kembali K_STRUKTUR; }
+    jika (slice_is(c, off, len, SW24)) { kembali K_ENUM; }
+    jika (slice_is(c, off, len, SW151)) { kembali K_BENAR; }
+    jika (slice_is(c, off, len, SW152)) { kembali K_SALAH; }
+    jika (slice_is(c, off, len, SW20)) { kembali K_IMPOR; }
+    jika (slice_is(c, off, len, SW153)) { kembali K_UNCHECKED; }
+    jika (slice_is(c, off, len, SW21)) { kembali K_PUBLIK; }
+    jika (slice_is(c, off, len, SW154)) { kembali K_SEBAGAI; }
+    jika (slice_is(c, off, len, SW155)) { kembali K_KOSONG; }
+    jika (slice_is(c, off, len, SW156)) { kembali K_HENTI; }
+    jika (slice_is(c, off, len, SW157)) { kembali K_LANJUT; }
     kembali K_IDENT;
 }
 
 fungsi ladd(c: Ctx, k: int, off: int, len: int, ln: int, cl: int) -> int {
     jika (tk_n(c) >= rget(c, R_LIMIT_TOK)) {
-        diag_loc(c, ln, cl, "E1006", Q186,
+        diag_loc(c, ln, cl, SW158, Q186,
                  Q187);
     }
     kembali tk_new(c, k, off, len, ln, cl);
@@ -52,32 +41,7 @@ fungsi ladd(c: Ctx, k: int, off: int, len: int, ln: int, cl: int) -> int {
 
 # Operator dan tanda baca; mengembalikan kind, atau -1 bila tidak dikenal.
 # Panjang token ditulis ke reg? Tidak: pemanggil tahu panjang dari daftar.
-fungsi lex_op1(ch: int) -> int {
-    jika (ch == 40) { kembali K_LPAREN; }
-    jika (ch == 41) { kembali K_RPAREN; }
-    jika (ch == 123) { kembali K_LBRACE; }
-    jika (ch == 125) { kembali K_RBRACE; }
-    jika (ch == 91) { kembali K_LBRACKET; }
-    jika (ch == 93) { kembali K_RBRACKET; }
-    jika (ch == 44) { kembali K_COMMA; }
-    jika (ch == 59) { kembali K_SEMI; }
-    jika (ch == 58) { kembali K_COLON; }
-    jika (ch == 46) { kembali K_DOT; }
-    jika (ch == 43) { kembali K_PLUS; }
-    jika (ch == 45) { kembali K_MINUS; }
-    jika (ch == 42) { kembali K_STAR; }
-    jika (ch == 47) { kembali K_SLASH; }
-    jika (ch == 37) { kembali K_PERCENT; }
-    jika (ch == 61) { kembali K_ASSIGN; }
-    jika (ch == 60) { kembali K_LT; }
-    jika (ch == 62) { kembali K_GT; }
-    jika (ch == 33) { kembali K_BANG; }
-    jika (ch == 38) { kembali K_AMP; }
-    jika (ch == 124) { kembali K_PIPE; }
-    jika (ch == 94) { kembali K_CARET; }
-    jika (ch == 126) { kembali K_TILDE; }
-    kembali -1;
-}
+fungsi lex_op1(ch: int) -> int { kembali mi(224, ch, 0); }
 
 fungsi lex_token(c: Ctx, n: int) -> int {
     state pos: int;
@@ -111,7 +75,7 @@ fungsi lex_token(c: Ctx, n: int) -> int {
             jika (pos >= n) {
                 ws = salah;
             } selain {
-                ch = byte_teks(src, pos);
+                ch = aa_byte(src, pos);
                 jika (ch == 32 || ch == 9 || ch == 13) {
                     pos = pos + 1; col = col + 1;
                 } selain jika (ch == 10) {
@@ -121,7 +85,7 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                     pos = pos + 1; col = col + 1;
                     has = benar;
                     selama (has && pos < n) {
-                        ch = byte_teks(src, pos);
+                        ch = aa_byte(src, pos);
                         jika (ch == 10) {
                             pos = pos + 1; line = line + 1;
                             col = 1; has = salah;
@@ -129,11 +93,11 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                             pos = pos + 1; col = col + 1;
                         }
                     }
-                } selain jika (ch == 47 && pos + 1 < n && byte_teks(src, pos + 1) == 47) {
+                } selain jika (ch == 47 && pos + 1 < n && aa_byte(src, pos + 1) == 47) {
                     pos = pos + 2; col = col + 2;
                     has = benar;
                     selama (has && pos < n) {
-                        ch = byte_teks(src, pos);
+                        ch = aa_byte(src, pos);
                         jika (ch == 10) {
                             pos = pos + 1; line = line + 1;
                             col = 1; has = salah;
@@ -141,15 +105,15 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                             pos = pos + 1; col = col + 1;
                         }
                     }
-                } selain jika (ch == 47 && pos + 1 < n && byte_teks(src, pos + 1) == 42) {
+                } selain jika (ch == 47 && pos + 1 < n && aa_byte(src, pos + 1) == 42) {
                     sl = line; sc = col;
                     pos = pos + 2; col = col + 2;
                     tutup = salah;
                     selama (pos < n && !tutup) {
-                        ch = byte_teks(src, pos);
+                        ch = aa_byte(src, pos);
                         jika (ch == 42) {
                             nx = -1;
-                            jika (pos + 1 < n) { nx = byte_teks(src, pos + 1); }
+                            jika (pos + 1 < n) { nx = aa_byte(src, pos + 1); }
                             jika (nx == 47) {
                                 pos = pos + 2; col = col + 2;
                                 tutup = benar;
@@ -164,7 +128,7 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                         }
                     }
                     jika (!tutup) {
-                        diag_loc(c, sl, sc, "E1004", "komentar blok tidak ditutup", "tambahkan '*/'");
+                        diag_loc(c, sl, sc, SW159, SW160, SW161);
                     }
                 } selain {
                     ws = salah;
@@ -181,7 +145,7 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                 pos = pos + 1; col = col + 1;
                 has = benar;
                 selama (has && pos < n) {
-                    ch = byte_teks(src, pos);
+                    ch = aa_byte(src, pos);
                     jika (is_ident_cont(ch)) {
                         pos = pos + 1; col = col + 1;
                     } selain {
@@ -198,14 +162,14 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                 isdec = benar;
                 jika (ch == 48) {
                     nx = -1;
-                    jika (pos < n) { nx = byte_teks(src, pos); }
+                    jika (pos < n) { nx = aa_byte(src, pos); }
                     jika (nx == 120 || nx == 98) {
                         isdec = salah;
                         hexp = nx; pos = pos + 1;
                         col = col + 1; ada = salah;
                         has = benar;
                         selama (has && pos < n) {
-                            ch = byte_teks(src, pos);
+                            ch = aa_byte(src, pos);
                             jika (ch == 95) {
                                 pos = pos + 1; col = col + 1;
                             } selain jika (hexp == 120 && is_hex(ch)) {
@@ -219,7 +183,7 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                             }
                         }
                         jika (!ada) {
-                            diag_loc(c, sl, sc, "E1005", Q188,
+                            diag_loc(c, sl, sc, SW162, Q188,
                                      Q196);
                         }
                     }
@@ -227,22 +191,22 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                 jika (isdec) {
                     has = benar;
                     selama (has && pos < n) {
-                        ch = byte_teks(src, pos);
+                        ch = aa_byte(src, pos);
                         jika (is_digit(ch) || ch == 95) {
                             pos = pos + 1; col = col + 1;
                         } selain {
                             has = salah;
                         }
                     }
-                    jika (pos < n && byte_teks(src, pos) == 46) {
+                    jika (pos < n && aa_byte(src, pos) == 46) {
                         nx = -1;
-                        jika (pos + 1 < n) { nx = byte_teks(src, pos + 1); }
+                        jika (pos + 1 < n) { nx = aa_byte(src, pos + 1); }
                         jika (nx >= 48 && nx <= 57) {
                             flt = benar;
                             pos = pos + 1; col = col + 1;
                             has = benar;
                             selama (has && pos < n) {
-                                ch = byte_teks(src, pos);
+                                ch = aa_byte(src, pos);
                                 jika (is_digit(ch) || ch == 95) {
                                     pos = pos + 1; col = col + 1;
                                 } selain {
@@ -253,14 +217,14 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                     }
                     okexp = salah;
                     jika (pos < n) {
-                        ch = byte_teks(src, pos);
+                        ch = aa_byte(src, pos);
                         jika (ch == 101 || ch == 69) {
                             exq = pos + 1;
                             jika (exq < n) {
-                                nx = byte_teks(src, exq);
+                                nx = aa_byte(src, exq);
                                 jika (nx == 43 || nx == 45) { exq = exq + 1; }
                             }
-                            jika (exq < n && is_digit(byte_teks(src, exq))) {
+                            jika (exq < n && is_digit(aa_byte(src, exq))) {
                                 okexp = benar;
                             }
                             jika (okexp) {
@@ -268,7 +232,7 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                                 pos = exq + 1;
                                 has = benar;
                                 selama (has && pos < n) {
-                                    ch = byte_teks(src, pos);
+                                    ch = aa_byte(src, pos);
                                     jika (is_digit(ch) || ch == 95) {
                                         pos = pos + 1; col = col + 1;
                                     } selain {
@@ -281,9 +245,9 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                     col = sc + (pos - start);
                 }
                 ch = 0;
-                jika (pos < n) { ch = byte_teks(src, pos); }
+                jika (pos < n) { ch = aa_byte(src, pos); }
                 jika (pos < n && is_ident_cont(ch)) {
-                    diag_loc(c, sl, sc, "E1005", Q189,
+                    diag_loc(c, sl, sc, SW162, Q189,
                              Q190);
                 }
                 jika (flt) {
@@ -296,45 +260,45 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                 pos = pos + 1; col = col + 1;
                 tutup = salah;
                 selama (pos < n && !tutup) {
-                    ch = byte_teks(src, pos);
+                    ch = aa_byte(src, pos);
                     jika (ch == 34) {
                         pos = pos + 1; col = col + 1;
                         tutup = benar;
                     } selain jika (ch == 10) {
-                        diag_loc(c, sl, sc, "E1002", Q197,
+                        diag_loc(c, sl, sc, SW163, Q197,
                                  Q191);
                     } selain jika (ch == 92) {
                         nx = -1;
-                        jika (pos + 1 < n) { nx = byte_teks(src, pos + 1); }
+                        jika (pos + 1 < n) { nx = aa_byte(src, pos + 1); }
                         jika (nx == 110 || nx == 114 || nx == 116 || nx == 92 || nx == 34 || nx == 48) {
                             pos = pos + 2; col = col + 2;
                         } selain jika (nx == 120) {
-                            jika (pos + 3 < n && is_hex(byte_teks(src, pos + 2)) && is_hex(byte_teks(src, pos + 3))) {
+                            jika (pos + 3 < n && is_hex(aa_byte(src, pos + 2)) && is_hex(aa_byte(src, pos + 3))) {
                                 pos = pos + 4; col = col + 4;
                             } selain {
-                                diag_loc(c, line, col, "E1003", Q192,
+                                diag_loc(c, line, col, SW164, Q192,
                                          Q198);
                             }
                         } selain {
-                            diag_loc(c, line, col, "E1003", Q199,
+                            diag_loc(c, line, col, SW164, Q199,
                                      Q193);
                         }
                     } selain jika (ch < 32) {
-                        diag_loc(c, line, col, "E1002", Q194,
+                        diag_loc(c, line, col, SW163, Q194,
                                  Q200);
                     } selain {
                         pos = pos + 1; col = col + 1;
                     }
                 }
                 jika (!tutup) {
-                    diag_loc(c, sl, sc, "E1002", Q197,
+                    diag_loc(c, sl, sc, SW163, Q197,
                              Q191);
                 }
                 ladd(c, K_TEKS, start, pos - start, sl, sc);
 
             } selain {
                 nx = -1;
-                jika (pos + 1 < n) { nx = byte_teks(src, pos + 1); }
+                jika (pos + 1 < n) { nx = aa_byte(src, pos + 1); }
                 kind = -1; len = 1;
                 jika (ch == 43 && nx == 37) { kind = K_PLUSP; len = 2; }
                 selain jika (ch == 43 && nx == 61) { kind = K_PLUSEQ; len = 2; }
@@ -354,7 +318,7 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                 selain jika (ch == 60 && nx == 60) { kind = K_SHL; len = 2; }
                 selain jika (ch == 62 && nx == 62) {
                     kind = K_SHR; len = 2;
-                    jika (pos + 2 < n && byte_teks(src, pos + 2) == 62) {
+                    jika (pos + 2 < n && aa_byte(src, pos + 2) == 62) {
                         kind = K_USHR; len = 3;
                     }
                 }
@@ -362,7 +326,7 @@ fungsi lex_token(c: Ctx, n: int) -> int {
                     kind = lex_op1(ch);
                 }
                 jika (kind < 0) {
-                    diag_loc(c, sl, sc, "E1001", Q201,
+                    diag_loc(c, sl, sc, SW165, Q201,
                              Q195);
                 }
                 ladd(c, kind, start, len, sl, sc);
@@ -374,7 +338,7 @@ fungsi lex_token(c: Ctx, n: int) -> int {
     kembali 0;
 }
 fungsi lex_all(c: Ctx) -> Ctx {
-    state n: int = panjang(c.src);
+    state n: int = aa_panjang(c.src);
     lex_token(c, n);
     kembali c;
 }

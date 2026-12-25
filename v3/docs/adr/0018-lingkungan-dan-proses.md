@@ -53,9 +53,10 @@ sebaliknya), dan deteksi agen dilakukan oleh pemasang skill di shell. **[I]**
 - Interpreter (`v3/src/interp.flow`) memakai `ekstern` libc `getenv`/`access`
   (preseden `galat.flow`/I/O FFI), dengan validasi yang sama di Alir; source
   map panic/baris tetap milik interpreter. Untuk compiler kanonik
-  (`--kompat-v02`), nama internal `getenv`/`access` dipetakan ke builtin
-  internal dan helper runtime C agar stage-1/kanonik tetap bisa ditulis dalam
-  v0.x.
+  (`--kompat-v02`), nama/helper internal `env_read`/`access` dipetakan ke
+  builtin internal dan helper runtime C agar stage-1/kanonik tetap bisa
+  ditulis dalam v0.x (helper `env_read` menyalin nilai `getenv` ke buffer
+  teralokasi sehingga validasi `ptr_byte` seed tetap terpenuhi).
 - Tes diferensial membuktikan interpreter == C untuk seluruh tabel semantik
   tepi di bawah, termasuk `--no-unboxed` dan modul.
 

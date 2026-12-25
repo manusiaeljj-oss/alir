@@ -3,14 +3,82 @@
 Format mengikuti urutan terbaru di atas. Perubahan setelah rilis terbaru
 dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
-## Belum dirilis
+## v3.7.0 - 2026-12-25
 
-### Diperbaiki
-- Build stage-1 dari seed gagal link di GCC (`-O1`/`-O2`) dengan
-  `undefined reference to ffi_fparse/ffi_fcall/ffi_ffmt`: helper
-  `static ALIR_UNUSED` di `v3/src/alir_float_rt.h` hanya dipakai lewat label
-  asm sehingga dibuang GCC. Ketiganya kini `__attribute__((used)) static`.
-  Clang dan GCC `-O0` sebelumnya lolos; `compiler.c` kanonik tidak berubah.
+Rilis v3.7.0 menambahkan koleksi native `daftar_int`/`daftar_float`, perakit
+byte/teks `perakit`, builtin lingkungan `ambil_env`/`ada_file`, pustaka JSON
+baru di `lib/json/`, dan `alir-desain` tahap 2 (masukan JSON, `bangun-stl`
+biner, volume/ketertutupan mesh). Program v3.6.0 yang valid tetap berperilaku
+sama; mode `--kompat-v02` mempertahankan dialek seed dan menolak tipe/builtin
+baru. `jalankan` tidak disertakan di rilis ini. ADR 0009/0016/0017/0018
+berstatus **diusulkan** sampai diterima reviewer.
+
+### Fase 0 — ADR, anggaran, dan CI
+- ADR 0009 final untuk `daftar_int`/`daftar_float` (handle generasi 39/24
+  bit, buffer di luar arena, `ndaftar` pada `AlirMark`, panic `handle-basi`
+  kode 9), ADR 0016 anggaran v3.7.0, ADR 0017 `perakit`, ADR 0018
+  `ambil_env`/`ada_file` dan penundaan `jalankan`.
+- Matriks CI `v3-compilers` GCC/Clang × `-O0`/`-O2` (`fail-fast: false`) dan
+  smoke test Alpine/musl non-gating; `v3/bench/RESULTS-v3.7.0.md` disiapkan.
+
+### Fase 1 — `daftar_int`/`daftar_float` native
+- Tipe `daftar_int`/`daftar_float` dan builtin `daftar_baru`, `daftar_dorong`,
+  `daftar_ambil`, `daftar_ubah`, `daftar_panjang`, `daftar_bebas`, varian
+  `daftar_f_*`; handle generasi mencegah ABA setelah `daftar_bebas`/rewind;
+  slot dan buffer di luar arena; pertumbuhan 4→8→…→256 lalu `cap+cap/4+192`.
+- Runtime bersama `v3/src/alir_coll_rt.h` + wrapper C dan FFI interpreter;
+  `AlirMark.ndaftar`, rewind membebaskan buffer dan memaafkan slot ≥ mark;
+  `--mem-stats` ditambah `daftar=`/`daftar_bytes=`; `reclaimed_bytes`
+  menghitung buffer koleksi; batas memori memeriksa pertumbuhan sebelum
+  `realloc`.
+- Escape/rewind mengikuti aturan `teks`; `--explain-memory`, `--no-opt`,
+  `--no-unboxed`, `--no-frame-rewind`, `--poison-rewind` identik interp==C.
+
+### Fase 2 — `perakit` byte/teks
+- Tipe `perakit` dan builtin `pb_baru`, `pb_tambah_teks`, `pb_tambah_int`,
+  `pb_tambah_float`, `pb_tambah_byte`, `pb_panjang`, `pb_ke_teks`,
+  `pb_tulis_file`, `pb_bebas`; kapasitas awal 64 byte, format fixed 0..17
+  digit, panic `rentang`/`argumen`/`handle-basi` sesuai ADR 0017.
+- Benchmark 10^6 `daftar_dorong` int/float dan perakit 1 MiB/16 MiB linear;
+  hasil di `v3/bench/RESULTS-v3.7.0.md`.
+
+### Fase 3 — Lingkungan `ambil_env`/`ada_file`
+- `ambil_env(nama,a,kapasitas) -> int` (array tetap/slice, tanpa penulisan
+  parsial, nilai kosong 0, gagal -1) dan `ada_file(path) -> int` (1/0/-1)
+  dengan validasi jalur/nama ≤8192 byte dan semantik `getenv`/`access` POSIX.
+- Satu semantik di interpreter (FFI internal) dan backend C (varian `_val`/
+  `_slice`/`_tabel`); compiler kanonik memakai helper internal `env_read`/
+  `access`; differential termasuk `--no-unboxed` dan modul impor.
+
+### Fase 4 — Pustaka JSON baru `lib/json/`
+- `lib/json/json.alir`: emit `json_pb_*`/`json_escape`/`json_teks` di atas
+  `perakit`; tokenizer datar `json_token` (stride 3: jenis, awal, akhir) di
+  atas `daftar_int`; validator `json_valid`/`json_valid_objek`, aksesor
+  `json_cari_kunci`/`json_array_ke`/`json_token_*`, decode string/Unicode,
+  serta pembungkus kompatibilitas API lama (`HasilJsonTeks`, `json_ambil_*`).
+- Uji `lib/json/test.sh` (interp==C, lima mode, escape/Unicode, invalid JSON,
+  array 200 item) dan larangan `teks_gabung` di implementasi; `v3/stdlib/`
+  lama dipertahankan.
+
+### Fase 5 — `alir-desain` tahap 2
+- `examples/alir-desain/ukur.alir`: masukan JSON (`benda`/`objek` array atau
+  akar array, alias dimensi `a/b/c`, `x/y/z`, `dimensi`, `r`/`jari_jari`,
+  `t`/`tinggi`, kerapatan global/per benda), perintah/argumen `bangun-stl`,
+  mesh terindeks kotak/bola/silinder, volume bertanda, pemeriksaan
+  ketertutupan edge, penulis STL biner float32, dan keluaran `mesh` di JSON.
+- `examples/alir-desain/reference.c` diperluas untuk JSON + mesh/STL;
+  fixture bertambah 6 (JSON dasar/array/galat/skema + STL JSON/baris) menjadi
+  16; `skills/desain-3d/` diperbarui.
+
+### Fase 6 — Rilis dan verifikasi
+- `VERSION=3.7.0`; `compiler.alir`/`alir --versi` 3.7.0; `compiler.c`
+  kanonik diregenerasi dan fixpoint; korpus compat ditambah kasus v3.6.0.
+- LOC efektif 13.240, `compiler.c` 1.765.582 B, stage-1 844.008 B,
+  bootstrap ~300 ms, self-host ~673 ms; harness 215 cek; tarball
+  `dist/alir-3.7.0.tar.gz`, tag `v3.7.0`, dan GitHub Release.
+- Diperbaiki: build stage-1 GCC `-O1/-O2` kini menandai helper FFI
+  `__attribute__((used))` agar tidak dibuang tautan.
+
 
 ## v3.6.0 - 2026-12-24
 

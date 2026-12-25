@@ -43,10 +43,18 @@ compiler sesuai ADR 0004.
 | Tahap | LOC | `compiler.c` | Stage-1 | Bootstrap | Self-host |
 |---|---:|---:|---:|---:|---:|
 | v3.6.0 + PR #17 | 13.020 | 1.690.177 B | 816.264 B | ~238 ms | ~642 ms |
-| setelah Fase 1 | — | — | — | — | — |
-| setelah Fase 2 | — | — | — | — | — |
-| setelah Fase 3 | — | — | — | — | — |
-| v3.7.0 final | — | — | — | — | — |
+| setelah Fase 1–3 (gabungan) | 13.240 | 1.765.582 B | 844.008 B | 300 ms | 673 ms |
+| v3.7.0 final | 13.240 | 1.765.582 B | 844.008 B | 300 ms | 673 ms |
+
+Catatan pengukuran: Fase 1–3 menambah koleksi/perakit/lingkungan ke compiler
+dan diukur gabungan pada mesin referensi (Termux Android, `cc` Clang,
+`-O2 -s`); Fase 4 (`lib/json/`) dan Fase 5 (`examples/alir-desain/`) tidak
+mengubah LOC compiler. Kenaikan dari baseline: +220 LOC efektif, +75.405 B
+`compiler.c`, +27.744 B stage-1; semua tetap di bawah batas keras ADR 0015
+(LOC ≤15.000, `compiler.c` ≤3 MiB, stage-1 ≤1 MiB, bootstrap ≤500 ms,
+self-host ≤2.000 ms) sehingga **tidak diperlukan revisi angka keras**. Angka
+deterministik final (LOC 13.240, `compiler.c` 1.765.582 B, harness 215 cek)
+dikunci oleh `v3/tests/metrics_check.py` dan README v3.7.0.
 
 ## Alternatif yang ditolak
 - Meminifikasi/menghapus komentar compiler untuk memenuhi angka: menurunkan
