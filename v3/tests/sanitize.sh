@@ -29,7 +29,11 @@ fi
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -Wno-unused-function "$root/selfhost/compiler.c" -o "$tmp/seed"
 (cd "$v3" && "$tmp/seed" --fast compiler.alir > "$tmp/v3.c")
 "$cc" -std=c11 $san -I"$v3" -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-parentheses-equality "$tmp/v3.c" -o "$tmp/alir-san"
-"$cc" -std=c11 $san -Wall -Wextra -Werror "$v3/compiler.c" -o "$tmp/alir-canon-san"
+# compiler.c kanonik punya fungsi generated sangat besar; -O0 membuat kompilasi
+# ber-ASan jauh lebih cepat (kualitas sanitizer sama). Naikkan batas stack
+# proses karena frame instrumen ASan -O0 lebih besar dari build -O1/rilis.
+san_canon="-fsanitize=address,undefined,shift,float-divide-by-zero,float-cast-overflow -fno-omit-frame-pointer -g -O0"
+"$cc" -std=c11 $san_canon -Wall -Wextra -Werror "$v3/compiler.c" -o "$tmp/alir-canon-san"
 
 # Mode compiler pada program uji dan sumber compiler sendiri.
 for mode in --tokens --parse --typecheck; do
@@ -117,6 +121,7 @@ fi
 
 # Korpus masukan buruk statis di bawah ASan/UBSan untuk stage-1 (seed) dan
 # kompiler kanonik (v3/compiler.c), pada mode --run/--emit-c/--typecheck.
+ulimit -s 65536 2>/dev/null || true
 for sanbin in "$tmp/alir-san" "$tmp/alir-canon-san"; do
     if ! "$v3/tests/robust/run.sh" "$sanbin" > "$tmp/robust.out" 2> "$tmp/robust.err"; then
         echo "SANITIZER: robust gagal untuk $(basename "$sanbin")" >&2
