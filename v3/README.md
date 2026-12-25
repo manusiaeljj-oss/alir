@@ -122,7 +122,7 @@ skill `skills/desain-3d/` dan pemasang `skills/install.sh`.
 | Metrik | Hasil | Batas ADR 0004 (v3.2) |
 |---|---:|---:|
 | LOC efektif compiler | 13240 | ≤15000 keras / ≤14000 target (ADR 0015) |
-| `v3/compiler.c` kanonik | 1765582 B | ≤3 MiB keras / ≤2 MiB target |
+| `v3/compiler.c` kanonik | 1766055 B | ≤3 MiB keras / ≤2 MiB target |
 | Binary stage-1 `-O2` stripped | 844008 B | ≤1 MiB keras / ≤900 KiB target (ADR 0015) |
 | Bootstrap seed → `compiler.alir` (median) | 300 ms | ≤500 ms / ≤300 ms |
 | Self-host kanonik `--emit-c` (median) | 673 ms | ≤2000 ms / ≤1000 ms |

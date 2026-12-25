@@ -697,17 +697,28 @@ static ALIR_UNUSED int64_t alir_f_pred(int64_t op, int64_t a) {
     if (op == 222) return ((a >= 48 && a <= 57) || (a >= 65 && a <= 70) || (a >= 97 && a <= 102)) ? 1 : 0;
     if (op == 223) return (((a >= 65 && a <= 90) || (a >= 97 && a <= 122) || a == 95 || (a >= 48 && a <= 57))) ? 1 : 0;
     if (op == 224) {
-        if (a == 40) return 30; if (a == 41) return 31;
-        if (a == 123) return 32; if (a == 125) return 33;
-        if (a == 91) return 34; if (a == 93) return 35;
-        if (a == 44) return 36; if (a == 59) return 37;
-        if (a == 58) return 38; if (a == 46) return 40;
-        if (a == 43) return 50; if (a == 45) return 51;
-        if (a == 42) return 52; if (a == 47) return 53;
-        if (a == 37) return 54; if (a == 61) return 66;
-        if (a == 60) return 60; if (a == 62) return 62;
-        if (a == 33) return 59; if (a == 38) return 73;
-        if (a == 124) return 74; if (a == 94) return 75;
+        if (a == 40) return 30;
+        if (a == 41) return 31;
+        if (a == 123) return 32;
+        if (a == 125) return 33;
+        if (a == 91) return 34;
+        if (a == 93) return 35;
+        if (a == 44) return 36;
+        if (a == 59) return 37;
+        if (a == 58) return 38;
+        if (a == 46) return 40;
+        if (a == 43) return 50;
+        if (a == 45) return 51;
+        if (a == 42) return 52;
+        if (a == 47) return 53;
+        if (a == 37) return 54;
+        if (a == 61) return 66;
+        if (a == 60) return 60;
+        if (a == 62) return 62;
+        if (a == 33) return 59;
+        if (a == 38) return 73;
+        if (a == 124) return 74;
+        if (a == 94) return 75;
         if (a == 126) return 76;
         return -1;
     }
@@ -841,7 +852,7 @@ static ALIR_UNUSED int64_t alir_f_i64op(int64_t op, int64_t a, int64_t b, int *s
     return 0;
 }
 
-static ALIR_UNUSED int64_t env_read(void *name, void *out, int64_t cap) {
+__attribute__((used)) static int64_t env_read(void *name, void *out, int64_t cap) {
     const char *v;
     int64_t len;
     if (name == (void *)0) { return -1; }
@@ -853,7 +864,7 @@ static ALIR_UNUSED int64_t env_read(void *name, void *out, int64_t cap) {
     return len;
 }
 
-static ALIR_UNUSED int64_t envptr_null(void *p) {
+__attribute__((used)) static int64_t envptr_null(void *p) {
     return p == (void *)0 ? 1 : 0;
 }
 
