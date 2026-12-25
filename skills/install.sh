@@ -1,7 +1,7 @@
 #!/bin/sh
 # Pemasang skill desain-3d untuk opencode / Claude Code (ADR 0014/v3.6).
 set -eu
-here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 src="$here/desain-3d"
 name="desain-3d"
 mode="proyek"
@@ -77,7 +77,7 @@ if [ "$mode" = "global" ]; then
     base_open="${HOME:-}/.config/opencode/skills"
     base_claude="${HOME:-}/.claude/skills"
 else
-    projdir_abs=$(CDPATH= cd -- "$projdir" 2>/dev/null && pwd) || { echo "install: direktori proyek tidak ada: $projdir" >&2; exit 2; }
+    projdir_abs=$(CDPATH='' cd -- "$projdir" 2>/dev/null && pwd) || { echo "install: direktori proyek tidak ada: $projdir" >&2; exit 2; }
     base_open="$projdir_abs/.opencode/skills"
     base_claude="$projdir_abs/.claude/skills"
 fi

@@ -3,6 +3,18 @@
 Format mengikuti urutan terbaru di atas. Perubahan setelah rilis terbaru
 dikumpulkan di bagian "Belum dirilis" sampai rilis berikutnya dibuat.
 
+## Belum dirilis
+
+### Diperbaiki
+- Build GCC (`-Werror`) untuk v3.7.0: helper `ffi_coll*`, `ffi_coll_append/read/pb_write`,
+  `env_read`, `envptr_null` kini `__attribute__((used)) static` (stage-1 gagal link);
+  `alir_f_pred` tidak lagi memuat dua `if` dalam satu baris
+  (`-Wmisleading-indentation`), di header dan di teks tertanam `rt_text.flow`;
+  jalur panic memeriksa indeks `alir_srcfiles` terhadap ukuran array
+  (`-Warray-bounds` pada C hasil generate); `examples/alir-desain/reference.c`
+  bebas `-Wstringop-truncation`/`-Wmisleading-indentation`; `skills/install.sh`
+  bersih shellcheck (SC1007). `compiler.c` diregenerasi (+473 B).
+
 ## v3.7.0 - 2026-12-25
 
 Rilis v3.7.0 menambahkan koleksi native `daftar_int`/`daftar_float`, perakit

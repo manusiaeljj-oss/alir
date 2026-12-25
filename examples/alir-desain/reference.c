@@ -348,17 +348,23 @@ static int jparse_obj(JP *j, ObjIn *o) {
         if (strcmp(key, "jenis") == 0) {
             if (!jstr(j, o->jenis, sizeof(o->jenis))) return 0;
         } else if (strcmp(key, "a") == 0 || strcmp(key, "x") == 0) {
-            if (!jnum(j, &v)) return 0; o->a = v; o->ha = 1;
+            if (!jnum(j, &v)) return 0;
+            o->a = v; o->ha = 1;
         } else if (strcmp(key, "b") == 0 || strcmp(key, "y") == 0) {
-            if (!jnum(j, &v)) return 0; o->b = v; o->hb = 1;
+            if (!jnum(j, &v)) return 0;
+            o->b = v; o->hb = 1;
         } else if (strcmp(key, "c") == 0 || strcmp(key, "z") == 0) {
-            if (!jnum(j, &v)) return 0; o->c = v; o->hc = 1;
+            if (!jnum(j, &v)) return 0;
+            o->c = v; o->hc = 1;
         } else if (strcmp(key, "r") == 0 || strcmp(key, "jari") == 0 || strcmp(key, "jari_jari") == 0) {
-            if (!jnum(j, &v)) return 0; o->a = v; o->ha = 1;
+            if (!jnum(j, &v)) return 0;
+            o->a = v; o->ha = 1;
         } else if (strcmp(key, "t") == 0 || strcmp(key, "tinggi") == 0) {
-            if (!jnum(j, &v)) return 0; o->b = v; o->hb = 1;
+            if (!jnum(j, &v)) return 0;
+            o->b = v; o->hb = 1;
         } else if (strcmp(key, "bahan") == 0 || strcmp(key, "kerapatan") == 0) {
-            if (!jnum(j, &v)) return 0; o->dens = v; o->hdens = 1;
+            if (!jnum(j, &v)) return 0;
+            o->dens = v; o->hdens = 1;
         } else if (strcmp(key, "dimensi") == 0) {
             if (*j->p != '[') { j->bad = 1; return 0; }
             j->p++; jskip(j);
@@ -556,6 +562,13 @@ static int finish_mesh_and_output(char *out, size_t cap, size_t *olen, int root_
     return 0;
 }
 
+static void copiar_jalur(char *dst, size_t cap, const char *src) {
+    size_t n = strlen(src);
+    if (n >= cap) { n = cap - 1; }
+    memcpy(dst, src, n);
+    dst[n] = '\0';
+}
+
 int main(int argc, char **argv) {
     static unsigned char in[65536];
     size_t n = 0, got;
@@ -595,7 +608,7 @@ int main(int argc, char **argv) {
             jr = json_parse_all(src, out, cap, &olen, &dens);
             if (jr != 0) { free(src); free(out); return jr; }
             if (nbenda == 0) { fputs(err_kosong, stdout); free(src); free(out); return 1; }
-            if (stl_path[0] == '\0') strncpy(stl_path, cli_stl, sizeof(stl_path) - 1);
+            if (stl_path[0] == '\0') copiar_jalur(stl_path, sizeof(stl_path), cli_stl);
             olen += (size_t)snprintf(out + olen, cap - olen, "],\"total\":{\"volume\":%.6f,\"massa_g\":%.6f", g_tot_v, g_tot_m);
             if (stl_path[0] != '\0') {
                 if (finish_mesh_and_output(out, cap, &olen, root_obj, g_tot_v, g_tot_m) != 0) {
@@ -609,7 +622,7 @@ int main(int argc, char **argv) {
             return 0;
         }
     }
-    if (cli_stl[0] != '\0') strncpy(stl_path, cli_stl, sizeof(stl_path) - 1);
+    if (cli_stl[0] != '\0') copiar_jalur(stl_path, sizeof(stl_path), cli_stl);
     while (*p) {
         char *line = p;
         char *nl = strchr(p, '\n');

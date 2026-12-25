@@ -502,7 +502,7 @@ static ALIR_UNUSED void alir_coll_put64(void *out, int64_t v) {
     if (out != NULL) { memcpy(out, &v, sizeof(v)); }
 }
 
-static ALIR_UNUSED int64_t ffi_coll(int64_t op, int64_t h, int64_t a, int64_t b, void *out) {
+__attribute__((used)) static int64_t ffi_coll(int64_t op, int64_t h, int64_t a, int64_t b, void *out) {
     int err = ALIR_COLL_OK;
     int64_t r = 0;
     int64_t act = op / 10;
@@ -528,7 +528,7 @@ static ALIR_UNUSED int64_t ffi_coll(int64_t op, int64_t h, int64_t a, int64_t b,
     return (int64_t)err;
 }
 
-static ALIR_UNUSED int64_t ffi_coll_append(int64_t h, const void *src, int64_t n,
+__attribute__((used)) static int64_t ffi_coll_append(int64_t h, const void *src, int64_t n,
                                            void *out) {
     int err = ALIR_COLL_OK;
     int64_t r = alir_coll_append_bytes(h, src, n, 0, 0, &err);
@@ -536,7 +536,7 @@ static ALIR_UNUSED int64_t ffi_coll_append(int64_t h, const void *src, int64_t n
     return (int64_t)err;
 }
 
-static ALIR_UNUSED int64_t ffi_coll_read(int64_t h, int64_t off, void *dst,
+__attribute__((used)) static int64_t ffi_coll_read(int64_t h, int64_t off, void *dst,
                                          int64_t n, void *out) {
     int err = ALIR_COLL_OK;
     int64_t r = alir_coll_read_bytes(h, off, dst, n, 0, 0, &err);
@@ -544,7 +544,7 @@ static ALIR_UNUSED int64_t ffi_coll_read(int64_t h, int64_t off, void *dst,
     return (int64_t)err;
 }
 
-static ALIR_UNUSED int64_t ffi_coll_pb_write(int64_t h, const void *path,
+__attribute__((used)) static int64_t ffi_coll_pb_write(int64_t h, const void *path,
                                              int64_t plen, void *out) {
     int err = ALIR_COLL_OK;
     int64_t r = alir_coll_pb_write_file(h, path, plen, 0, 0, &err);
