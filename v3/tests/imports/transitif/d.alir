@@ -1,0 +1,2 @@
+impor "a.alir";
+publik fungsi g(x: int) -> int { kembali tambah(x) + 10; }

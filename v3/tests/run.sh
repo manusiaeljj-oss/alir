@@ -363,6 +363,7 @@ if [ -x "$alir" ]; then
     check_valid "$v3/tests/imports/main.alir"
     check_valid "$v3/tests/imports/komentar/main.alir"
     check_valid "$v3/tests/imports/modul/main.alir"
+    check_valid "$v3/tests/imports/transitif/main.alir"
 
     # Fase 4 v3.2: sistem modul native (namespace, publik, alias, source map).
     mkdir -p "$tmp/mod"
