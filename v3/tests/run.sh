@@ -346,7 +346,7 @@ if [ -x "$alir" ]; then
     for name in arith arith_literals struct_values opt_branch loop_checks \
                 unchecked_checks builtins shortcircuit zero_values strings \
                 stdlib_teks stdlib_json nul_stderr byte_roundtrip \
-                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang bitops float_core float_math; do
+                gabung_alias gabung_nul gabung_kosong nilai_array nilai_struct nilai_bersarang nilai_lintas_ambang bitops float_core float_math unused_global; do
         check_valid "$v3/tests/programs/$name.alir"
     done
     check_c_only "$v3/tests/programs/gabung_loop.alir"

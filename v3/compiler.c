@@ -56895,9 +56895,9 @@ static ALIR_UNUSED int64_t alir_f495(void) {
     alir_globals[1493] = r[1487];
     r[1488] = alir_tokstr(79966, (const unsigned char *)"#define ALIR_SRCMAP 1\012static const char *alir_srcfiles[", 55, 8523, 148);
     alir_globals[1494] = r[1488];
-    r[1489] = alir_tokstr(79973, (const unsigned char *)"static ", 7, 8524, 22);
+    r[1489] = alir_tokstr(79973, (const unsigned char *)"static ALIR_UNUSED ", 19, 8524, 22);
     alir_globals[1495] = r[1489];
-    r[1490] = alir_tokstr(79980, (const unsigned char *)" alir_g", 7, 8524, 54);
+    r[1490] = alir_tokstr(79980, (const unsigned char *)" alir_g", 7, 8524, 66);
     alir_globals[1496] = r[1490];
     r[1491] = 0LL;
     alir_globals[1498] = r[1491];

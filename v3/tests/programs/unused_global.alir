@@ -1,0 +1,2 @@
+state buf: int[8];
+cetak(1);
