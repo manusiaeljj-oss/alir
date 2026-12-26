@@ -1,0 +1,4 @@
+impor "b.alir" sebagai B;
+impor "d.alir" sebagai D;
+cetak(B.f(3));
+cetak(D.g(1));

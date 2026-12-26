@@ -7,7 +7,7 @@ native (`v3/tests/lexer-native.sh`). Ringkasan akhir harness berbentuk:
 v3 harness: <N> lulus, <M> dilewati, 0 gagal
 ```
 
-`expected-count` mengunci jumlah cek `N + M` (sekarang 221; termasuk korpus robust, rt-sync, dan simbol toolchain). Cek yang
+`expected-count` mengunci jumlah cek `N + M` (sekarang 222; termasuk korpus robust, rt-sync, dan simbol toolchain). Cek yang
 dilewati tidak dihitung sebagai lulus: jumlahnya dilaporkan terpisah dan
 tidak boleh hilang diam-diam.
 
@@ -24,7 +24,7 @@ mengompilasi dan menautkan `int main(void){return 0;}` memakai flag
   `ALIR_REQUIRE_SANITIZERS` bukan `1`: tes mencetak
   `SKIP (runtime sanitizer tidak tersedia: ...)` lalu keluar 77; harness
   menambah penghitung `dilewati`. Pada Alpine ketiga tes itu dilewati dan
-  ringkasan menjadi `v3 harness: 218 lulus, 3 dilewati, 0 gagal` (total 221).
+  ringkasan menjadi `v3 harness: 219 lulus, 3 dilewati, 0 gagal` (total 222).
 - `ALIR_REQUIRE_SANITIZERS=1`: runtime yang tidak tersedia menjadi `FAIL`
   dan menghentikan tes; ini wajib dipakai job Ubuntu/CI.
 

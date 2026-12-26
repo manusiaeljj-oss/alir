@@ -1,0 +1,1 @@
+publik fungsi tambah(x: int) -> int { kembali x + 1; }

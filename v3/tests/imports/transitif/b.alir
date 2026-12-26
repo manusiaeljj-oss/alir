@@ -1,0 +1,2 @@
+impor "a.alir" sebagai A;
+publik fungsi f(x: int) -> int { kembali A.tambah(x) * 2; }

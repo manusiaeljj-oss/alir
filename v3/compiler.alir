@@ -1059,6 +1059,8 @@ fungsi cli_mod_collect(path: teks, first: int) -> int {
     state go: int = 1;
     state q: int = 0;
     state was_seen: int = 0;
+    state imp_alias: teks = SW0;
+    state imp_end: int = -1;
     jika (cli_has_path(cli_mod_stack, path)) {
         aa_tg(Q639);
         aa_tg(path);
@@ -1111,9 +1113,11 @@ fungsi cli_mod_collect(path: teks, first: int) -> int {
                     ln = cli_pos_line(src, i);
                     cl = cli_pos_col(src, i);
                     full = cli_join(dir, cli_pi_path);
+                    imp_alias = cli_pi_alias;
+                    imp_end = cli_pi_end;
                     child = cli_mod_collect(full, 0);
-                    cli_mod_imp_add(idx, cli_pi_alias, full, ln, cl);
-                    i = cli_pi_end;
+                    cli_mod_imp_add(idx, imp_alias, full, ln, cl);
+                    i = imp_end;
                 } selain {
                     i = j;
                 }
@@ -1483,7 +1487,7 @@ fungsi cli_mod_emit(path: teks) -> int {
     dir = cli_dirname(path);
     ls = 0;
     line = 1;
-    selama (ls <= n) {
+    selama (ls < n) {
         le = ls;
         selama (le < n && aa_byte(src, le) != 10) { le = le + 1; }
         has_nl = 0;
