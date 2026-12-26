@@ -36,7 +36,7 @@ state CGW108: teks = " = p"; state CGW109: teks = "    AlirMark _mk = alir_arena
 state CGW112: teks = "int main(int argc, char **argv) {\n    int64_t gi;\n    alir_rt_init();\n    alir_coll_rt_init();\n"; state CGW113: teks = "    alir_argc_v = (int64_t)argc;\n"; state CGW114: teks = ", 0, 0);\n"; state CGW115: teks = "    if (argc > 0) {\n";
 state CGW116: teks = "        alir_argv_h = (int64_t *)malloc((size_t)argc * sizeof(int64_t));\n"; state CGW117: teks = "        if (alir_argv_h == NULL) { alir_oom(0, 0); }\n"; state CGW118: teks = "        for (gi = 0; gi < (int64_t)argc; gi++) {\n"; state CGW119: teks = "            alir_argv_h[gi] = alir_snew((const unsigned char *)argv[gi], (int64_t)strlen(argv[gi]), 0, 0);\n";
 state CGW120: teks = "        }\n    }\n"; state CGW121: teks = "    alir_f"; state CGW122: teks = "();\n    return 0;\n}\n"; state CGW123: teks = "#define ALIR_SRCMAP 1\nstatic const char *alir_srcfiles[";
-state CGW124: teks = "static "; state CGW125: teks = " alir_g";
+state CGW124: teks = "static ALIR_UNUSED "; state CGW125: teks = " alir_g";
 
 fungsi cg_is_elim(fl: int) -> bool {
     jika (fl == F_ELIM || fl == F_UC + F_ELIM) { kembali benar; }
